@@ -1,7 +1,7 @@
 import { useState } from "react";
 import AddPlaceRow from "@/components/ui/AddPlaceRow";
 import CardSurface from "@/components/cards/CardSurface";
-import DayGrid from "./DayGrid";
+import DayGrid, { type AirStrip } from "./DayGrid";
 import type { DayWithCards, Card } from "@/types/database";
 import { dayFlow } from "@/lib/day/dayFlow";
 import { isTravelLeg, legDestTitle, iconSubType, legModeWord } from "@/lib/travel/leg";
@@ -52,6 +52,8 @@ interface Props {
   onMoveCard?: (card: Card, start: string, end: string | null) => void;
   /** A run of travel legs ("Leave for Florence"): the one travel card, holding every leg (28 Nov 2026). */
   onRunTap?: (cards: Card[]) => void;
+  /** Day view: the airport time and the drive before a flight, as the week draws them. */
+  airStrips?: AirStrip[];
 }
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
@@ -196,6 +198,7 @@ export default function CardTimeline({
   rowFlags,
   onMoveCard,
   onRunTap,
+  airStrips,
 }: Props) {
   const { cards } = dayWithCards;
   const openRun = (cs: Card[]) => (cs.length > 1 && onRunTap ? onRunTap(cs) : onCardTap?.(cs[0]));
@@ -276,7 +279,7 @@ export default function CardTimeline({
             const travel = flow.flatMap((it) => (it.kind === "travel" ? [{ cards: it.cards, startMin: it.startMin, endMin: it.endMin, dest: it.dest, leave: it.leave }] : []));
             const inTravel = new Set(travel.flatMap((t) => t.cards.map((c) => c.id)));
             return (
-              <DayGrid cards={timedCards.filter((c) => !inTravel.has(c.id))} travel={travel} cardNumberById={cardNumberById} onCardTap={onCardTap}
+              <DayGrid cards={timedCards.filter((c) => !inTravel.has(c.id))} travel={travel} cardNumberById={cardNumberById} onCardTap={onCardTap} strips={airStrips}
                 onTravelTap={onCardTap ? (t) => openRun(t.cards) : undefined}
                 onMove={readOnly ? undefined : onMoveCard}
                 onEmptyTap={readOnly || !onGapTap ? undefined : (m) => onGapTap(hm(m), hm(Math.min(m + 60, 23 * 60 + 45)))} />

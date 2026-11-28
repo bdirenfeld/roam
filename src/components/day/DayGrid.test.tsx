@@ -80,4 +80,17 @@ describe("the phone Day view (28 Nov 2026)", () => {
     rerender(<CardTimeline dayWithCards={dwc} cardNumberById={nums} asDay />);
     expect(screen.getByTestId("day-grid")).toBeTruthy();
   });
+
+  it("before a flight: the airport time hatched and the drive from home, as the desktop week draws them (28 Nov 2026)", () => {
+    const flight = day[0];
+    const strips = [
+      { from: 4 * 60 + 10, to: 6 * 60 + 20, kind: "airport" as const, label: "At the airport · 3 h before", card: flight },
+      { from: 3 * 60 + 40, to: 4 * 60 + 10, kind: "drive" as const, label: "Leave home 3:40 AM", card: flight },
+    ];
+    render(<DayGrid cards={day} cardNumberById={nums} strips={strips} />);
+    const got = screen.getAllByTestId("day-grid-strip");
+    expect(got.map((s) => [s.dataset.kind, s.textContent])).toEqual([["airport", "At the airport · 3 h before"], ["drive", "🚗 Leave home 3:40 AM"]]);
+    // The day starts early enough to show the drive.
+    expect(screen.getByTestId("day-grid").textContent).toContain("3 AM");
+  });
 });

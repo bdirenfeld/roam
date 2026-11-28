@@ -13,6 +13,7 @@ export function fakeDb(seed: Record<string, Row[]> = {}) {
 
   function builder(table: string) {
     let op: "select" | "insert" | "update" | "delete" = "select";
+    let conflict: string | null = null;
     let payload: Row | Row[] | null = null;
     let embedPlace = false;
     let head = false;
@@ -24,9 +25,13 @@ export function fakeDb(seed: Record<string, Row[]> = {}) {
     const run = () => {
       let rows = t(table).filter((r) => filters.every((f) => f(r)));
       if (op === "insert") {
-        const list = (Array.isArray(payload) ? payload : [payload!]).map((r) => ({ id: r.id ?? `id${Math.random().toString(36).slice(2, 10)}`, ...r }));
-        t(table).push(...list);
-        rows = list;
+        const list: Row[] = (Array.isArray(payload) ? payload : [payload!]).map((r) => ({ id: r.id ?? `id${Math.random().toString(36).slice(2, 10)}`, ...r }));
+        rows = list.map((r) => {
+          const same = conflict ? t(table).find((x) => x[conflict!] === r[conflict!]) : null;
+          if (same) { Object.assign(same, r, { id: same.id }); return same; }
+          t(table).push(r);
+          return r;
+        });
       } else if (op === "update") rows.forEach((r) => Object.assign(r, payload));
       else if (op === "delete") tables[table] = t(table).filter((r) => !rows.includes(r));
       if (order) { const { col, asc } = order; rows = [...rows].sort((x, y) => (String(x[col] ?? "") < String(y[col] ?? "") ? (asc ? -1 : 1) : asc ? 1 : -1)); }
@@ -37,7 +42,7 @@ export function fakeDb(seed: Record<string, Row[]> = {}) {
     Object.assign(b, {
       select: (cols?: string, o?: { count?: string; head?: boolean }) => { if (op === "select") wantRows = true; else wantRows = true; embedPlace = !!cols?.includes("place:"); head = !!o?.head; return b; },
       insert: (p: Row | Row[]) => { op = "insert"; payload = p; wantRows = false; return b; },
-      upsert: (p: Row | Row[]) => { op = "insert"; payload = p; wantRows = false; return b; },
+      upsert: (p: Row | Row[], o?: { onConflict?: string }) => { op = "insert"; payload = p; conflict = o?.onConflict ?? "id"; wantRows = false; return b; },
       update: (p: Row) => { op = "update"; payload = p; wantRows = false; return b; },
       delete: () => { op = "delete"; wantRows = false; return b; },
       eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return b; },

@@ -134,4 +134,21 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     expect(() => toTime("noon")).toThrow();
     expect(datesBetween("2027-03-27", "2027-03-29")).toEqual(["2027-03-27", "2027-03-28", "2027-03-29"]);
   });
+
+  it("set_budget fills the Budget page rows with a why, and keeps what it isn't told (Muse's $0 Montreal budget)", async () => {
+    const r = await call("set_budget", { trip_id: "tus", flight_per_person: 478, nightly_rate: 1050, car_day_rate: 58, why: { flights: "Porter Basic YTZ-YUL, $2,388 for 5", accommodation: "Sommet des Neiges 2BR" } });
+    expect(r.json).toMatchObject({ ok: true, people: 5, nights: 2, flight_per_person: 478, nightly_rate: 1050, car: 58 });
+    const row = db.tables.trip_budgets.find((b) => b.trip_id === "tus")!;
+    expect(row).toMatchObject({ user_id: "brennan", fx_to_cad: expect.any(Number), basis: { flights: "Porter Basic YTZ-YUL, $2,388 for 5" } });
+    await call("set_budget", { trip_id: "tus", groceries_per_day: 90 });
+    expect(db.tables.trip_budgets.find((b) => b.trip_id === "tus")!.assumptions).toMatchObject({ flightPerPerson: 478, groceriesPerDay: 90, carEnabled: true });
+    expect((await call("set_budget", { trip_id: "theirs", nightly_rate: 1 })).isError).toBe(true);
+  });
+
+  it("prices land where the budget reads them: an activity's cost, what a booking paid", async () => {
+    const r = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi", date: "2027-08-28", cost: 25, cost_per: "person", currency: "eur" }] });
+    expect(db.tables.cards.find((c) => c.id === r.json.added[0].card_id)!.details).toMatchObject({ budget: { amount: 25, per: "person", currency: "EUR" } });
+    await call("update_card", { card_id: "c-vivoli", paid_total: 32, currency: "EUR" });
+    expect(db.tables.cards.find((c) => c.id === "c-vivoli")!.details).toMatchObject({ paid_total: 32, paid_currency: "EUR" });
+  });
 });

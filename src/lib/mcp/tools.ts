@@ -15,6 +15,8 @@ import { lookupWays } from "@/lib/travel/waysLookup";
 import { cardModeOf, readLegs, waysLabel, type Way } from "@/lib/travel/ways";
 import { endAfter, planMinutes } from "@/lib/travel/estimate";
 import { fetchAndStoreCover } from "@/lib/unsplash";
+import { defaultAssumptions, migrateAssumptions, type Assumptions } from "@/lib/budget/model";
+import { currencyForDestination, referenceRateToHome } from "@/lib/budget/currency";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -43,6 +45,20 @@ export function toTime(v: unknown, k = "time"): string | null {
   if (h > 23 || min > 59) throw new ToolError(`${k} must look like 14:30`);
   return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}:00`;
 }
+/**
+ * A cost on a card the way the budget reads it (lib/budget/load, 28 Nov 2026: Muse's Montreal trip
+ * showed a $0 budget because its prices were only in the notes). An activity's price goes in
+ * details.budget; money actually paid for a booked flight, stay or car in details.paid_total.
+ */
+export function costDetails(a: Args): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const n = (k: string) => (typeof a[k] === "number" && Number.isFinite(a[k] as number) && (a[k] as number) >= 0 ? (a[k] as number) : null);
+  const cur = typeof a.currency === "string" && /^[A-Za-z]{3}$/.test(a.currency) ? a.currency.toUpperCase() : undefined;
+  if (n("cost") != null) out.budget = { amount: n("cost"), per: a.cost_per === "person" ? "person" : "party", confidence: "estimated", ...(cur ? { currency: cur } : {}) };
+  if (n("paid_total") != null) { out.paid_total = n("paid_total"); if (cur) out.paid_currency = cur; }
+  return out;
+}
+
 /** Every date from start to end, inclusive, counted in UTC (lib/tripDates does the same). */
 export function datesBetween(start: string, end: string): string[] {
   const out: string[] = [];
@@ -124,7 +140,13 @@ const placeItem = S({
   date: { type: "string", description: "YYYY-MM-DD; leave out to save it to the trip's map without a day" },
   start_time: { type: "string", description: "HH:MM, 24-hour" }, end_time: { type: "string", description: "HH:MM" },
   notes: T, booked: { type: "boolean" },
+  cost: { type: "number", description: "Estimated price, e.g. a ticket or a lesson" }, cost_per: { type: "string", enum: ["person", "party"], description: "Default party" },
+  currency: { type: "string", description: "3-letter code; default the destination's" },
 });
+const MONEY = {
+  cost: { type: "number", description: "Estimated price" }, cost_per: { type: "string", enum: ["person", "party"] },
+  paid_total: { type: "number", description: "What was actually paid, once booked" }, currency: { type: "string", description: "3-letter code" },
+};
 
 interface Tool { name: string; description: string; inputSchema: unknown; run: (c: Ctx, a: Args) => Promise<unknown> }
 
@@ -242,6 +264,7 @@ export const TOOLS: Tool[] = [
           const dId = d ? await dayId(c, t.id, d) : null;
           const details: Record<string, unknown> = {};
           if (str(it, "notes")) details.notes = str(it, "notes");
+          Object.assign(details, costDetails(it));
           const { data, error } = await c.db.from("cards").insert({
             trip_id: t.id, day_id: dId, place_id: p.place_id, status: dId ? "in_itinerary" : "on_map", position: await nextPosition(c, dId, t.id),
             start_time: dId ? toTime(it.start_time, "start_time") : null, end_time: dId ? toTime(it.end_time, "end_time") : null,
@@ -258,7 +281,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "add_stay", description: "Add a hotel, villa or rental: one card on the check-in day that covers every night to check-out.",
-    inputSchema: S({ trip_id: T, query: { type: "string", description: "The place, e.g. 'Villa Zambaldi Lucca'" }, google_place_id: T, check_in_date: T, check_out_date: T, check_in_time: { type: "string", description: "HH:MM, default 15:00" }, notes: T, booked: { type: "boolean" } }, ["trip_id", "check_in_date", "check_out_date"]),
+    inputSchema: S({ trip_id: T, query: { type: "string", description: "The place, e.g. 'Villa Zambaldi Lucca'" }, google_place_id: T, check_in_date: T, check_out_date: T, check_in_time: { type: "string", description: "HH:MM, default 15:00" }, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "check_in_date", "check_out_date"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const ci = date(a, "check_in_date", true)!, co = date(a, "check_out_date", true)!;
@@ -268,7 +291,7 @@ export const TOOLS: Tool[] = [
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
         start_time: toTime(a.check_in_time ?? "15:00", "check_in_time"), end_time: null, confirmed: a.booked === true, ai_generated: true,
-        details: { check_out: co, ...(str(a, "notes") ? { notes: str(a, "notes") } : {}) },
+        details: { check_out: co, ...(str(a, "notes") ? { notes: str(a, "notes") } : {}), ...costDetails(a) },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
       return { card_id: (data as { id: string }).id, stay: p.title, nights: datesBetween(ci, co).length - 1 };
@@ -276,7 +299,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times.",
-    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, notes: T, booked: { type: "boolean" } }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
+    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const from = str(a, "from_airport", true)!.toUpperCase(), to = str(a, "to_airport", true)!.toUpperCase();
@@ -289,6 +312,7 @@ export const TOOLS: Tool[] = [
         details: {
           origin_airport: from, arriving_at: to, departure_time: dep.slice(0, 5), arrival_time: arr.slice(0, 5), title: `Fly to ${p.title}`,
           ...(str(a, "flight_number") ? { flight_number: str(a, "flight_number") } : {}), ...(str(a, "airline") ? { airline: str(a, "airline") } : {}), ...(str(a, "notes") ? { notes: str(a, "notes") } : {}),
+          ...costDetails(a),
         },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
@@ -297,7 +321,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "add_car_rental", description: "Add a rental car pick-up, with its drop-off date and place.",
-    inputSchema: S({ trip_id: T, query: { type: "string", description: "Pick-up place, e.g. 'Pisa Airport car rental'" }, google_place_id: T, pickup_date: T, pickup_time: T, dropoff_date: T, dropoff_location: T, car_class: T, notes: T, booked: { type: "boolean" } }, ["trip_id", "pickup_date", "dropoff_date"]),
+    inputSchema: S({ trip_id: T, query: { type: "string", description: "Pick-up place, e.g. 'Pisa Airport car rental'" }, google_place_id: T, pickup_date: T, pickup_time: T, dropoff_date: T, dropoff_location: T, car_class: T, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "pickup_date", "dropoff_date"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const p = await place(c, a, { lat: t.destination_lat, lng: t.destination_lng }, { type: "logistics", sub_type: "car_rental" });
@@ -305,7 +329,7 @@ export const TOOLS: Tool[] = [
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
         start_time: toTime(a.pickup_time, "pickup_time"), end_time: null, confirmed: a.booked === true, ai_generated: true,
-        details: { title: "Pick up rental car", drop_off: date(a, "dropoff_date", true), ...(str(a, "dropoff_location") ? { drop_off_location: str(a, "dropoff_location") } : {}), ...(str(a, "car_class") ? { car_class: str(a, "car_class") } : {}), ...(str(a, "notes") ? { notes: str(a, "notes") } : {}) },
+        details: { title: "Pick up rental car", drop_off: date(a, "dropoff_date", true), ...(str(a, "dropoff_location") ? { drop_off_location: str(a, "dropoff_location") } : {}), ...(str(a, "car_class") ? { car_class: str(a, "car_class") } : {}), ...(str(a, "notes") ? { notes: str(a, "notes") } : {}), ...costDetails(a) },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
       return { card_id: (data as { id: string }).id };
@@ -368,8 +392,44 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_card", description: "Change a card: move it to another date, change its times, notes or title, or mark it booked.",
-    inputSchema: S({ card_id: T, date: T, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" } }, ["card_id"]),
+    name: "set_budget", description: "Fill in the trip's budget (the Budget page's rows), in the traveller's home currency (CAD for Brennan): flight price per person, nightly rate, car per day, groceries per day, price per meal out and how many meals out, contingency %. Give each a short 'why' so the page can say where the number came from. Only the rows you name change.",
+    inputSchema: S({
+      trip_id: T, flight_per_person: { type: "number" }, nightly_rate: { type: "number" }, car_day_rate: { type: "number" }, car: { type: "boolean", description: "Is there a rental car" },
+      groceries_per_day: { type: "number" }, per_meal_out: { type: "number", description: "For the whole party" }, meals_out: { type: "integer" }, contingency_pct: { type: "number" },
+      why: S({ flights: T, accommodation: T, car: T, groceries: T, restaurants: T }),
+    }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const { data: row } = await c.db.from("trip_budgets").select("assumptions, basis, fx_to_cad").eq("trip_id", t.id).maybeSingle();
+      const saved = row as { assumptions?: Assumptions; basis?: Record<string, string>; fx_to_cad?: number } | null;
+      const nights = Math.max(1, datesBetween(t.start_date, t.end_date).length - 1);
+      const base = saved?.assumptions ? migrateAssumptions(saved.assumptions) : defaultAssumptions(t.party_size ?? 2, nights);
+      const n = (k: string) => (typeof a[k] === "number" && Number.isFinite(a[k] as number) && (a[k] as number) >= 0 ? (a[k] as number) : undefined);
+      const next: Assumptions = { ...base };
+      const set = <K extends keyof Assumptions>(k: K, v: Assumptions[K] | undefined) => { if (v !== undefined) next[k] = v; };
+      set("flightPerPerson", n("flight_per_person"));
+      set("nightlyRate", n("nightly_rate"));
+      set("carDayRate", n("car_day_rate"));
+      if (typeof a.car === "boolean") next.carEnabled = a.car; else if (n("car_day_rate") !== undefined) next.carEnabled = true;
+      set("groceriesPerDay", n("groceries_per_day"));
+      set("perMealOut", n("per_meal_out"));
+      set("mealsOut", n("meals_out"));
+      set("contingencyPct", n("contingency_pct"));
+      const why = (a.why && typeof a.why === "object" ? a.why : {}) as Record<string, unknown>;
+      const basis: Record<string, string> = { ...(saved?.basis ?? {}) };
+      for (const k of ["flights", "accommodation", "car", "groceries", "restaurants"]) if (typeof why[k] === "string" && (why[k] as string).trim()) basis[k] = (why[k] as string).trim().slice(0, 200);
+      const local = currencyForDestination(t.destination) ?? "CAD";
+      const { error } = await c.db.from("trip_budgets").upsert({
+        trip_id: t.id, user_id: c.userId, assumptions: next as unknown as Record<string, unknown>, basis,
+        fx_to_cad: saved?.fx_to_cad ?? (local === "CAD" ? 1 : referenceRateToHome(local, "CAD") ?? 1), updated_at: new Date().toISOString(),
+      }, { onConflict: "trip_id" });
+      if (error) throw new ToolError(error.message);
+      return { ok: true, people: next.people, nights: next.nights, flight_per_person: next.flightPerPerson, nightly_rate: next.nightlyRate, car: next.carEnabled ? next.carDayRate : null };
+    },
+  },
+  {
+    name: "update_card", description: "Change a card: move it to another date, change its times, notes or title, mark it booked, or set its price (cost) or what was paid (paid_total).",
+    inputSchema: S({ card_id: T, date: T, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, ...MONEY }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
@@ -377,8 +437,9 @@ export const TOOLS: Tool[] = [
       if ("start_time" in a) patch.start_time = toTime(a.start_time, "start_time");
       if ("end_time" in a) patch.end_time = toTime(a.end_time, "end_time");
       if (typeof a.booked === "boolean") patch.confirmed = a.booked;
-      if ("notes" in a || "title" in a) {
-        const det = { ...(card.details ?? {}) };
+      const money = costDetails(a);
+      if ("notes" in a || "title" in a || Object.keys(money).length) {
+        const det = { ...(card.details ?? {}), ...money };
         if ("notes" in a) det.notes = str(a, "notes") ?? "";
         if ("title" in a && str(a, "title")) { det.title = str(a, "title"); det.named = true; }
         patch.details = det;

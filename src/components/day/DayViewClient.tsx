@@ -4,6 +4,8 @@ import { useGuidanceScreen, useWalkthrough } from "@/components/onboarding/Journ
 import { isTravelLeg } from "@/lib/travel/leg";
 
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { useHome, measureHomeDrive } from "@/components/cards/HomeLeg";
+import { homeBands, homeRole, savedDrive } from "@/lib/flights/homeLegs";
 import { isPortCard, portDayRole, otherPortDays } from "@/lib/cards/port";
 import { useCardNotes, withNotes } from "@/hooks/useCardNotes";
 import { searchCountries } from "@/lib/entry/countries";
@@ -837,6 +839,29 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     setSelectedCard(card);
     setIsCardOpen(true);
   }, []);
+  // Before a flight on the phone's Day view (28 Nov 2026): "At the airport · 2 h before" and, from
+  // your home airport, "Leave home 12:10 PM" — the desktop week's strips (lib/flights/homeLegs).
+  const myHome = useHome(!readOnly && phone);
+  const airStrips = useMemo(
+    () => homeBands([{ id: dayWithCards.id, date: dayWithCards.date }], localCards, myHome?.airport ?? null, myHome?.key ?? null, 0, 23).get(dayWithCards.id) ?? [],
+    [dayWithCards.id, dayWithCards.date, localCards, myHome],
+  );
+  // The drive to the airport is worked out here too, as the week does, once per flight per visit.
+  const drivesAsked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!myHome || readOnly) return;
+    for (const c of localCards) {
+      if (c.status === "cut" || drivesAsked.current.has(c.id)) continue;
+      if (homeRole(c.details, myHome.airport) !== "leaving" || savedDrive(c.details, myHome.key) != null) continue;
+      drivesAsked.current.add(c.id);
+      void measureHomeDrive(c, myHome, dayWithCards.date).then(async (h) => {
+        if (!h) return;
+        const details = { ...(c.details as Record<string, unknown>), home_drive: h };
+        const { error } = await queuedUpdate("cards", { id: c.id }, { details });
+        if (!error) handleCardUpdate({ ...c, details: details as Card["details"] });
+      });
+    }
+  }, [localCards, myHome, readOnly, dayWithCards.date, handleCardUpdate]);
   // "Leave for Florence" (28 Nov 2026): the one travel card opens with every leg of the run.
   const [selectedRun, setSelectedRun] = useState<Card[] | null>(null);
   const handleRunTap = useCallback((cards: Card[]) => {
@@ -1286,6 +1311,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
               onTimeTap={readOnly ? undefined : (card) => setTimeCard(card)}
               onMoveCard={readOnly ? undefined : (card, start, end) => void handleTimeSave(card, start, end)}
               onRunTap={handleRunTap}
+              airStrips={phone && dayView === "day" ? airStrips : undefined}
               onGiveTimes={readOnly ? undefined : () => void arrangeDayCards(dayWithCards, "rest")}
               stays={accommodationCard?.place?.title ? [accommodationCard.place.title] : []}
               carryPorts={carryPorts}
