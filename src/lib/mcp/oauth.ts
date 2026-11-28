@@ -35,6 +35,29 @@ export function redirectOk(uri: unknown): uri is string {
   }
 }
 
+/**
+ * May this client send the user back to `uri`? Its registered addresses, or — for a client made by
+ * hand for an app that asks for a Client ID (Meta's Muse, 28 Nov 2026) and has none yet — any
+ * https address, which the first Allow then locks in for good (store.lockRedirect).
+ */
+export function redirectAllowed(client: { redirect_uris: string[] }, uri: string): boolean {
+  if (client.redirect_uris.length) return client.redirect_uris.includes(uri);
+  return redirectOk(uri) && uri.startsWith("https://");
+}
+
+/** "client_id" from an HTTP Basic header (client_secret_basic), for clients that send it that way. */
+export function basicClientId(header: string | null): string | null {
+  const m = /^Basic\s+(.+)$/i.exec(header ?? "");
+  if (!m) return null;
+  try {
+    const raw = Buffer.from(m[1], "base64").toString("utf8");
+    const id = raw.slice(0, raw.includes(":") ? raw.indexOf(":") : raw.length);
+    return decodeURIComponent(id) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** How long each piece lives. */
 export const CODE_TTL_S = 5 * 60;
 export const ACCESS_TTL_S = 24 * 3600;

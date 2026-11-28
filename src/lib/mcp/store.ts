@@ -23,6 +23,11 @@ export async function getClient(db: Admin, id: string | null): Promise<{ id: str
   return (data as { id: string; name: string | null; redirect_uris: string[] } | null) ?? null;
 }
 
+/** A hand-made client's first Allow fixes where it may send people back (oauth.redirectAllowed). */
+export async function lockRedirect(db: Admin, clientId: string, uri: string): Promise<void> {
+  await db.from("mcp_clients").update({ redirect_uris: [uri] }).eq("id", clientId);
+}
+
 export async function issueCode(db: Admin, a: { clientId: string; userId: string; redirectUri: string; challenge: string }): Promise<string | null> {
   const code = randomToken();
   const { error } = await db.from("mcp_codes").insert({

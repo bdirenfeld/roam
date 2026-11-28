@@ -30,3 +30,19 @@ describe("the connector's sign-in helpers (28 Nov 2026)", () => {
     expect(resourceMetadata("https://roam-roan.vercel.app").resource).toBe("https://roam-roan.vercel.app/api/mcp");
   });
 });
+
+describe("a client made by hand for Muse (28 Nov 2026: Muse asks for a Client ID)", () => {
+  it("with no address yet it takes any https one (the first Allow locks it); after that only its own", async () => {
+    const { redirectAllowed } = await import("./oauth");
+    expect(redirectAllowed({ redirect_uris: [] }, "https://muse.meta.com/oauth/callback")).toBe(true);
+    expect(redirectAllowed({ redirect_uris: [] }, "http://localhost:3000/cb")).toBe(false);
+    expect(redirectAllowed({ redirect_uris: ["https://muse.meta.com/oauth/callback"] }, "https://evil.example/cb")).toBe(false);
+    expect(redirectAllowed({ redirect_uris: ["https://muse.meta.com/oauth/callback"] }, "https://muse.meta.com/oauth/callback")).toBe(true);
+  });
+  it("reads a client id sent in a Basic header", async () => {
+    const { basicClientId } = await import("./oauth");
+    expect(basicClientId(`Basic ${Buffer.from("roam_muse:").toString("base64")}`)).toBe("roam_muse");
+    expect(basicClientId(`Basic ${Buffer.from("roam_muse:secret").toString("base64")}`)).toBe("roam_muse");
+    expect(basicClientId("Bearer x")).toBeNull();
+  });
+});

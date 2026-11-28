@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redeemCode, refresh } from "@/lib/mcp/store";
+import { basicClientId } from "@/lib/mcp/oauth";
 
 // The connector's token endpoint: a one-time code (with its PKCE verifier) or a refresh token
 // becomes an access token. Form-encoded, as OAuth clients send it; JSON accepted too.
@@ -9,6 +10,8 @@ export async function POST(req: NextRequest) {
   const f: Record<string, string> = {};
   if (type.includes("application/json")) Object.assign(f, await req.json().catch(() => ({})));
   else new URLSearchParams(await req.text()).forEach((v, k) => { f[k] = v; });
+  // Some apps (Muse) send their client id in a Basic header rather than the form.
+  f.client_id = f.client_id || basicClientId(req.headers.get("authorization")) || "";
   const db = createAdminClient();
   const bad = (error: string) => NextResponse.json({ error }, { status: 400, headers: { "cache-control": "no-store" } });
   let tokens = null;

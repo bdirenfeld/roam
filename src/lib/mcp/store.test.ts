@@ -53,3 +53,12 @@ describe("the connector's sign-in records (28 Nov 2026)", () => {
     expect(await userForToken(db, "old")).toBeNull();
   });
 });
+
+describe("locking a hand-made client's address (28 Nov 2026)", () => {
+  it("the first Allow fixes it", async () => {
+    const { lockRedirect } = await import("./store");
+    const db = fakeDb({ mcp_clients: [{ id: "roam_muse", name: "Muse", redirect_uris: [] }] }) as never;
+    await lockRedirect(db, "roam_muse", "https://muse.meta.com/cb");
+    expect((await getClient(db, "roam_muse"))?.redirect_uris).toEqual(["https://muse.meta.com/cb"]);
+  });
+});
