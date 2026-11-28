@@ -10,6 +10,15 @@ import { cookies } from "next/headers";
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
+/**
+ * The Roam connector sent a signed-out visitor to sign in (app/oauth/authorize, 28 Nov 2026): its
+ * page waits in the cookie, and the front door's default "/trips" must not replace it.
+ */
+async function connectorPending(next: string): Promise<boolean> {
+  if (next !== "/trips") return false;
+  return ((await cookies()).get("auth_redirect_next")?.value ?? "").startsWith("/oauth/authorize");
+}
+
 export async function signInWithGoogle(next?: string) {
   const supabase = await createClient();
 
@@ -17,7 +26,7 @@ export async function signInWithGoogle(next?: string) {
   // URL. Supabase requires an exact allowlist match on redirectTo — any query param
   // (like ?next=/) causes it to fall back to the Site URL and the code never reaches
   // /auth/callback. The cookie survives the OAuth round-trip cleanly.
-  if (next && next.startsWith("/") && !next.startsWith("//")) {
+  if (next && next.startsWith("/") && !next.startsWith("//") && !(await connectorPending(next))) {
     const cookieStore = await cookies();
     cookieStore.set("auth_redirect_next", next, {
       path: "/",
@@ -51,7 +60,7 @@ export async function signInWithEmail(email: string, next?: string): Promise<{ s
   const clean = email.trim().toLowerCase();
   // Like Google: the page they were on comes back after the link (7 Oct 2026).
   // An hour, because people open the email later than an OAuth round-trip.
-  if (next && next.startsWith("/") && !next.startsWith("//")) {
+  if (next && next.startsWith("/") && !next.startsWith("//") && !(await connectorPending(next))) {
     (await cookies()).set("auth_redirect_next", next, { path: "/", maxAge: 60 * 60, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   }
   if (!/^\S+@\S+\.\S+$/.test(clean)) return { sent: false, message: "That doesn't look like an email address." };

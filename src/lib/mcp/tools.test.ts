@@ -1,0 +1,133 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { fakeDb } from "@/testing/fakeDb";
+import { callTool, toolList, toTime, datesBetween } from "./tools";
+
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Error("no admin in tests"); } }));
+
+// His Tuscany trip, and someone else's trip the connector must never touch (28 Nov 2026).
+const seed = () => fakeDb({
+  trips: [
+    { id: "tus", user_id: "brennan", title: "Tuscany", destination: "Tuscany, Italy", destination_lat: 43.8, destination_lng: 10.5, start_date: "2027-08-27", end_date: "2027-08-29", party_size: 5 },
+    { id: "theirs", user_id: "stranger", title: "Their trip", destination: "Paris", destination_lat: 48.8, destination_lng: 2.3, start_date: "2027-01-01", end_date: "2027-01-02", party_size: 2 },
+  ],
+  days: [
+    { id: "d27", trip_id: "tus", date: "2027-08-27", day_number: 1, theme: null },
+    { id: "d28", trip_id: "tus", date: "2027-08-28", day_number: 2, theme: null },
+    { id: "d29", trip_id: "tus", date: "2027-08-29", day_number: 3, theme: null },
+  ],
+  places: [{ id: "p-vivoli", user_id: "brennan", google_place_id: "g-vivoli", title: "Vivoli", type: "food", sub_type: "dessert", lat: 43.77, lng: 11.26, address: "Via Isola delle Stinche, Firenze" }],
+  cards: [
+    { id: "c-vivoli", trip_id: "tus", day_id: "d28", place_id: "p-vivoli", status: "in_itinerary", start_time: "14:10:00", end_time: "14:40:00", position: 0, details: {}, confirmed: false },
+    { id: "c-theirs", trip_id: "theirs", day_id: null, place_id: null, status: "interested", start_time: null, end_time: null, position: 0, details: { title: "Secret" }, confirmed: false },
+  ],
+});
+
+let db: ReturnType<typeof seed>;
+const ctx = () => ({ db: db as never, userId: "brennan", key: "test-key" });
+const call = async (name: string, args: Record<string, unknown>) => {
+  const r = await callTool(ctx(), name, args);
+  return { ...r, json: r.isError ? null : JSON.parse(r.text) };
+};
+
+beforeEach(() => {
+  db = seed();
+  // Google, as the connector calls it: text search and place details.
+  vi.stubGlobal("fetch", vi.fn(async (u: string | URL) => {
+    const url = String(u);
+    const q = new URL(url).searchParams.get("query") ?? "";
+    if (url.includes("/textsearch/")) {
+      const id = q.toLowerCase().includes("villa") ? "g-villa" : q.toLowerCase().includes("uffizi") ? "g-uffizi" : "g-dest";
+      return new Response(JSON.stringify({ status: "OK", results: [{ place_id: id, name: q, formatted_address: `${q}, Italy`, geometry: { location: { lat: 43.8, lng: 10.5 } } }] }));
+    }
+    if (url.includes("/details/")) {
+      const id = new URL(url).searchParams.get("place_id");
+      return new Response(JSON.stringify({ status: "OK", result: { name: id === "g-villa" ? "Villa Zambaldi" : "Uffizi Gallery", formatted_address: "Firenze", types: ["museum"], geometry: { location: { lat: 43.7, lng: 11.2 } } } }));
+    }
+    return new Response("{}", { status: 404 });
+  }));
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the Roam connector's tools (28 Nov 2026)", () => {
+  it("offers the trip-planning tools", () => {
+    const names = toolList().map((t) => t.name);
+    for (const n of ["list_trips", "get_trip", "create_trip", "update_trip", "add_places", "add_stay", "add_flight", "add_car_rental", "add_travel", "add_note", "update_card", "remove_card", "travel_options", "find_places", "set_day_title"]) expect(names).toContain(n);
+  });
+
+  it("sees only your own trips; another person's trip and card are refused and left alone", async () => {
+    expect((await call("list_trips", {})).json.trips.map((t: { id: string }) => t.id)).toEqual(["tus"]);
+    const read = await call("get_trip", { trip_id: "theirs" });
+    expect(read.isError).toBe(true);
+    expect(read.text).toContain("No trip of yours");
+    const rm = await call("remove_card", { card_id: "c-theirs" });
+    expect(rm.isError).toBe(true);
+    expect(db.tables.cards.find((c) => c.id === "c-theirs")!.archived).toBeUndefined();
+    expect((await call("update_card", { card_id: "c-theirs", notes: "hi" })).isError).toBe(true);
+    expect((await call("add_note", { trip_id: "theirs", title: "x" })).isError).toBe(true);
+  });
+
+  it("get_trip reads every day back in order with its cards", async () => {
+    const t = (await call("get_trip", { trip_id: "tus" })).json;
+    expect(t.days.map((d: { date: string }) => d.date)).toEqual(["2027-08-27", "2027-08-28", "2027-08-29"]);
+    expect(t.days[1].cards[0]).toMatchObject({ card_id: "c-vivoli", time: "14:10–14:40", title: "Vivoli" });
+  });
+
+  it("create_trip makes the trip and a day for every date", async () => {
+    const r = await call("create_trip", { title: "Rome", destination: "Rome, Italy", start_date: "2027-04-01", end_date: "2027-04-05", party_size: 5 });
+    expect(r.json.days).toBe(5);
+    const trip = db.tables.trips.find((t) => t.id === r.json.trip_id)!;
+    expect(trip).toMatchObject({ user_id: "brennan", title: "Rome", start_date: "2027-04-01", destination_lat: 43.8 });
+    expect(db.tables.days.filter((d) => d.trip_id === r.json.trip_id).map((d) => d.day_number)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("add_places looks the place up and puts it on the day at its time, the app's way", async () => {
+    const r = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi Gallery Florence", date: "2027-08-28", start_time: "9:30", end_time: "11:30" }, { query: "Uffizi", date: "2030-01-01" }] });
+    expect(r.json.added).toHaveLength(1);
+    expect(r.json.failed[0].reason).toContain("no day on 2030-01-01");
+    const card = db.tables.cards.find((c) => c.id === r.json.added[0].card_id)!;
+    expect(card).toMatchObject({ trip_id: "tus", day_id: "d28", status: "in_itinerary", start_time: "09:30:00", end_time: "11:30:00" });
+    expect(db.tables.places.find((p) => p.id === card.place_id)).toMatchObject({ user_id: "brennan", google_place_id: "g-uffizi", title: "Uffizi Gallery" });
+  });
+
+  it("a place you already have is reused, not fetched again", async () => {
+    const r = await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29" }] });
+    expect(db.tables.cards.find((c) => c.id === r.json.added[0].card_id)!.place_id).toBe("p-vivoli");
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes("/details/"))).toBe(false);
+  });
+
+  it("add_stay: one card on check-in day covering the nights, as a hotel", async () => {
+    const r = await call("add_stay", { trip_id: "tus", query: "Villa Zambaldi Lucca", check_in_date: "2027-08-27", check_out_date: "2027-08-29", booked: true });
+    expect(r.json.nights).toBe(2);
+    const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    expect(card).toMatchObject({ day_id: "d27", start_time: "15:00:00", confirmed: true, details: { check_out: "2027-08-29" } });
+    expect(db.tables.places.find((p) => p.id === card.place_id)).toMatchObject({ type: "logistics", sub_type: "hotel" });
+  });
+
+  it("update_card moves a card to another day and time; remove_card archives it", async () => {
+    await call("update_card", { card_id: "c-vivoli", date: "2027-08-29", start_time: "16:00", booked: true });
+    expect(db.tables.cards.find((c) => c.id === "c-vivoli")).toMatchObject({ day_id: "d29", start_time: "16:00:00", confirmed: true });
+    await call("remove_card", { card_id: "c-vivoli" });
+    expect(db.tables.cards.find((c) => c.id === "c-vivoli")!.archived).toBe(true);
+  });
+
+  it("update_trip won't drop a day that still has cards; it adds days for new dates", async () => {
+    const shrink = await call("update_trip", { trip_id: "tus", end_date: "2027-08-27" });
+    expect(shrink.isError).toBe(true);
+    expect(shrink.text).toContain("still have 1 card");
+    await call("update_trip", { trip_id: "tus", end_date: "2027-08-30" });
+    expect(db.tables.days.filter((d) => d.trip_id === "tus").map((d) => d.date).sort()).toEqual(["2027-08-27", "2027-08-28", "2027-08-29", "2027-08-30"]);
+  });
+
+  it("add_note: on a day at a time, or to the to-dos with no date", async () => {
+    const a = await call("add_note", { trip_id: "tus", title: "Passports", date: "2027-08-27", time: "7am".replace("7am", "07:00") });
+    expect(db.tables.cards.find((c) => c.id === a.json.card_id)).toMatchObject({ day_id: "d27", place_id: null, start_time: "07:00:00", details: { title: "Passports" } });
+    const b = await call("add_note", { trip_id: "tus", title: "Pack chargers" });
+    expect(db.tables.cards.find((c) => c.id === b.json.card_id)).toMatchObject({ day_id: null, status: "interested" });
+  });
+
+  it("times and dates are read the way people write them", () => {
+    expect([toTime("9:30"), toTime("09:30"), toTime("9:30 PM"), toTime("12:15 am"), toTime(null)]).toEqual(["09:30:00", "09:30:00", "21:30:00", "00:15:00", null]);
+    expect(() => toTime("noon")).toThrow();
+    expect(datesBetween("2027-03-27", "2027-03-29")).toEqual(["2027-03-27", "2027-03-28", "2027-03-29"]);
+  });
+});

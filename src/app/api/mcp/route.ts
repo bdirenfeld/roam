@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { userForToken } from "@/lib/mcp/store";
+import { originOf } from "@/lib/mcp/oauth";
+import { toolList, callTool } from "@/lib/mcp/tools";
+
+// The Roam connector (28 Nov 2026): a Model Context Protocol server over Streamable HTTP, stateless,
+// JSON responses. Claude signs in with OAuth (lib/mcp/oauth) and calls the trip-planning tools
+// (lib/mcp/tools) as you. Every request needs the bearer token; without one Claude is told where
+// to sign in (RFC 9728).
+
+export const maxDuration = 60;
+const PROTOCOL = "2025-06-18";
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, content-type, mcp-protocol-version, mcp-session-id", "access-control-expose-headers": "www-authenticate" };
+
+type Msg = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
+
+export function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: { ...CORS, "access-control-allow-methods": "POST, GET, OPTIONS" } });
+}
+
+export function GET() {
+  // No server-sent stream: every answer comes back on the POST.
+  return new NextResponse("Method Not Allowed", { status: 405, headers: { ...CORS, allow: "POST" } });
+}
+
+export async function POST(req: NextRequest) {
+  const db = createAdminClient();
+  const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
+  const userId = await userForToken(db, bearer);
+  if (!userId) {
+    return NextResponse.json({ error: "unauthorized" }, {
+      status: 401,
+      headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${originOf(req)}/.well-known/oauth-protected-resource"` },
+    });
+  }
+  const body = await req.json().catch(() => null) as Msg | Msg[] | null;
+  if (!body) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
+  const ctx = { db, userId, key: process.env.GOOGLE_PLACES_API_KEY ?? null };
+
+  const one = async (m: Msg): Promise<unknown | null> => {
+    const reply = (result: unknown) => ({ jsonrpc: "2.0", id: m.id ?? null, result });
+    const fail = (code: number, message: string) => ({ jsonrpc: "2.0", id: m.id ?? null, error: { code, message } });
+    if (m.id === undefined || m.id === null) return null; // a notification: nothing to say back
+    switch (m.method) {
+      case "initialize":
+        return reply({
+          protocolVersion: typeof m.params?.protocolVersion === "string" ? m.params.protocolVersion : PROTOCOL,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: "roam", title: "Roam", version: "1.0.0" },
+          instructions: "Roam is the user's family travel planner. Use list_trips and get_trip to see a trip, create_trip to start one, then add_places, add_stay, add_flight, add_car_rental, add_travel and add_note to fill its days; update_card and remove_card to change it. Dates are YYYY-MM-DD, times HH:MM in the place's local time. Read the trip back with get_trip after big changes.",
+        });
+      case "ping": return reply({});
+      case "tools/list": return reply({ tools: toolList() });
+      case "tools/call": {
+        const name = typeof m.params?.name === "string" ? m.params.name : "";
+        const out = await callTool(ctx, name, (m.params?.arguments ?? {}) as Record<string, unknown>);
+        return reply({ content: [{ type: "text", text: out.text }], isError: out.isError });
+      }
+      case "resources/list": return reply({ resources: [] });
+      case "prompts/list": return reply({ prompts: [] });
+      default: return fail(-32601, `Method not found: ${m.method}`);
+    }
+  };
+
+  if (Array.isArray(body)) {
+    const out = (await Promise.all(body.map(one))).filter((x) => x !== null);
+    return out.length ? NextResponse.json(out, { headers: CORS }) : new NextResponse(null, { status: 202, headers: CORS });
+  }
+  const out = await one(body);
+  return out ? NextResponse.json(out, { headers: CORS }) : new NextResponse(null, { status: 202, headers: CORS });
+}

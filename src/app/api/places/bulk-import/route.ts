@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { underQuota, quotaExceeded, QUOTA } from "@/lib/api/guard";
 import { createClient } from "@/lib/supabase/server";
-import { fetchPlaceDetails } from "@/lib/places/fetchDetails";
-import { inferTypeOrSight } from "@/lib/places/inferType";
+import { importGooglePlace } from "@/lib/places/importPlace";
 import { getAuthUser } from "@/lib/supabase/authUser";
 
 interface Defaults {
@@ -80,131 +79,16 @@ export async function POST(req: NextRequest) {
   const imported: ImportedEntry[] = [];
   const failures: FailureEntry[] = [];
 
+  // The same import the Roam connector uses (lib/places/importPlace, 28 Nov 2026).
   for (const googlePlaceId of google_place_ids as string[]) {
-    // ── Reuse check — must never write to DB ──────────────────────
-    const { data: existing } = await supabase
-      .from("places")
-      .select("id, title")
-      .eq("user_id", user.id)
-      .eq("google_place_id", googlePlaceId)
-      .maybeSingle();
-
-    if (existing) {
-      imported.push({
-        place_id:        existing.id,
-        google_place_id: googlePlaceId,
-        title:           existing.title,
-        created:         false,
-      });
-      console.log("[bulk-import]", {
-        user_id:         user.id,
-        google_place_id: googlePlaceId,
-        outcome:         "reused",
-      });
+    const r = await importGooglePlace(supabase, user.id, googlePlaceId, apiKey, parsedDefaults);
+    if ("reason" in r) {
+      failures.push(r);
+      console.log("[bulk-import]", { user_id: user.id, google_place_id: googlePlaceId, outcome: "failed", reason: r.reason });
       continue;
     }
-
-    // ── Google place_details fetch ────────────────────────────────
-    const detailsRes = await fetchPlaceDetails(googlePlaceId, apiKey);
-    if (!detailsRes.ok) {
-      failures.push({ google_place_id: googlePlaceId, reason: detailsRes.reason });
-      if (detailsRes.reason === "google_places_error") {
-        console.error("[bulk-import] google_places_error", googlePlaceId, detailsRes.detail);
-      }
-      console.log("[bulk-import]", {
-        user_id:         user.id,
-        google_place_id: googlePlaceId,
-        outcome:         "failed",
-        reason:          detailsRes.reason,
-      });
-      continue;
-    }
-
-    const result = detailsRes.result as {
-      name?: string;
-      formatted_address?: string;
-      formatted_phone_number?: string;
-      website?: string;
-      rating?: number;
-      photos?: { photo_reference?: string }[];
-      geometry?: { location?: { lat?: number; lng?: number } };
-      opening_hours?: unknown;
-      price_level?: number;
-      types?: string[];
-    };
-
-    // ── Resolve type / sub_type: defaults win, else infer ─────────
-    let resolvedType:    string | null;
-    let resolvedSubType: string | null;
-    if (parsedDefaults) {
-      resolvedType    = parsedDefaults.type;
-      resolvedSubType = parsedDefaults.sub_type;
-    } else {
-      // Never skip a place for want of a category: a street or market
-      // becomes a sight (inferTypeOrSight). It used to fail as inference_failed
-      // and the assistant's import silently dropped it (26 Sep 2026).
-      const inferred  = inferTypeOrSight(result.types, result.name);
-      resolvedType    = inferred.type;
-      resolvedSubType = inferred.sub_type;
-    }
-
-    if (!resolvedType || !resolvedSubType) {
-      failures.push({ google_place_id: googlePlaceId, reason: "inference_failed" });
-      console.log("[bulk-import]", {
-        user_id:         user.id,
-        google_place_id: googlePlaceId,
-        outcome:         "failed",
-        reason:          "inference_failed",
-      });
-      continue;
-    }
-
-    const row = {
-      user_id:         user.id,
-      google_place_id: googlePlaceId,
-      title:           result.name ?? "",
-      type:            resolvedType,
-      sub_type:        resolvedSubType,
-      lat:             result.geometry?.location?.lat ?? null,
-      lng:             result.geometry?.location?.lng ?? null,
-      address:         result.formatted_address ?? null,
-      phone:           result.formatted_phone_number ?? null,
-      website:         result.website ?? null,
-      hours:           result.opening_hours ?? null,
-      rating:          result.rating ?? null,
-      price_level:     result.price_level ?? null,
-      details:         detailsRes.result,
-    };
-
-    const { data: inserted, error: insertErr } = await supabase
-      .from("places")
-      .insert(row)
-      .select("id, title")
-      .single();
-
-    if (insertErr || !inserted) {
-      failures.push({ google_place_id: googlePlaceId, reason: "insert_failed" });
-      console.error("[bulk-import] insert error", googlePlaceId, insertErr);
-      console.log("[bulk-import]", {
-        user_id:         user.id,
-        google_place_id: googlePlaceId,
-        outcome:         "failed",
-        reason:          "insert_failed",
-      });
-      continue;
-    }
-
-    imported.push({
-      place_id:        inserted.id,
-      google_place_id: googlePlaceId,
-      title:           inserted.title,
-      created:         true,
-    });
-    console.log("[bulk-import]", {
-      user_id:         user.id,
-      google_place_id: googlePlaceId,
-      outcome:         "created",
-    });
+    imported.push({ place_id: r.place_id, google_place_id: googlePlaceId, title: r.title, created: r.created });
+    console.log("[bulk-import]", { user_id: user.id, google_place_id: googlePlaceId, outcome: r.created ? "created" : "reused" });
   }
 
   return NextResponse.json({ imported, failures });

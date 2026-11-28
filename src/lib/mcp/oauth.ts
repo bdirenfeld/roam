@@ -1,0 +1,74 @@
+/**
+ * The Roam connector's sign-in (28 Nov 2026, Brennan: "so that if I wanted [Claude] to log in
+ * and use my app ... it could just do that"). OAuth 2.1 with PKCE and dynamic client
+ * registration, which is what Claude's custom connectors speak. Pure helpers here; the database
+ * side is lib/mcp/store.
+ */
+import { createHash, randomBytes } from "crypto";
+
+/** A long random token, URL-safe. */
+export function randomToken(bytes = 32): string {
+  return randomBytes(bytes).toString("base64url");
+}
+
+/** Only hashes are stored: a leaked table holds nothing that signs in. */
+export function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** PKCE S256: the verifier the client kept must hash to the challenge it sent first. */
+export function pkceOk(verifier: string | null | undefined, challenge: string): boolean {
+  if (!verifier || verifier.length < 43 || verifier.length > 128) return false;
+  return createHash("sha256").update(verifier).digest("base64url") === challenge;
+}
+
+/** A redirect a client may register: https anywhere, or http on this computer (local tools). */
+export function redirectOk(uri: unknown): uri is string {
+  if (typeof uri !== "string" || uri.length > 500) return false;
+  try {
+    const u = new URL(uri);
+    if (u.hash) return false;
+    if (u.protocol === "https:") return true;
+    return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]");
+  } catch {
+    return false;
+  }
+}
+
+/** How long each piece lives. */
+export const CODE_TTL_S = 5 * 60;
+export const ACCESS_TTL_S = 24 * 3600;
+export const REFRESH_TTL_S = 90 * 24 * 3600;
+
+/** The site's own address, as the request reached it (Vercel or localhost). */
+export function originOf(req: { headers: { get(n: string): string | null }; url: string }): string {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const proto = req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "");
+  return host ? `${proto}://${host}` : new URL(req.url).origin;
+}
+
+/** The authorization server's metadata (RFC 8414). */
+export function serverMetadata(origin: string) {
+  return {
+    issuer: origin,
+    authorization_endpoint: `${origin}/oauth/authorize`,
+    token_endpoint: `${origin}/api/oauth/token`,
+    registration_endpoint: `${origin}/api/oauth/register`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code", "refresh_token"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none"],
+    scopes_supported: ["trips"],
+  };
+}
+
+/** The protected resource's metadata (RFC 9728): the connector at /api/mcp. */
+export function resourceMetadata(origin: string) {
+  return {
+    resource: `${origin}/api/mcp`,
+    authorization_servers: [origin],
+    scopes_supported: ["trips"],
+    bearer_methods_supported: ["header"],
+    resource_name: "Roam",
+  };
+}
