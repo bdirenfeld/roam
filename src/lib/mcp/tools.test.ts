@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fakeDb } from "@/testing/fakeDb";
 import { callTool, toolList, toTime, datesBetween } from "./tools";
 
+const cover = vi.hoisted(() => ({ calls: [] as string[] }));
+vi.mock("@/lib/unsplash", () => ({ fetchAndStoreCover: async (_db: unknown, _id: string, dest: string) => { cover.calls.push(dest); return "https://images.example/rome.jpg"; } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Error("no admin in tests"); } }));
 
 // His Tuscany trip, and someone else's trip the connector must never touch (28 Nov 2026).
@@ -75,6 +77,8 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
   it("create_trip makes the trip and a day for every date", async () => {
     const r = await call("create_trip", { title: "Rome", destination: "Rome, Italy", start_date: "2027-04-01", end_date: "2027-04-05", party_size: 5 });
     expect(r.json.days).toBe(5);
+    // A cover photo is asked for, as the new-journey form does (Muse's first trip had none).
+    expect([r.json.cover, cover.calls.at(-1)]).toEqual([true, "Rome, Italy"]);
     const trip = db.tables.trips.find((t) => t.id === r.json.trip_id)!;
     expect(trip).toMatchObject({ user_id: "brennan", title: "Rome", start_date: "2027-04-01", destination_lat: 43.8 });
     expect(db.tables.days.filter((d) => d.trip_id === r.json.trip_id).map((d) => d.day_number)).toEqual([1, 2, 3, 4, 5]);

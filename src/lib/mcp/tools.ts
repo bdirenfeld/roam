@@ -14,6 +14,7 @@ import { importGooglePlace, type Defaults } from "@/lib/places/importPlace";
 import { lookupWays } from "@/lib/travel/waysLookup";
 import { cardModeOf, readLegs, waysLabel, type Way } from "@/lib/travel/ways";
 import { endAfter, planMinutes } from "@/lib/travel/estimate";
+import { fetchAndStoreCover } from "@/lib/unsplash";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -172,7 +173,9 @@ export const TOOLS: Tool[] = [
       if (error) throw new ToolError(/allowance|payment|paid/i.test(error.message) ? "Your free journey is used. Unlock more in Roam first." : `Couldn't create the trip (${error.message}).`);
       const days = datesBetween(start, end).map((d, i) => ({ id: crypto.randomUUID(), trip_id: id, date: d, day_number: i + 1 }));
       await c.db.from("days").insert(days);
-      return { trip_id: id, days: days.length };
+      // The cover photo, as the new-journey form asks for one (28 Nov 2026: Muse's Montreal trip had none).
+      const cover = await fetchAndStoreCover(c.db, id, dest).catch(() => null);
+      return { trip_id: id, days: days.length, cover: !!cover };
     },
   },
   {
