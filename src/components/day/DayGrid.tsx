@@ -19,6 +19,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Card } from "@/types/database";
 import { layoutDay, hourLabel, canMove, movedTimes, minAt } from "@/lib/day/dayGrid";
 import { formatTimeValue } from "@/lib/formatTime";
+import { cardTimes } from "@/lib/cardTime";
+import { getGlyphHTML } from "@/lib/mapPins";
 import { getMaterialIconHTML } from "@/lib/mapPins";
 import { cardTitle } from "@/lib/cardTitle";
 import { isTravelLeg, legTitle, legSubtitle, iconSubType, legModeWord } from "@/lib/travel/leg";
@@ -35,6 +37,9 @@ const INK = "#1A1A2E";
 
 /** "At the airport · 2 h before" and "Leave home 12:10 PM" (lib/flights/homeLegs homeBands), minutes of the day. */
 export interface AirStrip { from: number; to: number; kind: "drive" | "airport" | "bags"; label: string | null; card: Card }
+
+/** A flight in the air on this day, minutes of the day (lib/week/flightTime flightBands). */
+export interface AirBand { from: number; to: number; takeoff: boolean; card: Card; dest: string; via?: string }
 
 /** A run of travel legs, as the list joins them ("Leave for Florence", "Back to Villa"). */
 export interface GridTravel { cards: Card[]; startMin: number; endMin: number | null; dest: string; leave: boolean }
@@ -68,8 +73,11 @@ const LIFT_MS = 380;
 /** A finger that travels this far before the lift is scrolling, not holding. */
 const SLOP = 8;
 
-export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap, onTravelTap, onMove, onEmptyTap, strips = [] }: {
+export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap, onTravelTap, onMove, onEmptyTap, strips = [], air = [] }: {
   cards: Card[];
+  /** Flights as the desktop week draws them (28 Nov 2026, "the phone view [doesn't have] the shaded
+   *  in the air time"): a grey band takeoff to landing, the flight's card at its landing. */
+  air?: AirBand[];
   /** Before a flight, as the desktop week draws it (28 Nov 2026, Brennan: "you can't see the drive
    *  and all that stuff that you see on the desktop view on the mobile"). */
   strips?: AirStrip[];
@@ -102,7 +110,16 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
   // Travel runs go through the same layout as stops, as cards with the run's times.
   const slots = new Map<string, Slot>();
   const timed: (Card | (Card & { __travel: true }))[] = [];
-  for (const c of cards) { slots.set(c.id, { kind: "card", card: c }); timed.push(c); }
+  // A flight with a band sits at its landing for half an hour, the way the week chips it.
+  const banded = new Set(air.map((b) => b.card.id));
+  for (const c of cards) {
+    slots.set(c.id, { kind: "card", card: c });
+    const land = banded.has(c.id) ? cardTimes(c).start : null;
+    if (land) {
+      const m = Number(land.slice(0, 2)) * 60 + Number(land.slice(3, 5));
+      timed.push({ ...c, start_time: land, end_time: hhmm(Math.min(m + 30, 24 * 60 - 1)) });
+    } else timed.push(c);
+  }
   travel.forEach((t, i) => {
     const id = `travel-${i}`;
     slots.set(id, { kind: "travel", travel: t });
@@ -110,7 +127,7 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
   });
   const laid = layoutDay(timed);
   // The day reaches back to the start of the airport time or the drive, when that is earlier.
-  const fromHour = Math.min(laid.fromHour, ...strips.map((s) => Math.floor(s.from / 60)));
+  const fromHour = Math.min(laid.fromHour, ...strips.map((s) => Math.floor(s.from / 60)), ...air.map((b) => Math.floor(b.from / 60)));
   const grid = { ...laid, fromHour };
   const hours: number[] = [];
   for (let h = grid.fromHour; h <= grid.toHour; h++) hours.push(h);
@@ -140,6 +157,22 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
         <div key={h} data-testid="day-grid-hour" style={{ top: (h - grid.fromHour) * HOUR }} className="absolute left-0 right-0">
           <span className="absolute left-0 text-right text-[10.5px] font-medium tabular-nums leading-none" style={{ width: RAIL - 8, color: "rgba(26,26,46,0.38)", transform: "translateY(-50%)" }}>{hourLabel(h)}</span>
           <span className="absolute right-0 h-px" style={{ left: RAIL, background: "rgba(26,26,46,0.07)" }} />
+        </div>
+      ))}
+      {air.map((b) => (
+        <div key={`air-${b.card.id}-${b.from}`} data-testid="day-grid-air" className="absolute right-0"
+          style={{ left: RAIL + 4, top: top(b.from), height: Math.max(top(b.to) - top(b.from), 14), background: "#F5F5F7" }}>
+          {(() => {
+            const Tag = (onCardTap ? "button" : "span") as "button";
+            return (
+              <Tag type={onCardTap ? "button" : undefined} onClick={onCardTap ? () => onCardTap(b.card) : undefined}
+                className="absolute left-1.5 top-1 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-medium max-w-[calc(100%-12px)] truncate"
+                style={{ color: "#5E6070" }}>
+                <span aria-hidden="true" className="inline-flex flex-shrink-0" dangerouslySetInnerHTML={{ __html: getGlyphHTML("flight", 11) }} />
+                <span className="truncate">In the air · to {b.dest}{b.via ? ` · via ${b.via}` : ""}</span>
+              </Tag>
+            );
+          })()}
         </div>
       ))}
       {strips.map((s) => (

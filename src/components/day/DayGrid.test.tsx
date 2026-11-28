@@ -93,4 +93,17 @@ describe("the phone Day view (28 Nov 2026)", () => {
     // The day starts early enough to show the drive.
     expect(screen.getByTestId("day-grid").textContent).toContain("3 AM");
   });
+
+  it("a flight in the air: the grey band takeoff to landing, and its card at the landing, as the week draws it (28 Nov 2026)", () => {
+    const flight = day[0]; // AC8458 YYZ 9:20 → LGA 10:55
+    const onTap = vi.fn();
+    render(<DayGrid cards={day} cardNumberById={nums} onCardTap={onTap} air={[{ from: 9 * 60 + 20, to: 10 * 60 + 55, takeoff: true, card: flight, dest: "LGA" }]} />);
+    const band = screen.getByTestId("day-grid-air");
+    expect(band.textContent).toContain("In the air · to LGA");
+    fireEvent.click(band.querySelector("button")!);
+    expect(onTap).toHaveBeenCalledWith(flight);
+    // The card sits at the landing for half an hour, below the band, not over the takeoff.
+    const block = screen.getAllByTestId("day-grid-block").find((b) => b.dataset.cardId === "in")!;
+    expect(parseFloat(block.style.top)).toBeGreaterThanOrEqual(parseFloat(band.style.top) + parseFloat(band.style.height) - 2);
+  });
 });

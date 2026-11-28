@@ -6,6 +6,7 @@ import { isTravelLeg } from "@/lib/travel/leg";
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { useHome, measureHomeDrive } from "@/components/cards/HomeLeg";
 import { homeBands, homeRole, savedDrive } from "@/lib/flights/homeLegs";
+import { flightBands } from "@/lib/week/flightTime";
 import { isPortCard, portDayRole, otherPortDays } from "@/lib/cards/port";
 import { useCardNotes, withNotes } from "@/hooks/useCardNotes";
 import { searchCountries } from "@/lib/entry/countries";
@@ -276,6 +277,8 @@ interface Props {
   days: Day[];
   dayWithCards: DayWithCards;
   hotelCards: Card[];
+  /** The trip's flights, for a red-eye that is still in the air this morning. */
+  flightCards?: Card[];
   /** trips.notes — arrives with the page payload so notes work offline. */
   initialNotes: string | null;
   /** Guest view — every plan-edit affordance is suppressed; the companion stays. */
@@ -296,7 +299,7 @@ function formatDayTitle(dateStr: string): string {
   return `${dayName}, ${dayNum} ${monthName}`;
 }
 
-export default function DayViewClient({ trip, days, dayWithCards, hotelCards: stayAndPortCards, initialNotes, readOnly = false, phone = false }: Props) {
+export default function DayViewClient({ trip, days, dayWithCards, hotelCards: stayAndPortCards, flightCards = [], initialNotes, readOnly = false, phone = false }: Props) {
   // The page sends hotels and ports in one query; ports only feed the overnight carry-over.
   const hotelCards = useMemo(() => stayAndPortCards.filter((c) => !isPortCard(c)), [stayAndPortCards]);
   // A port that docked on an earlier day and leaves today: its All aboard row closes today (17–18 Nov 2026).
@@ -846,6 +849,11 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     () => homeBands([{ id: dayWithCards.id, date: dayWithCards.date }], localCards, myHome?.airport ?? null, myHome?.key ?? null, 0, 23).get(dayWithCards.id) ?? [],
     [dayWithCards.id, dayWithCards.date, localCards, myHome],
   );
+  // In the air (28 Nov 2026): the week's flight bands for today, today's own cards as edited here.
+  const airBands = useMemo(() => {
+    const all = [...flightCards.filter((c) => c.day_id !== dayWithCards.id), ...localCards];
+    return flightBands(days, all, 0, 23, { home: myHome?.airport ?? null }).get(dayWithCards.id) ?? [];
+  }, [flightCards, localCards, days, dayWithCards.id, myHome]);
   // The drive to the airport is worked out here too, as the week does, once per flight per visit.
   const drivesAsked = useRef(new Set<string>());
   useEffect(() => {
@@ -1312,6 +1320,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
               onMoveCard={readOnly ? undefined : (card, start, end) => void handleTimeSave(card, start, end)}
               onRunTap={handleRunTap}
               airStrips={phone && dayView === "day" ? airStrips : undefined}
+              airBands={phone && dayView === "day" ? airBands : undefined}
               onGiveTimes={readOnly ? undefined : () => void arrangeDayCards(dayWithCards, "rest")}
               stays={accommodationCard?.place?.title ? [accommodationCard.place.title] : []}
               carryPorts={carryPorts}

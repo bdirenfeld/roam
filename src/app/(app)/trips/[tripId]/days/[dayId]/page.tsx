@@ -31,6 +31,7 @@ export default async function DayPage({ params }: Props) {
     { data: days },
     { data: cards },
     { data: hotelCards },
+    { data: flightCards },
   ] = await Promise.all([
     supabase.from("trips").select("*").eq("id", tripId).single(),
     supabase.from("days").select("*").eq("trip_id", tripId).order("day_number"),
@@ -68,6 +69,15 @@ export default async function DayPage({ params }: Props) {
       // Ports ride along (17 Nov 2026): a night in port ends with all aboard
       // on the NEXT day, which the phone needs to show there.
       .in("place.sub_type", ["hotel", "port"]),
+    // The trip's flights (28 Nov 2026): a red-eye kept on yesterday is in the air this morning,
+    // and the phone's Day view draws it as the week does (lib/week/flightTime flightBands).
+    supabase
+      .from("cards")
+      .select("id, day_id, status, start_time, end_time, details, place:places!inner (title, sub_type)")
+      .eq("trip_id", tripId)
+      .neq("status", "cut")
+      .not("archived", "is", true)
+      .in("place.sub_type", ["flight_arrival", "flight_departure"]),
   ]);
 
   if (!trip) redirect("/trips");
@@ -88,6 +98,7 @@ export default async function DayPage({ params }: Props) {
       days={(days ?? []) as Day[]}
       dayWithCards={dayWithCards}
       hotelCards={(hotelCards ?? []) as Card[]}
+      flightCards={(flightCards ?? []) as unknown as Card[]}
       // Notes ride the `*` select, so they arrive with the page payload and
       // work offline.
       initialNotes={(trip as Trip).notes ?? null}
