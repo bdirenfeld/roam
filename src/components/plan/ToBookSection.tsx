@@ -28,6 +28,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import BookBySection from "./BookBySection";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
 import { queuedUpdate } from "@/lib/offline/queuedWrite";
@@ -332,6 +333,8 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
           )}
         </button>
       )}
+      {/* Booking deadlines above the rows (29 Nov 2026, mock approved). */}
+      <BookBySection tripId={tripId} />
       {rows.map((r) => {
         const mine = filesFor(r.key, files);
         const canOpen = openable(mine);

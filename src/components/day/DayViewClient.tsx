@@ -867,6 +867,19 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
       });
     }
   }, [localCards, myHome, readOnly, dayWithCards.date, handleCardUpdate]);
+  // ?card=<id> opens that card (29 Nov 2026): a booking deadline in the Bookings sheet links to it.
+  const cardFromUrl = useRef(false);
+  useEffect(() => {
+    if (cardFromUrl.current || typeof window === "undefined") return;
+    const id = new URLSearchParams(window.location.search).get("card");
+    if (!id) return;
+    const card = localCards.find((c) => c.id === id);
+    if (!card) return;
+    cardFromUrl.current = true;
+    setSelectedCard(card);
+    setIsCardOpen(true);
+    const u = new URL(window.location.href); u.searchParams.delete("card"); window.history.replaceState(null, "", u.toString());
+  }, [localCards]);
   // "Leave for Florence" (28 Nov 2026): the one travel card opens with every leg of the run.
   const [selectedRun, setSelectedRun] = useState<Card[] | null>(null);
   const handleRunTap = useCallback((cards: Card[]) => {

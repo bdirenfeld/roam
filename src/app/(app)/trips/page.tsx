@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "@/components/ui/AppHeader";
 import TripCard from "@/components/ui/TripCard";
+import { isDone, type Deadline } from "@/lib/deadlines/deadlines";
 import FirstScreen from "@/components/trips/FirstScreen";
 import PastJourneysList from "@/components/trip/PastJourneysList";
 import type { Trip } from "@/types/database";
@@ -142,6 +143,20 @@ export default async function TripsPage() {
     .filter((t: Trip) => t.user_id === user.id && t.title !== SAMPLE_TITLE && t.start_date && t.end_date)
     .slice(0, MARKS_MAX_TRIPS);
   const marksByTrip = await loadBookingMarks(supabase, user?.id ?? "", marked, daysByTrip);
+  // Booking deadlines still to do, for the card's reminder in their last two weeks (29 Nov 2026).
+  // A deadline whose card is booked is done, so it never shows.
+  const deadlinesByTrip: Record<string, Deadline[]> = {};
+  try {
+    const ids = ((rawTrips ?? []) as Trip[]).map((t) => t.id);
+    const { data: dl } = ids.length ? await supabase.from("trip_deadlines").select("id, trip_id, title, due_at, time_zone, card_id, done_at").in("trip_id", ids).is("done_at", null) : { data: [] };
+    const list = (dl ?? []) as Deadline[];
+    const cardIds = list.map((d) => d.card_id).filter((x): x is string => !!x);
+    const { data: bk } = cardIds.length ? await supabase.from("cards").select("id").in("id", cardIds).eq("confirmed", true) : { data: [] };
+    const booked = new Set(((bk ?? []) as { id: string }[]).map((c) => c.id));
+    for (const d of list) if (!isDone(d, booked)) (deadlinesByTrip[d.trip_id] ??= []).push(d);
+  } catch (e) {
+    console.error("[journeys] deadlines", e);
+  }
 
   // Until there is a journey besides the example, the first screen shows.
   const firstSample: Trip | null = (trips ?? []).find((t: Trip) => t.user_id === user?.id) ?? null;
@@ -170,7 +185,7 @@ export default async function TripsPage() {
               {upcoming.length > 0 && (
                 <div className="space-y-3 mb-8 md:space-y-0 md:grid md:grid-cols-2 md:gap-7 md:mb-14">
                   {upcoming.map((trip: Trip) => (
-                    <TripCard key={trip.id} trip={trip} href={hrefByTrip[trip.id]} owner={trip.user_id === user?.id} marks={marksByTrip[trip.id]} phone={phone} marksPhoneDayId={openDayByTrip[trip.id] ?? null} />
+                    <TripCard key={trip.id} trip={trip} href={hrefByTrip[trip.id]} owner={trip.user_id === user?.id} marks={marksByTrip[trip.id]} phone={phone} marksPhoneDayId={openDayByTrip[trip.id] ?? null} deadlines={deadlinesByTrip[trip.id]} />
                   ))}
                 </div>
               )}

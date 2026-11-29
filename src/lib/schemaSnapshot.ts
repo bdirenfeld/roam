@@ -35,6 +35,8 @@ export const SCHEMA: Record<string, string[]> = {
   days: ["id", "trip_id", "date", "day_number", "day_name", "narrative_position", "theme", "created_at"],
   find_cache: ["key", "results", "created_at"],
   mcp_clients: ["id", "name", "redirect_uris", "created_at"],
+  trip_deadlines: ["id", "trip_id", "title", "due_at", "time_zone", "note", "card_id", "done_at", "created_at"],
+  calendar_feeds: ["user_id", "token", "created_at"],
   mcp_codes: ["code_hash", "client_id", "user_id", "redirect_uri", "code_challenge", "expires_at", "created_at"],
   mcp_tokens: ["token_hash", "kind", "client_id", "user_id", "expires_at", "created_at"],
   documents: ["id", "trip_id", "user_id", "file_name", "file_type", "document_type", "parsed_data", "card_ids", "created_at"],

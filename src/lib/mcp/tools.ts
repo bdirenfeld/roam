@@ -23,6 +23,7 @@ import { bookedInHome } from "@/lib/budget/booked";
 import { durationFor } from "@/lib/week/arrange";
 import { getOpeningHoursConflict } from "@/lib/openingHours";
 import { hoursClash } from "@/lib/places/hoursLine";
+import { validZone, zonedToUtc, isDone, zoneName } from "@/lib/deadlines/deadlines";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -241,6 +242,8 @@ export const TOOLS: Tool[] = [
         // Ideas on the trip's map with no day, card ids included, so a card sent back with
         // update_card date: null can be found, rescheduled or removed (28 Nov 2026 feedback).
         map_places: rows.filter((r) => !r.day_id).map(cardOut),
+        // Booking deadlines, open first (29 Nov 2026): their card ticks them when it is booked.
+        deadlines: await deadlinesOut(c, t.id, rows),
         // The same place on more than one card (28 Nov 2026 feedback: Kayaba Coffee twice).
         duplicates: (() => {
           const by = new Map<string, Row[]>();
@@ -597,6 +600,62 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    name: "add_deadline", description: "Add a booking deadline to a trip: a moment before (or during) the trip when something must be booked or goes on sale — 'Ghibli Museum tickets', 'Flights for April 2028'. Give date, time and time_zone (IANA, e.g. Asia/Tokyo) as the seller states it; Roam shows it in the traveller's time too and puts it in their calendar. Link it to its card with card_id: marking that card booked ticks the deadline.",
+    inputSchema: S({ trip_id: T, title: T, date: { type: "string", description: "YYYY-MM-DD in time_zone" }, time: { type: "string", description: "HH:MM in time_zone" }, time_zone: { type: "string", description: "IANA zone, e.g. Asia/Tokyo; default the traveller's (America/Toronto)" }, card_id: T, note: T }, ["trip_id", "title", "date", "time"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const tz = str(a, "time_zone") ? validZone(str(a, "time_zone")) : "America/Toronto";
+      if (!tz) throw new ToolError("time_zone must be an IANA zone like Asia/Tokyo");
+      const hm = toTime(a.time, "time")!.slice(0, 5);
+      const due = zonedToUtc(date(a, "date", true)!, hm, tz);
+      if (!due) throw new ToolError("That date and time don't make a moment.");
+      const cardId = str(a, "card_id");
+      if (cardId) { const card = await ownCard(c, cardId); if (card.trip_id !== t.id) throw new ToolError("That card is on another trip."); }
+      const { data: dup } = await c.db.from("trip_deadlines").select("id").eq("trip_id", t.id).eq("title", str(a, "title", true)!).limit(1);
+      if ((dup as { id: string }[] | null)?.length) throw new ToolError(`This trip already has "${str(a, "title")}" (deadline ${(dup as { id: string }[])[0].id}).`);
+      const { data, error } = await c.db.from("trip_deadlines").insert({ trip_id: t.id, title: str(a, "title", true), due_at: due, time_zone: tz, card_id: cardId, note: str(a, "note") }).select("id").single();
+      if (error) throw new ToolError(error.message);
+      return { deadline_id: (data as { id: string }).id, due_at: due };
+    },
+  },
+  {
+    name: "list_deadlines", description: "A trip's booking deadlines, by date, each with done (ticked, or its card booked).",
+    inputSchema: S({ trip_id: T }, ["trip_id"]),
+    run: async (c, a) => ({ deadlines: await deadlinesOut(c, (await ownTrip(c, str(a, "trip_id"))).id) }),
+  },
+  {
+    name: "update_deadline", description: "Tick a deadline done (done: true) or open it again, change its title, time, note or card, or remove it (remove: true).",
+    inputSchema: S({ deadline_id: T, done: { type: "boolean" }, title: T, date: T, time: T, time_zone: T, card_id: { type: ["string", "null"] }, note: T, remove: { type: "boolean" } }, ["deadline_id"]),
+    run: async (c, a) => {
+      const id = str(a, "deadline_id", true)!;
+      const { data } = await c.db.from("trip_deadlines").select("id, trip_id, due_at, time_zone").eq("id", id).maybeSingle();
+      const d = data as { id: string; trip_id: string; due_at: string; time_zone: string | null } | null;
+      if (!d) throw new ToolError("No deadline has that id. Use list_deadlines.");
+      await ownTrip(c, d.trip_id);
+      if (a.remove === true) { await c.db.from("trip_deadlines").delete().eq("id", id); return { ok: true, removed: true }; }
+      const patch: Record<string, unknown> = {};
+      if (typeof a.done === "boolean") patch.done_at = a.done ? new Date().toISOString() : null;
+      if (str(a, "title")) patch.title = str(a, "title");
+      if ("note" in a) patch.note = str(a, "note");
+      if (a.card_id === null) patch.card_id = null;
+      else if (str(a, "card_id")) { const card = await ownCard(c, str(a, "card_id")); if (card.trip_id !== d.trip_id) throw new ToolError("That card is on another trip."); patch.card_id = card.id; }
+      if (str(a, "date") || str(a, "time") || str(a, "time_zone")) {
+        const tz = str(a, "time_zone") ? validZone(str(a, "time_zone")) : (d.time_zone ?? "America/Toronto");
+        if (!tz) throw new ToolError("time_zone must be an IANA zone like Asia/Tokyo");
+        const cur = new Date(d.due_at);
+        const curDate = cur.toLocaleDateString("en-CA", { timeZone: tz });
+        const curTime = cur.toLocaleTimeString("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+        const due = zonedToUtc(date(a, "date") ?? curDate, str(a, "time") ? toTime(a.time, "time")!.slice(0, 5) : curTime, tz);
+        if (!due) throw new ToolError("That date and time don't make a moment.");
+        patch.due_at = due; patch.time_zone = tz;
+      }
+      if (!Object.keys(patch).length) throw new ToolError("Nothing to change.");
+      const { error } = await c.db.from("trip_deadlines").update(patch).eq("id", id);
+      if (error) throw new ToolError(error.message);
+      return { ok: true };
+    },
+  },
+  {
     name: "remove_card", description: "Take a card off the trip. It is archived, not deleted.",
     inputSchema: S({ card_id: T }, ["card_id"]),
     run: async (c, a) => {
@@ -606,6 +665,25 @@ export const TOOLS: Tool[] = [
     },
   },
 ];
+
+/** A trip's deadlines for get_trip and list_deadlines, with whether each is done (ticked, or its card booked). */
+async function deadlinesOut(c: Ctx, tripId: string, rows?: { id: string; confirmed: boolean | null }[]) {
+  const { data } = await c.db.from("trip_deadlines").select("id, title, due_at, time_zone, note, card_id, done_at, trip_id").eq("trip_id", tripId).order("due_at");
+  const list = (data ?? []) as { id: string; trip_id: string; title: string; due_at: string; time_zone: string | null; note: string | null; card_id: string | null; done_at: string | null }[];
+  let booked: Set<string>;
+  if (rows) booked = new Set(rows.filter((r) => r.confirmed).map((r) => r.id));
+  else {
+    const ids = list.map((d) => d.card_id).filter((x): x is string => !!x);
+    const { data: cs } = ids.length ? await c.db.from("cards").select("id, confirmed").in("id", ids) : { data: [] };
+    booked = new Set(((cs ?? []) as { id: string; confirmed: boolean | null }[]).filter((x) => x.confirmed).map((x) => x.id));
+  }
+  return list.map((d) => ({
+    deadline_id: d.id, title: d.title, due_at: d.due_at,
+    ...(d.time_zone ? { local: new Date(d.due_at).toLocaleString("en-CA", { timeZone: d.time_zone, dateStyle: "medium", timeStyle: "short" }) + " " + zoneName(d.time_zone) } : {}),
+    ...(d.card_id ? { card_id: d.card_id } : {}), ...(d.note ? { note: d.note } : {}),
+    done: isDone(d, booked),
+  }));
+}
 
 async function ways(c: Ctx, A: Hit, B: Hit, d: string | null, start: string | null) {
   if (!c.key) throw new ToolError("Travel times aren't configured on the server.");
