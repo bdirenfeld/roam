@@ -11,6 +11,9 @@ import type { CheckCard } from "@/lib/booking/checklist";
 import { currencyForDestination, fetchRateToHome, referenceRateToHome, REFERENCE_MONTH, isMetroCity, unitName } from "./currency";
 import { loadHomeProfile } from "./homeOrigin";
 
+/** Cards whose cost belongs on its own budget line, not Excursions. */
+const OWN_LINE = new Set(["hotel", "accommodation", "flight_arrival", "flight_departure", "car_rental", "transit", "port"]);
+
 export interface ExcursionItem {
   cardId: string;
   title: string;
@@ -199,7 +202,7 @@ export async function loadEstimate(
       supabase.from("days").select("id, date").eq("trip_id", tripId),
       supabase
         .from("cards")
-        .select("id, details, status, confirmed, places(type, title), card_attachments(parsed_data, parse_status)")
+        .select("id, details, status, confirmed, places(type, title, sub_type), card_attachments(parsed_data, parse_status)")
         .eq("trip_id", tripId)
         .eq("status", "in_itinerary")
         // Archiving a card takes it off the board but leaves its status alone,
@@ -269,10 +272,14 @@ export async function loadEstimate(
   let freeCount = 0;
   let uncostedExcursions = 0;
   for (const c of cards ?? []) {
-    const place = c.places as { type?: string; title?: string } | null;
-    if (place?.type !== "activity") continue;
-    const det = c.details as { budget?: CardBudget; cost_per_person?: number; cost_people?: number } | null;
-    const title = place.title ?? "a card";
+    const place = c.places as { type?: string; title?: string; sub_type?: string } | null;
+    const det = c.details as { budget?: CardBudget; cost_per_person?: number; cost_people?: number; title?: string } | null;
+    // A card with a price counts whatever it is (28 Nov 2026: "Kids Snow School" is a note and
+    // Aquaclub is filed under logistics, so their prices never reached Excursions). Flights, stays,
+    // cars and travel keep their own lines. Unpriced, only activities count as "no cost yet".
+    const hasCost = (det?.budget && typeof det.budget.amount === "number") || typeof det?.cost_per_person === "number";
+    if (place?.type !== "activity" && !(hasCost && !OWN_LINE.has(place?.sub_type ?? ""))) continue;
+    const title = place?.title ?? (typeof det?.title === "string" ? det.title : null) ?? "a card";
     const details = (c.details ?? {}) as Record<string, unknown>;
     // How many pay on this card — set from the Estimate table; default is the party.
     const people = typeof det?.cost_people === "number" && det.cost_people >= 0 ? det.cost_people : partySize;

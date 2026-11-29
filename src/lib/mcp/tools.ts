@@ -60,6 +60,7 @@ export function costDetails(a: Args): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const n = (k: string) => (typeof a[k] === "number" && Number.isFinite(a[k] as number) && (a[k] as number) >= 0 ? (a[k] as number) : null);
   const cur = typeof a.currency === "string" && /^[A-Za-z]{3}$/.test(a.currency) ? a.currency.toUpperCase() : undefined;
+  if (a.cost === null) out.budget = undefined;
   if (n("cost") != null) out.budget = { amount: n("cost"), per: a.cost_per === "person" ? "person" : "party", confidence: "estimated", ...(cur ? { currency: cur } : {}) };
   if (n("paid_total") != null) { out.paid_total = n("paid_total"); if (cur) out.paid_currency = cur; }
   return out;
@@ -185,6 +186,10 @@ function cardOut(r: Row) {
     ...(r.confirmed ? { booked: true } : {}),
     ...(typeof d.notes === "string" && d.notes ? { notes: d.notes.slice(0, 400) } : {}),
     ...(typeof d.check_out === "string" ? { check_out: d.check_out } : {}),
+    // What the budget reads, so a caller can check its own writes (28 Nov 2026 feedback).
+    ...((d.budget as { amount?: unknown } | undefined)?.amount != null ? { cost: (d.budget as { amount: number }).amount, cost_per: (d.budget as { per?: string }).per ?? "party", ...((d.budget as { currency?: string }).currency ? { currency: (d.budget as { currency: string }).currency } : {}) } : typeof d.cost_per_person === "number" ? { cost: d.cost_per_person, cost_per: "person" } : {}),
+    ...(typeof d.paid_total === "number" ? { paid_total: d.paid_total, ...(typeof d.paid_currency === "string" ? { paid_currency: d.paid_currency } : {}) } : {}),
+    ...(typeof d.confirmation === "string" && d.confirmation ? { confirmation: d.confirmation } : {}),
     ...(legs ? { travel: waysLabel(legs), legs: legs.map((l) => `${l.mode} to ${l.to.title} (${l.mins} min)`) } : from ? { travel: typeof d.mode === "string" ? d.mode : "travel" } : {}),
   };
 }
@@ -202,7 +207,7 @@ const placeItem = S({
   currency: { type: "string", description: "3-letter code; default the destination's" },
 });
 const MONEY = {
-  cost: { type: "number", description: "Estimated price" }, cost_per: { type: "string", enum: ["person", "party"] },
+  cost: { type: ["number", "null"], description: "Estimated price; null clears it" }, cost_per: { type: "string", enum: ["person", "party"] },
   paid_total: { type: "number", description: "What was actually paid, once booked" }, currency: { type: "string", description: "3-letter code" },
 };
 
@@ -553,9 +558,11 @@ export const TOOLS: Tool[] = [
       if ("end_time" in a) patch.end_time = toTime(a.end_time, "end_time");
       if (typeof a.booked === "boolean") patch.confirmed = a.booked;
       const money = costDetails(a);
+      const clearCost = "budget" in money && money.budget === undefined;
       if (str(a, "confirmation")) money.confirmation = str(a, "confirmation");
       if ("notes" in a || "title" in a || Object.keys(money).length || newPlace) {
         const det = { ...(card.details ?? {}), ...money };
+        if (clearCost) delete det.budget;
         // A note made into its place: the place's own name shows; the note's title stays in the notes.
         if (newPlace && typeof det.title === "string" && !("title" in a)) {
           if (!det.notes) det.notes = det.title;

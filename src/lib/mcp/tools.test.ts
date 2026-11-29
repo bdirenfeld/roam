@@ -207,4 +207,14 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     expect(db.tables.days.filter((d) => d.trip_id === "tus").map((d) => d.date).sort()).toEqual(["2027-08-28", "2027-08-29"]);
     expect(db.tables.cards.find((c) => c.id === "c-gone")!.day_id).toBeNull();
   });
+
+  it("costs read back in get_trip, and cost null clears one (28 Nov 2026 feedback)", async () => {
+    await call("update_card", { card_id: "c-vivoli", cost: 12, currency: "EUR", paid_total: 12, confirmation: "V1" });
+    let card = (await call("get_trip", { trip_id: "tus" })).json.days[1].cards[0];
+    expect(card).toMatchObject({ cost: 12, cost_per: "party", currency: "EUR", paid_total: 12, confirmation: "V1" });
+    const r = await call("update_card", { card_id: "c-vivoli", cost: null });
+    expect(r.isError).toBe(false);
+    card = (await call("get_trip", { trip_id: "tus" })).json.days[1].cards[0];
+    expect(card.cost).toBeUndefined();
+  });
 });
