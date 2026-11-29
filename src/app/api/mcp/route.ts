@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { userForToken } from "@/lib/mcp/store";
+import { tokenOwner } from "@/lib/mcp/store";
 import { originOf } from "@/lib/mcp/oauth";
 import { toolList, callTool } from "@/lib/mcp/tools";
 
@@ -25,10 +25,10 @@ export function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const db = createAdminClient();
   const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
-  const userId = await userForToken(db, bearer);
-  if (!userId) {
+  const who = await tokenOwner(createAdminClient(), bearer);
+  const userId = who?.userId ?? null;
+  if (!who || !userId) {
     return NextResponse.json({ error: "unauthorized" }, {
       status: 401,
       headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${originOf(req)}/.well-known/oauth-protected-resource"` },
@@ -36,6 +36,8 @@ export async function POST(req: NextRequest) {
   }
   const body = await req.json().catch(() => null) as Msg | Msg[] | null;
   if (!body) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
+  // Every write is tagged, so the trip's activity log says it came from the connector, for whom (migration 026).
+  const db = createAdminClient({ "x-roam-source": "mcp", "x-roam-actor": userId, "x-roam-client": who.clientId });
   const ctx = { db, userId, key: process.env.GOOGLE_PLACES_API_KEY ?? null };
 
   const one = async (m: Msg): Promise<unknown | null> => {

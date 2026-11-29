@@ -18,7 +18,12 @@
 // anyone signed in from writing into results others will read.
 import { createClient } from "@supabase/supabase-js";
 
-export function createAdminClient() {
+/**
+ * `headers` ride on every request this client makes. The connector tags its writes with them
+ * (x-roam-source / x-roam-actor / x-roam-client) so the trip activity log (migration 026) can say
+ * the change came from the connector, for whom and through which AI client.
+ */
+export function createAdminClient(headers?: Record<string, string>) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
@@ -27,5 +32,6 @@ export function createAdminClient() {
 
   return createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
+    ...(headers ? { global: { headers } } : {}),
   });
 }

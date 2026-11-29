@@ -47,6 +47,7 @@ export function fakeDb(seed: Record<string, Row[]> = {}) {
       delete: () => { op = "delete"; wantRows = false; return b; },
       eq: (c: string, v: unknown) => { filters.push((r) => r[c] === v); return b; },
       neq: (c: string, v: unknown) => { filters.push((r) => r[c] !== v); return b; },
+      gte: (c: string, v: unknown) => { filters.push((r) => String(r[c] ?? "") >= String(v)); return b; },
       is: (c: string, v: unknown) => { filters.push((r) => (r[c] ?? null) === v); return b; },
       not: (c: string, _o: string, v: unknown) => { filters.push((r) => (r[c] ?? null) !== v); return b; },
       in: (c: string, v: unknown[]) => { filters.push((r) => v.includes(r[c])); return b; },

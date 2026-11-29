@@ -281,4 +281,69 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect(a).toMatchObject({ nightlyRate: 1393.5, carEnabled: false });
     });
   });
+
+  describe("undo: restore_card and the activity log (29 Nov 2026 scale brief)", () => {
+    it("a removed card comes back on its day and time", async () => {
+      expect((await call("remove_card", { card_id: "c-vivoli" })).json).toMatchObject({ ok: true, restore: "restore_card c-vivoli" });
+      expect((await call("get_trip", { trip_id: "tus" })).json.days[1].cards).toHaveLength(0);
+      expect((await call("restore_card", { card_id: "c-vivoli" })).json).toMatchObject({ ok: true, restored: true });
+      expect((await call("get_trip", { trip_id: "tus" })).json.days[1].cards[0]).toMatchObject({ card_id: "c-vivoli", time: "14:10–14:40" });
+    });
+    it("a card deleted outright is rebuilt from the log; its day gone, it returns as an idea", async () => {
+      const row = { ...db.tables.cards.find((r) => r.id === "c-vivoli")! };
+      db.tables.cards = db.tables.cards.filter((r) => r.id !== "c-vivoli");
+      db.tables.trip_activity = [{ trip_id: "tus", entity: "card", entity_id: "c-vivoli", action: "delete", source: "app", before: { ...row, day_id: "gone-day" }, after: null, created_at: "2026-11-29T10:00:00Z" }];
+      const r = await call("restore_card", { card_id: "c-vivoli" });
+      expect(r.json).toMatchObject({ ok: true, restored: true, note: expect.stringContaining("idea") });
+      expect(db.tables.cards.find((x) => x.id === "c-vivoli")).toMatchObject({ day_id: null, status: "interested", archived: false });
+    });
+    it("someone else's card is never restored, and the log reads newest first with who did it", async () => {
+      db.tables.cards.find((r) => r.id === "c-theirs")!.archived = true;
+      expect((await call("restore_card", { card_id: "c-theirs" })).isError).toBe(true);
+      expect(db.tables.cards.find((r) => r.id === "c-theirs")!.archived).toBe(true);
+      db.tables.trip_activity = [
+        { trip_id: "tus", entity: "card", entity_id: "c-vivoli", action: "remove", source: "mcp", client_id: "roam_muse", actor_id: "brennan", before: { archived: false }, after: { archived: true }, created_at: "2026-11-29T10:00:00Z" },
+        { trip_id: "tus", entity: "card", entity_id: "c-vivoli", action: "update", source: "app", actor_id: "isha", before: { start_time: "14:00:00", details: { title: "Vivoli" } }, after: { start_time: "14:10:00", details: { title: "Vivoli" } }, created_at: "2026-11-29T11:00:00Z" },
+        { trip_id: "theirs", entity: "card", entity_id: "c-theirs", action: "create", source: "app", before: null, after: {}, created_at: "2026-11-29T12:00:00Z" },
+      ];
+      const log = (await call("list_activity", { trip_id: "tus" })).json.activity;
+      expect(log).toHaveLength(2);
+      expect(log[0]).toMatchObject({ action: "update", by: "app", person: "isha", changed: ["start_time"], label: "Vivoli" });
+      expect(log[1]).toMatchObject({ action: "remove", by: "connector (roam_muse)" });
+      expect(log[1].person).toBeUndefined();
+      expect((await call("list_activity", { trip_id: "theirs" })).isError).toBe(true);
+    });
+  });
+
+  describe("write conflicts (29 Nov 2026 scale brief)", () => {
+    it("two updates against the same version: the first lands, the second is refused as a conflict", async () => {
+      const v = db.tables.cards.find((r) => r.id === "c-vivoli")!;
+      v.version = 3;
+      expect((await call("get_trip", { trip_id: "tus" })).json.days[1].cards[0].version).toBe(3);
+      const first = await call("update_card", { card_id: "c-vivoli", version: 3, notes: "Pistachio" });
+      expect(first.isError).toBe(false);
+      v.version = 4; // what the database's trigger does on every change (migration 028)
+      const second = await call("update_card", { card_id: "c-vivoli", version: 3, notes: "Lemon" });
+      expect(second.isError).toBe(true);
+      expect(second.text).toContain("Conflict");
+      expect(second.text).toContain("version 4");
+      expect((v.details as { notes?: string }).notes).toBe("Pistachio");
+      expect((await call("remove_card", { card_id: "c-vivoli", version: 3 })).isError).toBe(true);
+      expect(v.archived).not.toBe(true);
+    });
+    it("a change that lands between this call's read and its write is not eaten either", async () => {
+      const v = db.tables.cards.find((r) => r.id === "c-vivoli")!;
+      v.version = 7;
+      const orig = db.from.bind(db);
+      let reads = 0;
+      (db as unknown as { from: (t: string) => unknown }).from = (t: string) => {
+        // Someone else edits it just after ownCard read it: a new row at version 8 (the fake hands back row objects, so replace, not mutate).
+        if (t === "cards" && ++reads === 2) db.tables.cards = db.tables.cards.map((r) => (r.id === "c-vivoli" ? { ...r, version: 8 } : r));
+        return orig(t);
+      };
+      const r = await call("update_card", { card_id: "c-vivoli", notes: "Late" });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain("Conflict");
+    });
+  });
 });

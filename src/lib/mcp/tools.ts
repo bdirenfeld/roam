@@ -11,6 +11,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { importGooglePlace, type Defaults } from "@/lib/places/importPlace";
+import { cachedLookup, cacheKey } from "@/lib/places/lookupCache";
 import { lookupWays } from "@/lib/travel/waysLookup";
 import { cardModeOf, readLegs, waysLabel, type Way } from "@/lib/travel/ways";
 import { endAfter, planMinutes } from "@/lib/travel/estimate";
@@ -95,11 +96,32 @@ async function ownTrip(c: Ctx, tripId: string | null) {
 }
 async function ownCard(c: Ctx, cardId: string | null) {
   if (!cardId) throw new ToolError("card_id is required");
-  const { data } = await c.db.from("cards").select("id, trip_id, day_id, start_time, end_time, details, place_id").eq("id", cardId).maybeSingle();
-  const card = data as { id: string; trip_id: string; day_id: string | null; start_time: string | null; end_time: string | null; details: Record<string, unknown> | null; place_id: string | null } | null;
+  const { data } = await c.db.from("cards").select("id, trip_id, day_id, start_time, end_time, details, place_id, version").eq("id", cardId).maybeSingle();
+  const card = data as { id: string; trip_id: string; day_id: string | null; start_time: string | null; end_time: string | null; details: Record<string, unknown> | null; place_id: string | null; version?: number } | null;
   if (!card) throw new ToolError("No card has that id. Use get_trip.");
   await ownTrip(c, card.trip_id);
   return card;
+}
+
+/**
+ * Write a card only if nobody changed it since it was read (29 Nov 2026, scale brief item 4).
+ * `expected` is the version the AI read in get_trip; without it, the version this call read is used,
+ * so a change landing between the read and the write still isn't eaten. Every change to a card
+ * raises its version in the database (migration 028), whoever makes it.
+ */
+async function writeCard(c: Ctx, card: { id: string; version?: number }, patch: Record<string, unknown>, expected: unknown): Promise<number | null> {
+  const conflict = (now: number | undefined) => new ToolError(`Conflict: this card changed since you read it (it is at version ${now ?? "?"}, you had ${expected ?? card.version}). Read it again with get_trip, then redo your change.`);
+  if (expected != null && (!Number.isInteger(expected) || expected !== card.version)) throw conflict(card.version);
+  let q = c.db.from("cards").update(patch).eq("id", card.id);
+  if (card.version != null) q = q.eq("version", card.version);
+  const { data, error } = await q.select("id, version");
+  if (error) throw new ToolError(error.message);
+  const rows = (data ?? []) as { id: string; version?: number }[];
+  if (!rows.length) {
+    const { data: now } = await c.db.from("cards").select("version").eq("id", card.id).maybeSingle();
+    throw conflict((now as { version?: number } | null)?.version);
+  }
+  return rows[0].version ?? null;
 }
 async function dayId(c: Ctx, tripId: string, d: string): Promise<string> {
   const { data } = await c.db.from("days").select("id").eq("trip_id", tripId).eq("date", d).maybeSingle();
@@ -157,12 +179,18 @@ async function nextPosition(c: Ctx, dId: string | null, tripId: string): Promise
 type Hit = { google_place_id: string; name: string; address: string | null; rating: number | null; lat: number | null; lng: number | null };
 async function search(c: Ctx, query: string, near: { lat: number | null; lng: number | null } | null, n = 5): Promise<Hit[]> {
   if (!c.key) throw new ToolError("Place search isn't configured on the server.");
-  const u = new URL("https://maps.googleapis.com/maps/api/place/textsearch/json");
-  u.searchParams.set("query", query);
-  if (near?.lat != null && near?.lng != null) { u.searchParams.set("location", `${near.lat},${near.lng}`); u.searchParams.set("radius", "50000"); }
-  u.searchParams.set("key", c.key);
-  const j = await (await fetch(u, { cache: "no-store" })).json() as { results?: { place_id: string; name: string; formatted_address?: string; rating?: number; geometry?: { location?: { lat: number; lng: number } } }[] };
-  return (j.results ?? []).slice(0, n).map((r) => ({ google_place_id: r.place_id, name: r.name, address: r.formatted_address ?? null, rating: r.rating ?? null, lat: r.geometry?.location?.lat ?? null, lng: r.geometry?.location?.lng ?? null }));
+  // The same search near the same place answers the same for everyone: shared for 30 days (29 Nov 2026).
+  const key = cacheKey("search", query, near?.lat?.toFixed(2), near?.lng?.toFixed(2), n);
+  const hits = await cachedLookup<Hit[]>("search", key, 30, async () => {
+    const u = new URL("https://maps.googleapis.com/maps/api/place/textsearch/json");
+    u.searchParams.set("query", query);
+    if (near?.lat != null && near?.lng != null) { u.searchParams.set("location", `${near.lat},${near.lng}`); u.searchParams.set("radius", "50000"); }
+    u.searchParams.set("key", c.key!);
+    const j = await (await fetch(u, { cache: "no-store" })).json() as { results?: { place_id: string; name: string; formatted_address?: string; rating?: number; geometry?: { location?: { lat: number; lng: number } } }[] };
+    const out = (j.results ?? []).slice(0, n).map((r) => ({ google_place_id: r.place_id, name: r.name, address: r.formatted_address ?? null, rating: r.rating ?? null, lat: r.geometry?.location?.lat ?? null, lng: r.geometry?.location?.lng ?? null }));
+    return out.length ? out : null;
+  });
+  return hits ?? [];
 }
 async function place(c: Ctx, a: Args, near: { lat: number | null; lng: number | null } | null, defaults: Defaults | null, field = "query") {
   const gid = str(a, "google_place_id") ?? (str(a, field) ? (await search(c, str(a, field)!, near, 1))[0]?.google_place_id : null);
@@ -173,7 +201,7 @@ async function place(c: Ctx, a: Args, near: { lat: number | null; lng: number | 
 }
 
 // ── Reading a trip back ─────────────────────────────────────────────────────
-type Row = { id: string; day_id: string | null; status: string; start_time: string | null; end_time: string | null; confirmed: boolean | null; details: Record<string, unknown> | null; place: { title: string | null; type: string | null; sub_type: string | null; address: string | null } | null };
+type Row = { id: string; version?: number; day_id: string | null; status: string; start_time: string | null; end_time: string | null; confirmed: boolean | null; details: Record<string, unknown> | null; place: { title: string | null; type: string | null; sub_type: string | null; address: string | null } | null };
 const hm = (t: string | null) => (t ? t.slice(0, 5) : null);
 function cardOut(r: Row) {
   const d = r.details ?? {};
@@ -182,6 +210,7 @@ function cardOut(r: Row) {
   const leg = isTravelLeg({ details: d, place: r.place } as Parameters<typeof isTravelLeg>[0]);
   return {
     card_id: r.id,
+    ...(r.version != null ? { version: r.version } : {}),
     time: r.start_time ? `${hm(r.start_time)}${r.end_time ? `–${hm(r.end_time)}` : ""}` : null,
     title: (typeof d.title === "string" && d.title) || (from && r.place?.title ? `${from} → ${r.place.title}` : r.place?.title) || "Note",
     // A travel card is always logistics/transit (29 Nov 2026 feedback): it used to take the kind of
@@ -203,6 +232,7 @@ function cardOut(r: Row) {
 // ── The tools ───────────────────────────────────────────────────────────────
 const S = (props: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties: props, required, additionalProperties: false });
 const T = { type: "string" };
+const VERSION = { type: "integer", description: "The card's version from get_trip. If the card changed since, the write is refused as a conflict instead of overwriting the other change." };
 const placeItem = S({
   query: { type: "string", description: "What to search Google for, e.g. 'Vivoli gelato Florence'" },
   google_place_id: { type: "string", description: "Instead of query, an id from find_places" },
@@ -236,7 +266,7 @@ export const TOOLS: Tool[] = [
       const t = await ownTrip(c, str(a, "trip_id"));
       const [{ data: days }, { data: cards }] = await Promise.all([
         c.db.from("days").select("id, date, day_number, theme").eq("trip_id", t.id).order("date"),
-        c.db.from("cards").select("id, day_id, place_id, status, start_time, end_time, confirmed, details, place:places (title, type, sub_type, address)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut").order("start_time", { ascending: true, nullsFirst: false }),
+        c.db.from("cards").select("id, version, day_id, place_id, status, start_time, end_time, confirmed, details, place:places (title, type, sub_type, address)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut").order("start_time", { ascending: true, nullsFirst: false }),
       ]);
       const rows = (cards ?? []) as unknown as Row[];
       return {
@@ -573,7 +603,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number. Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
-    inputSchema: S({ card_id: T, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, place_query: T, google_place_id: T, ...MONEY }, ["card_id"]),
+    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, place_query: T, google_place_id: T, ...MONEY }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
@@ -604,15 +634,14 @@ export const TOOLS: Tool[] = [
         patch.details = det;
       }
       if (!Object.keys(patch).length) throw new ToolError("Nothing to change.");
-      const { error } = await c.db.from("cards").update(patch).eq("id", card.id);
-      if (error) throw new ToolError(error.message);
+      const version = await writeCard(c, card, patch, a.version);
       const dayNow = patch.day_id !== undefined ? (patch.day_id as string | null) : card.day_id;
       let warn: string[] = [];
       if (dayNow) {
         const { data: dd } = await c.db.from("days").select("date").eq("id", dayNow).maybeSingle();
         warn = await warningsFor(c, { tripId: card.trip_id, dayId: dayNow, date: (dd as { date: string } | null)?.date ?? null, start: (patch.start_time as string | null | undefined) ?? card.start_time, end: (patch.end_time as string | null | undefined) ?? card.end_time, placeId: (patch.place_id as string | undefined) ?? card.place_id, cardId: card.id });
       }
-      return { ok: true, ...(newPlace ? { place: newPlace } : {}), ...(warn.length ? { warnings: warn } : {}) };
+      return { ok: true, ...(version != null ? { version } : {}), ...(newPlace ? { place: newPlace } : {}), ...(warn.length ? { warnings: warn } : {}) };
     },
   },
   {
@@ -672,12 +701,64 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "remove_card", description: "Take a card off the trip. It is archived, not deleted.",
-    inputSchema: S({ card_id: T }, ["card_id"]),
+    name: "remove_card", description: "Take a card off the trip. It is archived, not deleted: restore_card brings it back.",
+    inputSchema: S({ card_id: T, version: VERSION }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
-      await c.db.from("cards").update({ archived: true }).eq("id", card.id);
-      return { ok: true };
+      await writeCard(c, card, { archived: true }, a.version);
+      return { ok: true, restore: `restore_card ${card.id}` };
+    },
+  },
+  {
+    name: "restore_card", description: "Put back a card that was removed, with its day, time and details as they were. Works for a card removed here or deleted in the app (from the trip's activity log). If its day is gone it comes back to the trip's map as an idea.",
+    inputSchema: S({ card_id: T }, ["card_id"]),
+    run: async (c, a) => {
+      const id = str(a, "card_id", true)!;
+      const { data: row } = await c.db.from("cards").select("id, trip_id, day_id, archived").eq("id", id).maybeSingle();
+      const card = row as { id: string; trip_id: string; day_id: string | null; archived: boolean | null } | null;
+      if (card) {
+        await ownTrip(c, card.trip_id);
+        if (!card.archived) return { ok: true, card_id: id, already: "on the trip" };
+        const { error } = await c.db.from("cards").update({ archived: false }).eq("id", id);
+        if (error) throw new ToolError(error.message);
+        return { ok: true, card_id: id, restored: true };
+      }
+      // Deleted outright (the app's delete paths): rebuild it from the last thing the log saw.
+      const { data: logs } = await c.db.from("trip_activity").select("trip_id, before").eq("entity", "card").eq("entity_id", id).eq("action", "delete").order("created_at", { ascending: false }).limit(1);
+      const last = ((logs ?? []) as { trip_id: string; before: Record<string, unknown> | null }[])[0];
+      if (!last?.before) throw new ToolError("No card with that id, and nothing in the trip's log to rebuild it from.");
+      await ownTrip(c, last.trip_id);
+      const before: Record<string, unknown> = { ...last.before, archived: false };
+      if (typeof before.day_id === "string") {
+        const { data: day } = await c.db.from("days").select("id").eq("id", before.day_id).maybeSingle();
+        if (!day) { before.day_id = null; before.status = "interested"; }
+      }
+      const { error } = await c.db.from("cards").insert(before);
+      if (error) throw new ToolError(`Couldn't put it back (${error.message}).`);
+      return { ok: true, card_id: id, restored: true, ...(before.day_id ? {} : { note: "Its day is gone, so it is back on the trip's map as an idea." }) };
+    },
+  },
+  {
+    name: "list_activity", description: "What changed on a trip, newest first: each card, day or deadline created, changed, removed, restored or deleted, when, and whether it was done in the app or through the connector. Use it to check your own writes, or to find a card to restore_card.",
+    inputSchema: S({ trip_id: T, limit: { type: "integer", description: "How many, newest first (default 30, at most 200)" } }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const n = Number.isInteger(a.limit) ? Math.min(200, Math.max(1, a.limit as number)) : 30;
+      const { data } = await c.db.from("trip_activity").select("entity, entity_id, action, source, actor_id, client_id, before, after, created_at").eq("trip_id", t.id).order("created_at", { ascending: false }).limit(n);
+      const rows = (data ?? []) as { entity: string; entity_id: string; action: string; source: string; actor_id: string | null; client_id: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null; created_at: string }[];
+      const label = (r: (typeof rows)[number]) => {
+        const j = r.after ?? r.before ?? {};
+        const d = (j.details ?? {}) as Record<string, unknown>;
+        return (typeof j.title === "string" && j.title) || (typeof d.title === "string" && d.title) || (typeof j.date === "string" && j.date) || null;
+      };
+      const changed = (r: (typeof rows)[number]) => r.before && r.after ? Object.keys(r.after).filter((k) => JSON.stringify(r.after![k]) !== JSON.stringify(r.before![k])) : undefined;
+      return {
+        activity: rows.map((r) => ({
+          at: r.created_at, what: r.entity, id: r.entity_id, action: r.action, ...(label(r) ? { label: label(r) } : {}),
+          by: r.source === "mcp" ? `connector${r.client_id ? ` (${r.client_id})` : ""}` : r.source, ...(r.actor_id && r.actor_id !== c.userId ? { person: r.actor_id } : {}),
+          ...(r.action === "update" ? { changed: changed(r) } : {}),
+        })),
+      };
     },
   },
 ];

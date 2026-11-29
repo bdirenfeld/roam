@@ -69,10 +69,15 @@ export async function refresh(db: Admin, token: string, clientId: string | null)
   return issueTokens(db, row.client_id, row.user_id);
 }
 
+/** Who a bearer token signs in as, and through which client, or null. */
+export async function tokenOwner(db: Admin, token: string | null): Promise<{ userId: string; clientId: string } | null> {
+  if (!token) return null;
+  const { data } = await db.from("mcp_tokens").select("user_id, client_id, expires_at").eq("token_hash", hashToken(token)).eq("kind", "access").maybeSingle();
+  const row = data as { user_id: string; client_id: string; expires_at: string } | null;
+  return row && Date.parse(row.expires_at) > Date.now() ? { userId: row.user_id, clientId: row.client_id } : null;
+}
+
 /** Who a bearer token signs in as, or null. */
 export async function userForToken(db: Admin, token: string | null): Promise<string | null> {
-  if (!token) return null;
-  const { data } = await db.from("mcp_tokens").select("user_id, expires_at").eq("token_hash", hashToken(token)).eq("kind", "access").maybeSingle();
-  const row = data as { user_id: string; expires_at: string } | null;
-  return row && Date.parse(row.expires_at) > Date.now() ? row.user_id : null;
+  return (await tokenOwner(db, token))?.userId ?? null;
 }

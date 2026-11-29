@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchPlaceDetails } from "@/lib/places/fetchDetails";
 import { inferTypeOrSight } from "@/lib/places/inferType";
+import { cachedLookup, cacheKey } from "@/lib/places/lookupCache";
 
 export interface Defaults { type: string; sub_type: string }
 export type Imported = { place_id: string; google_place_id: string; title: string; created: boolean; lat: number | null; lng: number | null; address: string | null };
@@ -17,11 +18,18 @@ export async function importGooglePlace(db: SupabaseClient, userId: string, goog
     const e = existing as { id: string; title: string; lat: number | null; lng: number | null; address: string | null };
     return { place_id: e.id, google_place_id: googlePlaceId, title: e.title, created: false, lat: e.lat, lng: e.lng, address: e.address };
   }
-  const detailsRes = await fetchPlaceDetails(googlePlaceId, apiKey);
-  if (!detailsRes.ok) {
-    if (detailsRes.reason === "google_places_error") console.error("[importPlace] google_places_error", googlePlaceId, detailsRes.detail);
-    return { google_place_id: googlePlaceId, reason: detailsRes.reason };
-  }
+  // A place's details are the same for everyone: the first person to add it pays, the rest read the
+  // shared cache for 30 days (29 Nov 2026, scale brief). A failure is never cached.
+  let failed: { reason: string } | null = null;
+  const details = await cachedLookup("details", cacheKey("details", googlePlaceId), 30, async () => {
+    const r = await fetchPlaceDetails(googlePlaceId, apiKey);
+    if (r.ok) return r.result as Record<string, unknown>;
+    if (r.reason === "google_places_error") console.error("[importPlace] google_places_error", googlePlaceId, r.detail);
+    failed = { reason: r.reason };
+    return null;
+  });
+  if (!details) return { google_place_id: googlePlaceId, reason: (failed as { reason: string } | null)?.reason ?? "details_failed" };
+  const detailsRes = { result: details };
   const result = detailsRes.result as {
     name?: string; formatted_address?: string; formatted_phone_number?: string; website?: string; rating?: number;
     geometry?: { location?: { lat?: number; lng?: number } }; opening_hours?: unknown; price_level?: number; types?: string[];

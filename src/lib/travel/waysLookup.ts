@@ -5,6 +5,7 @@
  * find_cache (service role: nobody signed in can write into results others will read).
  */
 import { createAdminClient } from "@/lib/supabase/admin";
+import { bump } from "@/lib/places/lookupCache";
 import { routeFrom, type Route } from "@/lib/plan/gettingThere";
 import { viaOf } from "@/lib/travel/estimate";
 import { driveWay, transitWay, mixWay, offerWays, type Way, type WayStop } from "@/lib/travel/ways";
@@ -27,7 +28,8 @@ export async function lookupWays(o: { from: Pt; to: Pt; fromTitle?: unknown; toT
     const k = `route|${mode}|${a.lat.toFixed(3)},${a.lng.toFixed(3)}|${b.lat.toFixed(3)},${b.lng.toFixed(3)}|${mode === "transit" ? `${wd}-${hour}|v3` : ""}`;
     if (admin) {
       const { data } = await admin.from("find_cache").select("results, created_at").eq("key", k).maybeSingle();
-      if (data && Date.now() - Date.parse(data.created_at as string) < MONTH) return (data.results as { route: Route | null }).route;
+      if (data && Date.now() - Date.parse(data.created_at as string) < MONTH) { void bump("route", true, admin); return (data.results as { route: Route | null }).route; }
+      void bump("route", false, admin);
     }
     const u = new URL("https://maps.googleapis.com/maps/api/directions/json");
     u.searchParams.set("origin", `${a.lat},${a.lng}`);

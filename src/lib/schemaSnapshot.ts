@@ -29,7 +29,7 @@
 export const SCHEMA: Record<string, string[]> = {
   api_usage: ["user_id", "route", "day", "count"],
   card_attachments: ["id", "card_id", "trip_id", "file_name", "file_type", "file_url", "file_size", "parsed_data", "parse_status", "created_at", "file_path"],
-  cards: ["id", "day_id", "trip_id", "start_time", "end_time", "position", "status", "source_url", "details", "ai_generated", "created_at", "confirmed", "place_id", "archived", "archived_at", "list_id"],
+  cards: ["id", "day_id", "trip_id", "start_time", "end_time", "position", "status", "source_url", "details", "ai_generated", "created_at", "confirmed", "place_id", "archived", "archived_at", "list_id", "version"],
   client_errors: ["id", "user_id", "at", "kind", "message", "path", "stack", "user_agent"],
   companion_messages: ["id", "trip_id", "role", "content", "created_at", "conversation_id", "user_id"],
   days: ["id", "trip_id", "date", "day_number", "day_name", "narrative_position", "theme", "created_at"],
@@ -37,6 +37,8 @@ export const SCHEMA: Record<string, string[]> = {
   mcp_clients: ["id", "name", "redirect_uris", "created_at"],
   trip_deadlines: ["id", "trip_id", "title", "due_at", "time_zone", "note", "card_id", "done_at", "created_at"],
   calendar_feeds: ["user_id", "token", "created_at"],
+  lookup_stats: ["day", "kind", "hits", "misses"],
+  trip_activity: ["id", "trip_id", "entity", "entity_id", "action", "source", "actor_id", "client_id", "before", "after", "created_at"],
   mcp_codes: ["code_hash", "client_id", "user_id", "redirect_uri", "code_challenge", "expires_at", "created_at"],
   mcp_tokens: ["token_hash", "kind", "client_id", "user_id", "expires_at", "created_at"],
   documents: ["id", "trip_id", "user_id", "file_name", "file_type", "document_type", "parsed_data", "card_ids", "created_at"],
