@@ -7,7 +7,12 @@ const isSupabaseConfigured =
   !!process.env.NEXT_PUBLIC_SUPABASE_URL &&
   process.env.NEXT_PUBLIC_SUPABASE_URL !== "https://your-project-ref.supabase.co";
 
-// `/` is the logged-out front door (Direction A marketing page). A signed-in
+export const metadata = {
+  title: "Roam — The trip layer for your AI",
+  description: "Connect Roam to your preferred AI assistant to find places, build an itinerary, compare routes and keep track of budgets, bookings and deadlines.",
+};
+
+// `/` is the logged-out connector front door. A signed-in
 // visitor never sees it — they're sent to /trips, where the existing has_paid
 // gate routes unpaid users on to /checkout. The middleware exempts exactly `/`
 // from the auth bounce so logged-out visitors land here.

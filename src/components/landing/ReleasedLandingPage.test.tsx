@@ -11,40 +11,24 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-it('offers the finished example as the primary action, with no interactive walkthrough', () => {
+it('copies the connector and keeps the real journey demo available', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   render(<ReleasedLandingPage />);
-  expect(document.querySelector('#guide-dialog')).toBeNull();
-  expect(document.querySelector('[data-guide]')).toBeNull();
-  const primary=document.querySelector<HTMLButtonElement>('.hero-actions .primary')!;
-  expect(primary.textContent).toBe('View example journey ↗');
-  expect(document.querySelector('.hero-actions [data-auth]')).toBeNull();
-  expect(document.querySelector('#demo-title')).toBeNull();
-  expect(document.querySelector('#demo-section [data-example]')).toBeNull();
-  fireEvent.click(primary);
-  expect(document.querySelector('#image-dialog')?.hasAttribute('open')).toBe(true);
-  expect(document.querySelector('#full-demo')?.getAttribute('src')).toContain('/demo?view=');
+  fireEvent.click(screen.getByRole('button', { name: 'Copy URL' }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://roam-roan.vercel.app/api/mcp'));
+  await waitFor(() => expect(screen.getAllByRole('status').some(el => el.textContent?.includes('copied'))).toBe(true));
+  expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=week');
+  fireEvent.click(screen.getByRole('button', { name: 'On the trip' }));
+  expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=day');
+  expect(screen.getByRole('link', { name: 'Open sample journey' }).getAttribute('href')).toBe('/demo?view=day');
 });
-it('offers Desktop and Mobile with an accessible icon close control', () => {
+it('offers a manual copy fallback if clipboard access fails', async () => {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
   render(<ReleasedLandingPage />);
-  fireEvent.click(document.querySelector('.hero-actions [data-example]')!);
-  const modal=document.querySelector('#image-dialog')!;
-  const mobile=modal.querySelector<HTMLButtonElement>('[data-modal-view="day"]')!;
-  fireEvent.click(mobile);
-  expect(document.querySelector('#full-demo')?.getAttribute('src')).toBe('/demo?view=day');
-  expect(mobile.getAttribute('aria-pressed')).toBe('true');
-  fireEvent.click(modal.querySelector('[data-modal-view="week"]')!);
-  expect(document.querySelector('#full-demo')?.getAttribute('src')).toBe('/demo?view=week');
-  expect(modal.querySelector('[data-modal-view="map"]')).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Close example journey'}));
-  expect(modal.hasAttribute('open')).toBe(false);
-});
-it('makes the example available after the video ends', () => {
-  render(<ReleasedLandingPage />);
-  fireEvent.ended(document.querySelector('#intro-video')!);
-  const next=document.querySelector<HTMLButtonElement>('#video-next')!;
-  expect(next.hidden).toBe(false);
-  fireEvent.click(next);
-  expect(document.querySelector('#image-dialog')?.hasAttribute('open')).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy URL' }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('MCP connector URL')));
+  expect(screen.getByText('Select and copy the URL above.')).toBeTruthy();
 });
 it('returns Google sign-in to existing journeys rather than forcing creation', async () => {
   render(<ReleasedLandingPage signInFailed />);
