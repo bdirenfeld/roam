@@ -16,6 +16,7 @@
  * opens the regular Add sheet at that time. A travel strip opens the one travel card.
  */
 import { useEffect, useRef, useState } from "react";
+import { travelHeading } from "@/lib/day/dayFlow";
 import type { Card } from "@/types/database";
 import { layoutDay, hourLabel, canMove, movedTimes, minAt } from "@/lib/day/dayGrid";
 import { formatTimeValue } from "@/lib/formatTime";
@@ -44,7 +45,7 @@ export interface AirStrip { from: number; to: number; kind: "drive" | "airport" 
 export interface AirBand { from: number; to: number; takeoff: boolean; card: Card; dest: string; via?: string }
 
 /** A run of travel legs, as the list joins them ("Leave for Florence", "Back to Villa"). */
-export interface GridTravel { cards: Card[]; startMin: number; endMin: number | null; dest: string; leave: boolean }
+export interface GridTravel { cards: Card[]; startMin: number; endMin: number | null; dest: string; leave: boolean; back?: boolean }
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}:00`;
 
@@ -203,7 +204,7 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
           // Travel: a slim dashed strip down the left edge, one quiet line of text.
           const t = slot.travel;
           const modes = Array.from(new Set(t.cards.map((c) => legModeWord(c.details).toLowerCase()).filter(Boolean))).join(" + ");
-          const label = `${t.leave ? "Leave for" : "Back to"} ${t.dest}${modes ? ` · ${modes}` : ""}`;
+          const label = `${travelHeading(t.leave, t.back ?? false, t.dest)}${modes ? ` · ${modes}` : ""}`;
           const open = onTravelTap ? () => onTravelTap(t) : onCardTap ? () => onCardTap(t.cards[0]) : undefined;
           const Tag = (open ? "button" : "div") as "button";
           return (

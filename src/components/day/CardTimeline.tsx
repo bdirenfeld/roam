@@ -3,8 +3,11 @@ import AddPlaceRow from "@/components/ui/AddPlaceRow";
 import CardSurface from "@/components/cards/CardSurface";
 import DayGrid, { type AirStrip, type AirBand } from "./DayGrid";
 import type { DayWithCards, Card } from "@/types/database";
-import { dayFlow } from "@/lib/day/dayFlow";
-import { isTravelLeg, legDestTitle, iconSubType, legModeWord } from "@/lib/travel/leg";
+import { dayFlow, travelHeading } from "@/lib/day/dayFlow";
+import { isTravelLeg, legDestTitle, iconSubType, legModeWord, readFrom } from "@/lib/travel/leg";
+
+/** Where a ride starts, for "Back to" (29 Nov 2026). */
+const legFromTitle = (c: { details?: unknown }) => readFrom(c.details)?.title;
 import { stripDuration, stripDest } from "@/lib/week/travelStrip";
 import { getMaterialIconHTML } from "@/lib/mapPins";
 import { formatTimeValue } from "@/lib/formatTime";
@@ -104,8 +107,8 @@ function PortLine({ card, phase, name, onOpen }: { card: Card; phase: "arrive" |
  * on one leg opens its card; on a drive-then-train line, a small sheet lists
  * the legs and a tap opens that one.
  */
-function TravelLine({ cards, startMin, endMin, dest, leave, onOpen, onOpenRun }: {
-  cards: Card[]; startMin: number; endMin: number | null; dest: string; leave: boolean; onOpen?: (c: Card) => void; onOpenRun?: () => void;
+function TravelLine({ cards, startMin, endMin, dest, leave, back, onOpen, onOpenRun }: {
+  cards: Card[]; startMin: number; endMin: number | null; dest: string; leave: boolean; back: boolean; onOpen?: (c: Card) => void; onOpenRun?: () => void;
 }) {
   const icons = Array.from(new Set(cards.map((c) => iconSubType(c))));
   const len = endMin !== null && endMin > startMin ? stripDuration(endMin - startMin) : null;
@@ -133,7 +136,7 @@ function TravelLine({ cards, startMin, endMin, dest, leave, onOpen, onOpenRun }:
         <span className="w-5 h-5 shrink-0 flex items-center justify-center" aria-hidden="true" style={{ color: "rgba(26,26,46,0.5)" }}
           dangerouslySetInnerHTML={{ __html: getMaterialIconHTML(icons[0], 20) }} />
         <span className="flex-1 min-w-0">
-          <span className="block font-display text-[15.5px] md:text-[17px] leading-[20px] truncate" style={{ color: "#1A1A2E" }}>{leave ? `Leave for ${dest}` : `Back to ${dest}`}</span>
+          <span className="block font-display text-[15.5px] md:text-[17px] leading-[20px] truncate" style={{ color: "#1A1A2E" }}>{travelHeading(leave, back, dest)}</span>
           {legsLine && <span className="block mt-[2px] text-[12.5px] md:text-[13px] leading-[1.45] truncate" style={{ color: "rgba(26,26,46,0.62)" }}>{legsLine}</span>}
         </span>
       </Wrapper>
@@ -278,8 +281,8 @@ export default function CardTimeline({
         <div>
           {asDay && timedCards.length > 0 && (() => {
             // The grid joins travel legs the way the list does ("Leave for Florence"), as slim strips.
-            const flow = dayFlow(timedCards, isTravelLeg, legDestTitle, stays, { is: isPortCard, name: portName, overnight: isOvernight, nights: nightsInPort, carry: carryPorts });
-            const travel = flow.flatMap((it) => (it.kind === "travel" ? [{ cards: it.cards, startMin: it.startMin, endMin: it.endMin, dest: it.dest, leave: it.leave }] : []));
+            const flow = dayFlow(timedCards, isTravelLeg, legDestTitle, stays, { is: isPortCard, name: portName, overnight: isOvernight, nights: nightsInPort, carry: carryPorts }, legFromTitle);
+            const travel = flow.flatMap((it) => (it.kind === "travel" ? [{ cards: it.cards, startMin: it.startMin, endMin: it.endMin, dest: it.dest, leave: it.leave, back: it.back }] : []));
             const inTravel = new Set(travel.flatMap((t) => t.cards.map((c) => c.id)));
             return (
               <DayGrid cards={timedCards.filter((c) => !inTravel.has(c.id))} travel={travel} cardNumberById={cardNumberById} onCardTap={onCardTap} strips={airStrips} air={airBands}
@@ -288,12 +291,12 @@ export default function CardTimeline({
                 onEmptyTap={readOnly || !onGapTap ? undefined : (m) => onGapTap(hm(m), hm(Math.min(m + 60, 23 * 60 + 45)))} />
             );
           })()}
-          {!asDay && dayFlow(timedCards, isTravelLeg, legDestTitle, stays, { is: isPortCard, name: portName, overnight: isOvernight, nights: nightsInPort, carry: carryPorts }).map((item) => {
+          {!asDay && dayFlow(timedCards, isTravelLeg, legDestTitle, stays, { is: isPortCard, name: portName, overnight: isOvernight, nights: nightsInPort, carry: carryPorts }, legFromTitle).map((item) => {
             if (item.kind === "port") {
               return <PortLine key={`${item.card.id}-${item.phase}`} card={item.card} phase={item.phase} name={item.name} onOpen={onCardTap} />;
             }
             if (item.kind === "travel") {
-              return <TravelLine key={item.ids[0]} cards={item.cards} startMin={item.startMin} endMin={item.endMin} dest={item.dest} leave={item.leave} onOpen={onCardTap}
+              return <TravelLine key={item.ids[0]} cards={item.cards} startMin={item.startMin} endMin={item.endMin} dest={item.dest} leave={item.leave} back={item.back} onOpen={onCardTap}
                 onOpenRun={() => openRun(item.cards)} />;
             }
             // No "In Florence" heading (15 Nov 2026, the Outlook row): one shape,

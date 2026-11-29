@@ -17,7 +17,10 @@ export interface FlowCard {
 }
 
 export type FlowItem<C> =
-  | { kind: "travel"; ids: string[]; cards: C[]; startMin: number; endMin: number | null; dest: string; leave: boolean }
+  // leave: the day's first move, before any stop ("Leave for Florence"). back: to where you're staying
+  // or somewhere already been today ("Back to Villa"). Neither: a new place ("To Milk Bar", 29 Nov 2026:
+  // every later ride used to read "Back to", even to a place not yet visited).
+  | { kind: "travel"; ids: string[]; cards: C[]; startMin: number; endMin: number | null; dest: string; leave: boolean; back: boolean }
   | { kind: "heading"; text: string }
   // A cruise's port of call (17 Nov 2026, Don): "Docked in X · 11 h ashore" at
   // its start, the stops ashore under "In X", "All aboard" at its end.
@@ -38,6 +41,8 @@ export function dayFlow<C extends FlowCard>(
   destOf: (c: C) => string,
   stays: string[] = [],
   port?: { is: (c: C) => boolean; name: (c: C) => string; overnight?: (c: C) => boolean; nights?: (c: C) => number; carry?: C[] },
+  /** Where a leg starts: counted as somewhere the day has been, so the ride back there reads "Back to". */
+  fromOf?: (c: C) => string | null | undefined,
 ): FlowItem<C>[] {
   const isPort = (c: C) => !!port && !!c.start_time && port.is(c);
   const legs = timed.filter((c) => !isPort(c) && isLeg(c) && c.start_time);
@@ -54,6 +59,9 @@ export function dayFlow<C extends FlowCard>(
   let pendingHeading: string | null = null;
   // Leave only when nothing but travel comes before it (a day that starts out).
   let seenStop = false;
+  // Where the day has already been: stops and earlier destinations, so a ride there again reads "Back to".
+  const norm = (s: string) => stripDest(s, stays).trim().toLowerCase();
+  const been = new Set<string>();
   // All-aboard rows still to come, earliest first: each lands before the first
   // card that starts at or after it, or at the end of the day.
   const aboard: FlowItem<C>[] = carried.map((c) => ({ kind: "port" as const, phase: "aboard" as const, card: c, min: toMin(c.end_time!), name: port!.name(c), hoursAshore: null }));
@@ -90,13 +98,18 @@ export function dayFlow<C extends FlowCard>(
       const destRaw = destOf(last);
       const dest = stripDest(destRaw, stays);
       const home = stays.some((s) => s.trim() && destRaw.trim().toLowerCase().includes(s.trim().toLowerCase()));
-      out.push({ kind: "travel", ids: r.ids, cards, startMin: r.startMin, endMin: r.endMin, dest, leave: firstTravel && !seenStop });
+      const leave = firstTravel && !seenStop;
+      out.push({ kind: "travel", ids: r.ids, cards, startMin: r.startMin, endMin: r.endMin, dest, leave, back: !leave && (home || been.has(norm(destRaw))) });
+      if (destRaw.trim()) been.add(norm(destRaw));
+      for (const leg of cards) { const f = fromOf?.(leg); if (f && f.trim()) been.add(norm(f)); }
       firstTravel = false;
       pendingHeading = home ? `Back at the ${shortStay(stays.find((s) => destRaw.toLowerCase().includes(s.toLowerCase()))!).toLowerCase()}` : `In ${dest}`;
       continue;
     }
     if (pendingHeading) { out.push({ kind: "heading", text: pendingHeading }); pendingHeading = null; }
     seenStop = true;
+    const here = destOf(c);
+    if (here && here.trim()) been.add(norm(here));
     out.push({ kind: "card", card: c });
   }
   flushAboard(Infinity);
@@ -108,4 +121,9 @@ export function dropTown(address: string | null): string | null {
   if (!address) return address;
   const parts = address.split(",").map((s) => s.trim()).filter(Boolean);
   return parts.length > 1 ? parts.slice(0, -1).join(", ") : address;
+}
+
+/** The ride's heading: "Leave for Florence", "Back to Villa", or "To Milk Bar". */
+export function travelHeading(leave: boolean, back: boolean, dest: string): string {
+  return leave ? `Leave for ${dest}` : back ? `Back to ${dest}` : `To ${dest}`;
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayFlow, dropTown } from "./dayFlow";
+import { dayFlow, dropTown, travelHeading } from "./dayFlow";
 
 // Tuscany Sat 28 Aug 2027 as the live rows hold it (12 Nov 2026).
 type C = { id: string; start_time: string | null; end_time: string | null; leg?: boolean; dest?: string };
@@ -145,5 +145,53 @@ describe("dayFlow: a night in port (17 Nov 2026)", () => {
   it("the next day closes the stay with all aboard at 6pm, among that day's plans", () => {
     const f = dayFlow([{ id: "kayak", start_time: "09:00:00", end_time: "12:00:00", title: "Fjord kayak" }, { id: "show", start_time: "20:00:00", end_time: null, title: "Show" }], () => false, (c) => c.title, [], opt([isa]));
     expect(f.map((i) => i.kind === "port" ? `${i.phase}:${i.name}` : i.kind === "card" ? i.card.id : i.kind)).toEqual(["kayak", "aboard:Ísafjörður", "show"]);
+  });
+});
+
+describe("ride headings: Leave for, Back to, or To (29 Nov 2026)", () => {
+  const rides = (cards: C[]) => flow(cards).flatMap((i) => (i.kind === "travel" ? [{ dest: i.dest, leave: i.leave, back: i.back }] : []));
+  it("rides to new places in the middle of a day read 'To', not 'Back to' (the sample's Saturday)", () => {
+    const sat: C[] = [
+      { id: "leons", start_time: "08:00:00", end_time: "08:30:00", dest: "Leon's Bagels" },
+      { id: "toMuseum", start_time: "08:55:00", end_time: "09:20:00", leg: true, dest: "Museum of Natural History" },
+      { id: "museum", start_time: "09:30:00", end_time: "12:30:00", dest: "Museum of Natural History" },
+      { id: "toMilk", start_time: "13:30:00", end_time: "13:50:00", leg: true, dest: "Milk Bar" },
+      { id: "milk", start_time: "14:00:00", end_time: "16:30:00", dest: "Milk Bar" },
+    ];
+    expect(rides(sat)).toEqual([
+      { dest: "Museum of Natural History", leave: false, back: false },
+      { dest: "Milk Bar", leave: false, back: false },
+    ]);
+  });
+  it("going back to where you're staying, or somewhere already been today, still reads 'Back to'", () => {
+    expect(rides(SAT28)).toEqual([
+      { dest: "Florence", leave: true, back: false },
+      { dest: "Villa", leave: false, back: true },
+    ]);
+    const loop: C[] = [
+      { id: "duomo", start_time: "09:00:00", end_time: "10:00:00", dest: "Duomo" },
+      { id: "toUffizi", start_time: "10:10:00", end_time: "10:20:00", leg: true, dest: "Uffizi" },
+      { id: "uffizi", start_time: "10:30:00", end_time: "12:00:00", dest: "Uffizi" },
+      { id: "toDuomo", start_time: "12:10:00", end_time: "12:20:00", leg: true, dest: "Duomo" },
+    ];
+    expect(rides(loop).map((r) => r.back)).toEqual([false, true]);
+  });
+  it("the words", () => {
+    expect(travelHeading(true, false, "Florence")).toBe("Leave for Florence");
+    expect(travelHeading(false, true, "Villa")).toBe("Back to Villa");
+    expect(travelHeading(false, false, "Milk Bar")).toBe("To Milk Bar");
+  });
+});
+
+describe("a ride back to where an earlier ride started reads 'Back to' (Japan, 29 Nov 2026)", () => {
+  type L = C & { from?: string };
+  it("Kyoto Station → Universal Studios, then Universal Studios → Kyoto Station", () => {
+    const day: L[] = [
+      { id: "out", start_time: "08:00:00", end_time: "08:30:00", leg: true, dest: "Universal Studios Japan", from: "Kyoto Station" },
+      { id: "usj", start_time: "09:00:00", end_time: "18:00:00", dest: "Universal Studios Japan" },
+      { id: "home", start_time: "18:30:00", end_time: "19:00:00", leg: true, dest: "Kyoto Station", from: "Universal Studios Japan" },
+    ];
+    const f = dayFlow(day, (c) => !!c.leg, (c) => c.dest ?? "", [], undefined, (c) => c.from);
+    expect(f.flatMap((i) => (i.kind === "travel" ? [travelHeading(i.leave, i.back, i.dest)] : []))).toEqual(["Leave for Universal Studios Japan", "Back to Kyoto"]);
   });
 });
