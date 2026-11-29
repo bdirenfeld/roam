@@ -119,7 +119,7 @@ describe("the sample journey", () => {
       "hotel", "flight_arrival", "transit", "car_rental", "grocery", "pharmacy", "medical", "hospital",
       "restaurant", "coffee", "bakery", "dessert", "bar", "market",
       "museum", "park", "beach", "hike", "zoo", "theme_park", "event", "wellness", "shopping", "guided", "self_directed",
-    ]) expect([...kinds]).toContain(k);
+    ]) expect(Array.from(kinds)).toContain(k);
   });
 
   it("shows who recommended a place, and the TikTok behind it", () => {
