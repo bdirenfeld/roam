@@ -44,6 +44,23 @@ const flightPlace = { ...makePlace('flight', 'Sample flight · Toronto → New Y
 DEMO_CARDS.push(card('demo-flight', DEMO_DAYS[0].id, flightPlace, { trip_id: DEMO_ID, start_time: '11:00:00', end_time: '12:30:00', confirmed: true, details: { airline: 'Sample airline', flight_number: 'DEMO 204', origin_airport: 'YYZ · Toronto', destination_airport: 'LGA · New York', confirmation: 'DEMO-AIR-4821', seat: '12A, 12B · sample', notes: 'Sample confirmation\n2 travellers · cabin bag included.\nIllustrative flight and times; not an actual service or reservation.' } as Card['details'] }));
 const returnPlace = { ...flightPlace, id: 'demo-flight-return', title: 'Sample flight · New York → Toronto', sub_type: 'flight_departure' } as Place;
 DEMO_CARDS.push(card('demo-flight-return', DEMO_DAYS[4].id, returnPlace, { trip_id: DEMO_ID, start_time: '16:00:00', end_time: '17:30:00', confirmed: true, details: { airline: 'Sample airline', flight_number: 'DEMO 205', departure_airport: 'LGA · New York', arrival_airport: 'YYZ · Toronto', confirmation: 'DEMO-AIR-4821', notes: 'Sample return-flight confirmation · not a real flight.' } as Card['details'] }));
+// Saturday's two subway rides (29 Nov 2026): the landing page promises "when to leave", so the
+// sample shows it. A travel leg is a card whose details name where it starts and how you go.
+function leg(id: string, toTitle: string, toAddress: string, toLat: number, toLng: number, from: { title: string; lat: number; lng: number }, start: string, end: string, mins: number) {
+  const p = { ...makePlace(id, toTitle, toAddress, toLat, toLng, 'transit'), type: 'logistics' } as Place;
+  return card(`demo-${id}`, DEMO_DAYS[2].id, p, { trip_id: DEMO_ID, start_time: start, end_time: end, details: { from, mode: 'train', way: 'transit', notes: `Subway · ${mins} min. Sample travel time.` } as unknown as Card['details'] });
+}
+DEMO_CARDS.push(
+  leg('leg-amnh', 'Museum of Natural History', '81st Street and Central Park West, New York', 40.7813241, -73.9739882, { title: 'Leon’s Bagels', lat: 40.7208784, lng: -73.9968333 }, '08:55:00', '09:20:00', 25),
+  leg('leg-milk', 'Milk Bar', '1196 Broadway, New York', 40.7458268, -73.9884392, { title: 'Museum of Natural History', lat: 40.7813241, lng: -73.9739882 }, '13:30:00', '13:50:00', 20),
+);
+
+/** A booking deadline, always nine days out so it reads "In 9 days" whenever someone looks. */
+export function demoDeadlines(now = new Date()) {
+  const due = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 9, 14, 0, 0));
+  return [{ id: 'demo-deadline-minetta', trip_id: DEMO_ID, title: 'Minetta Tavern table', due_at: due.toISOString(), time_zone: 'America/New_York', note: 'Sample: reservations open 30 days ahead at 9:00 AM.', card_id: 'demo-minetta', done_at: null, created_at: now.toISOString() }];
+}
+
 export const DEMO_SAVED = [card('demo-saved-park', '', makePlace('park', 'Sample Central Park walk', 'Central Park, New York', 40.771, -73.974, 'self_directed'), { trip_id: DEMO_ID }), card('demo-saved-gallery', '', makePlace('gallery', 'Sample gallery visit', 'SoHo, New York · sample', 40.724, -73.998, 'self_directed'), { trip_id: DEMO_ID })].map(c => ({ ...c, day_id: null, status: 'interested' } as unknown as Card));
 export const DEMO_WEEK = DEMO_DAYS.map(d => ({ ...d, cards: DEMO_CARDS.filter(c => c.day_id === d.id) }));
 export const DEMO_PLACES = [...DEMO_CARDS, ...DEMO_SAVED].map(c => {

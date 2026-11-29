@@ -15,9 +15,9 @@ it('copies the connector and keeps the real journey demo available', async () =>
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   render(<ReleasedLandingPage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Copy URL' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://roam-roan.vercel.app/api/mcp'));
-  await waitFor(() => expect(screen.getAllByRole('status').some(el => el.textContent?.includes('copied'))).toBe(true));
+  await waitFor(() => expect(screen.getAllByRole('status').some(el => el.textContent === 'Copied.')).toBe(true));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=week');
   fireEvent.click(screen.getByRole('button', { name: 'On the trip' }));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=day');
@@ -26,9 +26,9 @@ it('copies the connector and keeps the real journey demo available', async () =>
 it('offers a manual copy fallback if clipboard access fails', async () => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
   render(<ReleasedLandingPage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Copy URL' }));
-  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('MCP connector URL')));
-  expect(screen.getByText('Select and copy the URL above.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Connector link')));
+  expect(screen.getByText('Select the link and copy it.')).toBeTruthy();
 });
 it('returns Google sign-in to existing journeys rather than forcing creation', async () => {
   render(<ReleasedLandingPage signInFailed />);

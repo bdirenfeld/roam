@@ -6,7 +6,7 @@ import { GlobalSearchProvider } from '@/components/search/GlobalSearch';
 import { AppOverlaysProvider } from '@/components/overlays/AppOverlays';
 import { ToastProvider } from '@/components/ui/Toast';
 import { installStub } from './dataAdapter';
-import { DEMO_CARDS, DEMO_DAYS, DEMO_TRIP, DEMO_WEEK, DEMO_PLACES, DEMO_SAVED } from './fixtures';
+import { DEMO_CARDS, DEMO_DAYS, DEMO_TRIP, DEMO_WEEK, DEMO_PLACES, DEMO_SAVED, demoDeadlines } from './fixtures';
 import SampleBooking from './SampleBooking';
 import { createTrainingState, practiceDestinations } from './trainingState';
 
@@ -33,11 +33,11 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
   const training = initialTraining || query.get('training') === 'true';
   const [practice, setPractice] = useState<ReturnType<typeof createTrainingState> | null>(null);
   useEffect(() => {
-    const model = training ? createTrainingState(query.get('reset') === 'true') : createTrainingState(false, { key: 'roam-finished-demo-v6', tables: { trips: [DEMO_TRIP], days: DEMO_DAYS, cards: [...guidedCards, ...DEMO_SAVED], places: DEMO_PLACES, people: [] } });
+    const model = training ? createTrainingState(query.get('reset') === 'true') : createTrainingState(false, { key: 'roam-finished-demo-v7', tables: { trips: [DEMO_TRIP], days: DEMO_DAYS, cards: [...guidedCards, ...DEMO_SAVED], places: DEMO_PLACES, people: [], trip_deadlines: demoDeadlines() } });
     setPractice(model);
     installStub({
       userId: 'owner-preview',
-      tables: model?.tables ?? { trips: [DEMO_TRIP], days: DEMO_DAYS, cards: guidedCards, places: DEMO_PLACES },
+      tables: model?.tables ?? { trips: [DEMO_TRIP], days: DEMO_DAYS, cards: guidedCards, places: DEMO_PLACES, trip_deadlines: demoDeadlines() },
       onWrite: model?.onWrite,
       respond: model?.respond,
       passHosts: [/^api\.mapbox\.com$/, /\.tiles\.mapbox\.com$/, /^events\.mapbox\.com$/, /^ejluvgjiqcwvqhzqpkrz\.supabase\.co$/],
