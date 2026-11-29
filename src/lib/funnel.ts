@@ -12,6 +12,10 @@ export const FUNNEL = {
   signInGoogle: "signin_google",
   signInEmail: "signin_email", // a sign-in link requested
   tripCreated: "trip_created",
+  // Add Roam to home screen (29 Nov 2026): asked, Later, installed.
+  installShown: "install_shown",
+  installLater: "install_later",
+  installAccepted: "install_accepted",
 } as const;
 export type FunnelEvent = (typeof FUNNEL)[keyof typeof FUNNEL];
 
