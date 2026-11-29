@@ -23,6 +23,7 @@ import { bookedInHome } from "@/lib/budget/booked";
 import { durationFor } from "@/lib/week/arrange";
 import { getOpeningHoursConflict } from "@/lib/openingHours";
 import { hoursClash } from "@/lib/places/hoursLine";
+import { isTravelLeg } from "@/lib/travel/leg";
 import { validZone, zonedToUtc, isDone, zoneName } from "@/lib/deadlines/deadlines";
 
 export class ToolError extends Error {}
@@ -178,11 +179,15 @@ function cardOut(r: Row) {
   const d = r.details ?? {};
   const from = (d.from as { title?: string } | undefined)?.title;
   const legs = readLegs(d);
+  const leg = isTravelLeg({ details: d, place: r.place } as Parameters<typeof isTravelLeg>[0]);
   return {
     card_id: r.id,
     time: r.start_time ? `${hm(r.start_time)}${r.end_time ? `–${hm(r.end_time)}` : ""}` : null,
     title: (typeof d.title === "string" && d.title) || (from && r.place?.title ? `${from} → ${r.place.title}` : r.place?.title) || "Note",
-    kind: r.place ? `${r.place.type}/${r.place.sub_type}` : "note",
+    // A travel card is always logistics/transit (29 Nov 2026 feedback): it used to take the kind of
+    // the place it ends at, so a leg to Universal Studios read as an event and one to Kansai as a flight.
+    kind: leg ? "logistics/transit" : r.place ? `${r.place.type}/${r.place.sub_type}` : "note",
+    ...(leg && r.place && `${r.place.type}/${r.place.sub_type}` !== "logistics/transit" ? { place_kind: `${r.place.type}/${r.place.sub_type}` } : {}),
     ...(r.place?.address ? { address: r.place.address } : {}),
     ...(r.confirmed ? { booked: true } : {}),
     ...(typeof d.notes === "string" && d.notes ? { notes: d.notes.slice(0, 400) } : {}),
@@ -520,11 +525,12 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "set_budget", description: "Fill in the trip's budget (the Budget page's rows), in the traveller's home currency (CAD for Brennan): flight price per person, nightly rate, car per day, groceries per day, price per meal out and how many meals out, contingency %. Give each a short 'why' so the page can say where the number came from. Only the rows you name change.",
+    name: "set_budget", description: "Fill in the trip's budget (the Budget page's rows), in the traveller's home currency (CAD for Brennan): flight price per person, nightly rate, car per day, groceries per day, price per meal out and how many meals out, contingency %. Give each a short 'why' so the page can say where the number came from. Only the rows you name change. When you know a line's real figure (a hotel quote for the stay), give it in totals and the row is set to come to exactly that; 0 clears a line (car 0 = no car, e.g. they drive their own).",
     inputSchema: S({
       trip_id: T, flight_per_person: { type: "number" }, nightly_rate: { type: "number" }, car_day_rate: { type: "number" }, car: { type: "boolean", description: "Is there a rental car" },
       groceries_per_day: { type: "number" }, per_meal_out: { type: "number", description: "For the whole party" }, meals_out: { type: "integer" }, contingency_pct: { type: "number" },
       why: S({ flights: T, accommodation: T, car: T, groceries: T, restaurants: T }),
+      totals: S({ flights: { type: "number" }, accommodation: { type: "number" }, car: { type: "number" }, groceries: { type: "number" }, restaurants: { type: "number" } }),
     }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
@@ -543,6 +549,16 @@ export const TOOLS: Tool[] = [
       set("perMealOut", n("per_meal_out"));
       set("mealsOut", n("meals_out"));
       set("contingencyPct", n("contingency_pct"));
+      // A known figure for a whole line (29 Nov 2026 feedback): set the row's rate so it comes to exactly that,
+      // the way typing on the Budget page does. 0 clears the line.
+      const tot = (a.totals && typeof a.totals === "object" ? a.totals : {}) as Record<string, unknown>;
+      const tv = (k: string) => (typeof tot[k] === "number" && Number.isFinite(tot[k] as number) && (tot[k] as number) >= 0 ? (tot[k] as number) : undefined);
+      const per = (total: number, count: number) => Math.round((total / Math.max(1, count)) * 100) / 100;
+      if (tv("flights") !== undefined) next.flightPerPerson = per(tv("flights")!, next.people);
+      if (tv("accommodation") !== undefined) next.nightlyRate = per(tv("accommodation")!, next.nights);
+      if (tv("groceries") !== undefined) next.groceriesPerDay = per(tv("groceries")!, next.days);
+      if (tv("car") !== undefined) { next.carEnabled = tv("car")! > 0; if (tv("car")! > 0) next.carDayRate = per(tv("car")!, next.days); }
+      if (tv("restaurants") !== undefined) { if (tv("restaurants")! > 0 && next.mealsOut < 1) next.mealsOut = 1; next.perMealOut = tv("restaurants")! > 0 ? per(tv("restaurants")!, next.mealsOut) : 0; }
       const why = (a.why && typeof a.why === "object" ? a.why : {}) as Record<string, unknown>;
       const basis: Record<string, string> = { ...(saved?.basis ?? {}) };
       for (const k of ["flights", "accommodation", "car", "groceries", "restaurants"]) if (typeof why[k] === "string" && (why[k] as string).trim()) basis[k] = (why[k] as string).trim().slice(0, 200);
@@ -552,7 +568,7 @@ export const TOOLS: Tool[] = [
         fx_to_cad: saved?.fx_to_cad ?? (local === "CAD" ? 1 : referenceRateToHome(local, "CAD") ?? 1), updated_at: new Date().toISOString(),
       }, { onConflict: "trip_id" });
       if (error) throw new ToolError(error.message);
-      return { ok: true, people: next.people, nights: next.nights, flight_per_person: next.flightPerPerson, nightly_rate: next.nightlyRate, car: next.carEnabled ? next.carDayRate : null };
+      return { ok: true, people: next.people, nights: next.nights, days: next.days, flight_per_person: next.flightPerPerson, nightly_rate: next.nightlyRate, car: next.carEnabled ? next.carDayRate : null, groceries_per_day: next.groceriesPerDay, per_meal_out: next.perMealOut, meals_out: next.mealsOut };
     },
   },
   {
@@ -694,6 +710,24 @@ async function ways(c: Ctx, A: Hit, B: Hit, d: string | null, start: string | nu
 }
 const wayOut = (w: Way) => ({ way: w.kind, minutes: w.mins, ...(w.via ? { via: w.via } : {}), legs: w.legs.map((l) => `${l.mode} to ${l.to.title}: starts +${l.at} min, ${l.mins} min`) });
 
+/**
+ * Wrong input is refused before anything runs (29 Nov 2026 feedback): way "train" used to fall
+ * through to a Google lookup, so a typo looked like "no route" while six legs were missing.
+ * A setting the tool doesn't have, or a value outside its list, names the setting and what is allowed.
+ */
+type Schema = { properties?: Record<string, { enum?: unknown[]; properties?: Record<string, unknown> } & Schema> };
+export function checkArgs(schema: Schema, args: Record<string, unknown>, at: string) {
+  const props = schema.properties ?? {};
+  for (const [k, v] of Object.entries(args)) {
+    const name = at + k;
+    const p = props[k];
+    if (!p) throw new ToolError(`Unknown setting ${name}. Allowed: ${Object.keys(props).map((x) => at + x).join(", ")}.`);
+    if (v == null) continue;
+    if (p.enum && !p.enum.includes(v)) throw new ToolError(`${name} can't be ${JSON.stringify(v)}. Allowed: ${p.enum.join(", ")}.`);
+    if (p.properties && typeof v === "object" && !Array.isArray(v)) checkArgs(p, v as Record<string, unknown>, name + ".");
+  }
+}
+
 export function toolList() {
   return TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 }
@@ -702,6 +736,7 @@ export async function callTool(c: Ctx, name: string, args: Args): Promise<{ text
   const tool = TOOLS.find((t) => t.name === name);
   if (!tool) return { text: `Unknown tool ${name}`, isError: true };
   try {
+    checkArgs(tool.inputSchema as Schema, args ?? {}, "");
     return { text: JSON.stringify(await tool.run(c, args ?? {}), null, 1), isError: false };
   } catch (e) {
     if (e instanceof ToolError) return { text: e.message, isError: true };

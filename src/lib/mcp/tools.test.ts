@@ -253,4 +253,32 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect((await call("add_deadline", { trip_id: "theirs", title: "x", date: "2027-07-01", time: "09:00" })).isError).toBe(true);
     });
   });
+
+  describe("29 Nov 2026 feedback", () => {
+    it("a wrong value or a setting the tool doesn't have is refused before anything runs", async () => {
+      const f = vi.mocked(fetch);
+      f.mockClear();
+      const r = await call("add_travel", { trip_id: "tus", date: "2027-08-28", start_time: "09:00", from: "Lucca", to: "Pisa", way: "train" });
+      expect(r.isError).toBe(true);
+      expect(r.text).toBe('way can\'t be "train". Allowed: drive, transit, mix.');
+      expect(f).not.toHaveBeenCalled();
+      const u = await call("add_note", { trip_id: "tus", title: "x", colour: "red" });
+      expect(u.isError).toBe(true);
+      expect(u.text).toContain("Unknown setting colour");
+      expect((await call("set_budget", { trip_id: "tus", totals: { hotel: 5 } })).text).toContain("Unknown setting totals.hotel");
+    });
+    it("a travel card reads logistics/transit whatever it ends at; the place's own kind rides alongside", async () => {
+      db.tables.cards.push({ id: "c-leg", trip_id: "tus", day_id: "d28", place_id: "p-vivoli", status: "in_itinerary", start_time: "09:00:00", end_time: "10:00:00", position: 1, details: { from: { title: "Lucca", lat: 43.84, lng: 10.5 }, mode: "train" }, confirmed: false });
+      const t = (await call("get_trip", { trip_id: "tus" })).json;
+      const leg = t.days[1].cards.find((c: { card_id: string }) => c.card_id === "c-leg");
+      expect(leg).toMatchObject({ kind: "logistics/transit", place_kind: "food/dessert" });
+      expect(t.days[1].cards.find((c: { card_id: string }) => c.card_id === "c-vivoli").kind).toBe("food/dessert");
+    });
+    it("set_budget totals: a known figure sets the row to exactly that; 0 clears it (Mont-Tremblant's own car)", async () => {
+      const r = await call("set_budget", { trip_id: "tus", car_day_rate: 58, totals: { accommodation: 2787, car: 0 } });
+      expect(r.json).toMatchObject({ ok: true, nights: 2, nightly_rate: 1393.5, car: null });
+      const a = db.tables.trip_budgets.find((b) => b.trip_id === "tus")!.assumptions as Record<string, unknown>;
+      expect(a).toMatchObject({ nightlyRate: 1393.5, carEnabled: false });
+    });
+  });
 });
