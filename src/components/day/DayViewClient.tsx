@@ -50,8 +50,7 @@ import { reloadOnStale } from "@/lib/chunkReload";
 import { useBookingUpload } from "@/components/trip/useBookingUpload";
 // Phone speed (5 Oct 2026): booking sheets load when opened, not with the day.
 const DocumentsSheet = dynamic(reloadOnStale(() => import("@/components/plan/DocumentsSheet")), { ssr: false });
-import { Files, MagnifyingGlass } from "@phosphor-icons/react";
-import { useGlobalSearch } from "@/components/search/GlobalSearch";
+import { Files } from "@phosphor-icons/react";
 import CreateCardSheet from "@/components/plan/CreateCardSheet";
 import Companion from "@/components/companion/Companion";
 // Loads when opened: it carries @dnd-kit. AppOverlays preloads it on idle.
@@ -483,12 +482,10 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   }, []);
   // Guests get Bookings too — the villa confirmation and the flight are
   // theirs to read; only the upload is the owner's.
-  const search = useGlobalSearch();
-  // Search moved into the menu (28 Nov 2026): the header's spot went to the List / Day switch.
+  // No search on the phone at all (28 Nov 2026): it moved into this menu, then went.
   // "I don't think anyone is going to use that magnifying glass."
   const agendaMenuExtra = [
     { key: "bookings", title: "Bookings", sub: "", icon: <Files size={15} weight="light" />, onClick: () => setShowDocs(true) },
-    { key: "search", title: "Search", sub: "", icon: <MagnifyingGlass size={15} weight="light" />, onClick: () => search.open() },
   ];
   // List or Day (28 Nov 2026, mock approved): one press switches; the icon is the view you are on.
   // Kept on this device, so the day opens the way you left it.

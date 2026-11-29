@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { SearchButton } from "@/components/search/GlobalSearch";
 import { NewJourneyLink, ProfileLink } from "@/components/overlays/AppOverlays";
 import HelpDot from "@/components/help/HelpDot";
 
@@ -29,17 +28,10 @@ export default function AppHeader({ avatarUrl, subtitle, showNewTrip }: AppHeade
 
       {/* Right side: search + optional + button + profile avatar */}
       <div className="flex items-center gap-2">
-        {/* Search — opens the full-height search sheet. Bare glyph, same
-            weight as the masthead's, so the two headers read as one app. */}
-        {/* Finger-sized targets, drawn the same size (6 Oct 2026, taps audit):
-            each 32px control reaches 44 tall into the header's padding and
-            40 wide — half the 8px gap, so neighbours never overlap. */}
-        <SearchButton
-          className="relative w-8 h-8 flex items-center justify-center text-[rgba(26,26,46,0.62)]"
-          target="absolute -inset-x-1 -inset-y-1.5"
-          size={18}
-          strokeWidth={1.5}
-        />
+        {/* No search on the phone (28 Nov 2026, Brennan: "do we even need it at this point?" — a
+            few journeys a year, and you know what is in them). Desktop keeps the masthead's and "/".
+            Finger-sized targets (6 Oct 2026, taps audit): each 32px control reaches 44 tall into
+            the header's padding and 40 wide — half the 8px gap, so neighbours never overlap. */}
 
         {/* "+" and the avatar open their screens in place. Both stay real
             links to /trips/new and /profile, so ctrl/cmd-click still opens

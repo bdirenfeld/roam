@@ -203,6 +203,7 @@ const placeItem = S({
   date: { type: "string", description: "YYYY-MM-DD; leave out to save it to the trip's map without a day" },
   start_time: { type: "string", description: "HH:MM, 24-hour" }, end_time: { type: "string", description: "HH:MM" },
   notes: T, booked: { type: "boolean" },
+  again: { type: "boolean", description: "Add it even though the place is already in the trip (a second visit)" },
   cost: { type: "number", description: "Estimated price, e.g. a ticket or a lesson" }, cost_per: { type: "string", enum: ["person", "party"], description: "Default party" },
   currency: { type: "string", description: "3-letter code; default the destination's" },
 });
@@ -337,6 +338,17 @@ export const TOOLS: Tool[] = [
           const p = await place(c, it, { lat: t.destination_lat, lng: t.destination_lng }, null);
           const d = date(it, "date");
           const dId = d ? await dayId(c, t.id, d) : null;
+          // Already in the trip (28 Nov 2026 feedback: Kayaba Coffee twice on the Japan trip): point at
+          // that card, as the app's own add does ("already in your journey"), unless asked again.
+          if (it.again !== true) {
+            const { data: have } = await c.db.from("cards").select("id, day_id").eq("trip_id", t.id).eq("place_id", p.place_id).not("archived", "is", true).neq("status", "cut").limit(1);
+            const dup = (have as { id: string; day_id: string | null }[] | null)?.[0];
+            if (dup) {
+              const { data: dd } = dup.day_id ? await c.db.from("days").select("date").eq("id", dup.day_id).maybeSingle() : { data: null };
+              failed.push({ place: p.title, reason: `Already in this trip (card ${dup.id}, ${(dd as { date: string } | null)?.date ?? "on the map"}). Move it with update_card, or pass again: true for a second visit.`, existing_card_id: dup.id });
+              continue;
+            }
+          }
           const details: Record<string, unknown> = {};
           if (str(it, "notes")) details.notes = str(it, "notes");
           Object.assign(details, costDetails(it));

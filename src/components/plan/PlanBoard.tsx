@@ -63,7 +63,6 @@ import { formatTimeRange } from "@/lib/formatTime";
 import { getOpeningHoursConflict, openingHoursCaption, openingHoursTone } from "@/lib/openingHours";
 
 import { Trash, Files, CaretLeft, CaretRight } from "@phosphor-icons/react";
-import { useGlobalSearch } from "@/components/search/GlobalSearch";
 import { useToast } from "@/components/ui/Toast";
 import AppMenu from "@/components/ui/AppMenu";
 import JourneyHeader from "@/components/ui/JourneyHeader";
@@ -162,7 +161,6 @@ function orderDays(days: DayWithCards[]): DayWithCards[] {
 
 export default function PlanBoard({ trip, initialDays, initialLists, initialNotes }: Props) {
   const supabase = createClient();
-  const search = useGlobalSearch();
   const { toast } = useToast();
   // Every day kept in clock order (lib/agendaOrder timeFirst, 27 Sep 2026):
   // whatever writes the days — a load, an add, a drag — lands timed cards by
@@ -1362,7 +1360,6 @@ export default function PlanBoard({ trip, initialDays, initialLists, initialNote
       <JourneyHeader
         backHref="/"
         title={trip.title}
-        onSearch={() => search.open()}
         menu={
           <AppMenu
             variant="mobile"

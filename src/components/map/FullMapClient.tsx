@@ -32,7 +32,6 @@ import Link from "next/link";
 // map already says it). Phone only; the desktop keeps its masthead.
 const MAP_DISC = "md:hidden absolute z-[65] w-9 h-9 rounded-full bg-white flex items-center justify-center active:opacity-70 text-[#1A1A2E]";
 const MAP_DISC_STYLE = { boxShadow: "0 1px 4px rgba(0,0,0,0.2)" } as const;
-import { useGlobalSearch } from "@/components/search/GlobalSearch";
 import { useToast } from "@/components/ui/Toast";
 import { queuedInsert, queuedDelete } from "@/lib/offline/queuedWrite";
 import { takenOffMapToast } from "@/lib/takenOff";
@@ -148,7 +147,6 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
 
   const [localCards, setLocalCards]     = useState<Card[]>(cards);
   const { toast } = useToast();
-  const search = useGlobalSearch();
 
   // ── Bookings — the same row and flow the Agenda and the Plan have, so the
   // three menus match (Brennan, Sep 2026). Parse → preview → cards; a card
@@ -965,7 +963,6 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
             absolute
             backHref={`/trips/${trip.id}`}
             title={trip.title}
-            onSearch={() => search.open()}
             menu={
               <AppMenu
                 variant="mobile"

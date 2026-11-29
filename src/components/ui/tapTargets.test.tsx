@@ -68,15 +68,15 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     expect((screen.getByLabelText("Fewer kids").querySelector("span[aria-hidden='true']") as HTMLElement).className).toContain("-top-[5px]");
   });
 
-  it("the Journeys header: search, + and the avatar each carry one, the avatar's outside its clipped circle", () => {
+  it("the Journeys header: + and the avatar each carry one, the avatar's outside its clipped circle; no search on the phone (28 Nov 2026)", () => {
     render(<AppHeader showNewTrip />);
-    expectTarget(screen.getByTestId("search-target"), screen.getByRole("button", { name: "Search" }));
+    expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
     expectTarget(screen.getByTestId("new-journey-target"), screen.getByRole("link", { name: "Plan a journey" }));
     const profile = screen.getByRole("link", { name: "Profile" });
     const target = screen.getByTestId("profile-target");
     expectTarget(target, profile);
     // Half the 8px gap sideways, so neighbours never overlap.
-    for (const id of ["search-target", "new-journey-target", "profile-target"]) expect(screen.getByTestId(id).className).toContain("-inset-x-1");
+    for (const id of ["new-journey-target", "profile-target"]) expect(screen.getByTestId(id).className).toContain("-inset-x-1");
   });
 
   it("every listed control has its target, and the tight ones are held back", () => {

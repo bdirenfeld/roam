@@ -94,7 +94,7 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
   });
 
   it("a place you already have is reused, not fetched again", async () => {
-    const r = await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29" }] });
+    const r = await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29", again: true }] });
     expect(db.tables.cards.find((c) => c.id === r.json.added[0].card_id)!.place_id).toBe("p-vivoli");
     expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes("/details/"))).toBe(false);
   });
@@ -171,7 +171,7 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     it("4. date null takes a card off its day and back to the map; duplicates are listed", async () => {
       await call("update_card", { card_id: "c-vivoli", date: null });
       expect(db.tables.cards.find((c) => c.id === "c-vivoli")).toMatchObject({ day_id: null, status: "on_map", start_time: null });
-      await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29" }] });
+      await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29", again: true }] });
       const t = (await call("get_trip", { trip_id: "tus" })).json;
       expect(t.map_places.map((c: { card_id: string }) => c.card_id)).toContain("c-vivoli");
       expect(t.duplicates[0]).toMatchObject({ place: "Vivoli" });
@@ -216,5 +216,13 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     expect(r.isError).toBe(false);
     card = (await call("get_trip", { trip_id: "tus" })).json.days[1].cards[0];
     expect(card.cost).toBeUndefined();
+  });
+
+  it("a place already in the trip points at its card instead of adding a second (28 Nov 2026 feedback)", async () => {
+    const r = await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29" }] });
+    expect(r.json.added).toHaveLength(0);
+    expect(r.json.failed[0]).toMatchObject({ existing_card_id: "c-vivoli" });
+    expect(r.json.failed[0].reason).toContain("Already in this trip");
+    expect(db.tables.cards.filter((c) => c.place_id === "p-vivoli")).toHaveLength(1);
   });
 });
