@@ -151,4 +151,51 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     await call("update_card", { card_id: "c-vivoli", paid_total: 32, currency: "EUR" });
     expect(db.tables.cards.find((c) => c.id === "c-vivoli")!.details).toMatchObject({ paid_total: 32, paid_currency: "EUR" });
   });
+
+  describe("the planner's feedback (28 Nov 2026)", () => {
+    it("1. travel Google has no route for: your own mode and length make the card anyway", async () => {
+      const r = await call("add_travel", { trip_id: "tus", date: "2027-08-28", start_time: "08:00", from: "Villa Zambaldi", to: "Uffizi", mode: "train", minutes: 90 });
+      const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+      expect(card).toMatchObject({ day_id: "d28", start_time: "08:00:00", end_time: "09:30:00", details: { mode: "train", way: "transit" } });
+      const no = await call("add_travel", { trip_id: "tus", date: "2027-08-28", start_time: "08:00", from: "Villa Zambaldi", to: "Uffizi", way: "transit" });
+      expect(no.isError).toBe(true);
+      expect(no.text).toContain("Give mode and minutes");
+    });
+    it("5. no end time: the app's usual length; a note takes an end time; warnings come back", async () => {
+      const r = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi", date: "2027-08-28", start_time: "14:15" }] });
+      expect(r.json.added[0].time).toBe("14:15–15:45");
+      expect(r.json.added[0].warnings).toEqual(expect.arrayContaining([expect.stringContaining("Overlaps Vivoli")]));
+      const n = await call("add_note", { trip_id: "tus", title: "Siesta", date: "2027-08-27", time: "13:00", end_time: "15:00" });
+      expect(db.tables.cards.find((c) => c.id === n.json.card_id)).toMatchObject({ start_time: "13:00:00", end_time: "15:00:00" });
+    });
+    it("4. date null takes a card off its day and back to the map; duplicates are listed", async () => {
+      await call("update_card", { card_id: "c-vivoli", date: null });
+      expect(db.tables.cards.find((c) => c.id === "c-vivoli")).toMatchObject({ day_id: null, status: "on_map", start_time: null });
+      await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29" }] });
+      const t = (await call("get_trip", { trip_id: "tus" })).json;
+      expect(t.saved_on_map.map((c: { card_id: string }) => c.card_id)).toContain("c-vivoli");
+      expect(t.duplicates[0]).toMatchObject({ place: "Vivoli" });
+      expect(t.duplicates[0].card_ids).toHaveLength(2);
+    });
+    it("a note made into its real place: it gets the place, the old title moves to the notes", async () => {
+      const n = await call("add_note", { trip_id: "tus", title: "Dinner at Uffizi", date: "2027-08-28", time: "19:00" });
+      const r = await call("update_card", { card_id: n.json.card_id, place_query: "Uffizi Gallery" });
+      expect(r.json.place).toBe("Uffizi Gallery");
+      const card = db.tables.cards.find((c) => c.id === n.json.card_id)!;
+      expect(card.place_id).toBeTruthy();
+      expect(card.details).toMatchObject({ notes: "Dinner at Uffizi" });
+      expect((card.details as Record<string, unknown>).title).toBeUndefined();
+    });
+    it("6. a flight the day before the trip stretches the trip to include its day", async () => {
+      const r = await call("add_flight", { trip_id: "tus", date: "2027-08-26", from_airport: "YYZ", to_airport: "PSA", depart_time: "19:00", arrive_time: "09:30" });
+      expect(r.json.note).toContain("2027-08-26 to 2027-08-29");
+      expect(db.tables.trips.find((t) => t.id === "tus")!.start_date).toBe("2027-08-26");
+      expect(db.tables.days.filter((d) => d.trip_id === "tus").sort((x, y) => String(x.date).localeCompare(String(y.date))).map((d) => d.day_number)).toEqual([1, 2, 3, 4]);
+      expect((await call("add_flight", { trip_id: "tus", date: "2027-08-10", from_airport: "YYZ", to_airport: "PSA", depart_time: "19:00", arrive_time: "09:30" })).isError).toBe(true);
+    });
+    it("a confirmation number goes on the card", async () => {
+      await call("update_card", { card_id: "c-vivoli", confirmation: "B24EDV" });
+      expect(db.tables.cards.find((c) => c.id === "c-vivoli")!.details).toMatchObject({ confirmation: "B24EDV" });
+    });
+  });
 });

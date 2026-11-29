@@ -17,6 +17,12 @@ import { endAfter, planMinutes } from "@/lib/travel/estimate";
 import { fetchAndStoreCover } from "@/lib/unsplash";
 import { defaultAssumptions, migrateAssumptions, type Assumptions } from "@/lib/budget/model";
 import { currencyForDestination, referenceRateToHome } from "@/lib/budget/currency";
+import { loadEstimate } from "@/lib/budget/load";
+import { compute } from "@/lib/budget/model";
+import { bookedInHome } from "@/lib/budget/booked";
+import { durationFor } from "@/lib/week/arrange";
+import { getOpeningHoursConflict } from "@/lib/openingHours";
+import { hoursClash } from "@/lib/places/hoursLine";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -59,6 +65,17 @@ export function costDetails(a: Args): Record<string, unknown> {
   return out;
 }
 
+/**
+ * How long a card runs when no end is given — the app's own lengths (lib/week/arrange durationFor:
+ * dinner 2 h, coffee 30 min, a sight 90 min). 28 Nov 2026 feedback: MCP places came in zero-length.
+ */
+export function defaultEnd(start: string | null, type: string | null, subType: string | null): string | null {
+  if (!start) return null;
+  const m = Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+  const mins = durationFor((type ?? "activity") as Parameters<typeof durationFor>[0], subType, m);
+  return `${endAfter(start, Math.min(mins, 24 * 60 - 1 - m))}:00`;
+}
+
 /** Every date from start to end, inclusive, counted in UTC (lib/tripDates does the same). */
 export function datesBetween(start: string, end: string): string[] {
   const out: string[] = [];
@@ -86,6 +103,47 @@ async function dayId(c: Ctx, tripId: string, d: string): Promise<string> {
   if (!data) throw new ToolError(`The trip has no day on ${d}. Change the trip's dates with update_trip first.`);
   return (data as { id: string }).id;
 }
+/**
+ * A flight's day, stretching the trip by up to two days when it leaves before the trip starts or
+ * lands after it ends (28 Nov 2026 feedback: Toronto → Tokyo leaves Apr 1, the trip starts Apr 2).
+ */
+async function flightDay(c: Ctx, t: { id: string; start_date: string; end_date: string }, d: string): Promise<{ id: string; note?: string }> {
+  const { data } = await c.db.from("days").select("id").eq("trip_id", t.id).eq("date", d).maybeSingle();
+  if (data) return { id: (data as { id: string }).id };
+  const before = (Date.parse(t.start_date) - Date.parse(d)) / 86_400_000, after = (Date.parse(d) - Date.parse(t.end_date)) / 86_400_000;
+  if (!(before > 0 && before <= 2) && !(after > 0 && after <= 2)) throw new ToolError(`The trip has no day on ${d}, and that is more than two days outside its dates.`);
+  const start = before > 0 ? d : t.start_date, end = after > 0 ? d : t.end_date;
+  const have = new Set(((await c.db.from("days").select("date").eq("trip_id", t.id)).data ?? []).map((x) => (x as { date: string }).date));
+  const add = datesBetween(start, end).filter((x) => !have.has(x)).map((x) => ({ id: crypto.randomUUID(), trip_id: t.id, date: x, day_number: 0 }));
+  if (add.length) await c.db.from("days").insert(add);
+  const { data: all } = await c.db.from("days").select("id, date").eq("trip_id", t.id).order("date");
+  const ordered = (all ?? []) as { id: string; date: string }[];
+  for (let i = 0; i < ordered.length; i++) await c.db.from("days").update({ day_number: i + 1 }).eq("id", ordered[i].id);
+  await c.db.from("trips").update({ start_date: start, end_date: end }).eq("id", t.id);
+  return { id: ordered.find((x) => x.date === d)!.id, note: `The trip now runs ${start} to ${end} so the flight has its day.` };
+}
+
+/** What the app would warn about (28 Nov 2026 feedback): closed that day, opening late, closing early, overlaps. */
+async function warningsFor(c: Ctx, a: { tripId: string; dayId: string | null; date: string | null; start: string | null; end: string | null; placeId: string | null; cardId?: string }): Promise<string[]> {
+  const out: string[] = [];
+  if (!a.dayId || !a.start) return out;
+  if (a.placeId) {
+    const { data: p } = await c.db.from("places").select("hours, sub_type").eq("id", a.placeId).maybeSingle();
+    const pl = p as { hours: unknown; sub_type: string | null } | null;
+    const sig = pl ? getOpeningHoursConflict(pl.hours, a.date, a.start, pl.sub_type, a.end) : null;
+    if (sig) { const { lead, tail } = hoursClash(sig); out.push(`${lead}${tail}`); }
+  }
+  const { data: same } = await c.db.from("cards").select("id, start_time, end_time, details, place:places (title)").eq("day_id", a.dayId).not("archived", "is", true).neq("status", "cut");
+  const toM = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const s = toM(a.start), e = a.end ? toM(a.end) : s + 30;
+  for (const o of (same ?? []) as unknown as { id: string; start_time: string | null; end_time: string | null; details: Record<string, unknown> | null; place: { title: string | null } | null }[]) {
+    if (o.id === a.cardId || !o.start_time || (o.details && "check_out" in o.details)) continue;
+    const os = toM(o.start_time), oe = o.end_time && toM(o.end_time) > os ? toM(o.end_time) : os + 30;
+    if (s < oe && os < e) out.push(`Overlaps ${(typeof o.details?.title === "string" && o.details.title) || o.place?.title || "another card"} (${o.start_time.slice(0, 5)})`);
+  }
+  return out;
+}
+
 async function nextPosition(c: Ctx, dId: string | null, tripId: string): Promise<number> {
   const q = c.db.from("cards").select("position").eq("trip_id", tripId).order("position", { ascending: false }).limit(1);
   const { data } = dId ? await q.eq("day_id", dId) : await q.is("day_id", null);
@@ -166,7 +224,7 @@ export const TOOLS: Tool[] = [
       const t = await ownTrip(c, str(a, "trip_id"));
       const [{ data: days }, { data: cards }] = await Promise.all([
         c.db.from("days").select("id, date, day_number, theme").eq("trip_id", t.id).order("date"),
-        c.db.from("cards").select("id, day_id, status, start_time, end_time, confirmed, details, place:places (title, type, sub_type, address)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut").order("start_time", { ascending: true, nullsFirst: false }),
+        c.db.from("cards").select("id, day_id, place_id, status, start_time, end_time, confirmed, details, place:places (title, type, sub_type, address)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut").order("start_time", { ascending: true, nullsFirst: false }),
       ]);
       const rows = (cards ?? []) as unknown as Row[];
       return {
@@ -175,6 +233,12 @@ export const TOOLS: Tool[] = [
           date: d.date, day: d.day_number, title: d.theme, cards: rows.filter((r) => r.day_id === d.id).map(cardOut),
         })),
         saved_on_map: rows.filter((r) => !r.day_id).map(cardOut),
+        // The same place on more than one card (28 Nov 2026 feedback: Kayaba Coffee twice).
+        duplicates: (() => {
+          const by = new Map<string, Row[]>();
+          for (const r of rows as (Row & { place_id?: string | null })[]) { const k = (r as { place_id?: string | null }).place_id; if (k) by.set(k, [...(by.get(k) ?? []), r]); }
+          return Array.from(by.values()).filter((l) => l.length > 1 && !l.some((r) => r.details && ("from" in r.details || "check_out" in r.details))).map((l) => ({ place: l[0].place?.title, card_ids: l.map((r) => r.id) }));
+        })(),
       };
     },
   },
@@ -265,13 +329,17 @@ export const TOOLS: Tool[] = [
           const details: Record<string, unknown> = {};
           if (str(it, "notes")) details.notes = str(it, "notes");
           Object.assign(details, costDetails(it));
+          const { data: kind } = await c.db.from("places").select("type, sub_type").eq("id", p.place_id).maybeSingle();
+          const k = kind as { type: string | null; sub_type: string | null } | null;
+          const start = dId ? toTime(it.start_time, "start_time") : null;
+          const end = dId ? (toTime(it.end_time, "end_time") ?? defaultEnd(start, k?.type ?? null, k?.sub_type ?? null)) : null;
           const { data, error } = await c.db.from("cards").insert({
             trip_id: t.id, day_id: dId, place_id: p.place_id, status: dId ? "in_itinerary" : "on_map", position: await nextPosition(c, dId, t.id),
-            start_time: dId ? toTime(it.start_time, "start_time") : null, end_time: dId ? toTime(it.end_time, "end_time") : null,
-            confirmed: it.booked === true, details, ai_generated: true,
+            start_time: start, end_time: end, confirmed: it.booked === true, details, ai_generated: true,
           }).select("id").single();
           if (error) throw new ToolError(error.message);
-          added.push({ card_id: (data as { id: string }).id, title: p.title, date: d ?? "saved to map" });
+          const warn = await warningsFor(c, { tripId: t.id, dayId: dId, date: d, start, end, placeId: p.place_id, cardId: (data as { id: string }).id });
+          added.push({ card_id: (data as { id: string }).id, title: p.title, date: d ?? "saved to map", ...(start ? { time: `${start.slice(0, 5)}–${end?.slice(0, 5) ?? ""}` } : {}), ...(warn.length ? { warnings: warn } : {}) });
         } catch (e) {
           failed.push({ place: str(it, "query") ?? str(it, "google_place_id"), reason: e instanceof Error ? e.message : String(e) });
         }
@@ -298,13 +366,14 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times.",
+    name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times. A flight up to two days before the trip starts (or after it ends) stretches the trip to include its day.",
     inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const from = str(a, "from_airport", true)!.toUpperCase(), to = str(a, "to_airport", true)!.toUpperCase();
       const p = await place(c, { query: `${to} airport` }, null, { type: "logistics", sub_type: "flight_arrival" });
-      const dId = await dayId(c, t.id, date(a, "date", true)!);
+      const fd = await flightDay(c, t, date(a, "date", true)!);
+      const dId = fd.id;
       const dep = toTime(a.depart_time, "depart_time")!, arr = toTime(a.arrive_time, "arrive_time")!;
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
@@ -316,7 +385,7 @@ export const TOOLS: Tool[] = [
         },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
-      return { card_id: (data as { id: string }).id, flight: `${from} → ${to}` };
+      return { card_id: (data as { id: string }).id, flight: `${from} → ${to}`, ...(fd.note ? { note: fd.note } : {}) };
     },
   },
   {
@@ -336,15 +405,15 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_note", description: "Add a note with no place: on a day (optionally at a time), or to the trip's to-dos when no date is given.",
-    inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T }, ["trip_id", "title"]),
+    name: "add_note", description: "Add a note with NO place: a reminder, a to-do, free time, 'kids school drop-off'. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), or it gets no photo, no map pin and no opening hours. On a day (optionally from time to end_time), or to the trip's to-dos when no date is given.",
+    inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T, end_time: T }, ["trip_id", "title"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const d = date(a, "date");
       const dId = d ? await dayId(c, t.id, d) : null;
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: null, status: dId ? "in_itinerary" : "interested", position: await nextPosition(c, dId, t.id),
-        start_time: dId ? toTime(a.time) : null, end_time: null, ai_generated: true,
+        start_time: dId ? toTime(a.time) : null, end_time: dId ? toTime(a.end_time, "end_time") : null, ai_generated: true,
         details: { title: str(a, "title", true), ...(str(a, "text") ? { notes: str(a, "text") } : {}) },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
@@ -364,18 +433,30 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_travel", description: "Add travel on a day as ONE travel card holding every leg: from A to B at a time, by way 'drive', 'transit' or 'mix' (drive to a station, then train). Leave way out for the drive.",
-    inputSchema: S({ trip_id: T, date: T, start_time: T, from: T, to: T, way: { type: "string", enum: ["drive", "transit", "mix"] }, notes: T }, ["trip_id", "date", "start_time", "from", "to"]),
+    name: "add_travel", description: "Add travel on a day as ONE travel card holding every leg: from A to B at a time, by way 'drive', 'transit' or 'mix' (drive to a station, then train), from Google. Where Google has no route (it has no train timetables in Japan, for one), give mode and minutes yourself and the card is made anyway: e.g. mode 'train', minutes 270 for Tokyo → Takayama.",
+    inputSchema: S({ trip_id: T, date: T, start_time: T, from: T, to: T, way: { type: "string", enum: ["drive", "transit", "mix"] }, mode: { type: "string", enum: ["drive", "train", "bus", "ferry"], description: "Your own mode, used when Google has no route (or always, with minutes)" }, minutes: { type: "integer", description: "How long, with mode" }, notes: T }, ["trip_id", "date", "start_time", "from", "to"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const near = { lat: t.destination_lat, lng: t.destination_lng };
       const [A, B] = await Promise.all([search(c, str(a, "from", true)!, near, 1), search(c, str(a, "to", true)!, near, 1)]);
       if (!A[0]?.lat || !B[0]?.lat) throw new ToolError("Couldn't find one of those places on Google.");
       const d = date(a, "date", true)!, start = toTime(a.start_time, "start_time")!;
-      const ans = await ways(c, A[0], B[0], d, start);
-      const want = str(a, "way") ?? "drive";
-      const way = ans.ways.find((w) => w.kind === want);
-      if (!way) throw new ToolError(`No ${want} way between those places. Offered: ${ans.ways.map((w) => w.kind).join(", ") || "none"}.`);
+      const mode = str(a, "mode") as "drive" | "train" | "bus" | "ferry" | null;
+      const minutes = Number.isInteger(a.minutes) && (a.minutes as number) > 0 ? (a.minutes as number) : null;
+      // Your own mode and length win; Google fills in only when it has the way you asked for.
+      let way: Way | undefined;
+      let offered: string[] = [];
+      if (!(mode && minutes)) {
+        const ans = await ways(c, A[0], B[0], d, start).catch(() => ({ ways: [] as Way[] }));
+        offered = ans.ways.map((w) => w.kind);
+        const want = str(a, "way") ?? (mode && mode !== "drive" ? "transit" : "drive");
+        way = ans.ways.find((w) => w.kind === want);
+      }
+      if (!way) {
+        if (!mode || !minutes) throw new ToolError(`Google has no ${str(a, "way") ?? "drive"} route between those places (offered: ${offered.join(", ") || "none"}). Give mode and minutes to add it anyway.`);
+        const stop = (h: Hit) => ({ title: h.name, lat: h.lat ?? undefined, lng: h.lng ?? undefined });
+        way = { kind: mode === "drive" ? "drive" : "transit", mins: minutes, rides: mode === "drive" ? 0 : 1, legs: [{ mode, from: stop(A[0]), to: stop(B[0]), at: 0, mins: minutes }] };
+      }
       const to = await importGooglePlace(c.db, c.userId, B[0].google_place_id, c.key!, { type: "logistics", sub_type: "transit" });
       if ("reason" in to) throw new ToolError(`Couldn't add ${B[0].name} (${to.reason}).`);
       const dId = await dayId(c, t.id, d);
@@ -389,6 +470,27 @@ export const TOOLS: Tool[] = [
       }).select("id").single();
       if (error) throw new ToolError(error.message);
       return { card_id: (data as { id: string }).id, ...wayOut(way) };
+    },
+  },
+  {
+    name: "get_budget", description: "Read the trip's budget as the Budget page shows it: each line (flights, stays, car, groceries, meals out, excursions, extras), the total and per person, in the traveller's home currency, with what is already paid.",
+    inputSchema: S({ trip_id: T }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const e = await loadEstimate(c.db, t.id, c.userId);
+      if (!e) throw new ToolError("Couldn't read that budget.");
+      const est = compute(e.assumptions, {
+        uncostedExcursions: e.excursionItems.filter((x) => x.amount == null).length,
+        rolledExcursionCount: e.excursionItems.filter((x) => x.amount != null).length,
+        cruise: e.cruise,
+        booked: bookedInHome(e.bookedSpend, e.cardCurrency, e.fxToCad, e.homeCurrency),
+      });
+      return {
+        currency: e.homeCurrency,
+        lines: est.lines.map((l) => ({ line: l.label, amount: Math.round(l.amount), ...(e.basis[l.key] ? { why: e.basis[l.key] } : {}) })),
+        subtotal: Math.round(est.subtotal), contingency: Math.round(est.contingency), total: Math.round(est.total), per_person: Math.round(est.perPerson),
+        activities_with_no_cost: est.uncostedExcursions,
+      };
     },
   },
   {
@@ -428,18 +530,31 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_card", description: "Change a card: move it to another date, change its times, notes or title, mark it booked, or set its price (cost) or what was paid (paid_total).",
-    inputSchema: S({ card_id: T, date: T, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, ...MONEY }, ["card_id"]),
+    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number. Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
+    inputSchema: S({ card_id: T, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, place_query: T, google_place_id: T, ...MONEY }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
-      if (date(a, "date")) { patch.day_id = await dayId(c, card.trip_id, date(a, "date")!); patch.status = "in_itinerary"; }
+      let newPlace: string | null = null;
+      if (str(a, "place_query") || str(a, "google_place_id")) {
+        const t = await ownTrip(c, card.trip_id);
+        const p = await place(c, { query: str(a, "place_query"), google_place_id: str(a, "google_place_id") }, { lat: t.destination_lat, lng: t.destination_lng }, null);
+        patch.place_id = p.place_id; newPlace = p.title;
+      }
+      if (a.date === null) { patch.day_id = null; patch.status = (patch.place_id ?? card.place_id) ? "on_map" : "interested"; patch.start_time = null; patch.end_time = null; }
+      else if (date(a, "date")) { patch.day_id = await dayId(c, card.trip_id, date(a, "date")!); patch.status = "in_itinerary"; }
       if ("start_time" in a) patch.start_time = toTime(a.start_time, "start_time");
       if ("end_time" in a) patch.end_time = toTime(a.end_time, "end_time");
       if (typeof a.booked === "boolean") patch.confirmed = a.booked;
       const money = costDetails(a);
-      if ("notes" in a || "title" in a || Object.keys(money).length) {
+      if (str(a, "confirmation")) money.confirmation = str(a, "confirmation");
+      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace) {
         const det = { ...(card.details ?? {}), ...money };
+        // A note made into its place: the place's own name shows; the note's title stays in the notes.
+        if (newPlace && typeof det.title === "string" && !("title" in a)) {
+          if (!det.notes) det.notes = det.title;
+          delete det.title; delete det.named;
+        }
         if ("notes" in a) det.notes = str(a, "notes") ?? "";
         if ("title" in a && str(a, "title")) { det.title = str(a, "title"); det.named = true; }
         patch.details = det;
@@ -447,7 +562,13 @@ export const TOOLS: Tool[] = [
       if (!Object.keys(patch).length) throw new ToolError("Nothing to change.");
       const { error } = await c.db.from("cards").update(patch).eq("id", card.id);
       if (error) throw new ToolError(error.message);
-      return { ok: true };
+      const dayNow = patch.day_id !== undefined ? (patch.day_id as string | null) : card.day_id;
+      let warn: string[] = [];
+      if (dayNow) {
+        const { data: dd } = await c.db.from("days").select("date").eq("id", dayNow).maybeSingle();
+        warn = await warningsFor(c, { tripId: card.trip_id, dayId: dayNow, date: (dd as { date: string } | null)?.date ?? null, start: (patch.start_time as string | null | undefined) ?? card.start_time, end: (patch.end_time as string | null | undefined) ?? card.end_time, placeId: (patch.place_id as string | undefined) ?? card.place_id, cardId: card.id });
+      }
+      return { ok: true, ...(newPlace ? { place: newPlace } : {}), ...(warn.length ? { warnings: warn } : {}) };
     },
   },
   {
