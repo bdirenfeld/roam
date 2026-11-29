@@ -173,7 +173,7 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect(db.tables.cards.find((c) => c.id === "c-vivoli")).toMatchObject({ day_id: null, status: "on_map", start_time: null });
       await call("add_places", { trip_id: "tus", places: [{ google_place_id: "g-vivoli", date: "2027-08-29" }] });
       const t = (await call("get_trip", { trip_id: "tus" })).json;
-      expect(t.saved_on_map.map((c: { card_id: string }) => c.card_id)).toContain("c-vivoli");
+      expect(t.map_places.map((c: { card_id: string }) => c.card_id)).toContain("c-vivoli");
       expect(t.duplicates[0]).toMatchObject({ place: "Vivoli" });
       expect(t.duplicates[0].card_ids).toHaveLength(2);
     });
@@ -197,5 +197,14 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       await call("update_card", { card_id: "c-vivoli", confirmation: "B24EDV" });
       expect(db.tables.cards.find((c) => c.id === "c-vivoli")!.details).toMatchObject({ confirmation: "B24EDV" });
     });
+  });
+
+  it("moving the start back drops the empty day even when an archived card still points at it (Japan Apr 1, 28 Nov 2026)", async () => {
+    db.tables.cards.push({ id: "c-gone", trip_id: "tus", day_id: "d27", place_id: null, status: "in_itinerary", archived: true, details: { title: "test flight" } });
+    db.tables.cards.splice(0, db.tables.cards.length, ...db.tables.cards.filter((c) => c.day_id !== "d27" || c.archived));
+    const r = await call("update_trip", { trip_id: "tus", start_date: "2027-08-28" });
+    expect(r.isError).toBe(false);
+    expect(db.tables.days.filter((d) => d.trip_id === "tus").map((d) => d.date).sort()).toEqual(["2027-08-28", "2027-08-29"]);
+    expect(db.tables.cards.find((c) => c.id === "c-gone")!.day_id).toBeNull();
   });
 });

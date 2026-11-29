@@ -218,7 +218,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "get_trip", description: "Read a whole trip: every day with its cards in time order (places, stays, flights, travel, notes), and places saved to the map without a day. Card ids here are what update_card and remove_card take.",
+    name: "get_trip", description: "Read a whole trip: every day with its cards in time order (places, stays, flights, travel, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), and duplicates. Card ids here are what update_card and remove_card take.",
     inputSchema: S({ trip_id: T }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
@@ -232,7 +232,9 @@ export const TOOLS: Tool[] = [
         days: ((days ?? []) as { id: string; date: string; day_number: number; theme: string | null }[]).map((d) => ({
           date: d.date, day: d.day_number, title: d.theme, cards: rows.filter((r) => r.day_id === d.id).map(cardOut),
         })),
-        saved_on_map: rows.filter((r) => !r.day_id).map(cardOut),
+        // Ideas on the trip's map with no day, card ids included, so a card sent back with
+        // update_card date: null can be found, rescheduled or removed (28 Nov 2026 feedback).
+        map_places: rows.filter((r) => !r.day_id).map(cardOut),
         // The same place on more than one card (28 Nov 2026 feedback: Kayaba Coffee twice).
         duplicates: (() => {
           const by = new Map<string, Row[]>();
@@ -282,7 +284,11 @@ export const TOOLS: Tool[] = [
         if (drop.length) {
           const { count } = await c.db.from("cards").select("id", { count: "exact", head: true }).in("day_id", drop.map((d) => d.id)).not("archived", "is", true);
           if (count) throw new ToolError(`Days outside the new dates still have ${count} card(s). Move or remove them first.`);
-          await c.db.from("days").delete().in("id", drop.map((d) => d.id));
+          // An archived card still points at its day and would block the delete (28 Nov 2026 feedback:
+          // the removed test flight kept an empty Apr 1 on the Japan trip). It keeps its history, dayless.
+          await c.db.from("cards").update({ day_id: null }).in("day_id", drop.map((d) => d.id));
+          const { error: delErr } = await c.db.from("days").delete().in("id", drop.map((d) => d.id));
+          if (delErr) throw new ToolError(`Couldn't remove the days outside the new dates (${delErr.message}).`);
         }
         const haveDates = new Set(have.map((d) => d.date));
         const add = Array.from(want).filter((d) => !haveDates.has(d)).map((d) => ({ id: crypto.randomUUID(), trip_id: t.id, date: d, day_number: 0 }));

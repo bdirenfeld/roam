@@ -30,7 +30,9 @@ import { noteLead } from "@/lib/noteLead";
 /** One hour's height (the mock's 40 px). */
 const HOUR = 40;
 /** The time rail's width, labels included. */
-const RAIL = 52;
+// 42, was 52 (28 Nov 2026, Brennan: "does the hour view need to be shifted to the left?"): the
+// labels sat 17 px in from the map's edge; now the widest, "10 AM", lines up with it.
+const RAIL = 42;
 /** A block this tall (90 min) or more shows where under its name. */
 const TWO_LINES = 60;
 const INK = "#1A1A2E";
