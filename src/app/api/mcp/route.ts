@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
   // Every write is tagged, so the trip's activity log says it came from the connector, for whom (migration 026).
   const db = createAdminClient({ "x-roam-source": "mcp", "x-roam-actor": userId, "x-roam-client": who.clientId });
-  const ctx = { db, userId, key: process.env.GOOGLE_PLACES_API_KEY ?? null };
+  const ctx = { db, userId, key: process.env.GOOGLE_PLACES_API_KEY ?? null, origin: originOf(req) };
 
   const one = async (m: Msg): Promise<unknown | null> => {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id: m.id ?? null, result });
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
           protocolVersion: typeof m.params?.protocolVersion === "string" ? m.params.protocolVersion : PROTOCOL,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "roam", title: "Roam", version: "1.0.0" },
-          instructions: "Roam is the user's family travel planner. Use list_trips and get_trip to see a trip, create_trip to start one, then add_places, add_stay, add_flight, add_car_rental, add_travel and add_note to fill its days; update_card and remove_card to change it. Any real place (restaurant, sight, beach, shop, hotel, tour) goes in with add_places or add_stay so it gets its photo, map pin and hours; add_note is only for things with no place. Booking deadlines (tickets on sale, flights opening, book-by dates) go in with add_deadline, linked to their card, never in a note. Prices go on cards (cost, paid_total) and in set_budget, never only in notes; read them back with get_budget. Dates are YYYY-MM-DD, times HH:MM in the place's local time; leave end_time out and the app's usual length is used. Read the trip back with get_trip after big changes, and act on any warnings a tool returns.",
+          instructions: "Roam is the user's family travel planner. Use list_trips and get_trip to see a trip, create_trip to start one, then add_places, add_stay, add_flight, add_car_rental, add_travel and add_note to fill its days; update_card and remove_card to change it. Any real place (restaurant, sight, beach, shop, hotel, tour) goes in with add_places or add_stay so it gets its photo, map pin and hours; add_note is only for things with no place. Booking deadlines (tickets on sale, flights opening, book-by dates) go in with add_deadline, linked to their card, never in a note. Prices go on cards (cost, paid_total) and in set_budget, never only in notes; read them back with get_budget. Dates are YYYY-MM-DD, times HH:MM in the place's local time; leave end_time out and the app's usual length is used. Read the trip back with get_trip after big changes, and act on any warnings a tool returns. When the planning is done, give the user the trip's app_url (from create_trip, get_trip or list_trips) exactly as returned, so they can open their trip in the Roam app.",
         });
       case "ping": return reply({});
       case "tools/list": return reply({ tools: toolList() });

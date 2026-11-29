@@ -346,4 +346,19 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect(r.text).toContain("Conflict");
     });
   });
+
+  describe("the trip's app link (29 Nov 2026 onboarding brief)", () => {
+    it("list_trips, get_trip and create_trip hand back the link that opens the trip in the app", async () => {
+      expect((await call("list_trips", {})).json.trips[0].app_url).toBe("https://roam-roan.vercel.app/trips/tus");
+      expect((await call("get_trip", { trip_id: "tus" })).json.app_url).toBe("https://roam-roan.vercel.app/trips/tus");
+      const made = (await call("create_trip", { title: "Lisbon", destination: "Lisbon, Portugal", start_date: "2027-05-01", end_date: "2027-05-03" })).json;
+      expect(made.app_url).toBe(`https://roam-roan.vercel.app/trips/${made.trip_id}`);
+    });
+    it("uses the address the connector was reached on, and never a made-up one", async () => {
+      const local = await callTool({ ...ctx(), origin: "http://localhost:3217" }, "get_trip", { trip_id: "tus" });
+      expect(JSON.parse(local.text).app_url).toBe("http://localhost:3217/trips/tus");
+      const odd = await callTool({ ...ctx(), origin: "https://evil.example/x?y" }, "get_trip", { trip_id: "tus" });
+      expect(JSON.parse(odd.text).app_url).toBe("https://roam-roan.vercel.app/trips/tus");
+    });
+  });
 });

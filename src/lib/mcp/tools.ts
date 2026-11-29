@@ -30,7 +30,18 @@ import { validZone, zonedToUtc, isDone, zoneName } from "@/lib/deadlines/deadlin
 export class ToolError extends Error {}
 type Db = SupabaseClient;
 type Args = Record<string, unknown>;
-interface Ctx { db: Db; userId: string; key: string | null }
+interface Ctx { db: Db; userId: string; key: string | null; origin?: string }
+
+/**
+ * The link that opens a trip in the Roam app (29 Nov 2026): the AI hands it to its user when planning
+ * is done. /trips/<id> lands on the trip (the week on a computer, today's day on a phone); someone
+ * not signed in signs in once and comes back to it; an account without access goes to its own trips.
+ */
+const SITE = "https://roam-roan.vercel.app";
+export function appUrl(c: { origin?: string }, tripId: string): string {
+  const o = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : SITE;
+  return `${o}/trips/${tripId}`;
+}
 
 // ── Small checks ────────────────────────────────────────────────────────────
 const str = (a: Args, k: string, req = false): string | null => {
@@ -252,15 +263,15 @@ interface Tool { name: string; description: string; inputSchema: unknown; run: (
 
 export const TOOLS: Tool[] = [
   {
-    name: "list_trips", description: "List your Roam trips (journeys): id, title, destination and dates.",
+    name: "list_trips", description: "List your Roam trips (journeys): id, title, destination, dates, and app_url, the link that opens each one in the Roam app.",
     inputSchema: S({}),
     run: async (c) => {
       const { data } = await c.db.from("trips").select("id, title, destination, start_date, end_date, party_size, status").eq("user_id", c.userId).order("start_date", { ascending: false });
-      return { trips: data ?? [] };
+      return { trips: ((data ?? []) as { id: string }[]).map((t) => ({ ...t, app_url: appUrl(c, t.id) })) };
     },
   },
   {
-    name: "get_trip", description: "Read a whole trip: every day with its cards in time order (places, stays, flights, travel, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), and duplicates. Card ids here are what update_card and remove_card take.",
+    name: "get_trip", description: "Read a whole trip (with app_url, the link that opens it in the Roam app): every day with its cards in time order (places, stays, flights, travel, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), and duplicates. Card ids here are what update_card and remove_card take.",
     inputSchema: S({ trip_id: T }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
@@ -271,6 +282,7 @@ export const TOOLS: Tool[] = [
       const rows = (cards ?? []) as unknown as Row[];
       return {
         trip: t,
+        app_url: appUrl(c, t.id),
         days: ((days ?? []) as { id: string; date: string; day_number: number; theme: string | null }[]).map((d) => ({
           date: d.date, day: d.day_number, title: d.theme, cards: rows.filter((r) => r.day_id === d.id).map(cardOut),
         })),
@@ -307,7 +319,7 @@ export const TOOLS: Tool[] = [
       await c.db.from("days").insert(days);
       // The cover photo, as the new-journey form asks for one (28 Nov 2026: Muse's Montreal trip had none).
       const cover = await fetchAndStoreCover(c.db, id, dest).catch(() => null);
-      return { trip_id: id, days: days.length, cover: !!cover };
+      return { trip_id: id, app_url: appUrl(c, id), days: days.length, cover: !!cover };
     },
   },
   {
