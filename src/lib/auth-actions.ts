@@ -11,12 +11,14 @@ const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 /**
- * The Roam connector sent a signed-out visitor to sign in (app/oauth/authorize, 28 Nov 2026): its
- * page waits in the cookie, and the front door's default "/trips" must not replace it.
+ * A page waiting for sign-in: the connector's approval (app/oauth/authorize, 28 Nov 2026) or a trip
+ * link opened signed out (middleware, 29 Nov 2026). It waits in the cookie, and the front door's
+ * default "/trips" must not replace it.
  */
 async function connectorPending(next: string): Promise<boolean> {
   if (next !== "/trips") return false;
-  return ((await cookies()).get("auth_redirect_next")?.value ?? "").startsWith("/oauth/authorize");
+  const waiting = (await cookies()).get("auth_redirect_next")?.value ?? "";
+  return waiting.startsWith("/oauth/authorize") || waiting.startsWith("/trips/");
 }
 
 export async function signInWithGoogle(next?: string) {

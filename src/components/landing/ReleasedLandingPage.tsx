@@ -6,7 +6,8 @@ import './connectorLanding.css';
 
 const CONNECTOR_URL = 'https://roam-roan.vercel.app/api/mcp';
 
-export default function ReleasedLandingPage({ signInFailed = false }: { signInFailed?: boolean }) {
+/** openSignIn: arrived from a page that needs sign-in (a trip link, the connector's approval), which comes back after it. */
+export default function ReleasedLandingPage({ signInFailed = false, openSignIn = false }: { signInFailed?: boolean; openSignIn?: boolean }) {
   const auth = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<'week' | 'day'>('week');
   const [copyStatus, setCopyStatus] = useState('');
@@ -14,8 +15,8 @@ export default function ReleasedLandingPage({ signInFailed = false }: { signInFa
   useEffect(() => {
     funnelSource(window.location.search);
     funnelEvent(FUNNEL.landingView);
-    if (signInFailed) auth.current?.showModal();
-  }, [signInFailed]);
+    if (signInFailed || openSignIn) auth.current?.showModal();
+  }, [signInFailed, openSignIn]);
   async function copyConnector() {
     try {
       await navigator.clipboard.writeText(CONNECTOR_URL);

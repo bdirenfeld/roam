@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
   if (!user) {
     // Sign in first; the sign-in brings you back to this exact link (auth/callback reads the cookie).
     (await cookies()).set("auth_redirect_next", `${url.pathname}${url.search}`, { path: "/", maxAge: 60 * 15, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
-    return NextResponse.redirect(new URL("/", originOf(req)));
+    return NextResponse.redirect(new URL("/?signin=1", originOf(req)));
   }
   const { unlocked: _u, ...fields } = v.ok;
   void _u;

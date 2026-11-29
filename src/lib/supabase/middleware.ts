@@ -75,11 +75,17 @@ export async function updateSession(request: NextRequest) {
   const isPublic = pathname === '/' || publicPaths.some((p) => pathname.startsWith(p))
 
   if (!user && !isPublic) {
-    // Build a fresh URL — do NOT clone request.nextUrl, which would carry over
-    // existing query params (e.g. code=... from an OAuth redirect) into /login.
-    const loginUrl = new URL('/login', request.nextUrl.origin)
-    loginUrl.searchParams.set('next', pathname)
-    return NextResponse.redirect(loginUrl)
+    // Signed out on a page of the app (29 Nov 2026): the front door with sign-in open, and the page
+    // kept in the cookie auth/callback reads, so signing in lands back on it. The link a connected
+    // AI hands its user (/trips/<id>) must open that trip, not the trip list. /login used to drop it.
+    // Build a fresh URL — do NOT clone request.nextUrl, which would carry over query params.
+    const front = new URL('/', request.nextUrl.origin)
+    front.searchParams.set('signin', '1')
+    const res = NextResponse.redirect(front)
+    if (pathname.startsWith('/') && !pathname.startsWith('//')) {
+      res.cookies.set('auth_redirect_next', pathname, { path: '/', maxAge: 60 * 60, httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
+    }
+    return res
   }
 
   return supabaseResponse

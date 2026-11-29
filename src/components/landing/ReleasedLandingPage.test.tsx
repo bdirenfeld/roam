@@ -48,3 +48,8 @@ it('returns email sign-in to journeys too', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in link' }));
   await waitFor(() => expect(auth.signInWithEmail).toHaveBeenCalledWith('traveller@example.com', '/trips'));
 });
+
+it('opens sign-in straight away when a trip link or the connector sent the visitor here', () => {
+  render(<ReleasedLandingPage openSignIn />);
+  expect(document.querySelector('dialog.roam-auth')?.hasAttribute('open')).toBe(true);
+});

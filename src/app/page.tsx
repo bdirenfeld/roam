@@ -28,5 +28,5 @@ export default async function Home({
   }
 
   const { signin } = await searchParams;
-  return <LandingPage signInFailed={signin === "failed"} />;
+  return <LandingPage signInFailed={signin === "failed"} openSignIn={signin === "1"} />;
 }
