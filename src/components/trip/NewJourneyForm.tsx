@@ -696,9 +696,11 @@ export default function NewJourneyForm({
 
     // One step to where it opens (lib/tripHref): the week on a computer, Day 1 on a phone.
     const landing = tripHref(tripId, { phone: isPhone(navigator.userAgent, null), owner: true, openDayId: days[0]?.id });
-    if (onCreated) onCreated(tripId, landing);
+    // From a share (30 Nov 2026): back to the share screen, which pins the place on this journey.
+    if (seed?.then) router.push(`${seed.then}&into=${tripId}`);
+    else if (onCreated) onCreated(tripId, landing);
     else router.push(landing);
-  }, [isValid, saving, destination, tripName, startDate, endDate, party, cruise, coverUrl, inviteEmails, router, onCreated, toast]);
+  }, [isValid, saving, destination, tripName, startDate, endDate, party, cruise, coverUrl, inviteEmails, router, onCreated, toast, seed?.then]);
 
   return (
     <div className={overlay ? "flex-1 min-h-0 flex flex-col bg-white" : "flex flex-col min-h-dvh bg-white"}>

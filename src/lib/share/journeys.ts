@@ -18,6 +18,8 @@ export interface ShareJourney {
   archived: boolean;
   /** The destination point plus every pinned place, as [lat, lng]. */
   points: [number, number][];
+  start_date?: string | null;
+  end_date?: string | null;
 }
 
 export interface RankedJourney {
@@ -70,4 +72,25 @@ export function rankJourneys(journeys: ShareJourney[], lat: number, lng: number)
 export function nearbyJourney(journeys: ShareJourney[], lat: number, lng: number): ShareJourney | null {
   const close = rankJourneys(journeys, lat, lng).filter((r) => r.km <= NEARBY_KM);
   return close[0]?.journey ?? null;
+}
+
+/**
+ * The journeys a shared place could go on, closest first (30 Nov 2026, Brennan: "show which trip it's
+ * going to — what happens if you have three trips nearby?"). Only those within NEARBY_KM: a far-away
+ * trip is almost never where a restaurant belongs, and a new trip covers the rest.
+ */
+export function nearbyJourneys(journeys: ShareJourney[], lat: number, lng: number): ShareJourney[] {
+  return rankJourneys(journeys, lat, lng).filter((r) => r.km <= NEARBY_KM).map((r) => r.journey);
+}
+
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "Apr 1–15, 2028", "Aug 24 – Sep 5, 2027", "Dec 28, 2027 – Jan 3, 2028", so two similar trips tell apart. */
+export function datesLabel(start?: string | null, end?: string | null): string {
+  if (!start || !end) return "";
+  const [sy, sm, sd] = start.split("-").map(Number);
+  const [ey, em, ed] = end.split("-").map(Number);
+  if (!sy || !ey) return "";
+  if (sy !== ey) return `${MON[sm - 1]} ${sd}, ${sy} – ${MON[em - 1]} ${ed}, ${ey}`;
+  if (sm !== em) return `${MON[sm - 1]} ${sd} – ${MON[em - 1]} ${ed}, ${ey}`;
+  return sd === ed ? `${MON[sm - 1]} ${sd}, ${sy}` : `${MON[sm - 1]} ${sd}–${ed}, ${sy}`;
 }

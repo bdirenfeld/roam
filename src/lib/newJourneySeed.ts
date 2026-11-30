@@ -15,6 +15,9 @@ export interface NewJourneySeed {
   destDisplay?: string;
   destLat?: number;
   destLng?: number;
+  /** Where to go once the journey exists (30 Nov 2026): the share screen, which pins the shared place on
+   *  it (`&into=<new id>` is added). Only a /share link is trusted. */
+  then?: string;
 }
 
 // A ?start=/&end= param is only trusted when it's a real ISO date — this
@@ -41,6 +44,8 @@ export function parseNewJourneySeed(
 ): NewJourneySeed | null {
   if (!params) return null;
   const seed: NewJourneySeed = {};
+  const then = params.get("then");
+  if (isShareReturn(then)) seed.then = then;
 
   const start = parseIsoParam(params.get("start"));
   const end = parseIsoParam(params.get("end"));
@@ -89,6 +94,12 @@ export function buildNewJourneyHref(seed?: NewJourneySeed | null): string {
     q.set("destLat", String(seed.destLat));
     q.set("destLng", String(seed.destLng));
   }
+  if (seed.then && isShareReturn(seed.then)) q.set("then", seed.then);
   const qs = q.toString();
   return qs ? `/trips/new?${qs}` : "/trips/new";
+}
+
+/** A return link the form may follow after creating: the share screen only, never another site. */
+export function isShareReturn(s: string | null | undefined): s is string {
+  return !!s && s.startsWith("/share?") && !s.startsWith("//");
 }

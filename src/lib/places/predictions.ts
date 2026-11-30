@@ -24,6 +24,15 @@ export interface ResolvedPlace {
   /** Google's category list, used to guess type/sub_type when pinning so the
    *  card doesn't land as a generic activity. Empty when Google gives none. */
   types: string[];
+  /** The town it is in ("Kyoto"), for "Start a new trip · Kyoto" (30 Nov 2026). Empty when Google gives none. */
+  city?: string;
+}
+
+type AddressPart = { long_name?: string; types?: string[] };
+/** The town from Google's address parts: locality, else postal town, else the county or region, else the country. */
+export function cityOf(parts: AddressPart[] | undefined): string {
+  const find = (t: string) => parts?.find((p) => p.types?.includes(t))?.long_name?.trim();
+  return find("locality") || find("postal_town") || find("administrative_area_level_2") || find("administrative_area_level_1") || find("country") || "";
 }
 
 export async function fetchPredictions(input: string, token: string): Promise<Prediction[]> {
@@ -43,6 +52,7 @@ export async function fetchPlaceDetails(placeId: string, token: string): Promise
     result?: {
       name?: string;
       formatted_address?: string;
+      address_components?: AddressPart[];
       types?: string[];
       geometry?: { location?: { lat: number; lng: number } };
     };
@@ -58,6 +68,7 @@ export async function fetchPlaceDetails(placeId: string, token: string): Promise
     address: data.result.formatted_address ?? "",
     lat: loc.lat,
     lng: loc.lng,
+    city: cityOf(data.result.address_components),
   };
 }
 

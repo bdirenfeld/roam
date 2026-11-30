@@ -25,8 +25,9 @@ import {
 } from "@/lib/places/predictions";
 import type { Prediction, ResolvedPlace } from "@/lib/places/predictions";
 import { pinPlaceToJourney } from "@/lib/wishlist/pinToJourney";
-import { fetchClimate, compactAddress } from "@/lib/wishlist/climate";
-import { nearbyJourney, rankJourneys } from "@/lib/share/journeys";
+import { compactAddress } from "@/lib/wishlist/climate";
+import { nearbyJourneys, datesLabel } from "@/lib/share/journeys";
+import { buildNewJourneyHref } from "@/lib/newJourneySeed";
 import type { ShareJourney } from "@/lib/share/journeys";
 import { isTikTok } from "@/lib/share/caption";
 import { providerOf } from "@/lib/share/embed";
@@ -73,16 +74,16 @@ export default function ShareCatchClient({
   link,
   caption,
   journeys,
-  wishlist,
   choose,
+  into,
 }: {
   link: string | null;
   caption: string | null;
   journeys: ShareJourney[];
-  /** Whether this person has a Wishlist to save to. */
-  wishlist: boolean;
-  /** Google place id — set when Undo sent you back to choose again. */
+  /** Google place id — set when Undo sent you back to choose again, or a new journey was just made for it. */
   choose: string | null;
+  /** The journey just made for this place ("Start a new trip"): pin it there straight away. */
+  into: string | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -111,7 +112,10 @@ export default function ShareCatchClient({
     fetchPlaceDetails(choose, token.current).then((p) => {
       if (cancelled) return;
       setBusy(false);
-      if (p) setPlace(p);
+      if (!p) return;
+      const made = into ? journeys.find((j) => j.id === into) : undefined;
+      if (made) { void saveToJourney(p, made); return; }
+      setPlace(p);
     });
     return () => { cancelled = true; };
   }, [choose]);
@@ -172,8 +176,7 @@ export default function ShareCatchClient({
       setError("Couldn't load that place. Try again.");
       return;
     }
-    const near = nearbyJourney(journeys, p.lat, p.lng);
-    if (near) return saveToJourney(p, near);
+    // Always ask which journey (30 Nov 2026): with three trips nearby, the app can't know.
     setPlace(p);
     setBusy(false);
   };
@@ -200,81 +203,39 @@ export default function ShareCatchClient({
     });
   };
 
-  const saveToWishlist = async (p: ResolvedPlace) => {
-    setBusy(true);
-    setError(null);
-    const supabase = createClient();
-    const user = await getAuthUser(supabase);
-    if (!user) { setBusy(false); setError("You're signed out. Sign in and try again."); return; }
-    const { data: existing } = await supabase.from("wishlist_destinations").select("id, name, lat, lng");
-    const hit = (existing ?? []).find(
-      (d: { name: string; lat: number | null; lng: number | null }) =>
-        d.name.trim().toLowerCase() === p.name.trim().toLowerCase() ||
-        (d.lat != null && d.lng != null && Math.abs(d.lat - p.lat) < 0.05 && Math.abs(d.lng - p.lng) < 0.05),
-    );
-    if (hit) {
-      router.replace("/trips?year=1");
-      toast({ message: `${hit.name} is already on your Wishlist` });
-      return;
-    }
-    const climate = await fetchClimate(p.lat, p.lng).catch(() => null);
-    const { data, error: insErr } = await supabase
-      .from("wishlist_destinations")
-      .insert({
-        user_id: user.id,
-        name: p.name,
-        location: compactAddress(p.address, p.name),
-        lat: p.lat,
-        lng: p.lng,
-        drive_hours: null,
-        budget: null,
-        best_time: null,
-        why: null,
-        source: "share",
-        climate,
-      })
-      .select("id")
-      .single();
-    if (insErr || !data) { setBusy(false); setError("Couldn't save it. Try again."); return; }
-    router.replace("/trips?year=1");
-    toast({
-      message: `${p.name} · Wishlist`,
-      undo: async () => {
-        await supabase.from("wishlist_destinations").delete().eq("id", data.id);
-        router.push(backHere(p.placeId));
-      },
-    });
-  };
-
-  // ── Where does it go? Only when no journey is near the place, or after Undo.
+  // ── Where does it go? (30 Nov 2026, mock approved) Always asked, never guessed: the journeys near the
+  // place, closest first with its dates, and a new journey named for its town. A wrong place goes back
+  // with the arrow. Far-away journeys and the Wishlist are gone from here: a new journey covers both.
   if (place) {
-    const ranked = rankJourneys(journeys, place.lat, place.lng);
-    const rowClass = "block w-full text-left px-4 py-3.5 text-[15px] text-gray-900 border-t border-gray-100 active:bg-gray-50 disabled:opacity-50";
+    const near = nearbyJourneys(journeys, place.lat, place.lng);
+    const town = place.city || compactAddress(place.address, place.name);
+    const newTrip = buildNewJourneyHref({ destDisplay: town, destLat: place.lat, destLng: place.lng, then: backHere(place.placeId) });
+    const rowClass = "w-full text-left px-4 py-3.5 text-[15px] text-gray-900 border-t border-gray-100 active:bg-gray-50 disabled:opacity-50 flex items-center gap-2";
     return (
       <div className="min-h-screen bg-white" style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}>
         <div className="mx-auto w-full max-w-[520px]">
-          <h1 className="font-display text-[22px] text-gray-900 px-4 pt-2 pb-3 leading-tight">{place.name}</h1>
-          {ranked.map(({ journey }) => (
-            <button key={journey.id} className={rowClass} disabled={busy} onClick={() => saveToJourney(place, journey)}>
-              {journey.title}
-            </button>
-          ))}
-          {wishlist && (
-            <button className={rowClass} disabled={busy} onClick={() => saveToWishlist(place)}>
-              Wishlist
-            </button>
-          )}
-          {ranked.length === 0 && !wishlist && (
-            <button className={rowClass} onClick={() => router.push("/trips/new")}>
-              Plan a journey
-            </button>
-          )}
           <button
-            className={`${rowClass} text-gray-400`}
+            type="button"
+            aria-label="A different place"
+            className="ml-2 w-11 h-11 grid place-items-center text-gray-500 disabled:opacity-50"
             disabled={busy}
             onClick={() => { setPlace(null); setQuery(""); if (choose) router.replace(backHere()); }}
           >
-            A different place
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <h1 className="font-display text-[22px] text-gray-900 px-4 pb-3 leading-tight">{place.name}</h1>
+          {near.map((journey, i) => (
+            <button key={journey.id} className={rowClass} disabled={busy} onClick={() => saveToJourney(place, journey)} data-testid="share-journey">
+              <span className="flex-1 min-w-0 truncate">{journey.title}</span>
+              {i === 0 && near.length > 1 && (
+                <span className="text-[11.5px] font-semibold px-2 py-0.5 rounded-full" style={{ background: "#F3ECE6", color: "#B0541F" }}>Closest</span>
+              )}
+              <span className="text-[13px] text-gray-400 whitespace-nowrap">{datesLabel(journey.start_date, journey.end_date)}</span>
+            </button>
+          ))}
+          <button className={`${rowClass} font-medium`} disabled={busy} onClick={() => router.push(newTrip)} data-testid="share-new-trip">
+            <span className="w-5 h-5 rounded-full grid place-items-center text-[14px] leading-none" style={{ background: "#1A1A2E", color: "#fff" }} aria-hidden="true">+</span>
+            {town ? `Start a new trip · ${town}` : "Start a new trip"}
           </button>
           {error && <p className="px-4 pt-3 text-[13px]" style={{ color: "#B0541F" }}>{error}</p>}
         </div>

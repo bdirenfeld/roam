@@ -2787,3 +2787,14 @@ No grey helper text in this sheet, no "what's sent" link (his ruling); the priva
 - **app_url**: list_trips, get_trip and create_trip return `app_url` (`/trips/<id>` on the address the connector was reached on; lib/mcp/tools `appUrl`). The connector's instructions tell the AI to hand it to the user when planning is done.
 - **Signed-out trip links**: middleware sends them to `/?signin=1` with the page in the `auth_redirect_next` cookie (an hour), and the landing page opens sign-in (`openSignIn`). auth/callback returns there. /login used to drop the page. auth-actions keeps a waiting `/trips/…` or `/oauth/authorize` cookie over the front door's default `/trips`. The connector's own sign-in also lands on `/?signin=1`.
 - **"Add Roam to home screen"** (`ui/InstallBanner`, rules in `lib/install/installPrompt`): trip screens only (`/trips/<id>`, its day, its plan; not the list, map, settings), 1.2 s after landing, never when standalone. Android: holds `beforeinstallprompt` from mount, "Yes" fires it; "Later" waits 30 days; accepted or `appinstalled` ends it. iPhone Safari: Safari's four taps as chips (••• → Share → Add to Home Screen → Add), "Later" on the title row. Funnel: install_shown / install_later / install_accepted. Copy is his: "Add Roam to home screen", "Later", "Yes".
+
+## Share: always choose the trip (30 Nov 2026, mock approved after three rounds)
+- After the place is picked, ShareCatchClient ALWAYS asks; it never pins silently ("what happens if you have
+  three trips nearby?"). The list is only the journeys within NEARBY_KM (`nearbyJourneys`), closest first, each
+  with its dates (`datesLabel`), "Closest" on the first when there are two or more, then "Start a new trip ·
+  <town>" (`cityOf` from Google's address_components). A back arrow ("A different place") replaces the row.
+  Far-away journeys and the Wishlist are gone from this screen, at his word: "why are there so many things".
+- "Start a new trip" opens Plan a journey with the town filled in and `then=/share?…&choose=<place>`
+  (newJourneySeed `then`, /share links only). After creating, the form goes to `then&into=<trip id>` and the
+  share screen pins the place on it at once. A trip with no dates was considered and dropped: no trip has
+  ever had null dates and the switcher, budget and week view assume them.

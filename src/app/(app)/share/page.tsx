@@ -1,13 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import ShareCatchClient from "@/components/trip/ShareCatchClient";
-import { isHouseholdOwner } from "@/lib/household";
 import type { ShareJourney } from "@/lib/share/journeys";
 import { getAuthUser } from "@/lib/supabase/authUser";
 import { shareLinkAndCaption } from "@/lib/share/maps";
 
 interface Props {
-  searchParams: Promise<{ title?: string; text?: string; url?: string; choose?: string }>;
+  searchParams: Promise<{ title?: string; text?: string; url?: string; choose?: string; into?: string }>;
 }
 
 /**
@@ -24,7 +23,7 @@ interface Props {
  * with it, straight to the list of where it can go.
  */
 export default async function SharePage({ searchParams }: Props) {
-  const { title, text, url, choose } = await searchParams;
+  const { title, text, url, choose, into } = await searchParams;
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!user) redirect("/login");
@@ -40,7 +39,7 @@ export default async function SharePage({ searchParams }: Props) {
   const today = new Date().toISOString().slice(0, 10);
   const { data: trips } = await supabase
     .from("trips")
-    .select("id, title, destination_lat, destination_lng, archived")
+    .select("id, title, destination_lat, destination_lng, archived, start_date, end_date")
     .eq("user_id", user.id)
     .gte("end_date", today)
     .order("start_date", { ascending: true });
@@ -76,6 +75,8 @@ export default async function SharePage({ searchParams }: Props) {
     title: t.title as string,
     archived: t.archived === true,
     points: points.get(t.id as string) ?? [],
+    start_date: (t.start_date as string | null) ?? null,
+    end_date: (t.end_date as string | null) ?? null,
   }));
 
   return (
@@ -83,10 +84,8 @@ export default async function SharePage({ searchParams }: Props) {
       link={link}
       caption={caption}
       journeys={journeys}
-      // The Wishlist lives inside Your year, which only the household owner
-      // sees — anyone else would be saving into a list they cannot open.
-      wishlist={isHouseholdOwner(user.id)}
       choose={choose ?? null}
+      into={into ?? null}
     />
   );
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nearbyJourney, rankJourneys, journeyDistanceKm, NEARBY_KM } from "./journeys";
+import { nearbyJourney, nearbyJourneys, datesLabel, rankJourneys, journeyDistanceKm, NEARBY_KM } from "./journeys";
 import type { ShareJourney } from "./journeys";
 
 // Coordinates from the live database (26 Sep 2026): each journey's
@@ -60,5 +60,20 @@ describe("rankJourneys", () => {
     expect(NEARBY_KM).toBeGreaterThan(50);
     const km = rankJourneys([tuscany], 43.7688, 11.2474)[0]!.km;
     expect(km).toBeLessThan(1);
+  });
+});
+
+describe("nearby journeys and their dates (30 Nov 2026)", () => {
+  const j = (id: string, points: [number, number][]): ShareJourney => ({ id, title: id, archived: false, points });
+  it("only journeys within reach, closest first", () => {
+    const list = [j("far", [[48.85, 2.35]]), j("kyoto-b", [[35.0, 135.77]]), j("kyoto-a", [[34.97, 135.77]])];
+    expect(nearbyJourneys(list, 34.9671, 135.7727).map((x) => x.id)).toEqual(["kyoto-a", "kyoto-b"]);
+  });
+  it("reads a trip's dates the short way", () => {
+    expect(datesLabel("2028-04-01", "2028-04-15")).toBe("Apr 1–15, 2028");
+    expect(datesLabel("2027-08-24", "2027-09-05")).toBe("Aug 24 – Sep 5, 2027");
+    expect(datesLabel("2027-12-28", "2028-01-03")).toBe("Dec 28, 2027 – Jan 3, 2028");
+    expect(datesLabel("2027-05-02", "2027-05-02")).toBe("May 2, 2027");
+    expect(datesLabel(null, null)).toBe("");
   });
 });
