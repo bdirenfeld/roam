@@ -287,7 +287,7 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl-price-opt h3 { font-size:13px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--cap) }
 .rl-price-opt .rl-amt { font-family:var(--rl-serif),Georgia,serif; font-size:60px; line-height:1; margin:16px 0 0 !important; color:#1a1a2e }
 .rl-price-opt .rl-amt span { font-family:'DM Sans',sans-serif; font-size:17px; color:var(--cap); margin-left:6px }
-.rl-price-year { background:linear-gradient(180deg,rgba(242,179,61,.12),rgba(242,179,61,.04)) }
+.rl-price-year { background:none }
 .rl-price-year h3 { color:var(--sienna) }
 @media (max-width:520px) { .rl-price-opt { padding:30px 14px } .rl-price-opt .rl-amt { font-size:44px } .rl-price-opt .rl-amt span { display:block; margin:6px 0 0 } }
 
