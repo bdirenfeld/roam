@@ -191,26 +191,20 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
 
       <section className="rl-section rl-pricing" id="pricing"><div className="rl-wrap">
         <div className="rl-pricing-head">
-          <h2>Simple pricing. <em>Guests are free.</em></h2>
-          <p className="rl-sub">The organizer pays. Everyone on the trip opens it free, no account needed.</p>
+          <h2>Pricing</h2>
         </div>
         <div className="rl-plans">
           <article className="rl-plan">
-            <h3>One trip</h3>
+            <h3>Per trip</h3>
             <p className="rl-amt">$29.95</p>
-            <p className="rl-per">per trip</p>
-            <ul><li>One journey, start to finish</li><li>Your whole group, free</li><li>Works with your AI</li></ul>
-            <button className="rl-btn rl-line" onClick={signIn}>Plan a trip</button>
           </article>
           <article className="rl-plan rl-plan-best">
-            <span className="rl-plan-tag">Best value</span>
-            <h3>A year of Roam</h3>
-            <p className="rl-amt">$70</p>
-            <p className="rl-per">per year</p>
-            <ul><li>Every trip you organize</li><li>Your whole group, free</li><li>Works with your AI</li></ul>
-            <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
+            <h3>Unlimited trips</h3>
+            <p className="rl-amt">$70<span>/ year</span></p>
           </article>
         </div>
+        <p className="rl-guests">Guests are always free.</p>
+        <div className="rl-final-wrap"><button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button></div>
       </div></section>
     </main>
     <footer className="rl-footer"><div className="rl-wrap"><a href="#top" className="rl-mark">Roam</a><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div></footer>
