@@ -36,7 +36,7 @@ import PartyPicker from "@/components/trip/PartyPicker";
 import { partyFrom, agesFrom, ageForward, partySize as sizeOf, type Party } from "@/lib/party";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { tripDates } from "@/lib/tripDates";
-import { canCreateJourney, isPaymentRequired } from "@/lib/paywall/allowance";
+import { canCreateJourney, type Entitlement, isPaymentRequired } from "@/lib/paywall/allowance";
 import JourneyPaywall from "@/components/trip/JourneyPaywall";
 
 const UNSPLASH_KEY = process.env.NEXT_PUBLIC_UNSPLASH_ACCESS_KEY;
@@ -237,11 +237,10 @@ export default function NewJourneyForm({
       const user = await getAuthUser(supabase).catch(() => null);
       if (!user) return;
       const [{ data: profile }, { data: owned }] = await Promise.all([
-        supabase.from("users").select("has_paid").eq("id", user.id).maybeSingle(),
+        supabase.from("users").select("has_paid, trip_credits, pass_until").eq("id", user.id).maybeSingle(),
         supabase.from("trips").select("title").eq("user_id", user.id),
       ]);
-      const paid = (profile as { has_paid?: boolean | null } | null)?.has_paid;
-      if (!cancelled && owned && !canCreateJourney(paid, owned as { title: string | null }[])) setLocked(true);
+      if (!cancelled && owned && !canCreateJourney(profile as Entitlement | null, owned as { title: string | null }[])) setLocked(true);
     })();
     return () => { cancelled = true; };
   }, [practiceDestinations]);

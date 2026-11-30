@@ -37,6 +37,7 @@ export const SCHEMA: Record<string, string[]> = {
   mcp_clients: ["id", "name", "redirect_uris", "created_at"],
   trip_deadlines: ["id", "trip_id", "title", "due_at", "time_zone", "note", "card_id", "done_at", "created_at"],
   calendar_feeds: ["user_id", "token", "created_at"],
+  purchases: ["session_id", "user_id", "plan", "amount", "currency", "created_at"],
   lookup_stats: ["day", "kind", "hits", "misses"],
   trip_activity: ["id", "trip_id", "entity", "entity_id", "action", "source", "actor_id", "client_id", "before", "after", "created_at"],
   mcp_codes: ["code_hash", "client_id", "user_id", "redirect_uri", "code_challenge", "expires_at", "created_at"],
@@ -55,7 +56,7 @@ export const SCHEMA: Record<string, string[]> = {
   trip_lists: ["id", "trip_id", "title", "position", "created_at"],
   trip_members: ["id", "trip_id", "user_id", "role", "created_at"],
   trips: ["id", "user_id", "title", "destination", "destination_lat", "destination_lng", "start_date", "end_date", "trip_purpose", "trip_type", "party_size", "party_ages", "accommodation_name", "accommodation_address", "status", "created_at", "archived", "archived_at", "cover_image_url", "share_token", "notes", "stay_nights", "cruise", "booking_checklist"],
-  users: ["id", "name", "email", "home_airport", "home_country", "passport_country", "avatar_url", "created_at", "has_paid", "videos_seen", "home_address", "home_lat", "home_lng"],
+  users: ["id", "name", "email", "home_airport", "home_country", "passport_country", "avatar_url", "created_at", "has_paid", "videos_seen", "home_address", "home_lat", "home_lng", "trip_credits", "pass_until"],
   wishlist_destinations: ["id", "user_id", "name", "location", "lat", "lng", "drive_hours", "budget", "best_time", "why", "source", "created_at", "climate"],
 };
 

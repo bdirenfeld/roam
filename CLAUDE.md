@@ -482,7 +482,18 @@ open on a DB error and logs. Five routes had no sign-in check before this.
   (32 places) that the column had forgotten and that were paid for again. PostgREST
   compares jsonb by value, so `.eq("photo_cache", JSON.stringify(old))` works.
 - `/api/embed` follows short links outbound, so it is signed-in + quota'd.
-- THE PAYWALL (Brennan asked, 24 Nov 2026): the first journey is free, then a
+- **PRICING (30 Nov 2026, replaces the C$5 unlock for new buyers):** first journey free, then C$29.95 for one
+  more journey (`users.trip_credits` +1) or C$70 once for every journey for a year (`users.pass_until` = a
+  year on). Whoever bought the C$5 unlock (`has_paid`) keeps unlimited. Rules in `lib/paywall/allowance`
+  (`PLANS`, `canCreateJourney(entitlement, owned)`, `unlimited`); the trigger (migration 029) allows
+  owned < 1 + trip_credits, or a running pass, or has_paid. `/checkout?plan=trip|year` puts the plan in the
+  session metadata; the webhook and /checkout/success both call `apply_purchase` (service role), which records
+  the session in `purchases` so a payment counts once (`lib/paywall/purchase`). A session with no plan is the
+  old unlock. `/pass` shows the two choices on their own page: the connector's create_trip (service role,
+  which the trigger skips) checks the allowance itself and returns that link for the AI to hand over.
+  Paywall copy is his mock: "Your first journey was on us" / "Guests are always free." / year pass first with
+  "Best value". Apple Pay / Google Pay are a Stripe dashboard setting (Payment methods), not code.
+- THE PAYWALL (Brennan asked, 24 Nov 2026; superseded above): the first journey is free, then a
   one-time C$5 unlocks every journey (CAD: Stripe pays out in CAD; live Stripe
   account activated 24 Nov 2026, webhook `roam-live-checkout`). Rule and numbers live in
   `src/lib/paywall/allowance.ts`; the real gate is the BEFORE INSERT trigger on

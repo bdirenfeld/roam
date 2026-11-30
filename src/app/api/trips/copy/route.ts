@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/api/guard";
 import { deleteJourney } from "@/lib/deleteJourney";
 import { copyJourney, type CopyCardRow, type CopyDayRow, type CopyTripRow } from "@/lib/trips/copyJourney";
-import { isPaymentRequired, PRICE_LABEL } from "@/lib/paywall/allowance";
+import { isPaymentRequired, PLANS } from "@/lib/paywall/allowance";
 
 /**
  * Copy to new dates (7 Oct 2026, mock t07). Runs as the signed-in person, so
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
   if (tripErr) {
     // The paywall trigger (lib/paywall/allowance): a copy is a new journey.
     if (isPaymentRequired(tripErr)) {
-      return NextResponse.json({ error: `Your first journey is free. Unlock more for ${PRICE_LABEL}.`, paywall: true }, { status: 402 });
+      return NextResponse.json({ error: `Your first journey is free. After that, ${PLANS.trip.label} a journey or ${PLANS.year.label} for a year.`, paywall: true }, { status: 402 });
     }
     console.error("[copy] trip refused:", tripErr.message);
     return NextResponse.json({ error: "Couldn't copy this journey. Try again." }, { status: 500 });

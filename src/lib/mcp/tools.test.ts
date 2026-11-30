@@ -8,6 +8,8 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Er
 
 // His Tuscany trip, and someone else's trip the connector must never touch (28 Nov 2026).
 const seed = () => fakeDb({
+  // Brennan bought the old unlock (24 Nov 2026), so the connector lets him start any number of trips.
+  users: [{ id: "brennan", has_paid: true }],
   trips: [
     { id: "tus", user_id: "brennan", title: "Tuscany", destination: "Tuscany, Italy", destination_lat: 43.8, destination_lng: 10.5, start_date: "2027-08-27", end_date: "2027-08-29", party_size: 5 },
     { id: "theirs", user_id: "stranger", title: "Their trip", destination: "Paris", destination_lat: 48.8, destination_lng: 2.3, start_date: "2027-01-01", end_date: "2027-01-02", party_size: 2 },
@@ -359,6 +361,25 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect(JSON.parse(local.text).app_url).toBe("http://localhost:3217/trips/tus");
       const odd = await callTool({ ...ctx(), origin: "https://evil.example/x?y" }, "get_trip", { trip_id: "tus" });
       expect(JSON.parse(odd.text).app_url).toBe("https://roam-roan.vercel.app/trips/tus");
+    });
+  });
+
+  describe("the paywall through the connector (30 Nov 2026)", () => {
+    it("a second trip with nothing bought gets the pass link for the AI to hand over, and nothing is created", async () => {
+      db.tables.users = [{ id: "brennan", has_paid: false, trip_credits: 0, pass_until: null }];
+      const before = db.tables.trips.length;
+      const r = await callTool({ ...ctx(), origin: "https://roam-roan.vercel.app" }, "create_trip", { title: "Montreal", destination: "Montreal", start_date: "2027-03-01", end_date: "2027-03-04" });
+      expect(r.isError).toBe(true);
+      expect(r.text).toContain("https://roam-roan.vercel.app/pass");
+      expect(r.text).toContain("$29.95");
+      expect(r.text).toContain("$70");
+      expect(db.tables.trips.length).toBe(before);
+    });
+    it("a journey bought, or a year pass running, lets it through", async () => {
+      db.tables.users = [{ id: "brennan", has_paid: false, trip_credits: 1, pass_until: null }];
+      expect((await call("create_trip", { title: "Montreal", destination: "Montreal", start_date: "2027-03-01", end_date: "2027-03-04" })).isError).toBe(false);
+      db.tables.users = [{ id: "brennan", has_paid: false, trip_credits: 0, pass_until: "2099-01-01T00:00:00Z" }];
+      expect((await call("create_trip", { title: "Quebec", destination: "Quebec City", start_date: "2027-04-01", end_date: "2027-04-02" })).isError).toBe(false);
     });
   });
 });

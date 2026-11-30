@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { applyPurchase, purchaseOf } from "@/lib/paywall/purchase";
 
 // Stripe webhook receiver. Called by Stripe directly with no user session, so
 // it must remain reachable unauthenticated (see middleware publicPaths) and
@@ -47,18 +48,15 @@ export async function POST(req: Request) {
     return new NextResponse("missing client_reference_id", { status: 400 });
   }
 
-  // UPSERT on id — there is no signup trigger, so the row may or may not
-  // exist. Live schema: only id and has_paid are NOT NULL on public.users;
-  // every other column is nullable or has a default, so this minimal payload
-  // is sufficient whether we hit an existing row or insert a new one.
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from("users")
-    .upsert({ id: userId, has_paid: true }, { onConflict: "id" });
-
+  // What it bought (30 Nov 2026): one more journey or a year pass, counted once through
+  // apply_purchase (the success page may have got there first). A session with no plan is the old
+  // C$5 unlock and still means unlimited.
+  const bought = purchaseOf(session);
+  if (!bought) return NextResponse.json({ received: true, ignored: "not paid" });
+  const error = await applyPurchase(createAdminClient() as never, bought);
   if (error) {
-    console.error("[stripe/webhook] users upsert failed:", error.message);
-    return new NextResponse("upsert failed", { status: 500 });
+    console.error("[stripe/webhook] apply purchase failed:", error);
+    return new NextResponse("apply failed", { status: 500 });
   }
 
   return NextResponse.json({ received: true });

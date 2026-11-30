@@ -50,12 +50,14 @@ describe("Plan a journey — the paywall", { timeout: 20000 }, () => {
     expect(screen.getByText("Plan this journey")).toBeTruthy();
   });
 
-  it("with one journey and no payment, the paywall asks for $5 and links to checkout", async () => {
+  it("with one journey and nothing bought, the paywall offers the year pass and one more journey (30 Nov 2026)", async () => {
     world.owned = [{ title: "Hanoi March 2027" }];
     await open();
     await waitFor(() => expect(screen.getByTestId("journey-paywall")).toBeTruthy());
-    const unlock = screen.getByText("Unlock for $5").closest("a");
-    expect(unlock?.getAttribute("href")).toBe("/checkout");
+    expect(screen.getByText("Every journey for a year · $70").closest("a")?.getAttribute("href")).toBe("/checkout?plan=year");
+    expect(screen.getByText("This journey · $29.95").closest("a")?.getAttribute("href")).toBe("/checkout?plan=trip");
+    expect(screen.getByText("Best value")).toBeTruthy();
+    expect(screen.getByText("Guests are always free.")).toBeTruthy();
     expect(screen.getByText("Plan this journey").closest(".hidden")).toBeTruthy();
   });
 

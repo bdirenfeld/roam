@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { unlimited } from "@/lib/paywall/allowance";
 import AppHeader from "@/components/ui/AppHeader";
 import TripCard from "@/components/ui/TripCard";
 import { isDone, type Deadline } from "@/lib/deadlines/deadlines";
@@ -72,7 +73,7 @@ export default async function TripsPage() {
   const user = await getAuthUser(supabase);
 
   const [{ data: profile }, { data: rawTrips }, { data: allDays }] = await Promise.all([
-    supabase.from("users").select("avatar_url, has_paid").eq("id", user?.id ?? "").single(),
+    supabase.from("users").select("avatar_url, has_paid, trip_credits, pass_until").eq("id", user?.id ?? "").single(),
     supabase
       .from("trips")
       .select("*")
@@ -237,7 +238,7 @@ export default async function TripsPage() {
               )}
             </>
           ) : (
-            <FirstScreen sample={firstSample} sampleHref={firstSample ? hrefByTrip[firstSample.id] : undefined} free={!profile?.has_paid} />
+            <FirstScreen sample={firstSample} sampleHref={firstSample ? hrefByTrip[firstSample.id] : undefined} free={!unlimited(profile)} />
           )}
         </div>
       </div>

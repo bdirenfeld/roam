@@ -3,40 +3,54 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
 import {
-  FREE_JOURNEYS, PRICE_CENTS, PRICE_CURRENCY, PRICE_LABEL, PAYMENT_REQUIRED,
-  canCreateJourney, countedJourneys, isPaymentRequired,
+  FREE_JOURNEYS, PLANS, PRICE_CURRENCY, PAYMENT_REQUIRED,
+  canCreateJourney, countedJourneys, isPaymentRequired, unlimited, isPlan,
 } from "./allowance";
 
-describe("the journey allowance", () => {
-  it("is one free journey at C$5", () => {
+const NOW = Date.parse("2026-11-30T12:00:00Z");
+const trips = (n: number) => Array.from({ length: n }, (_, i) => ({ title: `Trip ${i}` }));
+
+describe("the journey allowance (30 Nov 2026)", () => {
+  it("is one free journey, then C$29.95 a journey or C$70 for a year", () => {
     expect(FREE_JOURNEYS).toBe(1);
-    expect(PRICE_CENTS).toBe(500);
+    expect(PLANS.trip).toMatchObject({ cents: 2995, label: "$29.95" });
+    expect(PLANS.year).toMatchObject({ cents: 7000, label: "$70" });
     expect(PRICE_CURRENCY).toBe("cad");
-    expect(PRICE_LABEL).toBe("$5");
+    expect(isPlan("trip") && isPlan("year") && !isPlan("lifetime")).toBe(true);
   });
 
-  it("checkout charges in PRICE_CURRENCY, never a hard-coded currency", () => {
+  it("checkout charges in PRICE_CURRENCY, never a hard-coded currency, and records the plan", () => {
     const route = readFileSync(join(process.cwd(), "src/app/checkout/route.ts"), "utf8");
     expect(route).toContain("currency: PRICE_CURRENCY");
     expect(route).not.toMatch(/currency:\s*["']/);
+    expect(route).toContain("metadata: { plan }");
   });
 
-  it("lets a new traveller make their first journey", () => {
-    expect(canCreateJourney(false, [])).toBe(true);
+  it("lets a new traveller make their first journey, and asks before the second", () => {
     expect(canCreateJourney(null, [])).toBe(true);
+    expect(canCreateJourney({}, trips(1), NOW)).toBe(false);
   });
 
-  it("asks for payment before the second", () => {
-    expect(canCreateJourney(false, [{ title: "Hanoi March 2027" }])).toBe(false);
+  it("each journey bought allows one more", () => {
+    expect(canCreateJourney({ trip_credits: 1 }, trips(1), NOW)).toBe(true);
+    expect(canCreateJourney({ trip_credits: 1 }, trips(2), NOW)).toBe(false);
+    expect(canCreateJourney({ trip_credits: 2 }, trips(2), NOW)).toBe(true);
+  });
+
+  it("a year pass allows any number until it ends; journeys made stay", () => {
+    expect(canCreateJourney({ pass_until: "2027-11-30T12:00:00Z" }, trips(9), NOW)).toBe(true);
+    expect(canCreateJourney({ pass_until: "2026-11-01T00:00:00Z" }, trips(9), NOW)).toBe(false);
+    expect(unlimited({ pass_until: "2026-11-01T00:00:00Z" }, NOW)).toBe(false);
+  });
+
+  it("whoever bought the old C$5 unlock keeps unlimited", () => {
+    expect(canCreateJourney({ has_paid: true }, trips(8), NOW)).toBe(true);
+    expect(canCreateJourney(true, trips(8), NOW)).toBe(true);
   });
 
   it("never counts the sample journey", () => {
     expect(countedJourneys([{ title: SAMPLE_TITLE }, { title: "Rome" }])).toBe(1);
-    expect(canCreateJourney(false, [{ title: SAMPLE_TITLE }])).toBe(true);
-  });
-
-  it("never limits someone who paid", () => {
-    expect(canCreateJourney(true, Array.from({ length: 8 }, (_, i) => ({ title: `Trip ${i}` })))).toBe(true);
+    expect(canCreateJourney({}, [{ title: SAMPLE_TITLE }], NOW)).toBe(true);
   });
 
   it("recognises the database trigger's error", () => {
@@ -49,14 +63,18 @@ describe("the journey allowance", () => {
 // The rule lives twice: here and in the trigger. This reads the migration so a
 // change to one without the other goes red, naming the file to fix.
 describe("the database trigger matches", () => {
-  const sql = readFileSync(join(process.cwd(), "supabase/migrations/021_paywall_journey_allowance.sql"), "utf8");
+  const file = "supabase/migrations/029_trip_and_year_pass.sql";
+  const sql = readFileSync(join(process.cwd(), file), "utf8");
   it("raises the same marker", () => {
-    expect(sql, "supabase/migrations/021_paywall_journey_allowance.sql").toContain(PAYMENT_REQUIRED);
+    expect(sql, file).toContain(PAYMENT_REQUIRED);
   });
   it("skips the same sample title", () => {
-    expect(sql, "supabase/migrations/021_paywall_journey_allowance.sql").toContain(`'${SAMPLE_TITLE}'`);
+    expect(sql, file).toContain(`'${SAMPLE_TITLE}'`);
   });
-  it("allows the same number of free journeys", () => {
-    expect(sql, "supabase/migrations/021_paywall_journey_allowance.sql").toMatch(new RegExp(`>=\\s*${FREE_JOURNEYS}\\b`));
+  it("allows the same free journeys plus what was bought, and honours the year pass and the old unlock", () => {
+    expect(sql, file).toMatch(new RegExp(`>=\\s*${FREE_JOURNEYS}\\s*\\+\\s*coalesce\\(u\\.credits`));
+    expect(sql, file).toContain("u.pass_until > now()");
+    expect(sql, file).toContain("u.has_paid");
+    expect(sql, file).toContain("interval '1 year'");
   });
 });

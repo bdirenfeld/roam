@@ -25,6 +25,7 @@ import { durationFor } from "@/lib/week/arrange";
 import { getOpeningHoursConflict } from "@/lib/openingHours";
 import { hoursClash } from "@/lib/places/hoursLine";
 import { isTravelLeg } from "@/lib/travel/leg";
+import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/paywall/allowance";
 import { validZone, zonedToUtc, isDone, zoneName } from "@/lib/deadlines/deadlines";
 
 export class ToolError extends Error {}
@@ -306,6 +307,17 @@ export const TOOLS: Tool[] = [
     run: async (c, a) => {
       const title = str(a, "title", true)!, dest = str(a, "destination", true)!, start = date(a, "start_date", true)!, end = date(a, "end_date", true)!;
       if (end < start) throw new ToolError("end_date is before start_date");
+      // The paywall (30 Nov 2026): the connector writes as the service role, which the trips trigger
+      // lets through, so the rule is checked here. A second trip with nothing bought gets the pass link
+      // for the AI to hand its user, before any paid lookup.
+      const [{ data: ent }, { data: owned }] = await Promise.all([
+        c.db.from("users").select("has_paid, trip_credits, pass_until").eq("id", c.userId).maybeSingle(),
+        c.db.from("trips").select("title").eq("user_id", c.userId),
+      ]);
+      if (!canCreateJourney(ent as Entitlement | null, (owned ?? []) as { title: string | null }[])) {
+        const site = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : "https://roam-roan.vercel.app";
+        throw new ToolError(`Their first trip in Roam was free. To start another, they need a Roam pass (${PLANS.trip.label} for this trip, or ${PLANS.year.label} for every trip for a year): ${site}${PASS_PATH} . Give the user this link exactly as written, and once they say it's done, call create_trip again.`);
+      }
       const hit = (await search(c, dest, null, 1))[0];
       const id = crypto.randomUUID();
       const size = Number.isInteger(a.party_size) ? Number(a.party_size) : null;

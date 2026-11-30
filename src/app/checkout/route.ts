@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe/server";
-import { PRICE_CENTS, PRICE_CURRENCY, PRODUCT_NAME } from "@/lib/paywall/allowance";
+import { PLANS, PRICE_CURRENCY, PASS_PATH, isPlan, unlimited } from "@/lib/paywall/allowance";
 
-// Creates a Stripe Checkout session for the signed-in user and 303-redirects
-// to Stripe-hosted Checkout. Reached from the paywall on Plan a journey
-// (components/trip/JourneyPaywall) or the cancel page's "try again" link.
+// Creates a Stripe Checkout session for the signed-in user and 303-redirects to Stripe-hosted Checkout.
+// `?plan=trip` (C$29.95, one more journey) or `?plan=year` (C$70, every journey for a year), from the
+// paywall (components/trip/JourneyPaywall) or /pass. The plan rides on the session's metadata, which
+// the webhook and /checkout/success read (lib/paywall/purchase). Apple Pay and Google Pay show on
+// Stripe's page when they're on in the Stripe dashboard (Settings → Payment methods).
 export async function GET(request: Request) {
-  const { origin } = new URL(request.url);
+  const url = new URL(request.url);
+  const { origin } = url;
   const supabase = await createClient();
 
   const {
@@ -15,42 +18,46 @@ export async function GET(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.redirect(new URL("/login", origin));
+    return NextResponse.redirect(new URL("/?signin=1", origin));
   }
 
-  // Already paid → skip Checkout entirely.
+  const plan = url.searchParams.get("plan");
+  if (!isPlan(plan)) return NextResponse.redirect(new URL(PASS_PATH, origin));
+
+  // Unlimited already (the old unlock, or a year pass still running) → nothing to buy.
   const { data: profile } = await supabase
     .from("users")
-    .select("has_paid")
+    .select("has_paid, trip_credits, pass_until")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (profile?.has_paid) {
+  if (unlimited(profile)) {
     return NextResponse.redirect(new URL("/trips", origin));
   }
 
+  const p = PLANS[plan];
   const stripe = getStripe();
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     // client_reference_id is the purpose-built field for tying a Checkout
-    // session back to our auth uid — the webhook reads it to flip has_paid.
+    // session back to our auth uid — the webhook reads it.
     client_reference_id: user.id,
     customer_email: user.email ?? undefined,
+    metadata: { plan },
     line_items: [
       {
         quantity: 1,
         price_data: {
           currency: PRICE_CURRENCY,
-          unit_amount: PRICE_CENTS,
+          unit_amount: p.cents,
           product_data: {
-            name: PRODUCT_NAME,
+            name: p.name,
           },
         },
       },
     ],
-    // /checkout/success confirms the payment with Stripe and marks the account
-    // paid before the traveller lands, so they never beat the webhook back to
-    // a paywall they just paid for. {CHECKOUT_SESSION_ID} is Stripe's template.
+    // /checkout/success confirms the payment with Stripe and applies it before the traveller lands,
+    // so they never beat the webhook back to a paywall they just paid for. {CHECKOUT_SESSION_ID} is Stripe's template.
     success_url: `${origin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/checkout/cancelled`,
   });

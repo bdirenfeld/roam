@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PRICE_LABEL } from "@/lib/paywall/allowance";
+import { PLANS } from "@/lib/paywall/allowance";
 
 const INK = "#1A1A2E";
 const PARCHMENT = "#F5F4F1";
@@ -54,13 +54,13 @@ export default function CheckoutCancelledPage() {
             color: "rgba(26, 26, 46, 0.65)",
           }}
         >
-          Your first journey is free. Every journey after it is {PRICE_LABEL}, once. Continue when you&apos;re ready.
+          Your first journey is free. After that, {PLANS.trip.label} a journey or {PLANS.year.label} for a year. Continue when you&apos;re ready.
         </p>
       </div>
 
       <div style={{ margin: "0 24px" }}>
         <Link
-          href="/checkout"
+          href="/pass"
           prefetch={false}
           className="font-sans"
           style={{
