@@ -1,15 +1,22 @@
-/* Front page (30 Nov 2026). Everything is under .rl so it cannot leak into the app. */
+/* Front page (30 Nov 2026). Everything is under .rl so it cannot leak into the app.
+   Structure: bands that alternate light / dark, one big heading each, so the page reads as
+   shapes from across the room (Brennan's blur test). */
+html:has(.rl) { scroll-behavior:smooth }
 .rl { --gold:#F2B33D; --sienna:#B0541F; --ink-soft:#3A3A4E; --rule:rgba(26,26,46,.14); --cap:rgba(26,26,46,.62); --night:#16182B; line-height:1.5 }
 .rl em { font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-weight:500 }
 .rl h1,.rl h2,.rl h3 { margin:0 }
 .rl p { margin:0 }
 .rl-wrap { max-width:1160px; margin:0 auto; padding:0 32px }
 .rl-mark { font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-size:30px; text-decoration:none }
+.rl section, .rl header { scroll-margin-top:72px }
 
-.rl-nav { position:absolute; top:0; left:0; right:0; z-index:5; color:#fff }
-.rl-nav .rl-wrap { display:flex; align-items:center; justify-content:space-between; height:76px }
+/* Navigation stays at the top all the way down; solid once the hero has gone. */
+.rl-nav { position:fixed; top:0; left:0; right:0; z-index:50; color:#fff; transition:background .25s, box-shadow .25s }
+.rl-nav-solid { background:rgba(22,24,43,.96); box-shadow:0 6px 24px rgba(10,12,28,.25); backdrop-filter:blur(8px) }
+.rl-nav .rl-wrap { display:flex; align-items:center; justify-content:space-between; height:72px }
 .rl-links { display:flex; gap:28px; align-items:center }
 .rl-links a { text-decoration:none; font-size:14.5px; font-weight:500; color:rgba(255,255,255,.9) }
+.rl-links a:hover { color:#fff }
 .rl-signin { background:none; border:0; color:#fff; font-size:14.5px; font-weight:500; padding:0 }
 
 .rl-btn { display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:13px 24px; font-size:15px; font-weight:600; text-decoration:none; border:0; transition:transform .15s; white-space:nowrap }
@@ -20,41 +27,46 @@
 .rl-line[aria-pressed=true] { background:var(--gold); box-shadow:none }
 .rl-links .rl-btn { padding:10px 18px; font-size:14px }
 
-.rl-hero { position:relative; min-height:600px; height:80vh; max-height:760px; color:#fff; overflow:hidden; background:var(--night) }
+/* Hero */
+.rl-hero { position:relative; min-height:600px; height:82vh; max-height:780px; color:#fff; overflow:hidden; background:var(--night) }
 .rl-hero-img { position:absolute; top:0; bottom:0; right:0; left:30%; background:url(/landing/trip-hero.jpg) 30% 60%/cover;
   -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%); mask-image:linear-gradient(90deg,transparent 0%,#000 38%);
   transform:scale(1.04); animation:rl-drift 24s ease-out forwards }
 @keyframes rl-drift { to { transform:scale(1) } }
-@media (prefers-reduced-motion:reduce) { .rl-hero-img { animation:none; transform:none } }
+@media (prefers-reduced-motion:reduce) { .rl-hero-img { animation:none; transform:none } html:has(.rl) { scroll-behavior:auto } }
 .rl-hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(22,24,43,.55) 0%,rgba(22,24,43,0) 22%,rgba(22,24,43,0) 80%,rgba(22,24,43,.35) 100%); pointer-events:none }
-.rl-hero-copy { position:relative; z-index:2; height:100%; display:flex; flex-direction:column; justify-content:center; padding-top:40px }
+.rl-hero .rl-hero-copy { position:relative; z-index:2; height:100%; display:flex; flex-direction:column; justify-content:center; padding-top:50px }
 .rl-hero h1 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:clamp(50px,7vw,92px); line-height:1; letter-spacing:-.02em }
 .rl-hero h1 em { color:var(--gold) }
-.rl-lead { font-size:19px; line-height:1.55; max-width:520px; margin:22px 0 32px !important; color:rgba(255,255,255,.88) }
+.rl-lead { font-size:20px; line-height:1.5; max-width:500px; margin:24px 0 32px !important; color:rgba(255,255,255,.9) }
 .rl-ctas { display:flex; gap:14px; flex-wrap:wrap }
+.rl-promise { display:inline-flex; align-self:flex-start; margin-top:26px !important; font-size:13px; font-weight:600; letter-spacing:.06em; padding:7px 14px; border-radius:999px; background:rgba(242,179,61,.16); color:var(--gold); box-shadow:inset 0 0 0 1px rgba(242,179,61,.45) }
 .rl-credit { position:absolute; right:32px; bottom:24px; z-index:2; font-size:12px; color:rgba(255,255,255,.75) }
 
-.rl-section { padding:100px 0 }
-.rl-center { text-align:center }
+/* Bands */
+.rl-section { padding:110px 0 }
 .rl-eyebrow { font-size:12px; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--sienna); margin-bottom:14px !important }
-.rl h2 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:clamp(34px,4vw,50px); line-height:1.08; letter-spacing:-.015em }
+.rl h2 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:clamp(36px,4.4vw,56px); line-height:1.06; letter-spacing:-.015em; max-width:820px }
 .rl h2 em { color:var(--sienna) }
-.rl-sub { font-size:18px; line-height:1.6; color:var(--ink-soft); max-width:560px; margin-top:16px !important }
-.rl-center .rl-sub { margin-left:auto; margin-right:auto }
+.rl-sub { font-size:19px; line-height:1.55; color:var(--ink-soft); max-width:600px; margin-top:16px !important }
 
-.rl-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; margin-top:52px; text-align:left }
-.rl-ph { border-radius:16px; overflow:hidden; aspect-ratio:4/3 }
-.rl-ph img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .8s }
-.rl-cards article:hover img { transform:scale(1.05) }
-.rl-cards h3 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:24px; margin:18px 0 8px }
-.rl-cards p { color:var(--ink-soft); font-size:15.5px; line-height:1.55 }
+/* How it works */
+.rl-how { background:var(--paper) }
+.rl-steps { list-style:none; margin:48px 0 0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:28px }
+.rl-steps li { background:#fff; border-radius:20px; padding:32px; box-shadow:0 0 0 1px var(--rule) }
+.rl-steps span { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:var(--gold); font-weight:700; font-size:18px; margin-bottom:20px }
+.rl-steps h3 { font-size:20px; font-weight:600; margin-bottom:8px }
+.rl-steps p { color:var(--ink-soft); font-size:16px; line-height:1.55 }
 
+/* The example */
 .rl-planner { background:#fff }
-.rl-planner-top { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:end; margin-bottom:40px }
-.rl-checks { list-style:none; margin:22px 0 0; padding:0; display:grid; gap:12px }
-.rl-checks li { display:flex; gap:12px; align-items:center; font-size:16px }
+.rl-checks { list-style:none; margin:32px 0 0; padding:0; display:grid; grid-template-columns:repeat(4,1fr); gap:16px }
+.rl-checks li { display:flex; gap:10px; align-items:flex-start; font-size:15px; font-weight:500; line-height:1.4; background:var(--paper); border-radius:14px; padding:16px }
 .rl-checks li::before { content:"✓"; width:22px; height:22px; border-radius:50%; background:var(--gold); display:grid; place-items:center; font-size:12px; font-weight:700; flex:none }
-.rl-toggle { display:flex; gap:12px; justify-content:flex-end; flex-wrap:wrap }
+.rl-demo-bar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:44px 0 18px }
+.rl-demo-bar p { font-size:15px; color:var(--cap) }
+.rl-toggle { display:flex; gap:10px; flex-wrap:wrap }
+.rl-reset { background:#1a1a2e; color:#fff }
 .rl-stage { display:flex; justify-content:center }
 .rl-browser { width:100%; background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 30px 80px -30px rgba(26,26,46,.35),0 0 0 1px var(--rule) }
 .rl-bar { height:40px; display:flex; align-items:center; gap:7px; padding:0 16px; background:#F0EFEC; border-bottom:1px solid var(--rule) }
@@ -64,72 +76,102 @@
 .rl-phone .rl-browser { width:400px; border-radius:44px; padding:12px; background:#111 }
 .rl-phone .rl-bar { display:none }
 .rl-phone iframe { height:780px; border-radius:34px; background:#fff }
-.rl-demo-foot { display:flex; justify-content:space-between; margin-top:18px; font-size:14px; color:var(--cap); flex-wrap:wrap; gap:10px }
+.rl-demo-foot { display:flex; justify-content:space-between; margin-top:16px; font-size:14px; color:var(--cap); flex-wrap:wrap; gap:10px }
 .rl-demo-foot a { color:#1a1a2e; font-weight:600 }
 
-.rl-ai-grid { display:grid; grid-template-columns:1.05fr 1fr; gap:56px; align-items:center }
-.rl-conn-label { display:block; margin-top:28px; font-size:13px; font-weight:600 }
-.rl-copy { display:flex; gap:8px; max-width:470px; margin-top:8px }
-.rl-copy input { flex:1; min-width:0; border:1px solid var(--rule); border-radius:999px; padding:12px 18px; font-size:14px; background:#fff; color:#1a1a2e }
-.rl-copy-status { font-size:13px; color:var(--cap); margin-top:10px !important }
-.rl-flow { display:flex; align-items:center; gap:22px }
-.rl-bubble,.rl-roamcard { flex:1; background:#fff; border-radius:18px; box-shadow:0 18px 40px -24px rgba(26,26,46,.4),0 0 0 1px var(--rule) }
+/* Works with your AI: a dark band, two clear blocks */
+.rl-ai { background:var(--night); color:#fff }
+.rl-ai .rl-eyebrow { color:var(--gold) }
+.rl-ai h2 em { color:var(--gold) }
+.rl-ai .rl-sub { color:rgba(255,255,255,.8) }
+.rl-ai-grid { display:grid; grid-template-columns:1.1fr 1fr; gap:72px; align-items:center }
+.rl-conn { margin-top:36px; background:rgba(255,255,255,.06); border-radius:18px; padding:22px; box-shadow:inset 0 0 0 1px rgba(255,255,255,.12); max-width:520px }
+.rl-conn-label { display:block; font-size:12px; font-weight:600; letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.7) }
+.rl-copy { display:flex; gap:8px; margin-top:10px }
+.rl-copy input { flex:1; min-width:0; border:0; border-radius:999px; padding:12px 18px; font-size:14px; background:#fff; color:#1a1a2e }
+.rl-copy-status { font-size:13px; color:rgba(255,255,255,.65); margin-top:12px !important }
+.rl-flow { display:flex; flex-direction:column; align-items:center; gap:14px; max-width:400px; margin-left:auto; width:100% }
+.rl-bubble,.rl-roamcard { width:100%; background:#fff; color:#1a1a2e; border-radius:18px; box-shadow:0 24px 50px -24px rgba(0,0,0,.6) }
 .rl-bubble { padding:20px }
-.rl-who { font-weight:600; font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:8px }
+.rl-who { font-weight:600; font-size:14px; margin-bottom:12px; display:flex; align-items:center; gap:8px }
 .rl-who i { width:22px; height:22px; border-radius:50%; background:#1a1a2e }
-.rl-bubble p { background:#F1F1F3; border-radius:12px; padding:12px 14px; font-size:15px; line-height:1.5 }
-.rl-arrow { font-size:28px; color:var(--gold) }
+.rl-bubble p { background:#F1F1F3; border-radius:12px; padding:12px 14px; font-size:16px; line-height:1.5 }
+.rl-arrow { font-size:26px; color:var(--gold); line-height:1 }
 .rl-roamcard { overflow:hidden }
-.rl-hd { background:#1a1a2e; color:#fff; font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-size:20px; padding:12px 16px }
-.rl-roamcard img { width:calc(100% - 28px); margin:14px 14px 0; height:110px; object-fit:cover; border-radius:10px; display:block }
-.rl-bd { padding:12px 16px 16px }
-.rl-bd b { display:block; font-size:16px }
+.rl-hd { background:#1a1a2e; color:#fff; font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-size:20px; padding:12px 16px; box-shadow:inset 0 -1px 0 rgba(255,255,255,.1) }
+.rl-roamcard img { width:calc(100% - 28px); margin:14px 14px 0; height:130px; object-fit:cover; border-radius:10px; display:block }
+.rl-bd { padding:12px 16px 18px }
+.rl-bd b { display:block; font-size:18px }
 .rl-bd small { font-size:11.5px; letter-spacing:.08em; color:var(--cap); text-transform:uppercase }
-.rl-bd span { display:block; margin-top:8px; font-size:13.5px; color:#2E7D4F; font-weight:600 }
+.rl-bd span { display:block; margin-top:8px; font-size:14px; color:#2E7D4F; font-weight:600 }
 
+/* Who it's for */
+.rl-trips { background:var(--paper) }
+.rl-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; margin-top:52px }
+.rl-ph { border-radius:16px; overflow:hidden; aspect-ratio:4/3 }
+.rl-ph img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .8s }
+.rl-cards article:hover img { transform:scale(1.05) }
+.rl-cards h3 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:26px; margin:18px 0 8px }
+.rl-cards p { color:var(--ink-soft); font-size:16px; line-height:1.55 }
+
+/* Pricing */
 .rl-pricing { background:#fff }
-.rl-prices { display:grid; grid-template-columns:1fr 1fr; gap:24px; max-width:720px; margin:44px auto 0 }
-.rl-prices article { border-radius:18px; padding:30px; box-shadow:0 0 0 1px var(--rule); text-align:left; background:var(--paper) }
+.rl-prices { display:grid; grid-template-columns:1fr 1fr; gap:24px; max-width:760px; margin-top:44px }
+.rl-prices article { border-radius:20px; padding:32px; box-shadow:0 0 0 1px var(--rule); background:var(--paper) }
 .rl-prices h3 { font-size:16px; font-weight:600 }
-.rl-amt { font-family:var(--rl-serif),Georgia,serif; font-size:46px; margin:8px 0 4px !important }
+.rl-amt { font-family:var(--rl-serif),Georgia,serif; font-size:52px; margin:8px 0 4px !important }
 .rl-amt span { font-family:'DM Sans',sans-serif; font-size:15px; color:var(--cap); margin-left:6px }
 .rl-prices p:last-child { color:var(--ink-soft); font-size:15px }
-.rl-note { margin-top:24px !important; color:var(--ink-soft) }
+.rl-note { margin-top:24px !important; color:var(--ink-soft); font-weight:600 }
 
-.rl-closing { position:relative; color:#fff; text-align:center; padding:140px 0; overflow:hidden }
+/* Closing */
+.rl-closing { position:relative; color:#fff; text-align:center; padding:150px 0; overflow:hidden }
 .rl-closing-img { position:absolute; inset:0; background:url(/landing/trip-sahara.jpg) center 60%/cover }
 .rl-closing::after { content:""; position:absolute; inset:0; background:rgba(14,16,32,.55) }
 .rl-closing .rl-wrap { position:relative; z-index:1 }
-.rl-closing h2 { color:#fff }
-.rl-closing p { font-size:18px; margin:14px 0 30px !important; color:rgba(255,255,255,.88) }
+.rl-closing h2 { color:#fff; margin:0 auto }
+.rl-closing p { font-size:19px; margin:16px 0 32px !important; color:rgba(255,255,255,.9) }
 .rl-footer { padding:32px 0; font-size:13.5px; color:var(--cap) }
 .rl-footer .rl-wrap { display:flex; justify-content:space-between; align-items:center }
 .rl-footer .rl-mark { color:#1a1a2e; font-size:24px }
 .rl-footer a { margin-left:22px; text-decoration:none }
 
+@media (max-width:980px) { .rl-checks { grid-template-columns:repeat(2,1fr) } }
 @media (max-width:860px) {
   .rl-links a { display:none }
   .rl-links { gap:16px }
-  .rl-hero-img { left:0; -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 55%); mask-image:linear-gradient(180deg,transparent 0%,#000 55%) }
+  /* On a phone the words sit on navy and the sunrise is a band below them (30 Nov 2026: text over
+     the sun was unreadable). */
+  .rl-hero-img { left:0; top:auto; height:300px; background-position:30% 70%; -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 45%); mask-image:linear-gradient(180deg,transparent 0%,#000 45%) }
+  .rl-hero::after { background:none }
   .rl-hero { height:auto; max-height:none; min-height:620px }
-  .rl-hero .rl-hero-copy { height:auto; justify-content:flex-start; padding-top:120px; padding-bottom:90px }
+  .rl-hero .rl-hero-copy { height:auto; justify-content:flex-start; padding-top:110px; padding-bottom:260px }
   .rl-hero h1 { font-size:clamp(42px,12vw,64px) }
-  .rl-cards,.rl-prices,.rl-planner-top,.rl-ai-grid { grid-template-columns:1fr }
-  .rl-toggle { justify-content:flex-start }
-  .rl-flow { flex-direction:column }
-  .rl-arrow { transform:rotate(90deg) }
-  .rl-section { padding:72px 0 }
+  .rl-lead { font-size:18px }
+  .rl-cards,.rl-prices,.rl-ai-grid,.rl-steps { grid-template-columns:1fr }
+  .rl-ai-grid { gap:48px }
+  .rl-flow { margin:0 auto }
+  .rl-section { padding:76px 0 }
   .rl-wrap { padding:0 22px }
   .rl-phone .rl-browser { width:100%; max-width:380px }
   .rl-browser iframe { height:620px }
 }
+@media (max-width:520px) { .rl-checks { grid-template-columns:1fr } }
 @media (max-width:420px) { .rl-links .rl-btn { display:none } }
+.rl-top-edge { position:absolute; top:0; left:0; width:1px; height:40px; pointer-events:none }
 
-.rl-how { background:var(--paper) }
-.rl-steps { list-style:none; margin:40px 0 0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:28px }
-.rl-steps li { background:#fff; border-radius:18px; padding:28px; box-shadow:0 0 0 1px var(--rule) }
-.rl-steps span { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--gold); font-weight:700; margin-bottom:16px }
-.rl-steps h3 { font-size:18px; font-weight:600; margin-bottom:6px }
-.rl-steps p { color:var(--ink-soft); font-size:15.5px; line-height:1.55 }
-.rl-reset { background:none; border:0; padding:0; margin-left:8px; color:#1a1a2e; font-weight:600; text-decoration:underline; text-underline-offset:4px }
-@media (max-width:860px) { .rl-steps { grid-template-columns:1fr } }
+/* The trip coming out of the AI (Muse, 30 Nov 2026): a slice of the real thing, not a receipt. */
+.rl-slice { width:100%; background:#fff; color:#1a1a2e; border-radius:18px; overflow:hidden; box-shadow:0 24px 50px -24px rgba(0,0,0,.6) }
+.rl-slice-hd { display:flex; align-items:baseline; gap:10px; background:#1a1a2e; color:rgba(255,255,255,.85); padding:11px 16px; font-size:13px }
+.rl-slice-mark { font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-size:19px; color:#fff }
+.rl-slice-map { display:block; width:100%; height:auto }
+.rl-slice-day { padding:12px 16px 4px; font-size:11.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--cap) }
+.rl-slice-rows { list-style:none; margin:0; padding:0 16px }
+.rl-slice-rows li { display:flex; gap:12px; align-items:flex-start; padding:9px 0; border-bottom:1px solid var(--rule); font-size:14.5px }
+.rl-slice-rows li:last-child { border-bottom:0 }
+.rl-slice-rows b { width:44px; flex:none; font-weight:600 }
+.rl-slice-rows span { flex:1; font-weight:500 }
+.rl-slice-rows small { display:block; font-weight:400; font-size:12.5px; color:var(--cap) }
+.rl-ok { font-style:normal; font-size:11.5px; font-weight:600; color:#2E7D4F; background:#E7F3EC; border-radius:999px; padding:2px 8px }
+.rl-slice-deadline { margin:4px 12px 12px; padding:10px 12px; border-radius:10px; background:#FFF4DF; font-size:13px; color:#5A4313 }
+.rl-slice-deadline b { color:#1a1a2e }

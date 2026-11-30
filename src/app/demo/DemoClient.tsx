@@ -7,12 +7,33 @@ import { AppOverlaysProvider } from '@/components/overlays/AppOverlays';
 import { ToastProvider } from '@/components/ui/Toast';
 import { installStub } from './dataAdapter';
 import { DEMO_CARDS, DEMO_DAYS, DEMO_TRIP, DEMO_WEEK, DEMO_PLACES, DEMO_SAVED, demoDeadlines } from './fixtures';
-import { PARIS_CARDS, PARIS_DAYS, PARIS_PLACES, PARIS_SAVED, PARIS_TRIP, parisDeadlines, parisRoute } from './parisFixtures';
+import { PARIS_CARDS, PARIS_DAYS, PARIS_HOME, PARIS_OWNER, PARIS_PEOPLE, PARIS_PLACES, PARIS_SAVED, PARIS_TRIP, parisDeadlines, parisRoute } from './parisFixtures';
 import DemoJourneys from './DemoJourneys';
 import { PARIS_DEMO_KEY } from './storageKey';
 import SampleBooking from './SampleBooking';
 import { createTrainingState, practiceDestinations } from './trainingState';
 
+function keepScrollInFrame() {
+  const proto = Element.prototype as Element & { __framed?: boolean };
+  if (proto.__framed) return;
+  proto.__framed = true;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    let p = this.parentElement;
+    const r = this.getBoundingClientRect();
+    while (p) {
+      const oy = getComputedStyle(p).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) {
+        const pr = p.getBoundingClientRect();
+        p.scrollTop += r.top - pr.top - Math.max(0, (p.clientHeight - r.height) / 2);
+        return;
+      }
+      p = p.parentElement;
+    }
+    window.scrollBy(0, r.top - Math.max(0, (window.innerHeight - r.height) / 2));
+  };
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (this: HTMLElement, opts?: FocusOptions) { focus.call(this, { ...opts, preventScroll: true }); };
+}
 function LoadingSample() { return <p role="status" className="p-5 text-sm text-activity/50">Opening the sample journey…</p>; }
 const DayViewClient = dynamic(() => import('@/components/day/DayViewClient'), { ssr: false, loading: LoadingSample });
 const FullMapClient = dynamic(() => import('@/components/map/FullMapClient'), { ssr: false, loading: LoadingSample });
@@ -40,7 +61,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
     // guided steps (?guide=) still walk the small New York fixture they were written for.
     const model = training ? createTrainingState(query.get('reset') === 'true')
       : guideCard ? createTrainingState(false, { key: 'roam-finished-demo-v7', tables: { trips: [DEMO_TRIP], days: DEMO_DAYS, cards: [...guidedCards, ...DEMO_SAVED], places: DEMO_PLACES, people: [], trip_deadlines: demoDeadlines() } })
-      : createTrainingState(false, { key: PARIS_DEMO_KEY, tables: { trips: [PARIS_TRIP], days: PARIS_DAYS, cards: [...PARIS_CARDS, ...PARIS_SAVED], places: PARIS_PLACES, people: [], trip_deadlines: parisDeadlines() } });
+      : createTrainingState(false, { key: PARIS_DEMO_KEY, tables: { trips: [PARIS_TRIP], days: PARIS_DAYS, cards: [...PARIS_CARDS, ...PARIS_SAVED], places: PARIS_PLACES, people: PARIS_PEOPLE, users: [PARIS_OWNER], trip_deadlines: parisDeadlines() } });
     setPractice(model);
     installStub({
       userId: 'owner-preview',
@@ -52,11 +73,28 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
           const b = JSON.parse(init.body) as { from?: { lat: number; lng: number }; to?: { lat: number; lng: number } };
           const r = b.from && b.to ? parisRoute(b.from, b.to) : undefined;
           if (r) return r;
+          // The drive to the airport, with traffic: what "Leave home" is worked out from.
+          if (paris && (b as { traffic?: boolean }).traffic) return { key: '', drive: PARIS_HOME.driveToAirport, transit: null, rides: null, via: null, traffic: true };
         }
+        // The home airport, found the way the flight card asks Google for it ("YYZ airport").
+        if (paris && url.pathname === '/api/places/autocomplete' && /^yyz airport$/i.test(url.searchParams.get('input') ?? '')) {
+          return { predictions: [{ place_id: 'demo-yyz', description: 'Toronto Pearson International Airport', structured_formatting: { main_text: 'Toronto Pearson International Airport', secondary_text: 'Mississauga, ON' } }] };
+        }
+        if (paris && url.pathname === '/api/places/details' && url.searchParams.get('place_id') === 'demo-yyz') {
+          return { result: { name: 'Toronto Pearson International Airport', geometry: { location: PARIS_HOME.airport } } };
+        }
+        // Help: no conversation yet, so it opens on the box that writes to us (Send explains it needs an account).
+        if (paris && url.pathname === '/api/help' && (!init?.method || init.method === 'GET')) return { messages: [], elsewhere: [] };
         return model?.respond?.(url, init);
       },
+      // Boarding passes are pictures in public/landing (the bucket is private and needs an account).
+      signedUrl: paris ? (path: string) => (path.startsWith('demo-pass/') ? `/landing/${path.replace('demo-pass/', 'pass-')}` : null) : undefined,
+      videos: paris,
       passHosts: [/^api\.mapbox\.com$/, /\.tiles\.mapbox\.com$/, /^events\.mapbox\.com$/, /^ejluvgjiqcwvqhzqpkrz\.supabase\.co$/],
     });
+    // Inside the landing page, the app scrolling a card or a field into view must move only this
+    // frame, never the page around it: it was dropping visitors halfway down the front page.
+    if (window.parent !== window) keepScrollInFrame();
     model?.notify();
     setReady(true); setOpen(true);
   // Each guide step loads its own isolated frame; these values are fixed per mount.
@@ -75,7 +113,21 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
           setNotice('Uploading your own bookings works once you sign in. Roam reads the confirmation and fills in the card for you.');
           return;
         }
-        if (['Settings', 'Share journey', 'Invite people', 'Send', 'Where to stay', 'Profile', 'Sign out', 'Profile menu'].includes(label)) {
+        // Plan a journey opens the real form (NewJourneyLink); only its last button, which would
+        // make the journey, hands over to sign-in: the landing page opens it, or the front page does.
+        if (label === 'Plan this journey' || label === 'Creating journey…') {
+          event.preventDefault(); event.stopPropagation();
+          if (window.parent !== window) window.parent.postMessage({ type: 'roam-demo-signin' }, window.location.origin);
+          else window.location.assign('/?signin=1');
+          return;
+        }
+        // Help works (videos, walkthroughs); writing to us needs an account to answer.
+        if (label === 'Send' || label === 'Ask a question' || label === 'Message us') {
+          event.preventDefault(); event.stopPropagation();
+          setNotice('Once you sign in, this goes straight to us and we answer here.');
+          return;
+        }
+        if (['Settings', 'Share journey', 'Invite people', 'Where to stay', 'Profile', 'Sign out', 'Profile menu'].includes(label)) {
           event.preventDefault(); event.stopPropagation();
           setNotice('Settings, sharing and your account work once you sign in. Your guests never need an account to open the trip.');
           return;
@@ -83,14 +135,6 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
         const link = (event.target as HTMLElement).closest('a');
         const href = link?.getAttribute('href') ?? '';
         if (!href) return;
-        // Planning your own journey is the real thing: the landing page opens sign-in (or, opened
-        // on its own, the front page with sign-in showing).
-        if (href === '/trips/new') {
-          event.preventDefault(); event.stopPropagation();
-          if (window.parent !== window) window.parent.postMessage({ type: 'roam-demo-signin' }, window.location.origin);
-          else window.location.assign('/?signin=1');
-          return;
-        }
         if (href === '/profile') {
           event.preventDefault(); event.stopPropagation();
           setNotice('Your profile is there once you sign in.');
@@ -98,6 +142,8 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
         }
         // Journeys: the screen a new account opens on.
         if (href === '/' || href === '/trips') { event.preventDefault(); event.stopPropagation(); window.location.assign('/demo?view=home'); return; }
+        // Plan a journey: NewJourneyLink opens the real form over this screen.
+        if (href === '/trips/new') return;
         if (!href.startsWith('/trips/')) return;
         const path = href.split(/[?#]/)[0].split('/');
         // Budget and Settings open as overlays from their own click handlers.
@@ -150,7 +196,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
         {notice && <div role="dialog" aria-label="About this demo" className="fixed inset-x-4 top-4 z-[200] p-5 rounded-xl bg-white shadow-xl border"><p>{notice}</p><button className="mt-3 underline" onClick={() => setNotice('')}>Got it</button></div>}
         {view === 'home' && paris ? <DemoJourneys trip={trip} />
           : view === 'booking' && practice ? <SampleBooking model={practice} /> : view === 'new' ? <NewJourneyForm practiceDestinations={practiceDestinations} seed={{ destDisplay: 'New York, NY, USA', destLat: 40.724, destLng: -73.999, start: '2026-07-23', end: '2026-07-26' }} onDismiss={() => window.parent.postMessage({ type: 'roam-demo-close' }, window.location.origin)} onCreated={() => window.parent.postMessage({ type: 'roam-training-created' }, window.location.origin)} />
-          : view === 'week' ? <WeekBoard trip={trip} initialDays={week} initialSaved={practice ? allCards.filter(c => !c.day_id) : guideCard && !guideScheduled ? guidedCards : []} />
+          : view === 'week' ? <WeekBoard defaultMapWidth={paris ? 300 : undefined} trip={trip} initialDays={week} initialSaved={practice ? allCards.filter(c => !c.day_id) : guideCard && !guideScheduled ? guidedCards : []} />
           : view === 'map' ? <FullMapClient trip={trip} days={allDays} cards={allCards} />
           : day ? <DayViewClient key={day.id} trip={trip} days={allDays} dayWithCards={day} hotelCards={allCards.filter(c => c.place?.sub_type === 'hotel')} initialNotes={null} phone /> : <LoadingSample />}
         {chosen && open && <CardBottomSheet card={chosen} days={DEMO_DAYS} tripDestination={DEMO_TRIP.destination ?? ''} partySize={2} onClose={() => setOpen(false)} />}

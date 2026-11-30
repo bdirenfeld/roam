@@ -110,3 +110,32 @@ export function parisDeadlines(now = new Date()) {
   const due = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 9, 8, 0, 0));
   return [{ id: 'demo-deadline-angle', trip_id: PARIS_ID, title: "L'Angle Saint-Laurent table", due_at: due.toISOString(), time_zone: 'Europe/Paris', note: 'Reservations open 30 days ahead at 10:00, Paris time. Book a table for four.', card_id: angle?.id ?? null, done_at: null, created_at: now.toISOString() }];
 }
+
+// The family on the trip (party of four, 41 / 40 / 10 / 7), so the flights show four boarding
+// passes and Settings has its travellers. Names are made up.
+const FAMILY = [
+  { name: 'Alex Martin', seat: '32A', birthdate: '1985-04-12' },
+  { name: 'Sam Martin', seat: '32B', birthdate: '1986-09-03' },
+  { name: 'Maya Martin', seat: '32C', birthdate: '2016-07-21' },
+  { name: 'Leo Martin', seat: '32D', birthdate: '2019-11-30' },
+];
+export const PARIS_PEOPLE = FAMILY.map((p, i) => ({ id: `demo-person-${i + 1}`, trip_id: PARIS_ID, name: p.name, birthdate: p.birthdate, notes: null, position: i, created_at: '2026-09-01T00:00:00Z' }));
+
+// Each flight carries a traveller per person with their own seat and boarding pass
+// (lib/flights/travellers). The passes are pictures in public/landing, served by the demo stub.
+for (const c of PARIS_CARDS) {
+  const d = c.details as Record<string, unknown> | null;
+  if (!d?.airline) continue;
+  const leg = d.flight_number === 'EX 873' ? 'home' : 'out';
+  d.seat = FAMILY[0].seat;
+  d.travellers = FAMILY.map((p, i) => ({
+    name: p.name,
+    ...(i > 0 ? { seat: p.seat, confirmation: d.confirmation ?? null, notes: null } : {}),
+    boarding_pass: { path: `demo-pass/${leg}-${i + 1}.png`, name: `Boarding pass, ${p.name.split(' ')[0]}.png`, type: 'image/png' },
+  }));
+}
+
+// The owner's Profile home (a sample address in Toronto, not anyone's), so each flight shows
+// "Leave home" and the drive to the airport the way it does for a signed-in owner.
+export const PARIS_HOME = { lat: 43.6629, lng: -79.3957, airport: { lat: 43.6798345, lng: -79.6283834 }, driveToAirport: 35 };
+export const PARIS_OWNER = { id: 'owner-preview', home_airport: 'YYZ', home_lat: PARIS_HOME.lat, home_lng: PARIS_HOME.lng, home_address: 'Toronto, ON', has_paid: true };

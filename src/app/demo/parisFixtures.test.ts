@@ -38,6 +38,16 @@ describe('Paris demo data', () => {
     }
   });
 
+  it('gives both flights a boarding pass and a seat for each of the four travellers', () => {
+    const flights = PARIS_CARDS.filter((c) => (c.details as { airline?: string } | null)?.airline);
+    expect(flights).toHaveLength(2);
+    for (const f of flights) {
+      const t = (f.details as { travellers?: { boarding_pass?: { path: string } }[] }).travellers ?? [];
+      expect(t).toHaveLength(4);
+      expect(t.every((p) => p.boarding_pass?.path.startsWith('demo-pass/'))).toBe(true);
+    }
+  });
+
   it('says nothing about being made up', () => {
     const text = JSON.stringify([PARIS_CARDS, PARIS_SAVED, PARIS_TRIP]);
     expect(text).not.toMatch(/made up/i);

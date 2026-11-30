@@ -9,7 +9,7 @@ const isSupabaseConfigured =
 
 export const metadata = {
   title: "Roam — Your AI plans the trip. Roam runs it.",
-  description: "Roam is the trip layer for your AI. Connect it once, and your AI builds the plan where your group actually uses it. No booking commissions. Ever.",
+  description: "The place your group trip lives: stays, travel, bookings and deadlines on one map. Your AI builds it. Your group just opens it.",
 };
 
 // `/` is the logged-out connector front door. A signed-in

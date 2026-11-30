@@ -32,6 +32,10 @@ export interface StubConfig {
   passHosts?: RegExp[];
   respond?: (url: URL, init?: RequestInit) => Promise<unknown>;
   onWrite?: (table: string, op: string, payload: unknown, filters: Array<{ column: string; value: unknown }>) => void;
+  /** A private-bucket file this screen can show anyway (the landing sample's boarding passes). */
+  signedUrl?: (path: string) => string | null;
+  /** Let the public how-to videos load (the landing sample's Help). */
+  videos?: boolean;
 }
 
 export const stubLog: { reads: string[]; writes: Array<{ table: string; op: string; payload?: unknown }>; blocked: string[] } = {
@@ -57,6 +61,9 @@ function builder(table: string, tables: Tables, onWrite?: StubConfig['onWrite'])
   b.eq = (column: string, value: unknown) => { filters.push({ column, value }); return b; };
   b.in = (column: string, value: unknown[]) => { filters.push({ column, value }); return b; };
   b.is = b.eq;
+  // queuedUpdate / queuedDelete address a row with .match({ id }) (30 Nov 2026): it must narrow
+  // the write like .eq does, or one card's edit lands on every card in the table.
+  b.match = (query: Record<string, unknown>) => { for (const [column, value] of Object.entries(query ?? {})) filters.push({ column, value }); return b; };
   for (const op of WRITES) {
     b[op] = (payload?: unknown) => {
       wrote = { op, payload };
@@ -121,8 +128,8 @@ export function installStub(config: StubConfig): void {
   define(sb, "removeAllChannels", () => Promise.resolve([]));
   define(sb, "storage", {
     from: () => ({
-      createSignedUrl: () => Promise.resolve({ data: null, error: null }),
-      createSignedUrls: () => Promise.resolve({ data: [], error: null }),
+      createSignedUrl: (path: string) => { const u = activeConfig.signedUrl?.(path) ?? null; return Promise.resolve({ data: u ? { signedUrl: u } : null, error: null }); },
+      createSignedUrls: (paths: string[]) => Promise.resolve({ data: (paths ?? []).map((path) => ({ path, signedUrl: activeConfig.signedUrl?.(path) ?? null, error: null })), error: null }),
       getPublicUrl: () => ({ data: { publicUrl: "" } }),
       upload: () => Promise.resolve({ data: null, error: { message: "preview: no storage" } }),
       remove: () => Promise.resolve({ data: [], error: null }),
@@ -153,6 +160,9 @@ export function installStub(config: StubConfig): void {
     // Native screens must not execute real server actions from the sample.
     if (headers.has('Next-Action')) return json({ error: 'This action is unavailable in the sample.' }, 403);
     if (isNextTraffic(u, headers)) return real(input, init);
+    const video = u.pathname.includes("/storage/v1/object/public/how-to-videos/");
+    if (video && !activeConfig.videos) return u.pathname.endsWith("/videos.json") ? json({}) : json({ error: "phone preview: network is off" }, 503);
+    if (video && u.protocol === "https:" && passHosts.some((h) => h.test(u.hostname))) return real(input, init);
     if (u.pathname.endsWith("/how-to-videos/videos.json")) return json({});
     if (u.protocol === "https:" && passHosts.some((h) => h.test(u.hostname)) && (!u.hostname.endsWith('.supabase.co') || u.pathname.startsWith('/storage/v1/object/public/place-photos/'))) return real(input, init);
     if (u.origin === window.location.origin && u.pathname.startsWith("/api/")) {

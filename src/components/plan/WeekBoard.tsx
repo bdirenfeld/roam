@@ -77,6 +77,8 @@ interface Props {
   initialSaved: Card[];
   /** A guest on a computer, or the admin view (17 Nov 2026): the week to read, nothing to change. */
   readOnly?: boolean;
+  /** The map's width before anyone drags the seam (the landing demo opens it narrow, 30 Nov 2026). */
+  defaultMapWidth?: number;
 }
 
 /** On the ship (17 Nov 2026): the one place this blue appears. Bluer than the activity green's wash. */
@@ -121,7 +123,7 @@ type Drag =
   | { kind: "resize"; card: Card; y0: number; end0: number; moved: boolean }
   | { kind: "resizeStart"; card: Card; y0: number; moved: boolean };
 
-export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false }: Props) {
+export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false, defaultMapWidth = 440 }: Props) {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -267,7 +269,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   // The seam drags (25 Sep 2026): the map is as wide as you left it, between
   // MAP_MIN and whatever leaves the week its column floor. Remembered per
   // browser; 440px until you touch it.
-  const [mapWidth, setMapWidth] = useState(440);
+  const [mapWidth, setMapWidth] = useState(Math.max(MAP_MIN, defaultMapWidth));
   const [seamHot, setSeamHot] = useState(false);
   const frameRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {

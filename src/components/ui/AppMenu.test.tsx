@@ -58,9 +58,9 @@ describe("the journey menu", () => {
     vids.available = {};
   });
 
-  it("the public sample has no Help: nothing would be in it", () => {
+  it("the public sample has Help too: its videos work there (30 Nov 2026)", () => {
     history.replaceState({}, "", "/demo");
-    expect(rows(false)).toEqual(["Budget", "Notes", "Bookings", "Settings"]);
+    expect(rows(false)).toContain("Help");
     cleanup();
     history.replaceState({}, "", "/trips/real");
     expect(rows(false)).toContain("Help");
