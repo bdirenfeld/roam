@@ -345,7 +345,7 @@ html:has(.rl) { scroll-behavior:smooth }
   .rl-nav .rl-mark { font-size:24px }
   .rl section, .rl header { scroll-margin-top:56px }
   .rl-hero .rl-hero-grid { padding-top:84px }
-  .rl-phone .rl-browser { width:318px; max-width:none; border-radius:38px; padding:9px; overflow:hidden }
-  .rl-phone .rl-browser iframe { width:375px; height:690px; transform:scale(.8); transform-origin:0 0; margin:0 -75px -138px 0; border-radius:36px }
+  .rl-phone .rl-browser { width:288px; max-width:none; border-radius:36px; padding:9px; overflow:hidden }
+  .rl-phone .rl-browser iframe { width:375px; height:700px; transform:scale(.72); transform-origin:0 0; margin:0 -105px -196px 0; border-radius:38px }
   .rl-stage:not(.rl-phone) .rl-browser iframe { height:480px }
 }
