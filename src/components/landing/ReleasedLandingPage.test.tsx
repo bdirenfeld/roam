@@ -21,7 +21,7 @@ it('copies the connector and keeps the Paris sample journey demo available', asy
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://roam-roan.vercel.app/api/mcp'));
   await waitFor(() => expect(screen.getAllByRole('status').some(el => el.textContent === 'Copied.')).toBe(true));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=week');
-  fireEvent.click(screen.getByRole('button', { name: 'See mobile demo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=day');
   expect(screen.getByRole('link', { name: 'Open sample journey' }).getAttribute('href')).toBe('/demo?view=day');
 });

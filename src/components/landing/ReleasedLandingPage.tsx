@@ -123,20 +123,20 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
 
     <main>
       <section className="rl-section rl-planner" id="journey"><div className="rl-wrap">
-        <p className="rl-eyebrow">Try it</p>
-        <h2>Everything the trip needs, <em>in one place.</em></h2>
-        <ul className="rl-checks">
-          <li>Multi-stop trips, with the travel between stops</li>
-          <li>The whole journey on one map</li>
-          <li>Booking deadlines: ticket releases, check-ins, booking windows</li>
-          <li>What&apos;s booked, and what&apos;s still open</li>
-        </ul>
-        <div className="rl-demo-bar">
-          <p>An 8-day family trip to Paris and Normandy. Click anything.</p>
-          <div className="rl-toggle" role="group" aria-label="Sample journey view">
-            <button className="rl-btn rl-line" aria-pressed={view === 'week'} onClick={() => pick('week')}>Try the planner →</button>
-            <button className="rl-btn rl-line" aria-pressed={view === 'day'} onClick={() => pick('day')}>See mobile demo</button>
-            <button className="rl-btn rl-reset" onClick={startOver}>↺ Start over</button>
+        <div className="rl-demo-head">
+          <div>
+            <h2>Click around a <em>real trip.</em></h2>
+            <p className="rl-sub">Eight days in Paris and Normandy, for a family of four.</p>
+          </div>
+          <div className="rl-demo-controls">
+            <div className="rl-switch" role="group" aria-label="Sample journey view" data-view={view}>
+              <button aria-pressed={view === 'week'} onClick={() => pick('week')}>Desktop</button>
+              <button aria-pressed={view === 'day'} onClick={() => pick('day')}>Mobile</button>
+              <span className="rl-switch-knob" aria-hidden />
+            </div>
+            <button className="rl-refresh" onClick={startOver} aria-label="Start over" title="Start over">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 3v6h6" /></svg>
+            </button>
           </div>
         </div>
         <div className={`rl-stage ${view === 'day' ? 'rl-phone' : ''}`}><div className="rl-browser">
@@ -190,13 +190,27 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
       </div></section>
 
       <section className="rl-section rl-pricing" id="pricing"><div className="rl-wrap">
-        <p className="rl-eyebrow">The organizer pays. Guests are always free.</p>
-        <h2>Pay per trip or per year.</h2>
-        <div className="rl-prices">
-          <article><h3>One trip</h3><p className="rl-amt">$29.95<span>per trip</span></p><p>One journey, with your group.</p></article>
-          <article><h3>A year of Roam</h3><p className="rl-amt">$70<span>per year</span></p><p>Every trip you organize.</p></article>
+        <div className="rl-pricing-head">
+          <h2>Simple pricing. <em>Guests are free.</em></h2>
+          <p className="rl-sub">The organizer pays. Everyone on the trip opens it free, no account needed.</p>
         </div>
-        <button className="rl-btn rl-gold rl-final" onClick={signIn}>Plan a journey →</button>
+        <div className="rl-plans">
+          <article className="rl-plan">
+            <h3>One trip</h3>
+            <p className="rl-amt">$29.95</p>
+            <p className="rl-per">per trip</p>
+            <ul><li>One journey, start to finish</li><li>Your whole group, free</li><li>Works with your AI</li></ul>
+            <button className="rl-btn rl-line" onClick={signIn}>Plan a trip</button>
+          </article>
+          <article className="rl-plan rl-plan-best">
+            <span className="rl-plan-tag">Best value</span>
+            <h3>A year of Roam</h3>
+            <p className="rl-amt">$70</p>
+            <p className="rl-per">per year</p>
+            <ul><li>Every trip you organize</li><li>Your whole group, free</li><li>Works with your AI</li></ul>
+            <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
+          </article>
+        </div>
       </div></section>
     </main>
     <footer className="rl-footer"><div className="rl-wrap"><a href="#top" className="rl-mark">Roam</a><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div></footer>
