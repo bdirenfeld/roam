@@ -3,6 +3,12 @@
  * narrower projection the guest itinerary selects — which is the point: the
  * two readers of a day share this without either pretending to be the other.
  */
+import { airportCode, flightLength } from "@/lib/flights/airportZones";
+
+/** Any ordinary day: which day a flight lands on depends on the clocks, not the date (DST moves it an hour at most). */
+const REF_DATE = "2027-03-01";
+const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+
 export type TimedCard = {
   start_time: string | null;
   end_time: string | null;
@@ -37,6 +43,15 @@ export function cardTimes(card: TimedCard): { start: string | null; end: string 
   if (!departure || !/^\d{1,2}:\d{2}$/.test(departure)) return stored;
   if (card.start_time.slice(0, 5) !== departure.padStart(5, "0")) return stored;
 
+  // Lands on a later day than it leaves, by the airports' own clocks (30 Nov 2026, Japan: 1:00 PM
+  // Toronto → 4:35 PM Tokyo the next day): the card is on the day you leave, so it sits at takeoff.
+  // Showing the landing time put "4:35 PM Haneda" on the Toronto day.
+  const from = typeof det?.origin_airport === "string" ? det.origin_airport : null;
+  const to = typeof det?.arriving_at === "string" ? det.arriving_at : null;
+  if (from && to && card.end_time.slice(0, 5) > card.start_time.slice(0, 5)) {
+    const len = flightLength(airportCode(from), airportCode(to), REF_DATE, toMin(card.start_time), toMin(card.end_time));
+    if (len && len.landsOn > REF_DATE) return { start: card.start_time, end: null };
+  }
   // The stored end is the landing. Show it alone: a range from a departure to
   // an arrival reads as a four-hour event in the day, which it is not.
   return { start: card.end_time, end: null };

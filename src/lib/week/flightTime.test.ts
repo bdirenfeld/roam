@@ -128,3 +128,21 @@ describe("the flight home on the trip's clock (19 Nov 2026)", () => {
     expect(flightsInAir(ds, [home]).map((x) => [x.start, x.end, x.landsHome])).toEqual([[825, 1290, undefined]]);
   });
 });
+
+describe("long-haul on the cities' own clocks (30 Nov 2026, Japan)", () => {
+  it("1:00 PM Toronto → 4:35 PM Tokyo runs from the takeoff day into the landing day", () => {
+    const d = days(["2028-04-01", "2028-04-02", "2028-04-03"]);
+    const flight = card("f", 0, "13:00:00", "16:35:00", { origin_airport: "YYZ", arriving_at: "HND", departure_time: "13:00", arrival_time: "16:35" }, { title: "Haneda Airport", sub_type: "flight_arrival" });
+    const [span] = flightsInAir(d, [flight], { home: "YYZ" });
+    expect(span.start).toBe(13 * 60);
+    expect(span.end).toBe(1440 + 16 * 60 + 35);
+    const bands = flightBands(d, [flight], 7, 23, { home: "YYZ" });
+    expect(bands.get("d0")?.length).toBe(1);
+    expect(bands.get("d1")?.length).toBe(1);
+  });
+  it("a short hop in one time zone is unchanged", () => {
+    const d = days(["2027-08-27"]);
+    const [span] = flightsInAir(d, [card("f", 0, "09:00:00", "10:30:00", { origin_airport: "YYZ", arriving_at: "YUL" })]);
+    expect(span.end - span.start).toBe(90);
+  });
+});

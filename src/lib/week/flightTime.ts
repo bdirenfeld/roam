@@ -101,6 +101,14 @@ export function flightsInAir<C extends FlightCard>(days: Day[], cards: C[], opts
       const len = flightLength(fc, tc, (c.day_id && dateOf.get(c.day_id)) || "", toMin(c.start_time!), toMin(c.end_time));
       if (len) { out.push({ start, end: start + len.minutes, card: c, to: placeName(a.to), fromKey: airportKey(a.from), toKey: airportKey(a.to), landsHome: c.end_time }); continue; }
     }
+    // Long-haul on the cities' own clocks (30 Nov 2026, Japan): 1:00 PM Toronto → 4:35 PM Tokyo is
+    // 13 h 35 and lands the next day; read as one clock it was a 3 h 35 band on the takeoff day.
+    const len = flightLength(fc, tc, (c.day_id && dateOf.get(c.day_id)) || "", toMin(c.start_time!), toMin(c.end_time));
+    if (len) {
+      const date = (c.day_id && dateOf.get(c.day_id)) || "";
+      const later = Math.round((Date.parse(len.landsOn + "T00:00:00Z") - Date.parse(date + "T00:00:00Z")) / DAY_MS);
+      end = start - (start % 1440) + later * 1440 + toMin(c.end_time);
+    }
     out.push({ start, end, card: c, to: placeName(a.to), fromKey: airportKey(a.from), toKey: airportKey(a.to) });
   }
   // A flight entered twice (a departure and an arrival card with the same times) shades once.

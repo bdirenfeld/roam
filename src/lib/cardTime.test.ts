@@ -137,3 +137,14 @@ describe("storedOnLandingDay (19 Nov 2026)", () => {
     expect(storedOnLandingDay({ start_time: "19:00:00", end_time: "08:35:00", details: {}, place })).toBe(false);
   });
 });
+
+describe("cardTimes — a flight that lands on a later day sits at takeoff (30 Nov 2026, Japan)", () => {
+  it("1:00 PM Toronto → 4:35 PM Tokyo the next day shows at 1:00 PM on the day it leaves", () => {
+    const c = flightCard("flight_arrival", "13:00:00", "16:35:00", { departure_time: "13:00", arrival_time: "16:35", origin_airport: "YYZ", arriving_at: "HND" });
+    expect(cardTimes(c)).toEqual({ start: "13:00:00", end: null });
+  });
+  it("a same-day flight still shows its landing", () => {
+    const c = flightCard("flight_arrival", "09:00:00", "10:30:00", { departure_time: "09:00", origin_airport: "YYZ", arriving_at: "YUL" });
+    expect(cardTimes(c)).toEqual({ start: "10:30:00", end: null });
+  });
+});
