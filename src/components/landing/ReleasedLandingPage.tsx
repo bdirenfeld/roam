@@ -55,7 +55,9 @@ function HeroLoop() {
     for (let i = 1; i <= BLOCKS; i++) plan.push([230, () => run(1, i)]);
     plan.push([1600, () => run(2, 0)]);
     for (let i = 1; i <= DAY.length; i++) plan.push([380, () => run(2, i)]);
-    plan.push([1900, () => run(3, 0)]);
+    // Tap the Eiffel Tower: its card shows when to leave and the booking (the day, run for you).
+    plan.push([900, () => run(2, DAY.length + 1)]);
+    plan.push([2600, () => run(3, 0)]);
     for (let i = 1; i <= 4; i++) plan.push([900, () => run(3, i)]);
     let k = 0;
     const step = () => { const [, act] = plan[k]; act(); k += 1; if (k < plan.length) t = setTimeout(step, plan[k][0]); else setDone(true); };
@@ -79,7 +81,14 @@ function HeroLoop() {
       <div className="rl-phone-mini">
         <div className="rl-phone-top"><span>‹</span><b>Saturday, 5 June</b><span>⋯</span></div>
         <div className="rl-phone-days">{['3', '4', '5', '6', '7'].map((d) => <span key={d} className={d === '5' ? 'on' : ''}>{d}</span>)}</div>
-        <ul>{DAY.map((r, i) => <li key={r.title} className={s.scene === 2 && s.n > i ? 'on' : ''}><b>{r.time}</b><span>{r.title}<small>{r.sub}</small></span>{r.tag && <i className="rl-ok">{r.tag}</i>}</li>)}</ul>
+        <ul>{DAY.map((r, i) => <li key={r.title} className={`${s.scene === 2 && s.n > i ? 'on' : ''} ${i === 0 && s.scene === 2 && s.n > DAY.length ? 'tap' : ''}`}><b>{r.time}</b><span>{r.title}<small>{r.sub}</small></span>{r.tag && <i className="rl-ok">{r.tag}</i>}</li>)}</ul>
+        <div className={`rl-sheet ${s.scene === 2 && s.n > DAY.length ? 'on' : ''}`}>
+          <span className="rl-sheet-grab" />
+          <div className="rl-sheet-title"><b>Eiffel Tower</b><i className="rl-ok">Booked</i></div>
+          <p className="rl-sheet-leave"><b>Leave the hotel 8:55 AM</b><span>Metro line 6 · 25 min</span></p>
+          <dl><div><dt>Timed entry</dt><dd>9:30 AM · 4 tickets</dd></div><div><dt>Confirmation</dt><dd>T7K-2210</dd></div></dl>
+          <p className="rl-sheet-prep">Bring light jackets: it&apos;s windy at the top.</p>
+        </div>
       </div>
     </div>
     <div className={`rl-scene rl-scene-chat ${s.scene === 3 ? 'on' : ''}`}>
