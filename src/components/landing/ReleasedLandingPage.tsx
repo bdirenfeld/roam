@@ -16,45 +16,84 @@ const serif = Playfair_Display({ subsets: ['latin'], weight: ['500'], style: ['n
 
 const CONNECTOR_URL = 'https://roam-roan.vercel.app/api/mcp';
 
-// The hero loop: what the visitor sees Roam do, in the app's own look, on the Paris example.
+// The hero loop (30 Nov 2026): the story Brennan asked for, in the app's own look, on the Paris
+// example. A request goes to your AI, the week builds in the planner, it narrows to the day on a
+// phone, then the group chat: "What's the plan?" is answered with the Roam link, and they open it.
 const PROMPT = 'Plan 8 days in Paris and Normandy for the four of us. Book the big sights.';
-const ROWS = [
-  { day: 'Thu', time: '7:30 PM', title: 'Fly to Paris', sub: 'Leave home 3:55 PM · 4 boarding passes', tag: 'Booked' },
-  { day: 'Fri', time: '10:00 AM', title: 'Leave for the hotel', sub: 'RER B · 1 h 05', tag: '' },
-  { day: 'Sat', time: '9:30 AM', title: 'Eiffel Tower', sub: 'Timed entry for 4', tag: 'Booked' },
-  { day: 'Sun', time: '10:00 AM', title: 'Palace of Versailles', sub: 'Train from Invalides · 30 min', tag: 'Booked' },
+const WEEK = [
+  { day: 'Thu', blocks: [{ top: 70, h: 14, t: 'Fly to Paris', c: 'grey' }] },
+  { day: 'Fri', blocks: [{ top: 16, h: 9, t: 'Train to hotel', c: 'leg' }, { top: 44, h: 12, t: 'Luxembourg', c: 'teal' }, { top: 62, h: 9, t: 'Breizh Café', c: 'food' }] },
+  { day: 'Sat', blocks: [{ top: 12, h: 18, t: 'Eiffel Tower ✓', c: 'teal' }, { top: 36, h: 14, t: 'Champ de Mars', c: 'teal' }, { top: 62, h: 9, t: 'Chartier', c: 'food' }] },
+  { day: 'Sun', blocks: [{ top: 8, h: 8, t: 'Train · 30 min', c: 'leg' }, { top: 18, h: 18, t: 'Versailles ✓', c: 'teal' }, { top: 40, h: 9, t: 'La Petite Venise', c: 'food' }] },
 ];
-// Step 0 types the prompt; 1 opens the trip; 2–5 add each day; 6 the deadline; 7 the group opens it.
-const LAST = 7;
+const DAY = [
+  { time: '9:30 AM', title: 'Eiffel Tower', sub: 'Timed entry for 4 · light jackets', tag: 'Booked' },
+  { time: '12:30 PM', title: 'Champ de Mars', sub: 'Picnic under the tower' },
+  { time: '2:30 PM', title: 'Bateaux Parisiens', sub: 'An hour on the Seine' },
+  { time: '6:00 PM', title: 'Bouillon Chartier', sub: 'Classic, loud and quick' },
+];
+const BLOCKS = WEEK.reduce((n, d) => n + d.blocks.length, 0);
+// Scenes: 0 typing, 1 the week builds, 2 the day on a phone, 3 the group chat.
+type Scene = { scene: 0 | 1 | 2 | 3; n: number };
 
 function HeroLoop() {
-  const [step, setStep] = useState(0);
+  const [s, setS] = useState<Scene>({ scene: 0, n: 0 });
   const [typed, setTyped] = useState(0);
+  // It plays once and stops on the group chat, with a Replay button (Brennan, 30 Nov 2026).
+  const [play, setPlay] = useState(0);
+  const [done, setDone] = useState(false);
   useEffect(() => {
-    // Still for anyone who asks the system for less motion: the finished trip.
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setTyped(PROMPT.length); setStep(LAST); return; }
+    setDone(false); setTyped(0); setS({ scene: 0, n: 0 });
+    // Still for anyone who asks for less motion: the finished week.
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setTyped(PROMPT.length); setS({ scene: 1, n: BLOCKS }); return; }
     let t: ReturnType<typeof setTimeout>;
-    let s = 0, c = 0;
-    const tick = () => {
-      if (s === 0 && c < PROMPT.length) { c += 2; setTyped(Math.min(c, PROMPT.length)); t = setTimeout(tick, 45); return; }
-      if (s < LAST) { s += 1; setStep(s); t = setTimeout(tick, s === 1 ? 700 : 650); return; }
-      t = setTimeout(() => { s = 0; c = 0; setStep(0); setTyped(0); t = setTimeout(tick, 600); }, 3200);
-    };
-    t = setTimeout(tick, 600);
+    const run = (scene: Scene['scene'], n: number) => { setS({ scene, n }); };
+    const plan: [number, () => void][] = [];
+    // Build the timeline once: [delay before, action].
+    for (let c = 2; c <= PROMPT.length + 1; c += 2) plan.push([40, () => setTyped(Math.min(c, PROMPT.length))]);
+    plan.push([500, () => run(1, 0)]);
+    for (let i = 1; i <= BLOCKS; i++) plan.push([230, () => run(1, i)]);
+    plan.push([1600, () => run(2, 0)]);
+    for (let i = 1; i <= DAY.length; i++) plan.push([380, () => run(2, i)]);
+    plan.push([1900, () => run(3, 0)]);
+    for (let i = 1; i <= 4; i++) plan.push([900, () => run(3, i)]);
+    let k = 0;
+    const step = () => { const [, act] = plan[k]; act(); k += 1; if (k < plan.length) t = setTimeout(step, plan[k][0]); else setDone(true); };
+    t = setTimeout(step, 600);
     return () => clearTimeout(t);
-  }, []);
-  return <div className="rl-loop" aria-label="Roam building a trip from a request to your AI">
-    <div className="rl-loop-ask"><span className="rl-loop-who"><i />Your AI</span><p>{PROMPT.slice(0, typed)}<b className={typed < PROMPT.length ? 'rl-caret' : 'rl-caret rl-caret-off'} /></p></div>
-    <div className={`rl-loop-trip ${step >= 1 ? 'on' : ''}`}>
-      <div className="rl-loop-hd"><span className="rl-slice-mark">Roam</span><span>Paris and Normandy · 4 travellers</span></div>
-      <ul>
-        {ROWS.map((r, i) => <li key={r.title} className={step >= i + 2 ? 'on' : ''}>
-          <em>{r.day}</em><b>{r.time}</b><span>{r.title}<small>{r.sub}</small></span>{r.tag && <i className="rl-ok">{r.tag}</i>}
-        </li>)}
-      </ul>
-      <div className={`rl-loop-deadline ${step >= 6 ? 'on' : ''}`}><b>Book by Friday</b> · L&apos;Angle Saint-Laurent opens bookings</div>
-      <div className={`rl-loop-group ${step >= 7 ? 'on' : ''}`}><span className="rl-faces"><i>S</i><i>M</i><i>L</i></span>Sam, Maya and Leo opened the trip</div>
+  }, [play]);
+  let shown = 0;
+  return <div className="rl-loop" aria-label="Roam: your AI builds the week, the day is on your phone, and your group opens the link">
+    <div className={`rl-scene rl-scene-plan ${s.scene <= 1 ? 'on' : ''}`}>
+      <div className="rl-loop-ask"><span className="rl-loop-who"><i />Your AI</span><p>{PROMPT.slice(0, typed)}<b className={s.scene === 0 ? 'rl-caret' : 'rl-caret rl-caret-off'} /></p></div>
+      <div className={`rl-week ${s.scene === 1 ? 'on' : ''}`}>
+        <div className="rl-loop-hd"><span className="rl-slice-mark">Roam</span><span>Paris and Normandy · Jun 3 – 10</span></div>
+        <div className="rl-week-grid">
+          {WEEK.map((d) => <div key={d.day} className="rl-week-col"><span className="rl-week-day">{d.day}</span>
+            {d.blocks.map((b) => { shown += 1; const on = s.scene === 1 && s.n >= shown; return <i key={b.t} className={`rl-blk rl-blk-${b.c} ${on ? 'on' : ''}`} style={{ top: `${b.top + 12}%`, height: `${b.h}%` }}>{b.t}</i>; })}
+          </div>)}
+        </div>
+      </div>
     </div>
+    <div className={`rl-scene rl-scene-day ${s.scene === 2 ? 'on' : ''}`}>
+      <div className="rl-phone-mini">
+        <div className="rl-phone-top"><span>‹</span><b>Saturday, 5 June</b><span>⋯</span></div>
+        <div className="rl-phone-days">{['3', '4', '5', '6', '7'].map((d) => <span key={d} className={d === '5' ? 'on' : ''}>{d}</span>)}</div>
+        <ul>{DAY.map((r, i) => <li key={r.title} className={s.scene === 2 && s.n > i ? 'on' : ''}><b>{r.time}</b><span>{r.title}<small>{r.sub}</small></span>{r.tag && <i className="rl-ok">{r.tag}</i>}</li>)}</ul>
+      </div>
+    </div>
+    <div className={`rl-scene rl-scene-chat ${s.scene === 3 ? 'on' : ''}`}>
+      <div className="rl-chat">
+        <div className="rl-chat-hd">Paris trip 🇫🇷 <small>Mom, Sam, Maya, Leo</small></div>
+        <div className={`rl-msg rl-them ${s.scene === 3 && s.n >= 1 ? 'on' : ''}`}><small>Mom</small>What&apos;s the plan for Saturday?</div>
+        <div className={`rl-msg rl-me rl-link ${s.scene === 3 && s.n >= 2 ? 'on' : ''}`}>
+          <span className="rl-link-card"><b>Paris and Normandy</b><span>8 days · roam</span></span>It&apos;s all in here 👇
+        </div>
+        <div className={`rl-msg rl-them ${s.scene === 3 && s.n >= 3 ? 'on' : ''}`}><small>Sam</small>Perfect. Eiffel at 9:30, got it 👍</div>
+        <div className={`rl-chat-seen ${s.scene === 3 && s.n >= 4 ? 'on' : ''}`}><span className="rl-faces"><i>M</i><i>S</i><i>L</i></span>Opened by Mom, Sam and Leo</div>
+      </div>
+    </div>
+    {done && <button className="rl-replay" onClick={() => setPlay((n) => n + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 3v6h6" /></svg>Replay</button>}
   </div>;
 }
 
@@ -193,15 +232,16 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
         <div className="rl-pricing-head">
           <h2>Pricing</h2>
         </div>
-        <div className="rl-plans">
-          <article className="rl-plan">
+        {/* One panel, two prices (30 Nov 2026): a white card beside a navy one clashed. */}
+        <div className="rl-price-panel">
+          <div className="rl-price-opt">
             <h3>Per trip</h3>
             <p className="rl-amt">$29.95</p>
-          </article>
-          <article className="rl-plan rl-plan-best">
+          </div>
+          <div className="rl-price-opt rl-price-year">
             <h3>Unlimited trips</h3>
             <p className="rl-amt">$70<span>/ year</span></p>
-          </article>
+          </div>
         </div>
         <p className="rl-guests">Guests are always free.</p>
         <div className="rl-final-wrap"><button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button></div>
