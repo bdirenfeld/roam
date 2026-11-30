@@ -82,13 +82,11 @@ export interface SampleCard {
   sourceUrl?: string;
 }
 
-const EXAMPLE = "Made up for this example.";
-
 export const SAMPLE_DAYS: SampleCard[][] = [
   // Thu: fly
   [
     { googlePlaceId: P.cdg, startTime: "19:30", endTime: "08:30", confirmed: true,
-      details: { title: "Fly to Paris", named: true, airline: "Example Air", flight_number: "EX 872", origin_airport: "Toronto Pearson (YYZ)", arriving_at: "Paris Charles de Gaulle (CDG)", confirmation: "EXAMPLE1", notes: EXAMPLE, prep: "Pyjamas and a toothbrush for each kid in the carry-on." } },
+      details: { title: "Fly to Paris", named: true, airline: "Example Air", flight_number: "EX 872", origin_airport: "Toronto Pearson (YYZ)", arriving_at: "Paris Charles de Gaulle (CDG)", confirmation: "EXAMPLE1", notes: "Seats 32A to 32D, together. Download the kids' shows before you leave home.", prep: "Pyjamas and a toothbrush for each kid in the carry-on." } },
   ],
   // Fri: land and rest
   [
@@ -96,7 +94,7 @@ export const SAMPLE_DAYS: SampleCard[][] = [
       details: { notes: "RER B to Luxembourg, then a short walk." } },
     { startTime: "12:00", details: { title: "Lunch from a bakery", notes: "Nothing booked today. Everyone will be tired." } },
     { googlePlaceId: P.balcons, startTime: "15:00", confirmed: true, dayDetails: { check_out: 5 },
-      details: { confirmation: "EXAMPLE2", notes: `Four nights. ${EXAMPLE}` } },
+      details: { confirmation: "EXAMPLE2", notes: "Four nights, two connecting rooms. Breakfast is included, 7 to 10 am. Check-in from 3 pm; they will hold bags if you arrive early." } },
     { googlePlaceId: P.luxembourg, startTime: "16:00", endTime: "17:30",
       details: { notes: "Playground and toy boats on the pond. Keeps everyone awake until dinner.", prep: "A few coins for the toy boats." } },
     { googlePlaceId: P.breizh, startTime: "18:00", details: { recommended_by: "Sarah", notes: "Crêpes for an easy first dinner." } },
@@ -104,7 +102,7 @@ export const SAMPLE_DAYS: SampleCard[][] = [
   // Sat: Eiffel Tower and the river
   [
     { googlePlaceId: P.eiffel, startTime: "09:30", endTime: "11:30", confirmed: true,
-      details: { confirmation: "EXAMPLE3", cost_per_person: 30, notes: `Timed ticket. ${EXAMPLE}`, prep: "Light jackets: it is windy at the top." } },
+      details: { confirmation: "EXAMPLE3", cost_per_person: 30, notes: "Timed entry, 9:30 am, lift to the summit. Arrive 15 minutes early for security.", prep: "Light jackets: it is windy at the top." } },
     { googlePlaceId: P.champ, startTime: "12:30", endTime: "14:00", details: { notes: "Picnic on the grass under the tower.", prep: "Blanket, water, something from the bakery." } },
     { googlePlaceId: P.bateaux, startTime: "14:30", endTime: "15:30", details: { cost_per_person: 18, notes: "An hour on the Seine, sitting down." } },
     { googlePlaceId: P.chartier, startTime: "18:00", details: { notes: "Classic, loud and quick. Good with kids." } },
@@ -114,7 +112,7 @@ export const SAMPLE_DAYS: SampleCard[][] = [
     { leg: { from: P.invalides, to: P.versaillesStation, fromTitle: "Gare des Invalides", toTitle: "Versailles", mode: "train" }, startTime: "09:00", endTime: "09:45",
       details: { notes: "RER C to Versailles Château Rive Gauche." } },
     { googlePlaceId: P.versailles, startTime: "10:00", endTime: "12:00", confirmed: true,
-      details: { confirmation: "EXAMPLE4", cost_per_person: 32, notes: `Timed ticket. Start with the Hall of Mirrors. ${EXAMPLE}`, prep: "Comfortable shoes and full water bottles." } },
+      details: { confirmation: "EXAMPLE4", cost_per_person: 32, notes: "Timed entry, 10 am. Start with the Hall of Mirrors before the tour groups arrive.", prep: "Comfortable shoes and full water bottles." } },
     { googlePlaceId: P.petiteVenise, startTime: "12:30", details: { notes: "Lunch in the gardens." } },
     { startTime: "14:00", endTime: "15:00", details: { title: "Rowboats on the Grand Canal", notes: "Skip it if it rains." } },
     { leg: { from: P.versaillesStation, to: P.invalides, fromTitle: "Versailles", toTitle: "Gare des Invalides", mode: "train" }, startTime: "16:00", endTime: "16:45" },
@@ -123,7 +121,7 @@ export const SAMPLE_DAYS: SampleCard[][] = [
   // Mon: the Louvre, a lighter day
   [
     { googlePlaceId: P.louvre, sourceUrl: "https://www.tiktok.com/@museelouvre", startTime: "09:30", endTime: "12:00", confirmed: true,
-      details: { confirmation: "EXAMPLE5", cost_per_person: 22, notes: `Timed ticket. Pick five things and leave. ${EXAMPLE}`, prep: "Pencils and paper so the kids can draw." } },
+      details: { confirmation: "EXAMPLE5", cost_per_person: 22, notes: "Timed entry, 9:30 am, Pyramid entrance. Pick five things, see them, and leave before the kids are done.", prep: "Pencils and paper so the kids can draw." } },
     { googlePlaceId: P.angelina, startTime: "12:30", details: { notes: "Lunch, then the hot chocolate." } },
     { googlePlaceId: P.tuileries, startTime: "14:00", endTime: "16:00", details: { notes: "Fountains, chairs and room to run." } },
     { googlePlaceId: P.entrecote, startTime: "18:30", details: { notes: "Steak and fries. Arrive at opening." } },
@@ -132,20 +130,20 @@ export const SAMPLE_DAYS: SampleCard[][] = [
   [
     { leg: { from: P.balcons, to: P.hertz, fromTitle: "Grand Hôtel des Balcons", toTitle: "Charles de Gaulle", mode: "train" }, startTime: "08:00", endTime: "09:00" },
     { googlePlaceId: P.hertz, startTime: "09:00", endTime: "09:30", confirmed: true, dayDetails: { drop_off: 7 },
-      details: { title: "Pick up the rental car", named: true, company: "Hertz", car_class: "Mid-size, 4 bags", drop_off_location: "Charles de Gaulle Airport", confirmation: "EXAMPLE6", paid_total: 260, paid_currency: "EUR", fuel_policy: "Return it full", notes: EXAMPLE, prep: "Driver's licence, credit card, booster seat for the 7-year-old." } },
+      details: { title: "Pick up the rental car", named: true, company: "Hertz", car_class: "Mid-size, 4 bags", drop_off_location: "Charles de Gaulle Airport", confirmation: "EXAMPLE6", paid_total: 260, paid_currency: "EUR", fuel_policy: "Return it full", notes: "Desk is in Terminal 2, level 0. Book the booster seat with the car.", prep: "Driver's licence, credit card, booster seat for the 7-year-old." } },
     { leg: { from: P.hertz, to: P.monet, fromTitle: "Charles de Gaulle", toTitle: "Giverny", mode: "drive" }, startTime: "09:30", endTime: "11:00" },
     { googlePlaceId: P.monet, startTime: "11:00", endTime: "12:30", details: { cost_per_person: 12, notes: "Water lilies first, then the house." } },
     { googlePlaceId: P.baudy, startTime: "12:30", details: { notes: "Lunch down the road. Check the hours before you go." } },
     { leg: { from: P.monet, to: P.villaLara, fromTitle: "Giverny", toTitle: "Bayeux", mode: "drive" }, startTime: "14:00", endTime: "16:30" },
     { googlePlaceId: P.villaLara, startTime: "17:00", confirmed: true, dayDetails: { check_out: 7 },
-      details: { confirmation: "EXAMPLE7", notes: `Two nights. ${EXAMPLE}` } },
+      details: { confirmation: "EXAMPLE7", notes: "Two nights, family room. Free parking behind the hotel. Ten minutes on foot to the tapestry." } },
     { googlePlaceId: P.pommier, startTime: "18:30", details: { notes: "Closed Wednesdays, so it goes tonight." } },
   ],
   // Wed: Mont-Saint-Michel, the other big day
   [
     { leg: { from: P.villaLara, to: P.abbey, fromTitle: "Bayeux", toTitle: "Mont-Saint-Michel", mode: "drive" }, startTime: "08:00", endTime: "10:00", details: { notes: "Park on the mainland and take the shuttle across." } },
     { googlePlaceId: P.abbey, startTime: "10:00", endTime: "12:00", confirmed: true,
-      details: { confirmation: "EXAMPLE8", cost_per_person: 16, notes: `Timed ticket. ${EXAMPLE}`, prep: "Lots of stairs: shoes with grip, no stroller." } },
+      details: { confirmation: "EXAMPLE8", cost_per_person: 16, notes: "Timed entry, 10 am. The shuttle from the car park takes 12 minutes.", prep: "Lots of stairs: shoes with grip, no stroller." } },
     { googlePlaceId: P.poulard, startTime: "12:30", details: { notes: "The famous omelette." } },
     { startTime: "14:00", endTime: "15:00", details: { title: "Walk the ramparts", notes: "Check the tide times: the water can ring the island." } },
     { leg: { from: P.abbey, to: P.villaLara, fromTitle: "Mont-Saint-Michel", toTitle: "Bayeux", mode: "drive" }, startTime: "15:30", endTime: "17:30" },
@@ -158,7 +156,7 @@ export const SAMPLE_DAYS: SampleCard[][] = [
       details: { title: "Return the rental car", named: true, company: "Hertz", drop_off_location: "Charles de Gaulle Airport" } },
     { startTime: "12:30", details: { title: "Lunch at the airport" } },
     { googlePlaceId: P.yyz, startTime: "15:00", endTime: "17:15", confirmed: true,
-      details: { title: "Fly home to Toronto", named: true, airline: "Example Air", flight_number: "EX 873", origin_airport: "Paris Charles de Gaulle (CDG)", arriving_at: "Toronto Pearson (YYZ)", confirmation: "EXAMPLE1", notes: EXAMPLE } },
+      details: { title: "Fly home to Toronto", named: true, airline: "Example Air", flight_number: "EX 873", origin_airport: "Paris Charles de Gaulle (CDG)", arriving_at: "Toronto Pearson (YYZ)", confirmation: "EXAMPLE1", notes: "Check-in opens 24 hours before. Drop the car first: allow 3 hours at CDG." } },
   ],
 ];
 

@@ -8,8 +8,8 @@ const isSupabaseConfigured =
   process.env.NEXT_PUBLIC_SUPABASE_URL !== "https://your-project-ref.supabase.co";
 
 export const metadata = {
-  title: "Roam — The trip layer for your AI",
-  description: "Connect Roam to your preferred AI assistant to find places, build an itinerary, compare routes and keep track of budgets, bookings and deadlines.",
+  title: "Roam — Your AI plans the trip. Roam runs it.",
+  description: "Roam is the trip layer for your AI. Connect it once, and your AI builds the plan where your group actually uses it. No booking commissions. Ever.",
 };
 
 // `/` is the logged-out connector front door. A signed-in

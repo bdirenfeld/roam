@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 const auth = vi.hoisted(() => ({ signInWithGoogle: vi.fn(), signInWithEmail: vi.fn() }));
 vi.mock('@/lib/auth-actions', () => auth);
+// next/font only runs inside Next's compiler.
+vi.mock('next/font/google', () => ({ Playfair_Display: () => ({ variable: 'rl-serif', className: '' }) }));
 import ReleasedLandingPage from './ReleasedLandingPage';
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
@@ -11,7 +13,7 @@ beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-it('copies the connector and keeps the real journey demo available', async () => {
+it('copies the connector and keeps the Paris sample journey demo available', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   render(<ReleasedLandingPage />);
@@ -19,7 +21,7 @@ it('copies the connector and keeps the real journey demo available', async () =>
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://roam-roan.vercel.app/api/mcp'));
   await waitFor(() => expect(screen.getAllByRole('status').some(el => el.textContent === 'Copied.')).toBe(true));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=week');
-  fireEvent.click(screen.getByRole('button', { name: 'On the trip' }));
+  fireEvent.click(screen.getByRole('button', { name: 'See mobile demo' }));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=day');
   expect(screen.getByRole('link', { name: 'Open sample journey' }).getAttribute('href')).toBe('/demo?view=day');
 });

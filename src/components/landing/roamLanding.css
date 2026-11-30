@@ -1,0 +1,135 @@
+/* Front page (30 Nov 2026). Everything is under .rl so it cannot leak into the app. */
+.rl { --gold:#F2B33D; --sienna:#B0541F; --ink-soft:#3A3A4E; --rule:rgba(26,26,46,.14); --cap:rgba(26,26,46,.62); --night:#16182B; line-height:1.5 }
+.rl em { font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-weight:500 }
+.rl h1,.rl h2,.rl h3 { margin:0 }
+.rl p { margin:0 }
+.rl-wrap { max-width:1160px; margin:0 auto; padding:0 32px }
+.rl-mark { font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-size:30px; text-decoration:none }
+
+.rl-nav { position:absolute; top:0; left:0; right:0; z-index:5; color:#fff }
+.rl-nav .rl-wrap { display:flex; align-items:center; justify-content:space-between; height:76px }
+.rl-links { display:flex; gap:28px; align-items:center }
+.rl-links a { text-decoration:none; font-size:14.5px; font-weight:500; color:rgba(255,255,255,.9) }
+.rl-signin { background:none; border:0; color:#fff; font-size:14.5px; font-weight:500; padding:0 }
+
+.rl-btn { display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:13px 24px; font-size:15px; font-weight:600; text-decoration:none; border:0; transition:transform .15s; white-space:nowrap }
+.rl-btn:hover { transform:translateY(-1px) }
+.rl-gold { background:var(--gold); color:#1a1a2e }
+.rl-ghost { color:#fff; box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75) }
+.rl-line { background:#fff; color:#1a1a2e; box-shadow:inset 0 0 0 1.5px #1a1a2e }
+.rl-line[aria-pressed=true] { background:var(--gold); box-shadow:none }
+.rl-links .rl-btn { padding:10px 18px; font-size:14px }
+
+.rl-hero { position:relative; min-height:600px; height:80vh; max-height:760px; color:#fff; overflow:hidden; background:var(--night) }
+.rl-hero-img { position:absolute; top:0; bottom:0; right:0; left:30%; background:url(/landing/trip-hero.jpg) 30% 60%/cover;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%); mask-image:linear-gradient(90deg,transparent 0%,#000 38%);
+  transform:scale(1.04); animation:rl-drift 24s ease-out forwards }
+@keyframes rl-drift { to { transform:scale(1) } }
+@media (prefers-reduced-motion:reduce) { .rl-hero-img { animation:none; transform:none } }
+.rl-hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(22,24,43,.55) 0%,rgba(22,24,43,0) 22%,rgba(22,24,43,0) 80%,rgba(22,24,43,.35) 100%); pointer-events:none }
+.rl-hero-copy { position:relative; z-index:2; height:100%; display:flex; flex-direction:column; justify-content:center; padding-top:40px }
+.rl-hero h1 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:clamp(50px,7vw,92px); line-height:1; letter-spacing:-.02em }
+.rl-hero h1 em { color:var(--gold) }
+.rl-lead { font-size:19px; line-height:1.55; max-width:520px; margin:22px 0 32px !important; color:rgba(255,255,255,.88) }
+.rl-ctas { display:flex; gap:14px; flex-wrap:wrap }
+.rl-credit { position:absolute; right:32px; bottom:24px; z-index:2; font-size:12px; color:rgba(255,255,255,.75) }
+
+.rl-section { padding:100px 0 }
+.rl-center { text-align:center }
+.rl-eyebrow { font-size:12px; font-weight:600; letter-spacing:.2em; text-transform:uppercase; color:var(--sienna); margin-bottom:14px !important }
+.rl h2 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:clamp(34px,4vw,50px); line-height:1.08; letter-spacing:-.015em }
+.rl h2 em { color:var(--sienna) }
+.rl-sub { font-size:18px; line-height:1.6; color:var(--ink-soft); max-width:560px; margin-top:16px !important }
+.rl-center .rl-sub { margin-left:auto; margin-right:auto }
+
+.rl-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:28px; margin-top:52px; text-align:left }
+.rl-ph { border-radius:16px; overflow:hidden; aspect-ratio:4/3 }
+.rl-ph img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .8s }
+.rl-cards article:hover img { transform:scale(1.05) }
+.rl-cards h3 { font-family:var(--rl-serif),Georgia,serif; font-weight:500; font-size:24px; margin:18px 0 8px }
+.rl-cards p { color:var(--ink-soft); font-size:15.5px; line-height:1.55 }
+
+.rl-planner { background:#fff }
+.rl-planner-top { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:end; margin-bottom:40px }
+.rl-checks { list-style:none; margin:22px 0 0; padding:0; display:grid; gap:12px }
+.rl-checks li { display:flex; gap:12px; align-items:center; font-size:16px }
+.rl-checks li::before { content:"✓"; width:22px; height:22px; border-radius:50%; background:var(--gold); display:grid; place-items:center; font-size:12px; font-weight:700; flex:none }
+.rl-toggle { display:flex; gap:12px; justify-content:flex-end; flex-wrap:wrap }
+.rl-stage { display:flex; justify-content:center }
+.rl-browser { width:100%; background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 30px 80px -30px rgba(26,26,46,.35),0 0 0 1px var(--rule) }
+.rl-bar { height:40px; display:flex; align-items:center; gap:7px; padding:0 16px; background:#F0EFEC; border-bottom:1px solid var(--rule) }
+.rl-bar i { width:11px; height:11px; border-radius:50%; background:#D9D6D0 }
+.rl-bar span { margin-left:14px; font-size:12.5px; color:var(--cap); background:#fff; border-radius:6px; padding:2px 12px }
+.rl-browser iframe { display:block; width:100%; height:720px; border:0 }
+.rl-phone .rl-browser { width:400px; border-radius:44px; padding:12px; background:#111 }
+.rl-phone .rl-bar { display:none }
+.rl-phone iframe { height:780px; border-radius:34px; background:#fff }
+.rl-demo-foot { display:flex; justify-content:space-between; margin-top:18px; font-size:14px; color:var(--cap); flex-wrap:wrap; gap:10px }
+.rl-demo-foot a { color:#1a1a2e; font-weight:600 }
+
+.rl-ai-grid { display:grid; grid-template-columns:1.05fr 1fr; gap:56px; align-items:center }
+.rl-conn-label { display:block; margin-top:28px; font-size:13px; font-weight:600 }
+.rl-copy { display:flex; gap:8px; max-width:470px; margin-top:8px }
+.rl-copy input { flex:1; min-width:0; border:1px solid var(--rule); border-radius:999px; padding:12px 18px; font-size:14px; background:#fff; color:#1a1a2e }
+.rl-copy-status { font-size:13px; color:var(--cap); margin-top:10px !important }
+.rl-flow { display:flex; align-items:center; gap:22px }
+.rl-bubble,.rl-roamcard { flex:1; background:#fff; border-radius:18px; box-shadow:0 18px 40px -24px rgba(26,26,46,.4),0 0 0 1px var(--rule) }
+.rl-bubble { padding:20px }
+.rl-who { font-weight:600; font-size:15px; margin-bottom:12px; display:flex; align-items:center; gap:8px }
+.rl-who i { width:22px; height:22px; border-radius:50%; background:#1a1a2e }
+.rl-bubble p { background:#F1F1F3; border-radius:12px; padding:12px 14px; font-size:15px; line-height:1.5 }
+.rl-arrow { font-size:28px; color:var(--gold) }
+.rl-roamcard { overflow:hidden }
+.rl-hd { background:#1a1a2e; color:#fff; font-family:var(--rl-serif),Georgia,serif; font-style:italic; font-size:20px; padding:12px 16px }
+.rl-roamcard img { width:calc(100% - 28px); margin:14px 14px 0; height:110px; object-fit:cover; border-radius:10px; display:block }
+.rl-bd { padding:12px 16px 16px }
+.rl-bd b { display:block; font-size:16px }
+.rl-bd small { font-size:11.5px; letter-spacing:.08em; color:var(--cap); text-transform:uppercase }
+.rl-bd span { display:block; margin-top:8px; font-size:13.5px; color:#2E7D4F; font-weight:600 }
+
+.rl-pricing { background:#fff }
+.rl-prices { display:grid; grid-template-columns:1fr 1fr; gap:24px; max-width:720px; margin:44px auto 0 }
+.rl-prices article { border-radius:18px; padding:30px; box-shadow:0 0 0 1px var(--rule); text-align:left; background:var(--paper) }
+.rl-prices h3 { font-size:16px; font-weight:600 }
+.rl-amt { font-family:var(--rl-serif),Georgia,serif; font-size:46px; margin:8px 0 4px !important }
+.rl-amt span { font-family:'DM Sans',sans-serif; font-size:15px; color:var(--cap); margin-left:6px }
+.rl-prices p:last-child { color:var(--ink-soft); font-size:15px }
+.rl-note { margin-top:24px !important; color:var(--ink-soft) }
+
+.rl-closing { position:relative; color:#fff; text-align:center; padding:140px 0; overflow:hidden }
+.rl-closing-img { position:absolute; inset:0; background:url(/landing/trip-sahara.jpg) center 60%/cover }
+.rl-closing::after { content:""; position:absolute; inset:0; background:rgba(14,16,32,.55) }
+.rl-closing .rl-wrap { position:relative; z-index:1 }
+.rl-closing h2 { color:#fff }
+.rl-closing p { font-size:18px; margin:14px 0 30px !important; color:rgba(255,255,255,.88) }
+.rl-footer { padding:32px 0; font-size:13.5px; color:var(--cap) }
+.rl-footer .rl-wrap { display:flex; justify-content:space-between; align-items:center }
+.rl-footer .rl-mark { color:#1a1a2e; font-size:24px }
+.rl-footer a { margin-left:22px; text-decoration:none }
+
+@media (max-width:860px) {
+  .rl-links a { display:none }
+  .rl-links { gap:16px }
+  .rl-hero-img { left:0; -webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 55%); mask-image:linear-gradient(180deg,transparent 0%,#000 55%) }
+  .rl-hero { height:auto; max-height:none; min-height:620px }
+  .rl-hero .rl-hero-copy { height:auto; justify-content:flex-start; padding-top:120px; padding-bottom:90px }
+  .rl-hero h1 { font-size:clamp(42px,12vw,64px) }
+  .rl-cards,.rl-prices,.rl-planner-top,.rl-ai-grid { grid-template-columns:1fr }
+  .rl-toggle { justify-content:flex-start }
+  .rl-flow { flex-direction:column }
+  .rl-arrow { transform:rotate(90deg) }
+  .rl-section { padding:72px 0 }
+  .rl-wrap { padding:0 22px }
+  .rl-phone .rl-browser { width:100%; max-width:380px }
+  .rl-browser iframe { height:620px }
+}
+@media (max-width:420px) { .rl-links .rl-btn { display:none } }
+
+.rl-how { background:var(--paper) }
+.rl-steps { list-style:none; margin:40px 0 0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:28px }
+.rl-steps li { background:#fff; border-radius:18px; padding:28px; box-shadow:0 0 0 1px var(--rule) }
+.rl-steps span { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--gold); font-weight:700; margin-bottom:16px }
+.rl-steps h3 { font-size:18px; font-weight:600; margin-bottom:6px }
+.rl-steps p { color:var(--ink-soft); font-size:15.5px; line-height:1.55 }
+.rl-reset { background:none; border:0; padding:0; margin-left:8px; color:#1a1a2e; font-weight:600; text-decoration:underline; text-underline-offset:4px }
+@media (max-width:860px) { .rl-steps { grid-template-columns:1fr } }
