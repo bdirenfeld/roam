@@ -17,7 +17,7 @@ it('copies the connector and keeps the Paris sample journey demo available', asy
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   render(<ReleasedLandingPage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://roam-roan.vercel.app/api/mcp'));
   await waitFor(() => expect(screen.getAllByRole('status').some(el => el.textContent === 'Copied.')).toBe(true));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=week');
@@ -28,7 +28,7 @@ it('copies the connector and keeps the Paris sample journey demo available', asy
 it('offers a manual copy fallback if clipboard access fails', async () => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
   render(<ReleasedLandingPage />);
-  fireEvent.click(screen.getByRole('button', { name: 'Copy' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Connector link')));
   expect(screen.getByText('Select the link and copy it.')).toBeTruthy();
 });

@@ -79,6 +79,10 @@ interface Props {
   readOnly?: boolean;
   /** The map's width before anyone drags the seam (the landing demo opens it narrow, 30 Nov 2026). */
   defaultMapWidth?: number;
+  /** Remember a dragged width in this browser (off in the landing demo, which shares the app's origin). */
+  rememberMapWidth?: boolean;
+  /** Show the map beside the week at every width, not only from lg (the landing demo's frame is narrower than a laptop). */
+  mapAlways?: boolean;
 }
 
 /** On the ship (17 Nov 2026): the one place this blue appears. Bluer than the activity green's wash. */
@@ -123,7 +127,7 @@ type Drag =
   | { kind: "resize"; card: Card; y0: number; end0: number; moved: boolean }
   | { kind: "resizeStart"; card: Card; y0: number; moved: boolean };
 
-export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false, defaultMapWidth = 440 }: Props) {
+export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false, defaultMapWidth = 440, rememberMapWidth = true, mapAlways = false }: Props) {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -273,8 +277,9 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   const [seamHot, setSeamHot] = useState(false);
   const frameRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
+    if (!rememberMapWidth) return;
     try { const v = Number(localStorage.getItem(MAP_WIDTH_KEY)); if (v >= MAP_MIN) setMapWidth(v); } catch { /* private mode */ }
-  }, []);
+  }, [rememberMapWidth]);
   const onSeamPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -288,7 +293,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
     };
     const up = () => {
       setSeamHot(false);
-      setMapWidth((w) => { try { localStorage.setItem(MAP_WIDTH_KEY, String(w)); } catch { /* ignore */ } return w; });
+      setMapWidth((w) => { if (rememberMapWidth) { try { localStorage.setItem(MAP_WIDTH_KEY, String(w)); } catch { /* ignore */ } } return w; });
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
     };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
@@ -1549,7 +1554,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
           <span className="w-1 h-9 rounded-sm transition-colors" style={{ background: seamHot ? "#1A1A2E" : "rgba(26,26,46,0.18)" }} />
         </div>
       )}
-      <div ref={mapPanelRef} className={mapWide ? "block flex-1 min-w-0 h-full" : "hidden lg:block flex-shrink-0 h-full"} style={mapWide ? undefined : { width: mapWidth }}>
+      <div ref={mapPanelRef} className={mapWide ? "block flex-1 min-w-0 h-full" : mapAlways ? "block flex-shrink-0 h-full" : "hidden lg:block flex-shrink-0 h-full"} style={mapWide ? undefined : { width: mapWidth }}>
         <WeekMap
           readOnly={readOnly}
           onPinDragStart={readOnly ? undefined : onPinDragStart}

@@ -7,15 +7,56 @@ import { PARIS_DEMO_KEY } from '@/app/demo/storageKey';
 import './connectorLanding.css';
 import './roamLanding.css';
 
-// The front page (30 Nov 2026 redesign). Copy follows Muse's review, which Brennan trusts over
-// ChatGPT's: your AI plans it, Roam runs it, for the person organizing the group. Photos only
-// from his own trips, never a face. The clickable demo is the Paris and Normandy example.
-// Structure passes his "blur test" (squint from across the room and the sections still read):
-// alternating light and dark bands, one big heading per band.
+// The front page (30 Nov 2026). Four shapes, each passing Brennan's blur test: the hero shows the
+// product working (a prompt goes in, the trip builds, the group opens it), then the clickable
+// Paris demo, then how your AI connects, then pricing. Copy follows Muse: lead with the trip,
+// the AI second. Photos only from his own trips, never a face.
 // Playfair is loaded here only: the app itself dropped it for DM Sans (24 Sep 2026).
 const serif = Playfair_Display({ subsets: ['latin'], weight: ['500'], style: ['normal', 'italic'], variable: '--rl-serif', display: 'swap' });
 
 const CONNECTOR_URL = 'https://roam-roan.vercel.app/api/mcp';
+
+// The hero loop: what the visitor sees Roam do, in the app's own look, on the Paris example.
+const PROMPT = 'Plan 8 days in Paris and Normandy for the four of us. Book the big sights.';
+const ROWS = [
+  { day: 'Thu', time: '7:30 PM', title: 'Fly to Paris', sub: 'Leave home 3:55 PM · 4 boarding passes', tag: 'Booked' },
+  { day: 'Fri', time: '10:00 AM', title: 'Leave for the hotel', sub: 'RER B · 1 h 05', tag: '' },
+  { day: 'Sat', time: '9:30 AM', title: 'Eiffel Tower', sub: 'Timed entry for 4', tag: 'Booked' },
+  { day: 'Sun', time: '10:00 AM', title: 'Palace of Versailles', sub: 'Train from Invalides · 30 min', tag: 'Booked' },
+];
+// Step 0 types the prompt; 1 opens the trip; 2–5 add each day; 6 the deadline; 7 the group opens it.
+const LAST = 7;
+
+function HeroLoop() {
+  const [step, setStep] = useState(0);
+  const [typed, setTyped] = useState(0);
+  useEffect(() => {
+    // Still for anyone who asks the system for less motion: the finished trip.
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setTyped(PROMPT.length); setStep(LAST); return; }
+    let t: ReturnType<typeof setTimeout>;
+    let s = 0, c = 0;
+    const tick = () => {
+      if (s === 0 && c < PROMPT.length) { c += 2; setTyped(Math.min(c, PROMPT.length)); t = setTimeout(tick, 45); return; }
+      if (s < LAST) { s += 1; setStep(s); t = setTimeout(tick, s === 1 ? 700 : 650); return; }
+      t = setTimeout(() => { s = 0; c = 0; setStep(0); setTyped(0); t = setTimeout(tick, 600); }, 3200);
+    };
+    t = setTimeout(tick, 600);
+    return () => clearTimeout(t);
+  }, []);
+  return <div className="rl-loop" aria-label="Roam building a trip from a request to your AI">
+    <div className="rl-loop-ask"><span className="rl-loop-who"><i />Your AI</span><p>{PROMPT.slice(0, typed)}<b className={typed < PROMPT.length ? 'rl-caret' : 'rl-caret rl-caret-off'} /></p></div>
+    <div className={`rl-loop-trip ${step >= 1 ? 'on' : ''}`}>
+      <div className="rl-loop-hd"><span className="rl-slice-mark">Roam</span><span>Paris and Normandy · 4 travellers</span></div>
+      <ul>
+        {ROWS.map((r, i) => <li key={r.title} className={step >= i + 2 ? 'on' : ''}>
+          <em>{r.day}</em><b>{r.time}</b><span>{r.title}<small>{r.sub}</small></span>{r.tag && <i className="rl-ok">{r.tag}</i>}
+        </li>)}
+      </ul>
+      <div className={`rl-loop-deadline ${step >= 6 ? 'on' : ''}`}><b>Book by Friday</b> · L&apos;Angle Saint-Laurent opens bookings</div>
+      <div className={`rl-loop-group ${step >= 7 ? 'on' : ''}`}><span className="rl-faces"><i>S</i><i>M</i><i>L</i></span>Sam, Maya and Leo opened the trip</div>
+    </div>
+  </div>;
+}
 
 /** openSignIn: arrived from a page that needs sign-in (a trip link, the connector's approval), which comes back after it. */
 export default function ReleasedLandingPage({ signInFailed = false, openSignIn = false }: { signInFailed?: boolean; openSignIn?: boolean }) {
@@ -58,7 +99,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
     <nav className={`rl-nav ${scrolled ? 'rl-nav-solid' : ''}`} aria-label="Main navigation"><div className="rl-wrap">
       <a href="#top" className="rl-mark" aria-label="Roam, back to the top">Roam</a>
       <div className="rl-links">
-        <a href="#how">How it works</a><a href="#connect">Connect your AI</a><a href="#pricing">Pricing</a>
+        <a href="#journey">See it work</a><a href="#connect">Connect your AI</a><a href="#pricing">Pricing</a>
         <button className="rl-signin" onClick={signIn}>Sign in</button>
         <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey</button>
       </div>
@@ -67,41 +108,29 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
     <header className="rl-hero" id="top">
       <span id="top-edge" className="rl-top-edge" aria-hidden />
       <div className="rl-hero-img" role="img" aria-label="Sunrise above the clouds, Haleakalā, Maui" />
-      <div className="rl-wrap rl-hero-copy">
-        <h1>Your AI plans the trip.<br />Roam <em>runs it.</em></h1>
-        <p className="rl-lead">The place your group trip lives: stays, travel, bookings and deadlines on one map. Your AI builds it. Your group just opens it.</p>
-        <div className="rl-ctas">
-          <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
-          <a className="rl-btn rl-ghost" href="#connect">Connect your AI</a>
+      <div className="rl-wrap rl-hero-grid">
+        <div className="rl-hero-copy">
+          <h1>Your AI plans the trip.<br />Roam <em>runs it.</em></h1>
+          <p className="rl-lead">The place your group trip lives: stays, travel, bookings and deadlines on one map. Your AI builds it. Your group just opens it.</p>
+          <div className="rl-ctas">
+            <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
+            <a className="rl-btn rl-ghost" href="#journey">Try the example</a>
+          </div>
         </div>
+        <HeroLoop />
       </div>
-      <span className="rl-credit">Haleakalā, Maui</span>
     </header>
 
     <main>
-      <section className="rl-section rl-how" id="how"><div className="rl-wrap">
-        <p className="rl-eyebrow">How it works</p>
-        <h2>Three steps, <em>one link.</em></h2>
-        <ol className="rl-steps">
-          <li><span>1</span><h3>Connect Roam to your AI</h3><p>One link, one approval, in the AI you already use.</p></li>
-          <li><span>2</span><h3>Plan in your AI</h3><p>It builds the trip in Roam: places, dates, travel, booking deadlines.</p></li>
-          <li><span>3</span><h3>Share the trip</h3><p>Your group just opens it — no account, no AI of their own, always free.</p></li>
-        </ol>
-      </div></section>
-
       <section className="rl-section rl-planner" id="journey"><div className="rl-wrap">
-        <div className="rl-planner-top">
-          <div>
-            <p className="rl-eyebrow">Try it</p>
-            <h2>Everything the trip needs, <em>in one place.</em></h2>
-            <ul className="rl-checks">
-              <li>Multi-stop trips, with the travel between stops</li>
-              <li>The whole journey on one map</li>
-              <li>Booking deadlines: ticket releases, check-ins, booking windows</li>
-              <li>What&apos;s booked, and what&apos;s still open</li>
-            </ul>
-          </div>
-        </div>
+        <p className="rl-eyebrow">Try it</p>
+        <h2>Everything the trip needs, <em>in one place.</em></h2>
+        <ul className="rl-checks">
+          <li>Multi-stop trips, with the travel between stops</li>
+          <li>The whole journey on one map</li>
+          <li>Booking deadlines: ticket releases, check-ins, booking windows</li>
+          <li>What&apos;s booked, and what&apos;s still open</li>
+        </ul>
         <div className="rl-demo-bar">
           <p>An 8-day family trip to Paris and Normandy. Click anything.</p>
           <div className="rl-toggle" role="group" aria-label="Sample journey view">
@@ -122,9 +151,15 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           <p className="rl-eyebrow">Works with your AI</p>
           <h2>Already planning in <em>ChatGPT or Claude?</em></h2>
           <p className="rl-sub">Connect Roam once. Your AI builds the trip right in Roam, on a map your whole group can open. No copy-pasting, no spreadsheets.</p>
+          <ol className="rl-steps-line">
+            <li><span>1</span>Add Roam to your AI</li>
+            <li><span>2</span>Ask it for the trip</li>
+            <li><span>3</span>Your group opens it, free</li>
+          </ol>
           <div className="rl-conn">
             <label className="rl-conn-label" htmlFor="connector-url">Connector link</label>
-            <div className="rl-copy"><input ref={connector} id="connector-url" value={CONNECTOR_URL} readOnly onFocus={e => e.target.select()} /><button className="rl-btn rl-gold" onClick={copyConnector}>Copy</button></div>
+            <input ref={connector} id="connector-url" className="rl-conn-url" value={CONNECTOR_URL} readOnly onFocus={e => e.target.select()} />
+            <button className="rl-btn rl-gold rl-conn-copy" onClick={copyConnector}>Copy link</button>
             <p className="rl-copy-status" role="status">{copyStatus || 'Add it to your AI as a custom connector, sign in to Roam, then ask for the trip.'}</p>
           </div>
         </div>
@@ -154,17 +189,6 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
         </div>
       </div></section>
 
-      <section className="rl-section rl-trips" id="trips"><div className="rl-wrap">
-        <p className="rl-eyebrow">Who it&apos;s for</p>
-        <h2>Built for the person <em>holding it together.</em></h2>
-        <p className="rl-sub">Groups, several stops, and one person who has to know where everyone sleeps tonight.</p>
-        <div className="rl-cards">
-          <article><div className="rl-ph"><img src="/landing/trip-marrakech.jpg" alt="Jemaa el-Fnaa, Marrakech" loading="lazy" /></div><h3>Marrakech to the Sahara</h3><p>Friends · 3 stops · a long drive to the dunes — one plan.</p></article>
-          <article><div className="rl-ph"><img src="/landing/trip-croatia.jpg" alt="Yachts in a Croatian harbour" loading="lazy" /></div><h3>Sailing the Croatian islands</h3><p>A boat of friends · a new harbour most nights — one plan.</p></article>
-          <article><div className="rl-ph"><img src="/landing/trip-jungle.jpg" alt="Green hills in the Dominican Republic" loading="lazy" /></div><h3>Punta Cana with three kids</h3><p>A family of five · three kids under eight — one plan.</p></article>
-        </div>
-      </div></section>
-
       <section className="rl-section rl-pricing" id="pricing"><div className="rl-wrap">
         <p className="rl-eyebrow">The organizer pays. Guests are always free.</p>
         <h2>Pay per trip or per year.</h2>
@@ -172,18 +196,10 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           <article><h3>One trip</h3><p className="rl-amt">$29.95<span>per trip</span></p><p>One journey, with your group.</p></article>
           <article><h3>A year of Roam</h3><p className="rl-amt">$70<span>per year</span></p><p>Every trip you organize.</p></article>
         </div>
+        <button className="rl-btn rl-gold rl-final" onClick={signIn}>Plan a journey →</button>
       </div></section>
-
-      <section className="rl-closing">
-        <div className="rl-closing-img" role="img" aria-label="Sand dunes of the Sahara, Morocco" />
-        <div className="rl-wrap">
-          <h2>Let your AI plan it. Let Roam run it.</h2>
-          <p>Your group just opens the trip. Nothing to install, nothing to sign up for.</p>
-          <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
-        </div>
-      </section>
     </main>
-    <footer className="rl-footer"><div className="rl-wrap"><span className="rl-mark">Roam</span><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div></footer>
+    <footer className="rl-footer"><div className="rl-wrap"><a href="#top" className="rl-mark">Roam</a><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div></footer>
     <dialog ref={auth} className="roam-auth" aria-labelledby="auth-title" onClick={e => { if (e.target === e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); if(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) auth.current?.close(); } }}>
       <button className="roam-auth-close" aria-label="Close sign-in" onClick={() => auth.current?.close()}>Close</button>
       {signInFailed && <p role="alert" className="px-8 pt-4 text-sm">Sign-in didn’t finish. Please try again.</p>}
