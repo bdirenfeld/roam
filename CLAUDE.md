@@ -2591,6 +2591,9 @@ hidden under the headers).
 - **Airport clocks** live in `lib/flights/airportZones` (zone → codes, busiest airports + every one on his journeys).
   `flightLength` gives the real length and landing day; an unlisted airport shows NO length, never a guess. Add codes
   there when a journey flies somewhere new. The week still draws each card on its own city's clock.
+- **Every one-card flight uses the airports' clocks (30 Nov 2026, Japan):** flightsInAir ends the band on the day
+  `flightLength` says it lands (1:00 PM YYZ → 4:35 PM HND = next day), not just flights home. cardTimes puts a
+  departure-first card that lands on a later day at its takeoff, not at its landing time on the takeoff day.
 - **The boarding pass** (`components/cards/FlightPass`, `lib/flights/pass`): a flight card whose details name both
   `origin_airport` and `arriving_at` (`isPassFlight`) has no photo/rating/heart/website/call/link pin and no type pill
   (Change type is in the ⋯); FlightArrivalDetail with `pass` keeps only the aircraft. "Land in Sydney" (no airports)
