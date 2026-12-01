@@ -400,3 +400,15 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl .rl-nowrap { white-space:nowrap }
 .rl .rl-hero h1 { font-size:clamp(40px,4.9vw,70px) }
 @media (max-width:900px) { .rl .rl-hero h1 { font-size:clamp(28px,8.3vw,52px) } }
+/* Hero contrast (1 Dec 2026): the sun sat behind the gold headline on wide screens. Photo starts further right, so the sun sits by the phone. */
+@media (min-width:901px) {
+  .rl .rl-hero-img { left:44%; -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 30%); mask-image:linear-gradient(90deg,transparent 0%,#000 30%) }
+}
+/* Six-tile "what it does" grid under the demo (1 Dec 2026). */
+.rl .rl-feats { list-style:none; margin:40px 0 0; padding:0; display:grid; grid-template-columns:repeat(3,1fr); gap:28px 40px }
+.rl .rl-feats li { border-top:2px solid var(--rule); padding-top:16px }
+.rl .rl-feats h3 { font-size:16px; font-weight:700; color:#1a1a2e }
+.rl .rl-feats p { margin:6px 0 0 !important; font-size:15px; line-height:1.5; color:var(--ink-soft) }
+@media (max-width:900px) { .rl .rl-feats { grid-template-columns:1fr 1fr; gap:22px 24px } }
+@media (max-width:520px) { .rl .rl-feats { grid-template-columns:1fr; gap:18px } }
+@media (min-width:901px) { .rl .rl-hero-img { bottom:-16%; background-position:30% 0 } }

@@ -9,7 +9,7 @@ const isSupabaseConfigured =
 
 export const metadata = {
   title: "Roam — All of the trip. None of the friction.",
-  description: "Every amazing thing you came to do, at the right time, without the scramble.",
+  description: "Everything you came to do, at the right time, without the scramble.",
 };
 
 // `/` is the logged-out connector front door. A signed-in

@@ -158,7 +158,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
       <div className="rl-wrap rl-hero-grid">
         <div className="rl-hero-copy">
           <h1><span className="rl-nowrap">All of the trip.</span><br /><em className="rl-nowrap">None of the friction.</em></h1>
-          <p className="rl-lead">Every amazing thing you came to do, at the right time, without the scramble.</p>
+          <p className="rl-lead">Everything you came to do, at the right time,<br />without the scramble.</p>
           <div className="rl-ctas">
             <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
             <a className="rl-btn rl-ghost" href="#journey">Try the example</a>
@@ -194,6 +194,15 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           <div className="rl-bar"><i /><i /><i /><span>Paris and Normandy · 8 days</span></div>
           <iframe key={`${view}-${run}`} src={`/demo?view=${view}`} title="Interactive Roam sample journey" loading="lazy" />
         </div></div>
+        {/* What Roam does, in six lines (1 Dec 2026): planners want proof of depth before they click. */}
+        <ul className="rl-feats">
+          <li><h3>When to leave</h3><p>For every stop, including the airport.</p></li>
+          <li><h3>Flights</h3><p>A boarding pass for each traveller.</p></li>
+          <li><h3>Bookings</h3><p>Every booking and book-by deadline in one list.</p></li>
+          <li><h3>Find places</h3><p>Travellers&apos; picks and Google, for your dates.</p></li>
+          <li><h3>Plan my trip</h3><p>Your saved places become days.</p></li>
+          <li><h3>One link</h3><p>Your group opens it. No account, no app.</p></li>
+        </ul>
       </div></section>
 
       <section className="rl-section rl-ai" id="connect"><div className="rl-wrap rl-ai-grid">
