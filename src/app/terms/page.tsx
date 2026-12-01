@@ -20,7 +20,7 @@ export default function TermsPage() {
       <p><b>Not guaranteed to be up.</b> It&rsquo;s a small app. It may go down, change, or stop. Keep your own copies of anything you can&rsquo;t afford to lose.</p>
 
       <h2>Payments</h2>
-      <p>If you pay for Roam, the payment is handled by Stripe and is a one-time purchase unless the checkout says otherwise. Ask for a refund within 14 days if it isn&rsquo;t working for you.</p>
+      <p>Your first journey is free. After that, you can pay C$29.95 for one more journey, or C$70 for every journey for a year. Both are one-time payments handled by Stripe, and the year doesn&rsquo;t renew on its own. Ask for a refund within 14 days if it isn&rsquo;t working for you.</p>
 
       <h2>Ending things</h2>
       <p>You can delete your account at any time from your profile, and everything goes with it. Roam can close an account that breaks these terms.</p>
