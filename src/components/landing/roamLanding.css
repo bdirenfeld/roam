@@ -435,3 +435,42 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl .rl-ex small { line-height:1.35 }
 @media (max-width:980px) { .rl .rl-examples { grid-template-columns:repeat(2,1fr) } }
 @media (max-width:520px) { .rl .rl-examples { grid-template-columns:1fr } .rl .rl-ex img { width:48px; height:48px } }
+/* Quieter example tiles (1 Dec 2026, "a little less loud"): small pills, a round photo, the name only. */
+.rl .rl-examples { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px }
+.rl .rl-ex { flex:none; gap:8px; padding:4px 14px 4px 4px; border-radius:999px; background:transparent; box-shadow:inset 0 0 0 1px var(--rule) }
+.rl .rl-ex img { width:28px; height:28px; border-radius:50% }
+.rl .rl-ex b { font-size:14px; font-weight:500; color:var(--ink-soft) }
+.rl .rl-ex small { display:none }
+.rl .rl-ex:hover b { color:#1a1a2e }
+.rl .rl-ex.on { background:#fff; box-shadow:inset 0 0 0 1.5px #1a1a2e }
+.rl .rl-ex.on b { color:#1a1a2e; font-weight:600 }
+@media (max-width:520px) { .rl .rl-examples { flex-wrap:nowrap; overflow-x:auto; margin-right:-20px; padding-right:20px; scrollbar-width:none } .rl .rl-ex img { width:26px; height:26px } }
+/* The demo's top in one piece (1 Dec 2026): heading, then one bar of trip tabs and the controls. */
+.rl .rl-demo-head { display:block; margin-bottom:28px }
+.rl .rl-demo-head .rl-sub { margin-top:10px !important }
+.rl .rl-demo-bar { display:flex; align-items:center; justify-content:space-between; gap:24px; border-bottom:1px solid var(--rule); margin-bottom:22px }
+.rl .rl-tabs { display:flex; gap:28px; overflow-x:auto; scrollbar-width:none; min-width:0 }
+.rl .rl-tabs::-webkit-scrollbar { display:none }
+.rl .rl-tab { position:relative; flex:none; border:0; background:none; padding:14px 0 15px; font-size:15px; font-weight:500; color:var(--cap); cursor:pointer; transition:color .2s }
+.rl .rl-tab:hover { color:#1a1a2e }
+.rl .rl-tab.on { color:#1a1a2e; font-weight:600 }
+.rl .rl-tab.on::after { content:""; position:absolute; left:0; right:0; bottom:-1px; height:2px; border-radius:2px; background:#1a1a2e }
+.rl .rl-demo-bar .rl-demo-controls { flex:none; display:flex; gap:8px; align-items:center }
+.rl .rl-demo-bar .rl-switch button { width:40px; height:32px }
+.rl .rl-demo-bar .rl-refresh { width:38px; height:38px }
+@media (max-width:760px) { .rl .rl-demo-bar .rl-demo-controls { display:none } .rl .rl-tabs { gap:22px } .rl .rl-tab { font-size:14px } }
+/* No rule under the tabs (1 Dec 2026, "the line underneath"): the trips are a pill group like the switch beside them. */
+.rl .rl-demo-bar { border-bottom:0; margin-bottom:18px }
+.rl .rl-tabs { gap:2px; padding:3px; border-radius:999px; background:#fff; box-shadow:inset 0 0 0 1px var(--rule) }
+.rl .rl-tab { padding:8px 16px; border-radius:999px; font-size:14px; transition:background .2s, color .2s }
+.rl .rl-tab.on { background:#1a1a2e; color:#fff; font-weight:600 }
+.rl .rl-tab.on::after { display:none }
+@media (max-width:760px) { .rl .rl-tab { padding:8px 13px; font-size:13.5px } }
+/* Phone: all four trips at once as a 2 by 2 grid, nothing hidden off the edge; the empty window bar goes (1 Dec 2026). */
+.rl .rl-browser .rl-bar { display:none }
+@media (max-width:760px) {
+  .rl .rl-tabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:0; background:none; box-shadow:none; border-radius:0; overflow:visible; width:100% }
+  .rl .rl-tab { padding:10px 8px; text-align:center; background:#fff; box-shadow:inset 0 0 0 1px var(--rule); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .rl .rl-tab.on { box-shadow:none }
+  .rl .rl-demo-bar { display:block }
+}

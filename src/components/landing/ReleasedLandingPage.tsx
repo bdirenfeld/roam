@@ -186,10 +186,15 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
 
     <main>
       <section className="rl-section rl-planner" id="journey"><div className="rl-wrap">
+        {/* One piece (1 Dec 2026, "looks disjointed"): the heading, then one bar on the demo with the
+            trips as tabs and the computer / phone switch on the right. */}
         <div className="rl-demo-head">
-          <div>
-            <h2>Explore a <em>real trip.</em></h2>
-            <p className="rl-sub">Pick a trip and click around.</p>
+          <h2>Explore a <em>real trip.</em></h2>
+          <p className="rl-sub">{EXAMPLE_TILES[example].line}</p>
+        </div>
+        <div className="rl-demo-bar">
+          <div className="rl-tabs" role="tablist" aria-label="Example trips">
+            {EXAMPLES.map((x) => <button key={x.key} role="tab" aria-selected={example === x.key} className={`rl-tab ${example === x.key ? 'on' : ''}`} onClick={() => pickExample(x.key)}>{EXAMPLE_TILES[x.key].name}</button>)}
           </div>
           <div className="rl-demo-controls">
             <div className="rl-switch" role="group" aria-label="Sample journey view" data-view={view}>
@@ -206,15 +211,8 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
             </button>
           </div>
         </div>
-        <div className="rl-examples" role="group" aria-label="Example trips">
-          {EXAMPLES.map((x) => { const t = EXAMPLE_TILES[x.key]; return <button key={x.key} className={`rl-ex ${example === x.key ? "on" : ""}`} aria-pressed={example === x.key} onClick={() => pickExample(x.key)}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/api/places/photo?place_id=demo-p-${t.photo}&index=0&size=thumb`} alt="" width={64} height={64} loading="lazy" />
-            <span><b>{t.name}</b><small>{t.line}</small></span>
-          </button>; })}
-        </div>
         <div className={`rl-stage ${view === 'day' ? 'rl-phone' : ''}`}><div className="rl-browser">
-          <div className="rl-bar"><i /><i /><i /><span>{EXAMPLE_TILES[example].name}</span></div>
+          <div className="rl-bar"><i /><i /><i /></div>
           <iframe key={`${view}-${run}`} src={`/demo?view=${view}&trip=${example}`} title="Interactive Roam sample journey" loading="lazy" />
         </div></div>
       </div></section>

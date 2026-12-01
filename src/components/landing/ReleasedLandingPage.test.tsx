@@ -24,7 +24,7 @@ it('copies the connector and keeps the Paris sample journey demo available', asy
   fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=day&trip=paris');
   // The example tiles swap the trip in the frame (1 Dec 2026).
-  fireEvent.click(screen.getByRole('button', { name: /Tuscany and Rome/ }));
+  fireEvent.click(screen.getByRole('tab', { name: /Tuscany and Rome/ }));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=day&trip=italy');
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('All of the trip.None of the friction.');
 });
