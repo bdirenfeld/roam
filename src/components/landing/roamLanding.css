@@ -374,8 +374,9 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl .rl-switch-knob { top:3px; bottom:3px; left:3px; width:calc(50% - 3px); background:#1a1a2e; box-shadow:none }
 .rl .rl-refresh { width:44px; height:44px; background:#fff }
 .rl .rl-flow { max-width:560px }
-.rl .rl-chat { align-self:flex-end; max-width:86%; background:#fff; color:#1a1a2e; border-radius:20px 20px 6px 20px; padding:14px 18px; box-shadow:0 18px 40px -22px rgba(0,0,0,.6) }
-.rl .rl-chat p { margin:0; font-size:16px; line-height:1.45 }
+/* The AI section's prompt bubble (renamed 1 Dec 2026: as .rl-chat it pushed the hero's group chat to the right). */
+.rl .rl-prompt { align-self:flex-end; max-width:86%; background:#fff; color:#1a1a2e; border-radius:20px 20px 6px 20px; padding:14px 18px; box-shadow:0 18px 40px -22px rgba(0,0,0,.6) }
+.rl .rl-prompt p { margin:0; font-size:16px; line-height:1.45 }
 .rl .rl-shot { display:block; width:100%; height:auto; border-radius:14px; box-shadow:0 0 0 1px rgba(255,255,255,.14), 0 28px 60px -26px rgba(0,0,0,.7) }
 .rl .rl-copy-status:empty { display:none }
 .rl .rl-price-line { text-align:center; max-width:640px; margin:0 auto !important; font-size:19px; line-height:1.6; color:var(--ink-soft) }
@@ -486,3 +487,27 @@ html:has(.rl) { scroll-behavior:smooth }
   .rl .rl-stage:not(.rl-phone) .rl-browser { height:860px }
   .rl .rl-stage:not(.rl-phone) .rl-browser iframe { width:calc(100% / .78); height:calc(860px / .78); transform:scale(.78); transform-origin:0 0 }
 }
+/* Phone fixes (1 Dec 2026, his phone screenshot "doesn't render great"). */
+@media (max-width:760px) {
+  /* The subline flows as one sentence: the computer's line break left "time," alone. */
+  .rl .rl-lead br { display:none }
+  /* Two equal, full-width buttons. */
+  .rl .rl-hero .rl-ctas { flex-direction:column; gap:10px }
+  .rl .rl-hero .rl-ctas .rl-btn { width:100%; justify-content:center; text-align:center }
+  /* The hero's chat card in the middle, fitting the screen (it sat pushed right). */
+  .rl .rl-loop { justify-self:center; max-width:100%; margin:0 auto }
+  /* The AI heading at a phone size, so "Muse." is not left alone. */
+  .rl .rl-ai h2 { font-size:30px; line-height:1.15 }
+  /* Pricing as three compact rows: the name and its line on the left, the price on the right. */
+  .rl .rl-tiers { grid-template-columns:1fr; gap:10px; max-width:none }
+  .rl .rl-tier { display:grid; grid-template-columns:1fr auto; align-items:center; column-gap:12px; text-align:left; padding:16px 18px }
+  .rl .rl-tier h3 { grid-column:1; grid-row:1 }
+  .rl .rl-tier .rl-tier-note { grid-column:1; grid-row:2; margin:4px 0 0 !important; max-width:none; font-size:14px }
+  .rl .rl-tier .rl-tier-amt { grid-column:2; grid-row:1 / span 2; margin:0 !important; font-size:32px }
+  .rl .rl-tier .rl-tier-amt span { display:inline; font-size:13px }
+  .rl .rl-pricing h2 { font-size:30px }
+}
+/* The trip picture is one day now (1 Dec 2026), so it reads on a phone: keep it day-width on a computer. */
+.rl .rl-ai .rl-shot { max-width:340px; margin:0 auto }
+@media (max-width:760px) { .rl .rl-ai .rl-shot { max-width:270px } }
+@media (min-width:761px) { .rl .rl-ai .rl-shot { margin:0 0 0 auto } }

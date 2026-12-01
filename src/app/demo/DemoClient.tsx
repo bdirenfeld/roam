@@ -61,6 +61,12 @@ const WeekBoard = dynamic(() => import('@/components/plan/WeekBoard'), { ssr: fa
 const NewJourneyForm = dynamic(() => import('@/components/trip/NewJourneyForm'), { ssr: false, loading: LoadingSample });
 const CardBottomSheet = dynamic(() => import('@/components/cards/CardBottomSheet'), { ssr: false, loading: LoadingSample });
 
+// The phone demo opens on the example's fullest day (1 Dec 2026): day 1 is often just a flight, and an
+// empty first screen sold nothing.
+function busiest<T extends { cards: { start_time?: string | null }[] }>(week: T[]): T | undefined {
+  return week.reduce<T | undefined>((best, d) => (!best || d.cards.filter((c) => c.start_time).length > best.cards.filter((c) => c.start_time).length ? d : best), undefined);
+}
+
 export default function DemoClient({ initialView = 'day', initialDay, initialCard, initialTraining = false }: { initialView?: string; initialDay?: string; initialCard?: string; initialTraining?: boolean }) {
   const query = useSearchParams();
   const view = query.get('view') ?? initialView;
@@ -237,7 +243,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
   const allCards = (practice?.cards() ?? guidedCards).filter((c) => !paris || c.trip_id === exampleId);
   const week = practice ? allDays.map(d => ({ ...d, cards: allCards.filter(c => c.day_id === d.id) })) : shownWeek;
   const chosen = DEMO_CARDS.find(c => c.id === `demo-${selected}`);
-  const day = week.find(d => d.id === (query.get('day') ?? initialDay ?? chosen?.day_id)) ?? (training ? week.find(d => d.cards.length) ?? week[0] : paris ? week[0] : week[2]);
+  const day = week.find(d => d.id === (query.get('day') ?? initialDay ?? chosen?.day_id)) ?? (training ? week.find(d => d.cards.length) ?? week[0] : paris ? busiest(week) : week[2]);
   return <GlobalSearchProvider><AppOverlaysProvider><ToastProvider>
     {view === 'week' && <DesktopMasthead previewPath={`/trips/${trip.id}/plan`} />}
     <div className="mobile-container flex flex-col bg-white md:bg-transparent">

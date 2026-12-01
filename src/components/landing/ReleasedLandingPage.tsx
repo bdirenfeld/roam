@@ -175,7 +175,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
       <div className="rl-wrap rl-hero-grid">
         <div className="rl-hero-copy">
           <h1><span className="rl-nowrap">All of the trip.</span><br /><em className="rl-nowrap">None of the friction.</em></h1>
-          <p className="rl-lead">Everything you came to do, at the right time,<br />without the scramble.</p>
+          <p className="rl-lead">Everything you came to do, at the right time,{" "}<br />without the scramble.</p>
           <div className="rl-ctas">
             <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
             <a className="rl-btn rl-ghost" href="#journey">Try the example</a>
@@ -220,7 +220,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
 
       <section className="rl-section rl-ai" id="connect"><div className="rl-wrap rl-ai-grid">
         <div>
-          <h2>Plan your trip with Claude, ChatGPT or Muse.</h2>
+          <h2>Plan your trip with Claude, ChatGPT or&nbsp;Muse.</h2>
           <p className="rl-sub">Use Roam&apos;s MCP connector to help plan your entire trip. Whatever AI tool you use, Roam can connect and modify the&nbsp;trip.</p>
           <div className="rl-conn">
             <label className="rl-conn-label" htmlFor="connector-url">Connector link</label>
@@ -232,9 +232,9 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
         </div>
         <div className="rl-flow">
           {/* A plain chat box, then the real app (1 Dec 2026): the made-up slice read as fake. */}
-          <div className="rl-chat"><p>Plan 8 days in Paris and Normandy for the four of us.</p></div>
+          <div className="rl-prompt"><p>Plan 8 days in Paris and Normandy for the four of us.</p></div>
           <span className="rl-arrow">↓</span>
-          <img className="rl-shot" src="/landing/paris-week.jpg" alt="The Paris and Normandy trip in Roam: the week, with the map beside it" width={932} height={1210} loading="lazy" />
+          <img className="rl-shot" src="/landing/paris-week.jpg" alt="Saturday of the Paris and Normandy trip in Roam: Eiffel Tower, a picnic, the boat and dinner" width={464} height={1260} loading="lazy" />
         </div>
       </div></section>
 
