@@ -1,0 +1,423 @@
+{
+ "status": "complete",
+ "currency": "USD",
+ "priceMode": "perPerson",
+ "results": [
+  {
+   "id": "7f344c7b88ea4955179e5a0fc8488e37",
+   "legs": [
+    {
+     "id": "YYZFCO1804698000000SK9501804752000000SK6812"
+    },
+    {
+     "id": "FCOYYZ1805540400000SK6821805630400000SK9492"
+    }
+   ],
+   "bookingOptions": [
+    {
+     "displayPrice": {
+      "price": 448,
+      "displayPrice": "$448.0"
+     },
+     "providerCode": "EXPEDIAAIRAFFILIATE",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout"
+    },
+    {
+     "displayPrice": {
+      "price": 447,
+      "displayPrice": "$447.0"
+     },
+     "providerCode": "OVAGO",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout"
+    }
+   ]
+  },
+  {
+   "id": "f587295467f0ede33c7e0be2a56fa0dc",
+   "legs": [
+    {
+     "id": "YYZFCO1804712400000AT2111804766400000IB13561804795200000FR24363"
+    },
+    {
+     "id": "FCOYYZ1805551200000FI9311805572800000FI6052"
+    }
+   ],
+   "bookingOptions": [
+    {
+     "displayPrice": {
+      "price": 452,
+      "displayPrice": "$452.0"
+     },
+     "providerCode": "KIWIVILCC",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout"
+    }
+   ]
+  },
+  {
+   "id": "d1078395fbcfd8bad8b290dbbd5f1826",
+   "legs": [
+    {
+     "id": "YYZFCO1804698000000EI1261804744800000EI4022"
+    },
+    {
+     "id": "FCOYYZ1805551200000FI9311805572800000FI6052"
+    }
+   ],
+   "bookingOptions": [
+    {
+     "displayPrice": {
+      "price": 452,
+      "displayPrice": "$452.0"
+     },
+     "providerCode": "EXPEDIAAIRAFFILIATE",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout"
+    },
+    {
+     "displayPrice": {
+      "price": 451,
+      "displayPrice": "$451.0"
+     },
+     "providerCode": "SKYPICKER",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout"
+    }
+   ]
+  },
+  {
+   "id": "fba05f296972a1824dcb1f29c8b2f040",
+   "legs": [
+    {
+     "id": "YYZFCO1804698000000EI1261804777200000EI4062"
+    },
+    {
+     "id": "FCOYYZ1805551200000FI9311805572800000FI6052"
+    }
+   ],
+   "bookingOptions": [
+    {
+     "displayPrice": {
+      "price": 452,
+      "displayPrice": "$452.0"
+     },
+     "providerCode": "EXPEDIAAIRAFFILIATE",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout"
+    },
+    {
+     "displayPrice": {
+      "price": 525,
+      "displayPrice": "$525.0"
+     },
+     "providerCode": "EXPEDIAAIRAFFILIATE",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout"
+    }
+   ]
+  }
+ ],
+ "legs": {
+  "YYZFCO1804698000000SK9501804752000000SK6812": {
+   "duration": 715,
+   "segments": [
+    {
+     "id": "1804698000000SK95012100200",
+     "layover": {
+      "duration": 90
+     }
+    },
+    {
+     "id": "1804752000000SK68103300605"
+    }
+   ],
+   "arrivalTime": "2027-03-11T11:05:00",
+   "departureTime": "2027-03-10T17:10:00"
+  },
+  "FCOYYZ1805540400000SK6821805630400000SK9492": {
+   "duration": 2025,
+   "segments": [
+    {
+     "id": "1805540400000SK68207551030",
+     "layover": {
+      "duration": 1340
+     }
+    },
+    {
+     "id": "1805630400000SK94908501240",
+     "departureDayMismatch": true
+    }
+   ],
+   "arrivalTime": "2027-03-21T16:40:00",
+   "departureTime": "2027-03-20T11:55:00"
+  },
+  "YYZFCO1804712400000AT2111804766400000IB13561804795200000FR24363": {
+   "duration": 1140,
+   "segments": [
+    {
+     "id": "1804712400000AT21116250445",
+     "layover": {
+      "duration": 180
+     }
+    },
+    {
+     "id": "1804766400000IB135607451030",
+     "layover": {
+      "duration": 270
+     }
+    },
+    {
+     "id": "1804795200000FR243615001725"
+    }
+   ],
+   "arrivalTime": "2027-03-11T22:25:00",
+   "departureTime": "2027-03-10T21:25:00"
+  },
+  "FCOYYZ1805551200000FI9311805572800000FI6052": {
+   "duration": 745,
+   "segments": [
+    {
+     "id": "1805551200000FI93110401445",
+     "layover": {
+      "duration": 75
+     }
+    },
+    {
+     "id": "1805572800000FI60516001805"
+    }
+   ],
+   "arrivalTime": "2027-03-20T22:05:00",
+   "departureTime": "2027-03-20T14:40:00"
+  },
+  "YYZFCO1804698000000EI1261804744800000EI4022": {
+   "duration": 675,
+   "segments": [
+    {
+     "id": "1804698000000EI12612200010",
+     "layover": {
+      "duration": 75
+     }
+    },
+    {
+     "id": "1804744800000EI40201250535"
+    }
+   ],
+   "arrivalTime": "2027-03-11T10:35:00",
+   "departureTime": "2027-03-10T17:20:00"
+  },
+  "YYZFCO1804698000000EI1261804777200000EI4062": {
+   "duration": 1235,
+   "segments": [
+    {
+     "id": "1804698000000EI12612200010",
+     "layover": {
+      "duration": 640
+     }
+    },
+    {
+     "id": "1804777200000EI40610501455"
+    }
+   ],
+   "arrivalTime": "2027-03-11T19:55:00",
+   "departureTime": "2027-03-10T17:20:00"
+  }
+ },
+ "segments": {
+  "1804698000000SK95012100200": {
+   "airline": "SK",
+   "flightNumber": "950",
+   "origin": "YYZ",
+   "destination": "CPH",
+   "departureTime": "2027-03-10T17:10:00",
+   "arrivalTime": "2027-03-11T07:00:00",
+   "equipmentTypeName": "Airbus A321neo",
+   "duration": 470,
+   "isOvernight": true,
+   "type": "flight"
+  },
+  "1804752000000SK68103300605": {
+   "airline": "SK",
+   "flightNumber": "681",
+   "origin": "CPH",
+   "destination": "FCO",
+   "departureTime": "2027-03-11T08:30:00",
+   "arrivalTime": "2027-03-11T11:05:00",
+   "equipmentTypeName": "Airbus A320neo",
+   "duration": 155,
+   "type": "flight"
+  },
+  "1805540400000SK68207551030": {
+   "airline": "SK",
+   "flightNumber": "682",
+   "origin": "FCO",
+   "destination": "CPH",
+   "departureTime": "2027-03-20T11:55:00",
+   "arrivalTime": "2027-03-20T14:30:00",
+   "equipmentTypeName": "Airbus A320neo",
+   "duration": 155,
+   "type": "flight"
+  },
+  "1805630400000SK94908501240": {
+   "airline": "SK",
+   "flightNumber": "949",
+   "origin": "CPH",
+   "destination": "YYZ",
+   "departureTime": "2027-03-21T12:50:00",
+   "arrivalTime": "2027-03-21T16:40:00",
+   "equipmentTypeName": "Airbus A321neo",
+   "duration": 530,
+   "type": "flight"
+  },
+  "1804712400000AT21116250445": {
+   "airline": "AT",
+   "flightNumber": "211",
+   "origin": "YYZ",
+   "destination": "CMN",
+   "departureTime": "2027-03-10T21:25:00",
+   "arrivalTime": "2027-03-11T09:45:00",
+   "equipmentTypeName": "Boeing 787-9 Dreamliner",
+   "duration": 440,
+   "isOvernight": true,
+   "type": "flight"
+  },
+  "1804766400000IB135607451030": {
+   "airline": "IB",
+   "flightNumber": "1356",
+   "origin": "CMN",
+   "destination": "MAD",
+   "departureTime": "2027-03-11T12:45:00",
+   "arrivalTime": "2027-03-11T15:30:00",
+   "equipmentTypeName": "Canadair (Bombardier) Regional Jet 1000",
+   "duration": 105,
+   "type": "flight"
+  },
+  "1804795200000FR243615001725": {
+   "airline": "FR",
+   "flightNumber": "2436",
+   "operationalDisplay": "Malta Air",
+   "origin": "MAD",
+   "destination": "FCO",
+   "departureTime": "2027-03-11T20:00:00",
+   "arrivalTime": "2027-03-11T22:25:00",
+   "equipmentTypeName": "Boeing 737-800 (winglets)",
+   "duration": 145,
+   "type": "flight",
+   "operationalIATA": "AL"
+  },
+  "1805551200000FI93110401445": {
+   "airline": "FI",
+   "flightNumber": "931",
+   "origin": "FCO",
+   "destination": "KEF",
+   "departureTime": "2027-03-20T14:40:00",
+   "arrivalTime": "2027-03-20T18:45:00",
+   "equipmentTypeName": "Boeing 737 MAX 8",
+   "duration": 305,
+   "type": "flight"
+  },
+  "1805572800000FI60516001805": {
+   "airline": "FI",
+   "flightNumber": "605",
+   "origin": "KEF",
+   "destination": "YYZ",
+   "departureTime": "2027-03-20T20:00:00",
+   "arrivalTime": "2027-03-20T22:05:00",
+   "equipmentTypeName": "Boeing 737 MAX 8",
+   "duration": 365,
+   "type": "flight"
+  },
+  "1804698000000EI12612200010": {
+   "airline": "EI",
+   "flightNumber": "126",
+   "origin": "YYZ",
+   "destination": "DUB",
+   "departureTime": "2027-03-10T17:20:00",
+   "arrivalTime": "2027-03-11T05:10:00",
+   "equipmentTypeName": "Airbus A321neo",
+   "duration": 410,
+   "isOvernight": true,
+   "type": "flight"
+  },
+  "1804744800000EI40201250535": {
+   "airline": "EI",
+   "flightNumber": "402",
+   "origin": "DUB",
+   "destination": "FCO",
+   "departureTime": "2027-03-11T06:25:00",
+   "arrivalTime": "2027-03-11T10:35:00",
+   "equipmentTypeName": "Airbus A320-100/200",
+   "duration": 190,
+   "type": "flight"
+  },
+  "1804777200000EI40610501455": {
+   "airline": "EI",
+   "flightNumber": "406",
+   "origin": "DUB",
+   "destination": "FCO",
+   "departureTime": "2027-03-11T15:50:00",
+   "arrivalTime": "2027-03-11T19:55:00",
+   "equipmentTypeName": "Airbus A320-100/200",
+   "duration": 185,
+   "type": "flight"
+  }
+ },
+ "airlines": {
+  "SK": {
+   "displayName": "Scandinavian Airlines"
+  },
+  "AT": {
+   "displayName": "Royal Air Maroc"
+  },
+  "IB": {
+   "displayName": "Iberia"
+  },
+  "FR": {
+   "displayName": "Ryanair"
+  },
+  "FI": {
+   "displayName": "Icelandair"
+  },
+  "EI": {
+   "displayName": "Aer Lingus"
+  }
+ },
+ "airports": {
+  "YYZ": {
+   "displayName": "Toronto Pearson Intl",
+   "cityName": "Toronto"
+  },
+  "CPH": {
+   "displayName": "Kastrup Copenhagen",
+   "cityName": "Copenhagen"
+  },
+  "FCO": {
+   "displayName": "Rome Fiumicino",
+   "cityName": "Rome"
+  },
+  "CMN": {
+   "displayName": "Casablanca Mohamed V",
+   "cityName": "Casablanca"
+  },
+  "MAD": {
+   "displayName": "Madrid Barajas",
+   "cityName": "Madrid"
+  },
+  "KEF": {
+   "displayName": "Reykjavik Keflavik Intl",
+   "cityName": "Reykjavik"
+  },
+  "DUB": {
+   "displayName": "Dublin",
+   "cityName": "Dublin"
+  }
+ },
+ "providers": {
+  "EXPEDIAAIRAFFILIATE": {
+   "displayName": "Expedia"
+  },
+  "OVAGO": {
+   "displayName": "Ovago"
+  },
+  "KIWIVILCC": {
+   "displayName": "Kiwi.com"
+  },
+  "SKYPICKER": {
+   "displayName": "Kiwi.com"
+  }
+ }
+}

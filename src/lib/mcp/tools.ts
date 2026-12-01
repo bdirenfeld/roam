@@ -32,7 +32,7 @@ import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch
 export class ToolError extends Error {}
 type Db = SupabaseClient;
 type Args = Record<string, unknown>;
-interface Ctx { db: Db; userId: string; key: string | null; origin?: string }
+interface Ctx { db: Db; userId: string; key: string | null; origin?: string; clientIp?: string | null }
 
 /**
  * The link that opens a trip in the Roam app (29 Nov 2026): the AI hands it to its user when planning
@@ -391,7 +391,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "search_flights", on: () => flightSearchOn(),
-    description: "Find live flights that suit a trip: 3 to 5 options (best all-round, cheapest, fastest, cheapest nonstop), each with why it's there, its times, stops, flight numbers and the price for the whole party. The trip fills in what you leave out: the traveller's home airport, the airport the trip flies into, its dates, and who's going (children by age). Nothing is booked: show the options, let the traveller book on the airline's site, then put the one they booked on the trip with add_flight (each option carries its add_flight settings).",
+    description: "Find live flights that suit a trip: 3 to 5 options (best all-round, cheapest, fastest, cheapest nonstop), each with why it's there, its times, stops, flight numbers and the price for the whole party. The trip fills in what you leave out: the traveller's home airport, the airport the trip flies into, its dates, and who's going (children by age). Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_flight (each option carries its add_flight settings). If the note says TEST DATA, the prices are made up: say so.",
     inputSchema: S({
       trip_id: T, from: { type: "string", description: "IATA code; default the traveller's home airport" }, to: { type: "string", description: "IATA code; default the airport the trip flies into" },
       depart_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, return_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" },
@@ -401,7 +401,7 @@ export const TOOLS: Tool[] = [
     }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
-      try { return await searchFlights(c.db, c.userId, t, a); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
+      try { return await searchFlights(c.db, c.userId, t, a, process.env, { ip: c.clientIp }); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
     },
   },
   {

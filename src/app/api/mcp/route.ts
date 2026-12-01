@@ -38,7 +38,9 @@ export async function POST(req: NextRequest) {
   if (!body) return NextResponse.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: CORS });
   // Every write is tagged, so the trip's activity log says it came from the connector, for whom (migration 026).
   const db = createAdminClient({ "x-roam-source": "mcp", "x-roam-actor": userId, "x-roam-client": who.clientId });
-  const ctx = { db, userId, key: process.env.GOOGLE_PLACES_API_KEY ?? null, origin: originOf(req) };
+  // The caller's address, which KAYAK's flight search asks for (x-original-client-ip).
+  const clientIp = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || req.headers.get("x-real-ip");
+  const ctx = { db, userId, key: process.env.GOOGLE_PLACES_API_KEY ?? null, origin: originOf(req), clientIp };
 
   const one = async (m: Msg): Promise<unknown | null> => {
     const reply = (result: unknown) => ({ jsonrpc: "2.0", id: m.id ?? null, result });

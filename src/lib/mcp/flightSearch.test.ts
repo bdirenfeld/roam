@@ -2,72 +2,97 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fakeDb } from "@/testing/fakeDb";
 import { passengers, flightSearchOn } from "./flightSearch";
 import { callTool, toolList } from "./tools";
+import sample from "@/lib/flights/kayakSample.json";
 
 vi.mock("@/lib/unsplash", () => ({ fetchAndStoreCover: async () => null }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Error("no admin in tests"); } }));
 
-// Tuscany for five (two kids), and a flight card already landing in Pisa (1 Dec 2026).
+// Tuscany for five (two kids… three), and a flight card already landing in Pisa (1 Dec 2026).
 const seed = () => fakeDb({
   users: [{ id: "brennan", has_paid: true, home_airport: "YYZ" }],
   trips: [
-    { id: "tus", user_id: "brennan", title: "Tuscany", destination: "Tuscany, Italy", destination_lat: 43.8, destination_lng: 10.5, start_date: "2027-08-27", end_date: "2027-09-05", party_size: 5, party_ages: [9, 7, 4] },
+    { id: "tus", user_id: "brennan", title: "Tuscany", destination: "Tuscany, Italy", destination_lat: 43.8, destination_lng: 10.5, start_date: "2027-08-27", end_date: "2027-09-05", party_size: 5, party_ages: [9, 7, 1] },
+    { id: "rome", user_id: "brennan", title: "Rome", destination: "Rome, Italy", destination_lat: 41.9, destination_lng: 12.5, start_date: "2027-03-10", end_date: "2027-03-20", party_size: 2 },
     { id: "theirs", user_id: "stranger", title: "Their trip", destination: "Paris", destination_lat: 48.8, destination_lng: 2.3, start_date: "2027-01-01", end_date: "2027-01-02", party_size: 2 },
   ],
   cards: [{ id: "c-fly", trip_id: "tus", day_id: null, place_id: null, status: "interested", details: { origin_airport: "YYZ", arriving_at: "PSA" }, confirmed: false }],
 });
 
-const OFFER = {
-  id: "off_1", total_amount: "7310.40", total_currency: "CAD", owner: { name: "Air Canada" },
-  slices: [
-    { duration: "PT9H05M", segments: [{ departing_at: "2027-08-27T18:00:00", arriving_at: "2027-08-28T09:05:00", origin: { iata_code: "YYZ" }, destination: { iata_code: "PSA" }, marketing_carrier: { iata_code: "AC" }, marketing_carrier_flight_number: "898" }] },
-    { duration: "PT10H", segments: [{ departing_at: "2027-09-05T11:00:00", arriving_at: "2027-09-05T15:00:00", origin: { iata_code: "PSA" }, destination: { iata_code: "YYZ" }, marketing_carrier: { iata_code: "AC" }, marketing_carrier_flight_number: "899" }] },
-  ],
-};
-
 let db: ReturnType<typeof seed>;
 let sent: { url: string; body: Record<string, unknown> | null; headers: Record<string, string> }[];
-const ctx = () => ({ db: db as never, userId: "brennan", key: "test-key" });
+const ctx = () => ({ db: db as never, userId: "brennan", key: "test-key", clientIp: "203.0.113.7" });
 
 beforeEach(() => {
   db = seed();
   sent = [];
   vi.stubEnv("ROAM_FLIGHT_SEARCH", "on");
-  vi.stubEnv("DUFFEL_ACCESS_TOKEN", "duffel_test_x");
+  vi.stubEnv("KAYAK_API_KEY", "kayak-test-key");
   vi.stubGlobal("fetch", vi.fn(async (u: string | URL, init?: RequestInit) => {
-    sent.push({ url: String(u), body: init?.body ? JSON.parse(String(init.body)) : null, headers: (init?.headers ?? {}) as Record<string, string> });
-    if (String(u).includes("/air/offer_requests")) return new Response(JSON.stringify({ data: { offers: [OFFER] } }));
-    return new Response(JSON.stringify({ errors: [{ message: "nope" }] }), { status: 404 });
+    const url = String(u);
+    sent.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null, headers: (init?.headers ?? {}) as Record<string, string> });
+    if (url.includes("/autocomplete/")) return new Response(JSON.stringify({ results: [{ primaryPlaceType: "city", iataCode: "ROM" }, { primaryPlaceType: "airport", iataCode: "CIA" }] }));
+    if (url.includes("/search/flight/v1/poll") && !url.includes("cluster=")) return new Response(JSON.stringify({ searchId: "s1", cluster: "4", status: "first-phase", results: [] }));
+    if (url.includes("/search/flight/v1/poll")) return new Response(JSON.stringify({ ...sample, searchId: "s1", cluster: "4" }));
+    return new Response(JSON.stringify({ status: 404, errorCode: "NOPE" }), { status: 404 });
   }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-describe("search_flights (1 Dec 2026)", () => {
-  it("is off — not offered, not callable — unless switched on with a Duffel token", async () => {
+describe("search_flights (1 Dec 2026, KAYAK)", () => {
+  it("is off — not offered, not callable — unless switched on with a KAYAK key", async () => {
     expect(flightSearchOn({})).toBe(false);
     expect(flightSearchOn({ ROAM_FLIGHT_SEARCH: "on" })).toBe(false);
-    expect(flightSearchOn({ ROAM_FLIGHT_SEARCH: "true", DUFFEL_ACCESS_TOKEN: "t" })).toBe(false);
+    expect(flightSearchOn({ ROAM_FLIGHT_SEARCH: "true", KAYAK_API_KEY: "k" })).toBe(false);
+    expect(flightSearchOn({ ROAM_FLIGHT_SEARCH: "on", KAYAK_API_KEY: "k" })).toBe(true);
     vi.stubEnv("ROAM_FLIGHT_SEARCH", "");
     expect(toolList().map((t) => t.name)).not.toContain("search_flights");
     expect((await callTool(ctx(), "search_flights", { trip_id: "tus" })).isError).toBe(true);
     expect(sent).toEqual([]);
   });
 
-  it("fills the search from the trip: home airport, where it lands, its dates, the party with the kids by age", async () => {
+  it("fills the search from the trip, polls until complete, and hands back options with a booking link", async () => {
     const r = await callTool(ctx(), "search_flights", { trip_id: "tus" });
     expect(r.isError).toBe(false);
-    const req = sent.find((s) => s.url.includes("/air/offer_requests"))!;
-    expect(req.headers["duffel-version"]).toBe("v2");
-    expect(req.body).toEqual({ data: {
-      slices: [{ origin: "YYZ", destination: "PSA", departure_date: "2027-08-27" }, { origin: "PSA", destination: "YYZ", departure_date: "2027-09-05" }],
-      passengers: [{ type: "adult" }, { type: "adult" }, { age: 9 }, { age: 7 }, { age: 4 }], cabin_class: "economy",
-    } });
+    const polls = sent.filter((s) => s.url.includes("/search/flight/v1/poll"));
+    expect(polls).toHaveLength(2);
+    expect(polls[0].url).toMatch(/^https:\/\/sandbox-en-us\.kayakaffiliates\.com\/i\/api\/affiliate\/search\/flight\/v1\/poll\?apiKey=kayak-test-key&userTrackId=[0-9a-f-]{36}$/);
+    expect(polls[0].headers["x-original-client-ip"]).toBe("203.0.113.7");
+    expect(polls[0].headers["user-agent"]).toMatch(/^Mozilla\/5\.0 \(compatible; RoamTripPlanner/);
+    expect(polls[0].body).toMatchObject({
+      searchStartParameters: {
+        cabin: "economy", passengers: ["ADT", "ADT", "CHD", "CHD", "INL"],
+        legs: [{ origin: { airports: ["YYZ"] }, destination: { airports: ["PSA"] }, date: "2027-08-27" }, { origin: { airports: ["PSA"] }, destination: { airports: ["YYZ"] }, date: "2027-09-05" }],
+      },
+      resultParameters: { priceMode: "total" },
+    });
+    expect(polls[1].url).toContain("cluster=4");
+    expect(polls[1].body).toMatchObject({ searchId: "s1" });
     const out = JSON.parse(r.text);
-    expect(out.options[0]).toMatchObject({ airline: "Air Canada", price: { total: 7310, per_person: 1462, currency: "CAD" } });
-    expect(out.options[0].ways[0]).toBe("YYZ 18:00 → PSA 09:05 (+1) · 9 h 05 m · nonstop · AC898");
+    expect(out.offers_seen).toBe(4);
+    expect(out.options.length).toBeGreaterThan(1);
+    const cheapest = out.options.find((o: { why: string }) => o.why.includes("cheapest"));
+    expect(cheapest).toMatchObject({ price: { total: 447, per_person: 89, currency: "USD" }, book: { url: "https://affiliates.kayak.com/sandbox-clickout", seller: "Ovago" } });
     // Only the first way carries the price, so add_flight twice doesn't count it twice in the budget.
-    expect(out.options[0].add_flight[0]).toMatchObject({ date: "2027-08-27", from_airport: "YYZ", to_airport: "PSA", depart_time: "18:00", arrive_time: "09:05", cost: 7310 });
-    expect(out.options[0].add_flight[1]).not.toHaveProperty("cost");
+    expect(cheapest.add_flight[0]).toMatchObject({ from_airport: "YYZ", to_airport: "FCO", cost: 447 });
+    expect(cheapest.add_flight[1]).not.toHaveProperty("cost");
+    expect(out.note).toMatch(/^TEST DATA/);
     expect(out.note).toMatch(/Nothing is booked/);
+  });
+
+  it("with no flight card, finds the airport by the destination's name (an airport, not a city code)", async () => {
+    const r = await callTool(ctx(), "search_flights", { trip_id: "rome", nonstop_only: true });
+    expect(r.isError).toBe(false);
+    expect(sent[0].url).toContain("/autocomplete/v1/flights?apiKey=kayak-test-key&searchTerm=Rome");
+    const start = sent.find((s) => s.url.includes("/poll"))!;
+    expect(start.body).toMatchObject({ searchStartParameters: { legs: [{ destination: { airports: ["CIA"] } }, {}] }, resultParameters: { maxStops: 0 } });
+    expect(JSON.parse(r.text).search).toMatchObject({ from: "YYZ", to: "CIA" });
+  });
+
+  it("says when KAYAK refuses, instead of returning nothing", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ status: 401, errorCode: "INVALID_API_KEY", errorMessage: "Invalid API key: x" }), { status: 401 })));
+    const r = await callTool(ctx(), "search_flights", { trip_id: "tus" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/Invalid API key/);
   });
 
   it("never searches someone else's trip", async () => {

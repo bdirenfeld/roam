@@ -2800,6 +2800,25 @@ No grey helper text in this sheet, no "what's sent" link (his ruling); the priva
   ever had null dates and the switcher, budget and week view assume them.
 
 ## Connector flight search (1 Dec 2026)
-- His ruling: no booking or payment through Roam. Nobody buys a flight from an AI without seeing the alternatives, so Roam only finds flights that suit the trip. The traveller books on the airline's site, then the AI adds the flight with add_flight. Duffel booking was ruled out: Duffel has no hosted pay page for an offer we picked, a Roam pay page was rejected, and the fees would land on him. Affiliate search (Aviasales, Discover Cars) was rejected as low quality. He has also asked to apply to Kayak, which approves applications case by case.
-- `search_flights` (lib/mcp/flightSearch, picks in lib/flights/shortlist): live Duffel offers cut to 3–5 options (best all-round, cheapest, fastest, cheapest nonstop), each with `why`. The trip fills in what the caller leaves out: users.home_airport, the trip's flight cards' arriving_at (else Duffel /places/suggestions near the destination), the trip's dates, and party_size/party_ages (children by age). Each option carries add_flight settings; only the first way carries the cost, so the budget doesn't count it twice.
-- Off unless `ROAM_FLIGHT_SEARCH=on` AND `DUFFEL_ACCESS_TOKEN` is set. A Tool with `on()` false is neither listed nor callable (tools.ts toolList/callTool). A test token only returns Duffel's fake airline, so real flights need a live token. Search is free under 1,500 searches per booking and costs $0.005 a search past that, which, with no bookings, means every search.
+- His ruling: no booking or payment through Roam. Nobody buys a flight from an AI without seeing the alternatives, so Roam only finds flights that suit the trip. The traveller books on the airline's site, then the AI adds the flight with add_flight. Duffel booking was ruled out: Duffel has no hosted pay page for an offer we picked, a Roam pay page was rejected, and the fees would land on him. Affiliate search (Aviasales, Discover Cars) was rejected as low quality. Kayak sandbox access was granted 1 Dec 2026 (key emailed to Brennan@Direnfeld.com).
+- **Kayak replaced Duffel the same day.** Duffel's live mode needs a card on file, and he will never pay. `search_flights` (lib/mcp/flightSearch) now calls KAYAK's Flights Search API (Affiliate Network, free). lib/flights/kayak builds the request and reads the answer, and lib/flights/shortlist cuts it to 3 to 5 options (best all-round, cheapest, fastest, cheapest nonstop), each with `why` and a `book.url` (KAYAK's link to the seller).
+- What the trip fills in when the caller leaves it out:
+  - home airport: users.home_airport
+  - destination airport: arriving_at on the trip's flight cards, else the first *airport* (not the city code) that KAYAK autocomplete finds for the destination's name
+  - dates: the trip's dates
+  - passengers: party_size/party_ages. Codes are ADT for 18+, YTH 12–17, CHD 2–11, INL for a lap infant under 2.
+- Each option carries add_flight settings. Only the first way carries the cost, so the budget doesn't count it twice.
+- **How KAYAK searches:**
+  - POST `/i/api/affiliate/search/flight/v1/poll?apiKey&userTrackId` with {searchStartParameters, resultParameters}.
+  - Then POST the same URL with `&cluster=` and {searchId, resultParameters} every 1.5 s until status is "complete". In sandbox that takes about 30 s, against a 35 s cap and route maxDuration 60.
+  - resultParameters: priceMode "total", pageSize 200, sort bestValue, and maxStops 0 for nonstop.
+  - Results are ids into the shared legs, segments, airlines and providers tables.
+- **What KAYAK insists on:**
+  - `userTrackId` must be a fresh UUID per search.
+  - `x-original-client-ip` is required. route.ts takes it from x-forwarded-for into Ctx.clientIp.
+  - The `User-Agent` must look like a browser: "Roam/1.0" is rejected as INVALID_USER_AGENT. We send an honest `Mozilla/5.0 (compatible; RoamTripPlanner/1.0; +url)`. Never fake a real browser.
+- **The switch.** It's off unless `ROAM_FLIGHT_SEARCH=on` AND `KAYAK_API_KEY` is set. A Tool whose `on()` is false is neither listed nor callable (tools.ts toolList/callTool).
+  - `KAYAK_API_HOST` defaults to sandbox (https://sandbox-en-us.kayakaffiliates.com): mocked prices, US market only, 250 searches an hour, and the key expires 3 months after it was issued (issued 1 Dec 2026).
+  - While on sandbox, the result's note starts "TEST DATA" so the AI doesn't present the prices as real.
+  - Production needs KAYAK to grant it. Then set KAYAK_API_HOST to the production host, and KAYAK_CURRENCY (e.g. CAD) if wanted.
+- lib/flights/kayakSample.json is four real results from a sandbox search, used as the test fixture.

@@ -2,28 +2,10 @@
  * Flights that make sense for a trip (1 Dec 2026, Brennan: "no one is going to do a complete purchase
  * using AI without seeing all of the other flight options because it's too much data … Roam just needs
  * the ability … to search for flights that make sense given the trip"). A live search returns hundreds
- * of offers; the AI gets three to five, each with the reason it is there: the best all-round, the
- * cheapest, the fastest, the cheapest nonstop. Pure — the search itself is in lib/mcp/flightSearch.
+ * of results; the AI gets three to five, each with the reason it is there: the best all-round, the
+ * cheapest, the fastest, the cheapest nonstop. Pure, and indifferent to where the flights came from —
+ * lib/flights/kayak turns a KAYAK search into FlightOptions; the search itself is in lib/mcp/flightSearch.
  */
-
-/** The parts of a Duffel offer this reads (Duffel API v2, /air/offer_requests). */
-export interface DuffelOffer {
-  id: string;
-  total_amount: string;
-  total_currency: string;
-  owner?: { name?: string; iata_code?: string } | null;
-  slices: {
-    duration?: string | null;
-    segments: {
-      departing_at: string; // local time at the origin, no zone: 2027-08-26T18:30:00
-      arriving_at: string;
-      origin: { iata_code: string };
-      destination: { iata_code: string };
-      marketing_carrier?: { name?: string; iata_code?: string } | null;
-      marketing_carrier_flight_number?: string | null;
-    }[];
-  }[];
-}
 
 export interface Way {
   from: string; to: string;
@@ -33,35 +15,18 @@ export interface Way {
 export interface FlightOption {
   id: string; price: number; currency: string; airline: string;
   ways: Way[]; minutes: number; stops: number; why: string[];
+  /** Where the traveller books it (the seller's page, through KAYAK). */
+  bookingUrl?: string; seller?: string;
 }
 
-/** "PT8H25M", "P1DT2H" → minutes. */
-export function isoMinutes(d: string | null | undefined): number | null {
-  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(d ?? "");
-  if (!m || !d || d === "P" || d === "PT") return null;
-  return Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
-}
-
-export function toOption(o: DuffelOffer): FlightOption | null {
-  const price = Number(o.total_amount);
-  if (!Number.isFinite(price) || !o.slices?.length || o.slices.some((s) => !s.segments?.length)) return null;
-  const ways = o.slices.map((s): Way => {
-    const a = s.segments[0], z = s.segments[s.segments.length - 1];
-    const spanned = (Date.parse(z.arriving_at + "Z") - Date.parse(a.departing_at + "Z")) / 60000; // wall clock, ignores zones
-    return {
-      from: a.origin.iata_code, to: z.destination.iata_code,
-      departDate: a.departing_at.slice(0, 10), departTime: a.departing_at.slice(11, 16),
-      arriveDate: z.arriving_at.slice(0, 10), arriveTime: z.arriving_at.slice(11, 16),
-      minutes: isoMinutes(s.duration) ?? Math.max(0, Math.round(spanned)),
-      stops: s.segments.length - 1,
-      via: s.segments.slice(0, -1).map((x) => x.destination.iata_code),
-      flights: s.segments.map((x) => `${x.marketing_carrier?.iata_code ?? ""}${x.marketing_carrier_flight_number ?? ""}`.trim()).filter(Boolean),
-    };
-  });
+/** A way from its flights: local "YYYY-MM-DDTHH:MM" times, minutes door to door. */
+export function makeWay(segs: { from: string; to: string; departs: string; arrives: string; flight: string }[], minutes: number): Way {
+  const a = segs[0], z = segs[segs.length - 1];
   return {
-    id: o.id, price, currency: o.total_currency,
-    airline: o.owner?.name ?? o.slices[0].segments[0].marketing_carrier?.name ?? "Airline",
-    ways, minutes: ways.reduce((n, w) => n + w.minutes, 0), stops: Math.max(...ways.map((w) => w.stops)), why: [],
+    from: a.from, to: z.to,
+    departDate: a.departs.slice(0, 10), departTime: a.departs.slice(11, 16),
+    arriveDate: z.arrives.slice(0, 10), arriveTime: z.arrives.slice(11, 16),
+    minutes, stops: segs.length - 1, via: segs.slice(0, -1).map((s) => s.to), flights: segs.map((s) => s.flight).filter(Boolean),
   };
 }
 
@@ -73,12 +38,11 @@ export function rough(w: Way): boolean { return hour(w.departTime) < 7 || hour(w
  * Three to five options, each with why it made the list. Duplicates (the same flights sold twice)
  * keep the cheaper. "Best" weighs price, time in the air, stops and — with children — rough hours.
  */
-export function shortlist(offers: DuffelOffer[], opts: { kids?: boolean; max?: number } = {}): FlightOption[] {
+export function shortlist(options: FlightOption[], opts: { kids?: boolean; max?: number } = {}): FlightOption[] {
   const max = Math.min(5, Math.max(1, opts.max ?? 5));
   const byFlights = new Map<string, FlightOption>();
-  for (const o of offers) {
-    const f = toOption(o);
-    if (!f) continue;
+  for (const f of options) {
+    if (!Number.isFinite(f.price) || f.price <= 0 || !f.ways.length) continue;
     const key = f.ways.map((w) => `${w.departDate}:${w.flights.join("-")}`).join("|");
     const had = byFlights.get(key);
     if (!had || f.price < had.price) byFlights.set(key, f);
