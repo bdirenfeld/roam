@@ -27,6 +27,7 @@ import { hoursClash } from "@/lib/places/hoursLine";
 import { isTravelLeg } from "@/lib/travel/leg";
 import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/paywall/allowance";
 import { validZone, zonedToUtc, isDone, zoneName } from "@/lib/deadlines/deadlines";
+import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -260,7 +261,8 @@ const MONEY = {
   paid_total: { type: "number", description: "What was actually paid, once booked" }, currency: { type: "string", description: "3-letter code" },
 };
 
-interface Tool { name: string; description: string; inputSchema: unknown; run: (c: Ctx, a: Args) => Promise<unknown> }
+/** `on`: a tool behind a switch (1 Dec 2026, search_flights) is neither listed nor callable while it is off. */
+interface Tool { name: string; description: string; inputSchema: unknown; on?: () => boolean; run: (c: Ctx, a: Args) => Promise<unknown> }
 
 export const TOOLS: Tool[] = [
   {
@@ -385,6 +387,21 @@ export const TOOLS: Tool[] = [
     run: async (c, a) => {
       const t = str(a, "trip_id") ? await ownTrip(c, str(a, "trip_id")) : null;
       return { results: await search(c, str(a, "query", true)!, t ? { lat: t.destination_lat, lng: t.destination_lng } : null) };
+    },
+  },
+  {
+    name: "search_flights", on: () => flightSearchOn(),
+    description: "Find live flights that suit a trip: 3 to 5 options (best all-round, cheapest, fastest, cheapest nonstop), each with why it's there, its times, stops, flight numbers and the price for the whole party. The trip fills in what you leave out: the traveller's home airport, the airport the trip flies into, its dates, and who's going (children by age). Nothing is booked: show the options, let the traveller book on the airline's site, then put the one they booked on the trip with add_flight (each option carries its add_flight settings).",
+    inputSchema: S({
+      trip_id: T, from: { type: "string", description: "IATA code; default the traveller's home airport" }, to: { type: "string", description: "IATA code; default the airport the trip flies into" },
+      depart_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, return_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" },
+      one_way: { type: "boolean" }, cabin: { type: "string", enum: ["economy", "premium_economy", "business", "first"] }, nonstop_only: { type: "boolean" },
+      adults: { type: "integer", description: "Default: the trip's party, less its children" }, child_ages: { type: "array", items: { type: "integer" }, description: "Default: the trip's children" },
+      max_results: { type: "integer", description: "1 to 5, default 5" },
+    }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      try { return await searchFlights(c.db, c.userId, t, a); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
     },
   },
   {
@@ -834,11 +851,11 @@ export function checkArgs(schema: Schema, args: Record<string, unknown>, at: str
 }
 
 export function toolList() {
-  return TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+  return TOOLS.filter((t) => !t.on || t.on()).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 }
 
 export async function callTool(c: Ctx, name: string, args: Args): Promise<{ text: string; isError: boolean }> {
-  const tool = TOOLS.find((t) => t.name === name);
+  const tool = TOOLS.find((t) => t.name === name && (!t.on || t.on()));
   if (!tool) return { text: `Unknown tool ${name}`, isError: true };
   try {
     checkArgs(tool.inputSchema as Schema, args ?? {}, "");
