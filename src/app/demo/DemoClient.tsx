@@ -9,7 +9,10 @@ import { installStub } from './dataAdapter';
 import { DEMO_CARDS, DEMO_DAYS, DEMO_TRIP, DEMO_WEEK, DEMO_PLACES, DEMO_SAVED, demoDeadlines } from './fixtures';
 import { PARIS_CARDS, PARIS_DAYS, PARIS_HOME, PARIS_OWNER, PARIS_PEOPLE, PARIS_PLACES, PARIS_SAVED, PARIS_TRIP, parisDeadlines, parisRoute } from './parisFixtures';
 import DemoJourneys from './DemoJourneys';
-import { PARIS_DEMO_KEY } from './storageKey';
+import { EXAMPLES, exampleOf, exampleStorageKey } from './storageKey';
+import { ITALY_CARDS, ITALY_DAYS, ITALY_PEOPLE, ITALY_PLACES, ITALY_SAVED, ITALY_TRIP, italyDeadlines, italyRoute } from './italy/fixtures';
+import { CRUISE_CARDS, CRUISE_DAYS, CRUISE_PEOPLE, CRUISE_PLACES, CRUISE_SAVED, CRUISE_TRIP, cruiseDeadlines, cruiseRoute } from './cruise/fixtures';
+import { JAPAN_CARDS, JAPAN_DAYS, JAPAN_PEOPLE, JAPAN_PLACES, JAPAN_SAVED, JAPAN_TRIP, japanDeadlines, japanRoute } from './japan/fixtures';
 import SampleBooking from './SampleBooking';
 import { createTrainingState, practiceDestinations } from './trainingState';
 
@@ -55,13 +58,25 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
   const [open, setOpen] = useState(true);
   const [notice, setNotice] = useState('');
   const training = initialTraining || query.get('training') === 'true';
+  // Which example is open (1 Dec 2026): ?trip=italy, or Paris. Both sit in the same tables, so the
+  // app's own journey switcher and Journeys page list them; this picks the one on screen.
+  const example = exampleOf(query.get('trip'));
+  const exampleId = EXAMPLES.find((e) => e.key === example)!.id;
   const [practice, setPractice] = useState<ReturnType<typeof createTrainingState> | null>(null);
   useEffect(() => {
     // The finished sample is the Paris and Normandy example every account starts with; the
     // guided steps (?guide=) still walk the small New York fixture they were written for.
     const model = training ? createTrainingState(query.get('reset') === 'true')
       : guideCard ? createTrainingState(false, { key: 'roam-finished-demo-v7', tables: { trips: [DEMO_TRIP], days: DEMO_DAYS, cards: [...guidedCards, ...DEMO_SAVED], places: DEMO_PLACES, people: [], trip_deadlines: demoDeadlines() } })
-      : createTrainingState(false, { key: PARIS_DEMO_KEY, tables: { trips: [PARIS_TRIP], days: PARIS_DAYS, cards: [...PARIS_CARDS, ...PARIS_SAVED], places: PARIS_PLACES, people: PARIS_PEOPLE, users: [PARIS_OWNER], trip_deadlines: parisDeadlines() } });
+      : createTrainingState(false, { key: exampleStorageKey(example), tables: {
+          // The open example last: the model's current trip is the last one.
+          trips: [PARIS_TRIP, ITALY_TRIP, CRUISE_TRIP, JAPAN_TRIP].sort((a, b) => Number(a.id === exampleId) - Number(b.id === exampleId)),
+          days: [...PARIS_DAYS, ...ITALY_DAYS, ...CRUISE_DAYS, ...JAPAN_DAYS],
+          cards: [...PARIS_CARDS, ...PARIS_SAVED, ...ITALY_CARDS, ...ITALY_SAVED, ...CRUISE_CARDS, ...CRUISE_SAVED, ...JAPAN_CARDS, ...JAPAN_SAVED],
+          places: [...PARIS_PLACES, ...ITALY_PLACES, ...CRUISE_PLACES, ...JAPAN_PLACES].filter((p, i, all) => all.findIndex((q) => q.id === p.id) === i),
+          people: [...PARIS_PEOPLE, ...ITALY_PEOPLE, ...CRUISE_PEOPLE, ...JAPAN_PEOPLE], users: [PARIS_OWNER],
+          trip_deadlines: [...parisDeadlines(), ...italyDeadlines(), ...cruiseDeadlines(), ...japanDeadlines()],
+        } });
     setPractice(model);
     installStub({
       userId: 'owner-preview',
@@ -71,7 +86,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
         // A travel card asks for its ways to go; the Paris legs have theirs saved (parisRoutes.json).
         if (url.pathname === '/api/travel/estimate' && typeof init?.body === 'string') {
           const b = JSON.parse(init.body) as { from?: { lat: number; lng: number }; to?: { lat: number; lng: number } };
-          const r = b.from && b.to ? parisRoute(b.from, b.to) : undefined;
+          const r = b.from && b.to ? parisRoute(b.from, b.to) ?? italyRoute(b.from, b.to) ?? cruiseRoute(b.from, b.to) ?? japanRoute(b.from, b.to) : undefined;
           if (r) return r;
           // The drive to the airport, with traffic: what "Leave home" is worked out from.
           if (paris && (b as { traffic?: boolean }).traffic) return { key: '', drive: PARIS_HOME.driveToAirport, transit: null, rides: null, via: null, traffic: true };
@@ -98,8 +113,15 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
     model?.notify();
     setReady(true); setOpen(true);
   // Each guide step loads its own isolated frame; these values are fixed per mount.
-  }, [selected, view]);
+  }, [selected, view, example]);
   const paris = !training && !guideCard;
+  // After a switch made in here (the journey switcher, Journeys), tell the front page which example
+  // is open so its tile lights up. Only then: a first load's message could arrive after a tile tap.
+  useEffect(() => {
+    if (!paris || window.parent === window) return;
+    try { if (sessionStorage.getItem('roam-demo-switched') !== example) return; sessionStorage.removeItem('roam-demo-switched'); } catch { return; }
+    window.parent.postMessage({ type: 'roam-demo-trip', trip: example }, window.location.origin);
+  }, [paris, example]);
   useEffect(() => {
     const back = (event: MouseEvent) => {
       const button = (event.target as HTMLElement).closest('button, [role=menuitem]');
@@ -141,7 +163,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
           return;
         }
         // Journeys: the screen a new account opens on.
-        if (href === '/' || href === '/trips') { event.preventDefault(); event.stopPropagation(); window.location.assign('/demo?view=home'); return; }
+        if (href === '/' || href === '/trips') { event.preventDefault(); event.stopPropagation(); window.location.assign('/demo?view=home&trip=' + example); return; }
         // Plan a journey: NewJourneyLink opens the real form over this screen.
         if (href === '/trips/new') return;
         if (!href.startsWith('/trips/')) return;
@@ -152,7 +174,9 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
         // A computer plans on the week; only the phone has a day page (26 Sep 2026).
         const phone = window.innerWidth < 768;
         const next = path[3] === 'map' ? 'map' : path[3] === 'plan' ? 'week' : phone ? 'day' : 'week';
-        window.location.assign('/demo?view=' + next + (next === 'day' && path[3] === 'days' && path[4] ? '&day=' + encodeURIComponent(path[4]) : ''));
+        // The journey switcher and the Journeys page link to /trips/<example id>: keep which one.
+        if (exampleOf(path[2]) !== example) { try { sessionStorage.setItem('roam-demo-switched', exampleOf(path[2])); } catch { /* the tile just won't follow */ } }
+        window.location.assign('/demo?view=' + next + '&trip=' + exampleOf(path[2]) + (next === 'day' && path[3] === 'days' && path[4] ? '&day=' + encodeURIComponent(path[4]) : ''));
         return;
       }
       if (label.startsWith('Upload bookings') || label === 'Bookings' || label === 'Import a booking') {
@@ -181,11 +205,11 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
     };
     document.addEventListener('click', back, true);
     return () => document.removeEventListener('click', back, true);
-  }, [training, paris]);
+  }, [training, paris, example]);
   if (!ready) return <p className="p-5 text-sm text-activity/50">Opening the sample journey…</p>;
-  const trip = practice?.currentTrip() ?? DEMO_TRIP;
-  const allDays = practice?.days() ?? DEMO_DAYS;
-  const allCards = practice?.cards() ?? guidedCards;
+  const trip = (paris ? practice?.tables.trips.find((t) => (t as { id: string }).id === exampleId) as ReturnType<NonNullable<typeof practice>['currentTrip']> | undefined : undefined) ?? practice?.currentTrip() ?? DEMO_TRIP;
+  const allDays = (practice?.days() ?? DEMO_DAYS).filter((d) => !paris || d.trip_id === exampleId);
+  const allCards = (practice?.cards() ?? guidedCards).filter((c) => !paris || c.trip_id === exampleId);
   const week = practice ? allDays.map(d => ({ ...d, cards: allCards.filter(c => c.day_id === d.id) })) : shownWeek;
   const chosen = DEMO_CARDS.find(c => c.id === `demo-${selected}`);
   const day = week.find(d => d.id === (query.get('day') ?? initialDay ?? chosen?.day_id)) ?? (training ? week.find(d => d.cards.length) ?? week[0] : paris ? week[0] : week[2]);
@@ -194,7 +218,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
     <div className="mobile-container flex flex-col bg-white md:bg-transparent">
       <main className="flex-1" data-landing-demo={view}>
         {notice && <div role="dialog" aria-label="About this demo" className="fixed inset-x-4 top-4 z-[200] p-5 rounded-xl bg-white shadow-xl border"><p>{notice}</p><button className="mt-3 underline" onClick={() => setNotice('')}>Got it</button></div>}
-        {view === 'home' && paris ? <DemoJourneys trip={trip} />
+        {view === 'home' && paris ? <DemoJourneys trips={EXAMPLES.map((e) => practice?.tables.trips.find((t) => (t as { id: string }).id === e.id)).filter(Boolean) as unknown as (typeof trip)[]} />
           : view === 'booking' && practice ? <SampleBooking model={practice} /> : view === 'new' ? <NewJourneyForm practiceDestinations={practiceDestinations} seed={{ destDisplay: 'New York, NY, USA', destLat: 40.724, destLng: -73.999, start: '2026-07-23', end: '2026-07-26' }} onDismiss={() => window.parent.postMessage({ type: 'roam-demo-close' }, window.location.origin)} onCreated={() => window.parent.postMessage({ type: 'roam-training-created' }, window.location.origin)} />
           : view === 'week' ? <WeekBoard defaultMapWidth={paris ? 300 : undefined} rememberMapWidth={!paris} mapAlways={paris} minPxPerHour={paris ? 56 : 0} trip={trip} initialDays={week} initialSaved={practice ? allCards.filter(c => !c.day_id) : guideCard && !guideScheduled ? guidedCards : []} />
           : view === 'map' ? <FullMapClient trip={trip} days={allDays} cards={allCards} />

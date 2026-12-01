@@ -3,6 +3,18 @@
 
 import { SAMPLE_DAYS, SAMPLE_INTERESTED, SAMPLE_TITLE, SAMPLE_DESTINATION, SAMPLE_COVER, SAMPLE_PARTY, type SampleCard } from "./itinerary";
 
+/** A whole example trip: the days, the saved ideas and the trip row. Paris is the default; the front page's other examples (app/demo) bring their own (1 Dec 2026). */
+export interface SampleSpec {
+  title: string;
+  destination: { name: string; lat: number; lng: number };
+  cover: string;
+  party: { size: number; ages: number[] };
+  days: SampleCard[][];
+  interested: SampleCard[];
+  /** The first day, from today. */
+  start: (today: Date) => string;
+}
+
 export interface SamplePlace { google_place_id: string; title: string; lat: number; lng: number; address?: string | null }
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -36,9 +48,11 @@ export function buildSample(opts: {
   /** The user's place row id for a google_place_id. */
   placeId: Map<string, string>;
   snapshot: SamplePlace[];
+  spec?: SampleSpec;
 }): SampleRows {
   const { userId, today, newId, placeId, snapshot } = opts;
-  const start = sampleStart(today);
+  const spec: SampleSpec = opts.spec ?? { title: SAMPLE_TITLE, destination: SAMPLE_DESTINATION, cover: SAMPLE_COVER, party: SAMPLE_PARTY, days: SAMPLE_DAYS, interested: SAMPLE_INTERESTED, start: sampleStart };
+  const start = spec.start(today);
   const tripId = newId();
   const byGid = new Map(snapshot.map((p) => [p.google_place_id, p]));
   const need = (gid: string) => {
@@ -47,7 +61,7 @@ export function buildSample(opts: {
     return p;
   };
 
-  const days = SAMPLE_DAYS.map((_, i) => ({ id: newId(), trip_id: tripId, date: addDays(start, i), day_number: i + 1 }));
+  const days = spec.days.map((_, i) => ({ id: newId(), trip_id: tripId, date: addDays(start, i), day_number: i + 1 }));
   const legPlaces: Record<string, unknown>[] = [];
   const legIds = new Map<string, string>();
 
@@ -92,16 +106,16 @@ export function buildSample(opts: {
 
   return {
     trip: {
-      id: tripId, user_id: userId, title: SAMPLE_TITLE, destination: SAMPLE_DESTINATION.name,
-      destination_lat: SAMPLE_DESTINATION.lat, destination_lng: SAMPLE_DESTINATION.lng,
-      start_date: start, end_date: addDays(start, SAMPLE_DAYS.length - 1),
-      party_size: SAMPLE_PARTY.size, party_ages: SAMPLE_PARTY.ages, status: "planning", cover_image_url: SAMPLE_COVER,
+      id: tripId, user_id: userId, title: spec.title, destination: spec.destination.name,
+      destination_lat: spec.destination.lat, destination_lng: spec.destination.lng,
+      start_date: start, end_date: addDays(start, spec.days.length - 1),
+      party_size: spec.party.size, party_ages: spec.party.ages, status: "planning", cover_image_url: spec.cover,
     },
     days,
     legPlaces,
     cards: [
-      ...SAMPLE_DAYS.flatMap((cards, i) => cards.map((c, j) => toCard(c, days[i].id, j + 1))),
-      ...SAMPLE_INTERESTED.map((c) => toCard(c, null, 0)),
+      ...spec.days.flatMap((cards, i) => cards.map((c, j) => toCard(c, days[i].id, j + 1))),
+      ...spec.interested.map((c) => toCard(c, null, 0)),
     ],
   };
 }

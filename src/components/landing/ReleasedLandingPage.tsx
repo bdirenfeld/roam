@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Playfair_Display } from 'next/font/google';
 import JourneySignIn from './JourneySignIn';
 import { FUNNEL, funnelEvent, funnelSource } from '@/lib/funnel';
-import { PARIS_DEMO_KEY } from '@/app/demo/storageKey';
+import { EXAMPLES, exampleStorageKey, type ExampleKey } from '@/app/demo/storageKey';
 import './connectorLanding.css';
 import './roamLanding.css';
 
@@ -15,6 +15,15 @@ import './roamLanding.css';
 const serif = Playfair_Display({ subsets: ['latin'], weight: ['500'], style: ['normal', 'italic'], variable: '--rl-serif', display: 'swap' });
 
 const CONNECTOR_URL = 'https://roam-roan.vercel.app/api/mcp';
+
+// The example trips above the demo (1 Dec 2026): a tap swaps the trip in the frame. The picture is
+// each place's own Google photo through the demo's photo route.
+const EXAMPLE_TILES: Record<ExampleKey, { name: string; line: string; photo: string }> = {
+  paris: { name: 'Paris and Normandy', line: '8 days · a family of four', photo: 'ChIJLU7jZClu5kcR4PcOOO6p3I0' },
+  italy: { name: 'Tuscany and Rome', line: '11 days · three generations, seven people', photo: 'ChIJ9S_ivwNUKhMR9fGqh4RDkVU' },
+  cruise: { name: 'Mediterranean cruise', line: '13 days · six ports, Lake Como after', photo: 'ChIJV2MEgyvw1BIRNeTbGUmHXbY' },
+  japan: { name: 'Bachelor trip, Japan', line: '7 days · eight friends from three cities', photo: 'ChIJ_fmKgRPnAGARkKWLtCYTu7g' },
+};
 
 // The hero loop (30 Nov 2026): the story Brennan asked for, in the app's own look, on the Paris
 // example. A request goes to your AI, the week builds in the planner, it narrows to the day on a
@@ -111,6 +120,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
   const auth = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<'week' | 'day'>('week');
   const [run, setRun] = useState(0);
+  const [example, setExample] = useState<ExampleKey>('paris');
   const [scrolled, setScrolled] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
   const connector = useRef<HTMLInputElement>(null);
@@ -120,7 +130,12 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
     if (window.innerWidth < 760) setView('day');
     if (signInFailed || openSignIn) auth.current?.showModal();
     // "Plan a journey" inside the sample asks for sign-in here (demo/DemoClient).
-    const onMessage = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === 'roam-demo-signin') auth.current?.showModal(); };
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      if (e.data?.type === 'roam-demo-signin') auth.current?.showModal();
+      // The journey switcher inside the demo changed the trip: light up its tile.
+      if (e.data?.type === 'roam-demo-trip' && EXAMPLES.some((x) => x.key === e.data.trip)) setExample(e.data.trip);
+    };
     // The bar stays at the top all the way down, solid once the top of the hero has scrolled
     // under it. Watched, not measured: the page may scroll a container rather than the window.
     const top = document.getElementById('top-edge');
@@ -132,7 +147,8 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
   const signIn = () => auth.current?.showModal();
   const pick = (v: 'week' | 'day') => { setView(v); funnelEvent(FUNNEL.landingDemo); };
   // Start over: forget this tab's changes to the sample and load it fresh.
-  const startOver = () => { try { sessionStorage.removeItem(PARIS_DEMO_KEY); } catch { /* nothing kept */ } setRun((n) => n + 1); };
+  const startOver = () => { try { for (const x of EXAMPLES) sessionStorage.removeItem(exampleStorageKey(x.key)); } catch { /* nothing kept */ } setRun((n) => n + 1); };
+  const pickExample = (k: ExampleKey) => { setExample(k); funnelEvent(FUNNEL.landingDemo); };
   async function copyConnector() {
     try {
       await navigator.clipboard.writeText(CONNECTOR_URL);
@@ -173,7 +189,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
         <div className="rl-demo-head">
           <div>
             <h2>Explore a <em>real trip.</em></h2>
-            <p className="rl-sub">8 days in Paris and Normandy, for a family of four.</p>
+            <p className="rl-sub">Pick a trip and click around.</p>
           </div>
           <div className="rl-demo-controls">
             <div className="rl-switch" role="group" aria-label="Sample journey view" data-view={view}>
@@ -190,9 +206,16 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
             </button>
           </div>
         </div>
+        <div className="rl-examples" role="group" aria-label="Example trips">
+          {EXAMPLES.map((x) => { const t = EXAMPLE_TILES[x.key]; return <button key={x.key} className={`rl-ex ${example === x.key ? "on" : ""}`} aria-pressed={example === x.key} onClick={() => pickExample(x.key)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/api/places/photo?place_id=demo-p-${t.photo}&index=0&size=thumb`} alt="" width={64} height={64} loading="lazy" />
+            <span><b>{t.name}</b><small>{t.line}</small></span>
+          </button>; })}
+        </div>
         <div className={`rl-stage ${view === 'day' ? 'rl-phone' : ''}`}><div className="rl-browser">
-          <div className="rl-bar"><i /><i /><i /><span>Paris and Normandy · 8 days</span></div>
-          <iframe key={`${view}-${run}`} src={`/demo?view=${view}`} title="Interactive Roam sample journey" loading="lazy" />
+          <div className="rl-bar"><i /><i /><i /><span>{EXAMPLE_TILES[example].name}</span></div>
+          <iframe key={`${view}-${run}`} src={`/demo?view=${view}&trip=${example}`} title="Interactive Roam sample journey" loading="lazy" />
         </div></div>
       </div></section>
 

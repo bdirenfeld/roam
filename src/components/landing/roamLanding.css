@@ -419,3 +419,19 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl .rl-pricing .rl-guests { margin-top:30px !important; font-size:17px }
 @media (max-width:760px) { .rl .rl-tiers { grid-template-columns:1fr; max-width:360px; gap:12px } .rl .rl-tier { padding:22px 18px } .rl .rl-tier-amt { font-size:42px } .rl .rl-tier-amt span { display:inline; font-size:14px } }
 .rl .rl-ai .rl-flow { max-width:520px }
+/* Example trip tiles above the demo (1 Dec 2026). */
+.rl .rl-examples { display:flex; gap:12px; margin:0 0 18px; flex-wrap:wrap }
+.rl .rl-ex { display:flex; align-items:center; gap:12px; padding:8px 18px 8px 8px; border-radius:16px; border:0; background:#fff; text-align:left; box-shadow:inset 0 0 0 1px var(--rule); cursor:pointer; transition:box-shadow .2s }
+.rl .rl-ex img { width:56px; height:56px; border-radius:11px; object-fit:cover; background:var(--paper); flex:none }
+.rl .rl-ex b { display:block; font-size:15px; font-weight:700; color:#1a1a2e }
+.rl .rl-ex small { display:block; font-size:13px; color:var(--cap); margin-top:2px }
+.rl .rl-ex:hover { box-shadow:inset 0 0 0 1px rgba(26,26,46,.3) }
+.rl .rl-ex.on { box-shadow:inset 0 0 0 2px #1a1a2e }
+@media (max-width:620px) { .rl .rl-ex { flex:1 1 100% } }
+/* Four example tiles in an even row (1 Dec 2026): they wrapped three and one. */
+.rl .rl-examples { display:grid; grid-template-columns:repeat(4,1fr); gap:12px }
+.rl .rl-ex { min-width:0; padding:8px 12px 8px 8px }
+.rl .rl-ex span { min-width:0 }
+.rl .rl-ex small { line-height:1.35 }
+@media (max-width:980px) { .rl .rl-examples { grid-template-columns:repeat(2,1fr) } }
+@media (max-width:520px) { .rl .rl-examples { grid-template-columns:1fr } .rl .rl-ex img { width:48px; height:48px } }

@@ -11,11 +11,12 @@ export async function middleware(request: NextRequest) {
     const target = request.nextUrl.clone(); target.pathname = '/demo/photo';
     return NextResponse.rewrite(target);
   }
-  if (/^\/trips\/landing-(?:sample|practice)(?:\/|$)/.test(path)) {
+  if (/^\/trips\/landing-(?:sample|practice|italy|cruise|japan)(?:\/|$)/.test(path)) {
     const target = request.nextUrl.clone(); const pieces = path.split('/');
     target.pathname = '/demo';
     target.searchParams.set('view', pieces[3] === 'map' ? 'map' : pieces[3] === 'plan' ? 'week' : 'day');
     if (pieces[2] === 'landing-practice') target.searchParams.set('training', 'true');
+    if (/^landing-(?:italy|cruise|japan)$/.test(pieces[2])) target.searchParams.set('trip', pieces[2].slice('landing-'.length));
     if (pieces[3] === 'days' && pieces[4]) target.searchParams.set('day', pieces[4]);
     return NextResponse.rewrite(target);
   }

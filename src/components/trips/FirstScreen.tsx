@@ -11,7 +11,7 @@ import type { Trip } from "@/types/database";
 // when it is tapped, so nobody is given a journey they didn't ask for; once
 // built it is a normal card here (open, archive, delete). The Plan a journey
 // form used to open itself over this screen and hid the example.
-export default function FirstScreen({ sample, sampleHref, free }: { sample: Trip | null; sampleHref?: string; free: boolean }) {
+export default function FirstScreen({ sample, sampleHref, free, more = [] }: { sample: Trip | null; sampleHref?: string; free: boolean; /** The front page demo's other example trips (1 Dec 2026). */ more?: { trip: Trip; href: string }[] }) {
   return (
     <div className="mb-8">
       <div className="grid gap-3.5 md:grid-cols-2 md:gap-7">
@@ -44,6 +44,7 @@ export default function FirstScreen({ sample, sampleHref, free }: { sample: Trip
             </button>
           </form>
         )}
+        {more.map((m) => <TripCard key={m.trip.id} trip={m.trip} href={m.href} owner />)}
       </div>
       <div className="mt-6 flex justify-center">
         <FirstJourneyVideo fallback={false} />
