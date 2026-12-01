@@ -15,6 +15,22 @@ import { CRUISE_CARDS, CRUISE_DAYS, CRUISE_PEOPLE, CRUISE_PLACES, CRUISE_SAVED, 
 import { JAPAN_CARDS, JAPAN_DAYS, JAPAN_PEOPLE, JAPAN_PLACES, JAPAN_SAVED, JAPAN_TRIP, japanDeadlines, japanRoute } from './japan/fixtures';
 import SampleBooking from './SampleBooking';
 import { createTrainingState, practiceDestinations } from './trainingState';
+import { setLandingDemoShare } from '@/lib/landingDemoClient';
+
+// Who each example is shared with (1 Dec 2026), so Settings opens with a link and guests like a real
+// journey. Made-up people at example.com.
+const guest = (name: string) => ({ userId: `demo-guest-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`, name, email: `${name.split(' ')[0].toLowerCase()}@example.com`, avatarUrl: null });
+const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const SHARES: Record<string, { shareToken: string; guests: string[]; invited: [string, number, boolean][] }> = {
+  'landing-sample': { shareToken: 'demo-paris', guests: ['Sam Martin', 'Joan Martin'], invited: [['sam@example.com', 20, true], ['joan@example.com', 12, true]] },
+  'landing-italy': { shareToken: 'demo-italy', guests: ['Priya Moretti', 'George Moretti', 'Ruth Moretti', 'Rosa Bianchi'], invited: [['priya@example.com', 40, true], ['george@example.com', 30, true], ['ruth@example.com', 30, true], ['rosa@example.com', 9, true]] },
+  'landing-cruise': { shareToken: 'demo-cruise', guests: ['Grace Nguyen', 'Ade Okafor', 'Bisi Okafor'], invited: [['grace@example.com', 60, true], ['ade@example.com', 58, true], ['bisi@example.com', 58, true]] },
+  'landing-japan': { shareToken: 'demo-japan', guests: ['Jake Turner', 'Dev Patel', 'Chris Lam', 'Ethan Moore', 'Kenji Sato', 'Omar Haddad', 'Luca Romano'], invited: [['jake@example.com', 25, true], ['dev@example.com', 25, true], ['chris@example.com', 25, true], ['ethan@example.com', 25, true], ['kenji@example.com', 24, true], ['omar@example.com', 24, true], ['luca@example.com', 3, false]] },
+};
+setLandingDemoShare((tripId) => {
+  const s = SHARES[tripId];
+  return s ? { shareAvailable: true, shareToken: s.shareToken, guests: s.guests.map(guest), invites: s.invited.map(([email, d, ok]) => ({ email, sentAt: ago(d), acceptedAt: ok ? ago(d - 1) : null })) } : undefined;
+});
 
 function keepScrollInFrame() {
   const proto = Element.prototype as Element & { __framed?: boolean };
@@ -144,15 +160,23 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
           else window.location.assign('/?signin=1');
           return;
         }
+        // Settings opens with the example's travellers, link and guests (1 Dec 2026); saving it, inviting someone
+        // and your own account need one.
+        const inSettings = !!(event.target as HTMLElement).closest('[aria-label="Journey settings"]');
         // Help works (videos, walkthroughs); writing to us needs an account to answer.
-        if (label === 'Send' || label === 'Ask a question' || label === 'Message us') {
+        if (!inSettings && (label === 'Send' || label === 'Ask a question' || label === 'Message us')) {
           event.preventDefault(); event.stopPropagation();
           setNotice('Once you sign in, this goes straight to us and we answer here.');
           return;
         }
-        if (['Settings', 'Share journey', 'Invite people', 'Where to stay', 'Profile', 'Sign out', 'Profile menu'].includes(label)) {
+        if (inSettings && /^(Save|Send|Make a link|Revoke|Remove|Archive|Delete|Copy)/.test(label)) {
           event.preventDefault(); event.stopPropagation();
-          setNotice('Settings, sharing and your account work once you sign in. Your guests never need an account to open the trip.');
+          setNotice('Saving changes and inviting people work once you sign in. Your guests never need an account to open the trip.');
+          return;
+        }
+        if (['Where to stay', 'Profile', 'Sign out', 'Profile menu'].includes(label)) {
+          event.preventDefault(); event.stopPropagation();
+          setNotice('Your account works once you sign in. Your guests never need an account to open the trip.');
           return;
         }
         const link = (event.target as HTMLElement).closest('a');
@@ -223,7 +247,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
           : view === 'booking' && practice ? <SampleBooking model={practice} /> : view === 'new' ? <NewJourneyForm practiceDestinations={practiceDestinations} seed={{ destDisplay: 'New York, NY, USA', destLat: 40.724, destLng: -73.999, start: '2026-07-23', end: '2026-07-26' }} onDismiss={() => window.parent.postMessage({ type: 'roam-demo-close' }, window.location.origin)} onCreated={() => window.parent.postMessage({ type: 'roam-training-created' }, window.location.origin)} />
           : view === 'week' ? <WeekBoard defaultMapWidth={paris ? 300 : undefined} rememberMapWidth={!paris} mapAlways={paris} minPxPerHour={paris ? 56 : 0} trip={trip} initialDays={week} initialSaved={practice ? allCards.filter(c => !c.day_id) : guideCard && !guideScheduled ? guidedCards : []} />
           : view === 'map' ? <FullMapClient trip={trip} days={allDays} cards={allCards} />
-          : day ? <DayViewClient key={day.id} trip={trip} days={allDays} dayWithCards={day} hotelCards={allCards.filter(c => c.place?.sub_type === 'hotel')} initialNotes={null} phone /> : <LoadingSample />}
+          : day ? <DayViewClient key={day.id} trip={trip} days={allDays} dayWithCards={day} hotelCards={allCards.filter(c => c.place?.sub_type === 'hotel')} initialNotes={null} phone example={paris} /> : <LoadingSample />}
         {chosen && open && <CardBottomSheet card={chosen} days={DEMO_DAYS} tripDestination={DEMO_TRIP.destination ?? ''} partySize={2} onClose={() => setOpen(false)} />}
       </main>
     </div>

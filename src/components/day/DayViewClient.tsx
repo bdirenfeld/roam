@@ -284,6 +284,8 @@ interface Props {
   readOnly?: boolean;
   /** A phone, by the server's user-agent read (lib/device). Video 4's card shows only there. */
   phone?: boolean;
+  /** A finished example (the front page demo, 1 Dec 2026): no first-journey prompts (Start here, its video). */
+  example?: boolean;
 }
 
 // ── ··· menu ──────────────────────────────────────────────────────────────
@@ -298,7 +300,7 @@ function formatDayTitle(dateStr: string): string {
   return `${dayName}, ${dayNum} ${monthName}`;
 }
 
-export default function DayViewClient({ trip, days, dayWithCards, hotelCards: stayAndPortCards, flightCards = [], initialNotes, readOnly = false, phone = false }: Props) {
+export default function DayViewClient({ trip, days, dayWithCards, hotelCards: stayAndPortCards, flightCards = [], initialNotes, readOnly = false, phone = false, example = false }: Props) {
   // The page sends hotels and ports in one query; ports only feed the overnight carry-over.
   const hotelCards = useMemo(() => stayAndPortCards.filter((c) => !isPortCard(c)), [stayAndPortCards]);
   // A port that docked on an earlier day and leaves today: its All aboard row closes today (17–18 Nov 2026).
@@ -433,7 +435,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     const first = [...days].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.day_number - b.day_number)[0];
     return !first || first.id === dayWithCards.id;
   }, [days, dayWithCards.id]);
-  const startShown = startCards !== null && (() => { const s = startSteps(startCards, { firstDay }); return s.upload || s.find || s.plan; })();
+  const startShown = !example && startCards !== null && (() => { const s = startSteps(startCards, { firstDay }); return s.upload || s.find || s.plan; })();
   // Video 4 (2 Oct 2026): "Your trip's started" on the phone's day while the
   // journey is under way, by the PHONE's date (after mount: the server is UTC).
   // One card at a time: it waits while Start here shows, and until we know.

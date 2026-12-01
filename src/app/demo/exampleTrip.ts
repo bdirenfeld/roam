@@ -112,6 +112,28 @@ export function buildExample(input: ExampleInput): Example {
   }) as unknown as Card[];
   const cards = all.filter((c) => c.day_id);
 
+  // Every timed stop gets an end (1 Dec 2026: "no end yet" on half the demo's cards read as unfinished).
+  // A length by kind, never past the next stop that day. Stays are a check-in, not a block, and keep none.
+  const toM = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`;
+  const lengthOf = (c: Card): number => {
+    const sub = c.place?.sub_type ?? '', type = c.place?.type ?? '', start = toM(c.start_time!);
+    if (type === 'food') return sub === 'dessert' || sub === 'coffee' ? 30 : sub === 'bar' ? 60 : sub === 'market' ? 60 : start >= 17 * 60 ? 90 : start >= 11 * 60 ? 75 : 45;
+    if (type === 'activity') return 90;
+    if (type === 'logistics') return 30;
+    return 60;
+  };
+  for (const day of days) {
+    const timed = cards.filter((c) => c.day_id === day.id && c.start_time).sort((x, y) => toM(x.start_time!) - toM(y.start_time!));
+    timed.forEach((c, i) => {
+      if (c.end_time || c.place?.sub_type === 'hotel' || (c.details as { airline?: unknown } | null)?.airline) return;
+      const start = toM(c.start_time!);
+      const next = timed.slice(i + 1).find((x) => toM(x.start_time!) > start && x.place?.sub_type !== 'port');
+      const end = Math.min(start + lengthOf(c), next ? toM(next.start_time!) : 24 * 60 - 1, 24 * 60 - 1);
+      if (end > start) c.end_time = hhmm(end);
+    });
+  }
+
   // Each flight carries a traveller per person with their own seat and boarding pass
   // (lib/flights/travellers). The passes are pictures in public/landing, served by the demo stub.
   const people = input.travellers.map((p, i) => ({ id: `${input.prefix}-person-${i + 1}`, trip_id: input.id, name: p.name, birthdate: p.birthdate, notes: null, position: i, created_at: '2026-09-01T00:00:00Z' }));

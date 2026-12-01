@@ -82,7 +82,13 @@ function builder(table: string, tables: Tables, onWrite?: StubConfig['onWrite'])
     const payload = (wrote as { payload?: unknown } | null)?.payload;
     if (wrote && !applied) { applied = true; onWrite?.(table, wrote.op, payload, filters); }
     if (!wrote) stubLog.reads.push(table);
-    const rows: unknown[] = wrote ? (Array.isArray(payload) ? payload : payload ? [payload] : []) : (tables[table] ?? []).filter(row => filters.every(({ column, value }) => Array.isArray(value) ? value.includes((row as Record<string, unknown>)[column]) : (row as Record<string, unknown>)[column] === value));
+    const found: unknown[] = wrote ? (Array.isArray(payload) ? payload : payload ? [payload] : []) : (tables[table] ?? []).filter(row => filters.every(({ column, value }) => Array.isArray(value) ? value.includes((row as Record<string, unknown>)[column]) : (row as Record<string, unknown>)[column] === value));
+    // A card's place, joined the way `place:places(...)` does in the real database (1 Dec 2026): the examples
+    // store cards without it to keep sessionStorage small, and Settings' Bookings read "no flight or hotel".
+    const places = tables.places as Record<string, unknown>[] | undefined;
+    const rows = table === 'cards' && !wrote && places
+      ? found.map((row) => { const r = row as Record<string, unknown>; return r.place || !r.place_id ? r : { ...r, place: places.find((p) => p.id === r.place_id) ?? null }; })
+      : found;
     const value = one
       ? { data: rows[0] ?? null, error: null, status: 200 }
       : { data: rows, error: null, count: rows.length, status: 200 };

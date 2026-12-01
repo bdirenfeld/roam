@@ -42,6 +42,7 @@ import type { NewJourneySeed } from "@/lib/newJourneySeed";
 import { loadEstimate } from "@/lib/budget/load";
 import type { EstimateData } from "@/lib/budget/load";
 import { loadShareState } from "@/lib/share-actions";
+import { landingDemoShare } from "@/lib/landingDemoClient";
 import type { ShareState } from "@/lib/share-actions";
 import type { Day, Trip } from "@/types/database";
 
@@ -532,7 +533,9 @@ function TripSettingsBody({
     // Service-role read — the share token's siblings and a guest's user row
     // are not readable by the owner under RLS. Failing it hides the Share
     // section rather than the whole screen.
-    loadShareState(tripId)
+    // The front page demo hands its examples' sharing over (lib/landingDemoClient); everyone else asks the server.
+    const demo = landingDemoShare(tripId);
+    (demo ? Promise.resolve(demo) : loadShareState(tripId))
       .then((s) => {
         if (!cancelled) setShare(s);
       })

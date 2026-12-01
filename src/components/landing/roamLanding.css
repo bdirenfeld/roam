@@ -480,3 +480,9 @@ html:has(.rl) { scroll-behavior:smooth }
 /* The link card keeps its own ink inside the blue bubble (1 Dec 2026: as a link it took the bubble's white text and looked blank). */
 .rl a.rl-link-card, .rl a.rl-link-card b { color:#1a1a2e }
 .rl a.rl-link-card span { color:var(--cap) }
+/* The computer demo drawn larger and scaled to 78% (1 Dec 2026): a whole day, four days and the map fit
+   with no scrolling inside the frame, the way the phone demo already works. */
+@media (min-width:901px) {
+  .rl .rl-stage:not(.rl-phone) .rl-browser { height:860px }
+  .rl .rl-stage:not(.rl-phone) .rl-browser iframe { width:calc(100% / .78); height:calc(860px / .78); transform:scale(.78); transform-origin:0 0 }
+}

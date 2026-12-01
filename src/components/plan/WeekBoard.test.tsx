@@ -266,6 +266,18 @@ describe("the ship's blue says what it is (17 Nov 2026)", () => {
   });
 });
 
+describe("the week says when the ship docks (1 Dec 2026)", () => {
+  it("draws \"Docked in <port> · <time>\" where the time ashore starts, and it opens the port", () => {
+    const port = { id: "grund4", title: "Grundarfjörður", type: "logistics", sub_type: "port", lat: 64.92, lng: -23.25, address: "Grundarfjörður" };
+    const withPort = days.map((d, i) => i === 1 ? { ...d, cards: [card("p11", d.id, port as typeof villa, { start_time: "08:00:00", end_time: "18:00:00" })] } : d) as unknown as DayWithCards[];
+    const { container } = render(<WeekBoard trip={trip} initialDays={withPort} initialSaved={[]} />);
+    const docked = container.querySelector('[data-docked="p11"]') as HTMLButtonElement;
+    expect(docked.textContent).toContain("Docked in Grundarfjörður · 8am");
+    fireEvent.click(docked);
+    expect(screen.getByTestId("sheet").textContent).toBe("Grundarfjörður");
+  });
+});
+
 describe("clicking the ship's label opens the port it left (18 Nov 2026)", () => {
   it("On board and At sea open the card of the port the ship just left; the blue itself stays unclickable", () => {
     const port = { id: "grund3", title: "Grundarfjörður", type: "logistics", sub_type: "port", lat: 64.92, lng: -23.25, address: "Grundarfjörður" };

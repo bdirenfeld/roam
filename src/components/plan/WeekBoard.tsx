@@ -1250,7 +1250,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                 ))}
               </div>
               <div className="contents">
-                {laidOut.map(({ day, placed, legRuns }, di) => (
+                {laidOut.map(({ day, placed, legRuns, ports }, di) => (
                   <div key={day.id} data-daycol={day.id} onClick={(e) => (collapsed(di) ? setFocusDayId(day.id) : onColumnClick(e, day.id, di))} onMouseMove={(e) => onColumnMove(e, di)} onMouseLeave={() => setSlot(null)} className={`relative border-l min-w-0 transition-colors ${collapsed(di) ? "cursor-pointer hover:bg-[rgba(26,26,46,0.04)]" : "cursor-cell"}`} style={{ borderColor: "rgba(26,26,46,0.10)", background: collapsed(di) ? "rgba(26,26,46,0.02)" : hover && hover.day === di && hover.min !== null ? "rgba(26,26,46,0.04)" : undefined }}>
                     {/* On the ship, pale blue (17 Nov 2026, lib/plan/cruiseDays shipSpans): the grey
                         background means nothing; blue means you're on the water. The blue itself is never a click
@@ -1286,6 +1286,26 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                             </span>
                           ))}
                         </div>
+                      );
+                    })}
+                    {/* Docked (1 Dec 2026, Brennan: "it says at sea or when to get on board, but not when it docks"):
+                        a quiet line where the time ashore starts, the pair of the blue's "On board". Opens the port. */}
+                    {!collapsed(di) && ports.filter((p) => p.start_time).map((p) => {
+                      const m = toMin(p.start_time!);
+                      if (m < HOUR_START * 60 || m > (HOUR_END + 1) * 60) return null;
+                      return (
+                        <button
+                          key={`dock-${p.id}`}
+                          type="button"
+                          data-docked={p.id}
+                          onClick={(e) => { e.stopPropagation(); setSelectedCard(p); }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          className="absolute left-1.5 z-[2] flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium hover:bg-[rgba(74,111,158,0.14)] hover:underline underline-offset-2 max-w-[calc(100%-12px)] truncate"
+                          style={{ top: (m / 60 - HOUR_START) * pph + 2, color: SHIP_INK }}
+                        >
+                          <span aria-hidden="true" className="inline-flex flex-shrink-0" dangerouslySetInnerHTML={{ __html: getMaterialIconHTML("port", 11) }} />
+                          <span className="truncate">Docked in {cardTitle(p)} · {fmt12(m)}</span>
+                        </button>
                       );
                     })}
                     {/* In the air (18 Nov 2026, lib/week/flightTime): takeoff to landing, across midnight.
