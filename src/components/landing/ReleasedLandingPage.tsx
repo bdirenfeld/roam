@@ -19,11 +19,11 @@ const CONNECTOR_URL = 'https://roam-roan.vercel.app/api/mcp';
 // The hero loop (30 Nov 2026): the story Brennan asked for, in the app's own look, on the Paris
 // example. A request goes to your AI, the week builds in the planner, it narrows to the day on a
 // phone, then the group chat: "What's the plan?" is answered with the Roam link, and they open it.
-const PROMPT = 'Plan 8 days in Paris and Normandy for the four of us. Book the big sights.';
+const PROMPT = 'Plan 8 days in Paris and Normandy for the four of us.';
 const WEEK = [
   { day: 'Thu', blocks: [{ top: 70, h: 14, t: 'Fly to Paris', c: 'grey' }] },
-  { day: 'Fri', blocks: [{ top: 16, h: 9, t: 'Train to hotel', c: 'leg' }, { top: 44, h: 12, t: 'Luxembourg', c: 'teal' }, { top: 62, h: 9, t: 'Breizh Café', c: 'food' }] },
-  { day: 'Sat', blocks: [{ top: 12, h: 18, t: 'Eiffel Tower ✓', c: 'teal' }, { top: 36, h: 14, t: 'Champ de Mars', c: 'teal' }, { top: 62, h: 9, t: 'Chartier', c: 'food' }] },
+  { day: 'Fri', blocks: [{ top: 16, h: 9, t: 'Train to hotel', c: 'leg' }, { top: 44, h: 12, t: 'Jardin du Luxembourg', c: 'teal' }, { top: 62, h: 9, t: 'Breizh Café', c: 'food' }] },
+  { day: 'Sat', blocks: [{ top: 12, h: 18, t: 'Eiffel Tower ✓', c: 'teal' }, { top: 36, h: 14, t: 'Champ de Mars', c: 'teal' }, { top: 62, h: 9, t: 'Bouillon Chartier', c: 'food' }] },
   { day: 'Sun', blocks: [{ top: 8, h: 8, t: 'Train · 30 min', c: 'leg' }, { top: 18, h: 18, t: 'Versailles ✓', c: 'teal' }, { top: 40, h: 9, t: 'La Petite Venise', c: 'food' }] },
 ];
 const DAY = [
@@ -85,7 +85,7 @@ function HeroLoop() {
         <div className={`rl-sheet ${s.scene === 2 && s.n > DAY.length ? 'on' : ''}`}>
           <span className="rl-sheet-grab" />
           <div className="rl-sheet-title"><b>Eiffel Tower</b><i className="rl-ok">Booked</i></div>
-          <p className="rl-sheet-leave"><b>Leave the hotel 8:55 AM</b><span>Metro line 6 · 25 min</span></p>
+          <p className="rl-sheet-leave"><b>Leave the hotel 8:55 AM</b><span>Metro · 25 min</span></p>
           <dl><div><dt>Timed entry</dt><dd>9:30 AM · 4 tickets</dd></div><div><dt>Confirmation</dt><dd>T7K-2210</dd></div></dl>
           <p className="rl-sheet-prep">Bring light jackets: it&apos;s windy at the top.</p>
         </div>
@@ -93,13 +93,13 @@ function HeroLoop() {
     </div>
     <div className={`rl-scene rl-scene-chat ${s.scene === 3 ? 'on' : ''}`}>
       <div className="rl-chat">
-        <div className="rl-chat-hd">Paris trip 🇫🇷 <small>Mom, Sam, Maya, Leo</small></div>
-        <div className={`rl-msg rl-them ${s.scene === 3 && s.n >= 1 ? 'on' : ''}`}><small>Mom</small>What&apos;s the plan for Saturday?</div>
+        <div className="rl-chat-hd">Paris trip 🇫🇷 <small>Sam, Maya, Leo</small></div>
+        <div className={`rl-msg rl-them ${s.scene === 3 && s.n >= 1 ? 'on' : ''}`}><small>Maya</small>What&apos;s the plan for Saturday?</div>
         <div className={`rl-msg rl-me rl-link ${s.scene === 3 && s.n >= 2 ? 'on' : ''}`}>
           <span className="rl-link-card"><b>Paris and Normandy</b><span>8 days · roam</span></span>It&apos;s all in here 👇
         </div>
         <div className={`rl-msg rl-them ${s.scene === 3 && s.n >= 3 ? 'on' : ''}`}><small>Sam</small>Perfect. Eiffel at 9:30, got it 👍</div>
-        <div className={`rl-chat-seen ${s.scene === 3 && s.n >= 4 ? 'on' : ''}`}><span className="rl-faces"><i>M</i><i>S</i><i>L</i></span>Opened by Mom, Sam and Leo</div>
+        <div className={`rl-chat-seen ${s.scene === 3 && s.n >= 4 ? 'on' : ''}`}><span className="rl-faces"><i>S</i><i>M</i><i>L</i></span>Opened by Sam, Maya and Leo</div>
       </div>
     </div>
     {done && <button className="rl-replay" onClick={() => setPlay((n) => n + 1)}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 3v6h6" /></svg>Replay</button>}
@@ -211,18 +211,19 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           {/* A plain chat box, then the real app (1 Dec 2026): the made-up slice read as fake. */}
           <div className="rl-chat"><p>Plan 8 days in Paris and Normandy for the four of us.</p></div>
           <span className="rl-arrow">↓</span>
-          <img className="rl-shot" src="/landing/paris-week.jpg" alt="The Paris and Normandy trip in Roam: the week, with the map beside it" width={1200} height={1133} loading="lazy" />
+          <img className="rl-shot" src="/landing/paris-week.jpg" alt="The Paris and Normandy trip in Roam: the week, with the map beside it" width={932} height={1210} loading="lazy" />
         </div>
       </div></section>
 
       <section className="rl-section rl-pricing" id="pricing"><div className="rl-wrap">
         {/* One quiet line (1 Dec 2026): the price panel read as a hard sell. */}
+        <div className="rl-pricing-head"><p className="rl-eyebrow">Pricing</p><h2>One trip, or every trip.</h2></div>
         <div className="rl-tiers">
-          <div className="rl-tier"><h3>First trip</h3><p className="rl-tier-amt">Free</p></div>
-          <div className="rl-tier"><h3>Per trip</h3><p className="rl-tier-amt">$29.95</p></div>
-          <div className="rl-tier"><h3>Unlimited</h3><p className="rl-tier-amt">$70<span> / year</span></p></div>
+          <div className="rl-tier"><h3>First trip</h3><p className="rl-tier-amt">Free</p><p className="rl-tier-note">Your first group trip, on us.</p></div>
+          <div className="rl-tier"><h3>Per trip</h3><p className="rl-tier-amt">$29.95</p><p className="rl-tier-note">One journey, with your group.</p></div>
+          <div className="rl-tier"><h3>Unlimited</h3><p className="rl-tier-amt">$70<span> / year</span></p><p className="rl-tier-note">Every trip you organize.</p></div>
         </div>
-        <p className="rl-guests">Guests are always free.</p>
+        <p className="rl-guests">The organizer pays. Guests are always free.</p>
         <div className="rl-final-wrap"><button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button></div>
         {/* Footer folded into pricing (1 Dec 2026): a separate bar made the page longer for two links. */}
         <p className="rl-legal"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>

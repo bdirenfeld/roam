@@ -199,7 +199,7 @@ export default function CardSurface({ card, dayDate, onTap, isHighlighted, onTim
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <p
-            className="min-w-0 font-display text-[15.5px] md:text-[17px] leading-[20px] truncate"
+            className="min-w-0 font-display text-[15.5px] md:text-[17px] leading-[20px] line-clamp-2 break-words"
             style={{ color: "#1A1A2E" }}
           >
             {title}

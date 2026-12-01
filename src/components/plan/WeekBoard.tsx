@@ -83,6 +83,8 @@ interface Props {
   rememberMapWidth?: boolean;
   /** Show the map beside the week at every width, not only from lg (the landing demo's frame is narrower than a laptop). */
   mapAlways?: boolean;
+  /** A floor for the hour height, so short cards have room for their full names (the front-page demo, 1 Dec 2026). The week scrolls instead. */
+  minPxPerHour?: number;
 }
 
 /** On the ship (17 Nov 2026): the one place this blue appears. Bluer than the activity green's wash. */
@@ -127,7 +129,7 @@ type Drag =
   | { kind: "resize"; card: Card; y0: number; end0: number; moved: boolean }
   | { kind: "resizeStart"; card: Card; y0: number; moved: boolean };
 
-export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false, defaultMapWidth = 440, rememberMapWidth = true, mapAlways = false }: Props) {
+export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false, defaultMapWidth = 440, rememberMapWidth = true, mapAlways = false, minPxPerHour = 0 }: Props) {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -331,7 +333,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
     const measure = () => {
       if (!el.clientHeight) return; // not laid out (hidden behind the wide map, or jsdom)
       const above = cols.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
-      setPph(fitPxPerHour(el.clientHeight - above - 2));
+      setPph(Math.max(minPxPerHour, fitPxPerHour(el.clientHeight - above - 2)));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -1095,7 +1097,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                     onClick={() => { setFocusDayId(null); setWeekIdx(Math.max(0, page - 1)); }}
                     disabled={page === 0}
                     aria-label="Previous week"
-                    title={`Week ${page} of ${weeks}`}
+                    title={`Week ${page + 1} of ${weeks}`}
                     className="relative w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-25 hover:bg-[rgba(26,26,46,0.06)]"
                   >
                     {/* 44 tall in the ~50px header row, and wider only to the
@@ -1110,7 +1112,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                     onClick={() => { setFocusDayId(null); setWeekIdx(Math.min(weeks - 1, page + 1)); }}
                     disabled={page === weeks - 1}
                     aria-label="Next week"
-                    title={`Week ${page + 2} of ${weeks}`}
+                    title={`Week ${page + 1} of ${weeks}`}
                     className="relative w-5 h-5 rounded-full flex items-center justify-center disabled:opacity-25 hover:bg-[rgba(26,26,46,0.06)]"
                   >
                     <span aria-hidden="true" data-testid="week-next-target" className="absolute -inset-y-3 -left-px -right-[5px]" />
@@ -1449,11 +1451,11 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                               opacity: isGhost ? 0.9 : 1,
                             }}
                           >
-                            <div className="flex flex-wrap items-center gap-x-1 h-[16px] overflow-hidden text-[11px] leading-[16px] pointer-events-none" style={{ color: "rgba(26,26,46,0.62)" }}>
-                              <span className="flex items-center gap-1 min-w-0 flex-shrink">
-                                <span className="inline-flex flex-shrink-0 opacity-80" dangerouslySetInnerHTML={{ __html: icons.map((s) => getMaterialIconHTML(s, 13)).join("") }} />
-                                <span className="font-semibold tabular-nums flex-shrink-0" style={{ color: "rgba(26,26,46,0.85)" }}>{fmt12(startMin)}</span>
-                                <span className="truncate" style={{ color: "rgba(26,26,46,0.85)" }}>{dest}</span>
+                            <div className={`${b.height >= 34 ? "block break-words" : "flex flex-wrap items-center gap-x-1"} overflow-hidden text-[11px] leading-[16px] pointer-events-none`} style={{ color: "rgba(26,26,46,0.62)", height: b.height >= 34 ? Math.floor((b.height - 2) / 16) * 16 : 16 }}>
+                              <span className={b.height >= 34 ? "" : "flex items-center gap-1 min-w-0 flex-shrink"}>
+                                <span className={`inline-flex flex-shrink-0 opacity-80 ${b.height >= 34 ? "align-[-2px] mr-1" : ""}`} dangerouslySetInnerHTML={{ __html: icons.map((s) => getMaterialIconHTML(s, 13)).join("") }} />
+                                <span className={`font-semibold tabular-nums flex-shrink-0 ${b.height >= 34 ? "mr-1" : ""}`} style={{ color: "rgba(26,26,46,0.85)" }}>{fmt12(startMin)}</span>
+                                <span className={b.height >= 34 ? "" : "truncate"} style={{ color: "rgba(26,26,46,0.85)" }}>{dest}</span>{b.height >= 34 ? " " : null}
                               </span>
                               {endMin !== null && endMin > startMin && <span className="whitespace-nowrap">· {stripDuration(endMin - startMin)}</span>}
                             </div>
@@ -1504,12 +1506,13 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                           }}
                         >
                           {!readOnly && <div onPointerDown={(e) => onStartHandlePointerDown(e, c)} className="absolute left-0 right-0 top-0 h-[6px] cursor-ns-resize" aria-label="Change the start time" />}
-                          <div className="text-[11px] font-medium leading-tight truncate pointer-events-none flex items-center gap-1">
+                          <div className={`text-[11px] font-medium leading-tight pointer-events-none flex gap-1 ${b.height >= 28 ? "items-start" : "items-center truncate"}`}>
                             {/* Every block leads with a glyph; a plain note's is the page-and-pencil the phone's tile uses (17 Nov 2026). */}
                             <span className="inline-flex flex-shrink-0 opacity-70" dangerouslySetInnerHTML={{ __html: nk ? getGlyphHTML(nk.glyph, 12) : note ? getGlyphHTML("edit_note", 12) : getMaterialIconHTML(iconSubType(c), 12) }} />
-                            <span className="truncate">{blockTitle(c, day.date)}{nk ? ` · ${PLACE_TO_COME}` : ""}</span>
+                            {/* Names wrap to two lines when the block is tall enough, rather than ending in "…" (1 Dec 2026). */}
+                            <span className={b.height >= 28 ? "line-clamp-2 break-words min-w-0" : "truncate"}>{blockTitle(c, day.date)}{nk ? ` · ${PLACE_TO_COME}` : ""}</span>
                           </div>
-                          {!short && (
+                          {!short && (b.height >= 50 || blockTitle(c, day.date).length <= 22) && (
                             <div className="text-[9.5px] text-activity/60 truncate tabular-nums pointer-events-none">
                               {isGhost && ghost?.min !== null && ghost ? fmt12(ghost.min) : t.start ? fmt12(toMin(t.start)) : ""}
                               {isGhost && ghost?.endMin != null ? ` – ${fmt12(ghost.endMin)}` : t.end ? ` – ${fmt12(toMin(t.end))}` : " · no end yet"}

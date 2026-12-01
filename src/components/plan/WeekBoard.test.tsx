@@ -124,6 +124,15 @@ describe("the week's top rows", () => {
     expect(screen.getByText("Check out · Villa Zambaldi")).toBeTruthy();
     expect(screen.queryByText("Check in · Villa Zambaldi")).toBeNull();
   });
+
+  it("the week arrows name the week you're on, never past the end (was 'Week 3 of 2', 1 Dec 2026)", () => {
+    render(<WeekBoard trip={trip} initialDays={days} initialSaved={[]} />);
+    const prev = screen.getByRole("button", { name: "Previous week" }), next = screen.getByRole("button", { name: "Next week" });
+    expect([prev.getAttribute("title"), next.getAttribute("title")]).toEqual(["Week 1 of 2", "Week 1 of 2"]);
+    fireEvent.click(next);
+    expect((next as HTMLButtonElement).disabled).toBe(true);
+    expect([prev.getAttribute("title"), next.getAttribute("title")]).toEqual(["Week 2 of 2", "Week 2 of 2"]);
+  });
 });
 describe("day names on the week (6 Oct 2026, designer audit)", () => {
   // Tuscany as stored: no day has a typed name (days.theme is null on all 12),

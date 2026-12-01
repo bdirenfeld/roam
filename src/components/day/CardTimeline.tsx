@@ -91,7 +91,7 @@ function PortLine({ card, phase, name, onOpen }: { card: Card; phase: "arrive" |
         <span className="w-5 h-5 shrink-0 flex items-center justify-center" aria-hidden="true" style={{ color: "rgba(26,26,46,0.5)" }}
           dangerouslySetInnerHTML={{ __html: getMaterialIconHTML("port", 20) }} />
         <span className="flex-1 min-w-0">
-          <span className="block font-display text-[15.5px] md:text-[17px] leading-[20px] truncate" style={{ color: "#1A1A2E" }}>{arrive ? `Docked in ${name}` : "All aboard"}</span>
+          <span className="block font-display text-[15.5px] md:text-[17px] leading-[20px] line-clamp-2 break-words" style={{ color: "#1A1A2E" }}>{arrive ? `Docked in ${name}` : "All aboard"}</span>
           {sub && <span className="block mt-[2px] text-[12.5px] md:text-[13px] leading-[1.45] truncate" style={{ color: "rgba(26,26,46,0.62)" }}>{sub}</span>}
         </span>
       </Wrapper>
@@ -136,7 +136,7 @@ function TravelLine({ cards, startMin, endMin, dest, leave, back, onOpen, onOpen
         <span className="w-5 h-5 shrink-0 flex items-center justify-center" aria-hidden="true" style={{ color: "rgba(26,26,46,0.5)" }}
           dangerouslySetInnerHTML={{ __html: getMaterialIconHTML(icons[0], 20) }} />
         <span className="flex-1 min-w-0">
-          <span className="block font-display text-[15.5px] md:text-[17px] leading-[20px] truncate" style={{ color: "#1A1A2E" }}>{travelHeading(leave, back, dest)}</span>
+          <span className="block font-display text-[15.5px] md:text-[17px] leading-[20px] line-clamp-2 break-words" style={{ color: "#1A1A2E" }}>{travelHeading(leave, back, dest)}</span>
           {legsLine && <span className="block mt-[2px] text-[12.5px] md:text-[13px] leading-[1.45] truncate" style={{ color: "rgba(26,26,46,0.62)" }}>{legsLine}</span>}
         </span>
       </Wrapper>
