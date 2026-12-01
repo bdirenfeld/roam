@@ -147,9 +147,8 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
     <nav className={`rl-nav ${scrolled ? 'rl-nav-solid' : ''}`} aria-label="Main navigation"><div className="rl-wrap">
       <a href="#top" className="rl-mark" aria-label="Roam, back to the top">Roam</a>
       <div className="rl-links">
-        <a href="#journey">See it work</a><a href="#connect">Connect your AI</a><a href="#pricing">Pricing</a>
-        <button className="rl-signin" onClick={signIn}>Sign in</button>
-        <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey</button>
+        <a href="#journey">How it works</a><a href="#connect">Connect your AI</a><a href="#pricing">Pricing</a>
+        <button className="rl-btn rl-gold" onClick={signIn}>Sign in</button>
       </div>
     </div></nav>
 
@@ -158,8 +157,8 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
       <div className="rl-hero-img" role="img" aria-label="Sunrise above the clouds, Haleakalā, Maui" />
       <div className="rl-wrap rl-hero-grid">
         <div className="rl-hero-copy">
-          <h1>Your AI plans the trip.<br />Roam <em>runs it.</em></h1>
-          <p className="rl-lead">The place your group trip lives: stays, travel, bookings and deadlines on one map. Your AI builds it. Your group just opens it.</p>
+          <h1><span className="rl-nowrap">All of the trip.</span><br /><em className="rl-nowrap">None of the friction.</em></h1>
+          <p className="rl-lead">Every amazing thing you came to do, at the right time, without the scramble.</p>
           <div className="rl-ctas">
             <button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button>
             <a className="rl-btn rl-ghost" href="#journey">Try the example</a>
@@ -173,13 +172,17 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
       <section className="rl-section rl-planner" id="journey"><div className="rl-wrap">
         <div className="rl-demo-head">
           <div>
-            <h2>Click around a <em>real trip.</em></h2>
-            <p className="rl-sub">Eight days in Paris and Normandy, for a family of four.</p>
+            <h2>Explore a <em>real trip.</em></h2>
+            <p className="rl-sub">8 days in Paris and Normandy, for a family of four.</p>
           </div>
           <div className="rl-demo-controls">
             <div className="rl-switch" role="group" aria-label="Sample journey view" data-view={view}>
-              <button aria-pressed={view === 'week'} onClick={() => pick('week')}>Desktop</button>
-              <button aria-pressed={view === 'day'} onClick={() => pick('day')}>Mobile</button>
+              <button aria-pressed={view === 'week'} aria-label="Computer" title="Computer" onClick={() => pick('week')}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="2.5" y="4" width="19" height="12.5" rx="2" /><path d="M8 20.5h8M12 16.5v4" /></svg>
+              </button>
+              <button aria-pressed={view === 'day'} aria-label="Phone" title="Phone" onClick={() => pick('day')}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
+              </button>
               <span className="rl-switch-knob" aria-hidden />
             </div>
             <button className="rl-refresh" onClick={startOver} aria-label="Start over" title="Start over">
@@ -191,72 +194,41 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           <div className="rl-bar"><i /><i /><i /><span>Paris and Normandy · 8 days</span></div>
           <iframe key={`${view}-${run}`} src={`/demo?view=${view}`} title="Interactive Roam sample journey" loading="lazy" />
         </div></div>
-        <div className="rl-demo-foot"><span>Nothing you change is saved.</span><a href={`/demo?view=${view}`} target="_blank" rel="noreferrer" onClick={() => funnelEvent(FUNNEL.landingDemo)}>Open sample journey</a></div>
       </div></section>
 
       <section className="rl-section rl-ai" id="connect"><div className="rl-wrap rl-ai-grid">
         <div>
-          <p className="rl-eyebrow">Works with your AI</p>
-          <h2>Already planning in <em>ChatGPT or Claude?</em></h2>
-          <p className="rl-sub">Connect Roam once. Your AI builds the trip right in Roam, on a map your whole group can open. No copy-pasting, no spreadsheets.</p>
-          <ol className="rl-steps-line">
-            <li><span>1</span>Add Roam to your AI</li>
-            <li><span>2</span>Ask it for the trip</li>
-            <li><span>3</span>Your group opens it, free</li>
-          </ol>
+          <h2>Plan your trip with Claude, ChatGPT or Muse.</h2>
+          <p className="rl-sub">Use Roam&apos;s MCP connector to help plan your entire trip. Whatever AI tool you use, Roam can connect and modify the trip.</p>
           <div className="rl-conn">
             <label className="rl-conn-label" htmlFor="connector-url">Connector link</label>
             <input ref={connector} id="connector-url" className="rl-conn-url" value={CONNECTOR_URL} readOnly onFocus={e => e.target.select()} />
             <button className="rl-btn rl-gold rl-conn-copy" onClick={copyConnector}>Copy link</button>
-            <p className="rl-copy-status" role="status">{copyStatus || 'Add it to your AI as a custom connector, sign in to Roam, then ask for the trip.'}</p>
+            <p className="rl-copy-status" role="status">{copyStatus}</p>
           </div>
         </div>
         <div className="rl-flow">
-          <div className="rl-bubble"><div className="rl-who"><i />Your AI</div><p>Plan 10 days in Tuscany and Rome for the six of us. My parents can&apos;t do long drives.</p></div>
+          {/* A plain chat box, then the real app (1 Dec 2026): the made-up slice read as fake. */}
+          <div className="rl-chat"><p>Plan 8 days in Paris and Normandy for the four of us.</p></div>
           <span className="rl-arrow">↓</span>
-          {/* What comes out is the trip itself (Muse, 30 Nov 2026): day rows, a deadline, the map. */}
-          <div className="rl-slice" aria-label="The trip in Roam">
-            <div className="rl-slice-hd"><span className="rl-slice-mark">Roam</span><span>Tuscany &amp; Rome · 6 travellers</span></div>
-            <svg className="rl-slice-map" viewBox="0 0 400 110" role="img" aria-label="Map: Lucca, Florence, Rome">
-              <rect width="400" height="110" fill="#EDEBE6" />
-              <path d="M0 78 C60 70 90 92 150 80 S260 40 400 52" stroke="#DAD6CE" strokeWidth="10" fill="none" />
-              <path d="M70 34 L170 50 L320 82" stroke="#4A6F9E" strokeWidth="2.5" strokeDasharray="5 5" fill="none" />
-              <circle cx="70" cy="34" r="9" fill="#1A1A2E" /><text x="70" y="38" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">1</text>
-              <circle cx="170" cy="50" r="9" fill="#1A1A2E" /><text x="170" y="54" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">2</text>
-              <circle cx="320" cy="82" r="9" fill="#B0541F" /><text x="320" y="86" textAnchor="middle" fontSize="10" fill="#fff" fontWeight="700">3</text>
-              <text x="84" y="28" fontSize="11" fill="#3A3A4E">Lucca</text><text x="184" y="46" fontSize="11" fill="#3A3A4E">Florence</text><text x="334" y="80" fontSize="11" fill="#3A3A4E">Rome</text>
-            </svg>
-            <div className="rl-slice-day">Tue · Florence</div>
-            <ul className="rl-slice-rows">
-              <li><b>9:10</b><span>Leave the villa for Florence<small>Train · 1 h 05 · no long drive</small></span></li>
-              <li><b>11:00</b><span>Uffizi Gallery<small>Timed entry for 6</small></span><i className="rl-ok">Booked</i></li>
-              <li><b>13:00</b><span>Lunch at Mercato Centrale<small>Two minutes from the station</small></span></li>
-            </ul>
-            <div className="rl-slice-deadline"><b>Book by Friday</b> · Vatican Museums tickets open for your Rome day</div>
-          </div>
+          <img className="rl-shot" src="/landing/paris-week.jpg" alt="The Paris and Normandy trip in Roam: the week, with the map beside it" width={1200} height={1133} loading="lazy" />
         </div>
       </div></section>
 
       <section className="rl-section rl-pricing" id="pricing"><div className="rl-wrap">
-        <div className="rl-pricing-head">
-          <h2>Pricing</h2>
-        </div>
-        {/* One panel, two prices (30 Nov 2026): a white card beside a navy one clashed. */}
-        <div className="rl-price-panel">
-          <div className="rl-price-opt">
-            <h3>Per trip</h3>
-            <p className="rl-amt">$29.95</p>
-          </div>
-          <div className="rl-price-opt rl-price-year">
-            <h3>Unlimited trips</h3>
-            <p className="rl-amt">$70<span>/ year</span></p>
-          </div>
+        {/* One quiet line (1 Dec 2026): the price panel read as a hard sell. */}
+        <div className="rl-tiers">
+          <div className="rl-tier"><h3>First trip</h3><p className="rl-tier-amt">Free</p></div>
+          <div className="rl-tier"><h3>Per trip</h3><p className="rl-tier-amt">$29.95</p></div>
+          <div className="rl-tier"><h3>Unlimited</h3><p className="rl-tier-amt">$70<span> / year</span></p></div>
         </div>
         <p className="rl-guests">Guests are always free.</p>
         <div className="rl-final-wrap"><button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button></div>
+        {/* Footer folded into pricing (1 Dec 2026): a separate bar made the page longer for two links. */}
+        <p className="rl-legal"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></p>
       </div></section>
     </main>
-    <footer className="rl-footer"><div className="rl-wrap"><a href="#top" className="rl-mark">Roam</a><div><a href="/privacy">Privacy</a><a href="/terms">Terms</a></div></div></footer>
+    
     <dialog ref={auth} className="roam-auth" aria-labelledby="auth-title" onClick={e => { if (e.target === e.currentTarget) { const r = e.currentTarget.getBoundingClientRect(); if(e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) auth.current?.close(); } }}>
       <button className="roam-auth-close" aria-label="Close sign-in" onClick={() => auth.current?.close()}>Close</button>
       {signInFailed && <p role="alert" className="px-8 pt-4 text-sm">Sign-in didn’t finish. Please try again.</p>}

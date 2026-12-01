@@ -21,9 +21,9 @@ it('copies the connector and keeps the Paris sample journey demo available', asy
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('https://roam-roan.vercel.app/api/mcp'));
   await waitFor(() => expect(screen.getAllByRole('status').some(el => el.textContent === 'Copied.')).toBe(true));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=week');
-  fireEvent.click(screen.getByRole('button', { name: 'Mobile' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
   expect(screen.getByTitle('Interactive Roam sample journey').getAttribute('src')).toBe('/demo?view=day');
-  expect(screen.getByRole('link', { name: 'Open sample journey' }).getAttribute('href')).toBe('/demo?view=day');
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('All of the trip.None of the friction.');
 });
 it('offers a manual copy fallback if clipboard access fails', async () => {
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
