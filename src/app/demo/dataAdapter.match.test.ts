@@ -28,6 +28,6 @@ it('joins a card read to its place', async () => {
   const model = createTrainingState(false, { key: 'join-test', tables: { places: [{ id: 'p1', title: 'Villa', sub_type: 'hotel' }], cards: [{ id: 'c1', trip_id: 't', place_id: 'p1', details: {} }, { id: 'c2', trip_id: 't', place_id: null, details: {} }] } });
   installStub({ userId: 'owner-preview', tables: model.tables, onWrite: model.onWrite });
   const { data } = await createClient().from('cards').select('id, place:places(sub_type, title)').eq('trip_id', 't');
-  expect((data as { place: { title: string } | null }[]).map((c) => c.place?.title ?? null)).toEqual(['Villa', null]);
+  expect((data as unknown as { place: { title: string } | null }[]).map((c) => c.place?.title ?? null)).toEqual(['Villa', null]);
   history.replaceState({}, '', '/');
 });

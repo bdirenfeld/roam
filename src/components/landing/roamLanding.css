@@ -511,3 +511,12 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl .rl-ai .rl-shot { max-width:340px; margin:0 auto }
 @media (max-width:760px) { .rl .rl-ai .rl-shot { max-width:270px } }
 @media (min-width:761px) { .rl .rl-ai .rl-shot { margin:0 0 0 auto } }
+/* The scene on screen takes clicks (1 Dec 2026): every scene ignored them, so the chat's link card
+   could not be tapped. Hidden scenes still pass clicks through. */
+.rl .rl-scene.on { pointer-events:auto }
+/* The computer demo a little bigger (1 Dec 2026, "a bit too small" at 78%): 85% in a 900px frame,
+   still the whole day with no scrolling inside. */
+@media (min-width:901px) {
+  .rl .rl-stage:not(.rl-phone) .rl-browser { height:900px }
+  .rl .rl-stage:not(.rl-phone) .rl-browser iframe { width:calc(100% / .85); height:calc(900px / .85); transform:scale(.85) }
+}

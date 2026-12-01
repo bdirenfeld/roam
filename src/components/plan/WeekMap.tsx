@@ -352,7 +352,22 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
       });
       mapRef.current = map;
       map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
-      const ro = new ResizeObserver(() => map.resize());
+      // Frame the journey's pins, and frame them again when the map changes size until someone or
+      // something else moves it (1 Dec 2026): inside the front page's demo the map loaded before its
+      // frame had its final size, and the pins sat off to the side.
+      let framed = false, moved = false, framing = false;
+      const frameJourney = () => {
+        // Less the home airport (lib/map/framePins), as the phone's Map does (17 Nov 2026).
+        const pts = framedCoords(cardsRef.current.filter(placed));
+        if (pts.length < 2) return;
+        const b = pts.reduce((acc: any, p) => acc.extend(p), new mb.LngLatBounds(pts[0], pts[0])); // eslint-disable-line @typescript-eslint/no-explicit-any
+        framing = true;
+        map.fitBounds(b, { padding: { top: 70, bottom: 40, left: 30, right: 60 }, maxZoom: 14, duration: 0 });
+        map.setZoom(map.getZoom() - JOURNEY_ROOM);
+        framing = false;
+      };
+      map.on("movestart", () => { if (framed && !framing) moved = true; });
+      const ro = new ResizeObserver(() => { map.resize(); if (framed && !moved) frameJourney(); });
       ro.observe(containerRef.current!);
       map.once("remove", () => ro.disconnect());
       map.addControl(new mb.NavigationControl({ showCompass: false }), "bottom-right");
@@ -362,14 +377,8 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         try { await document.fonts.load('16px "Material Symbols Outlined"'); } catch { /* best effort */ }
         if (mapRef.current !== map) return;
         setReady(true);
-        // frame the journey's pins once
-        // Less the home airport (lib/map/framePins), as the phone's Map does (17 Nov 2026).
-        const pts = framedCoords(cardsRef.current.filter(placed));
-        if (pts.length > 1) {
-          const b = pts.reduce((acc: any, p) => acc.extend(p), new mb.LngLatBounds(pts[0], pts[0])); // eslint-disable-line @typescript-eslint/no-explicit-any
-          map.fitBounds(b, { padding: { top: 70, bottom: 40, left: 30, right: 60 }, maxZoom: 14, duration: 0 });
-          map.setZoom(map.getZoom() - JOURNEY_ROOM);
-        }
+        frameJourney();
+        framed = true;
       });
     });
     return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
