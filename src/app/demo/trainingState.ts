@@ -12,12 +12,13 @@ export const practiceDestinations = [
 ];
 const cities = practiceDestinations;
 type Row = Record<string, unknown>;
-export function createTrainingState(reset = false, options?: { key?: string; tables?: Tables }) {
+export function createTrainingState(reset = false, options?: { key?: string; tables?: Tables; tripId?: string }) {
   const key = options?.key ?? KEY;
   let tables: Tables = options?.tables ? JSON.parse(JSON.stringify(options.tables)) : { trips: [], days: [], cards: [], places: [], people: [] };
   if (!reset) { try { const saved = sessionStorage.getItem(key); if (saved) tables = JSON.parse(saved); } catch { /* fresh practice */ } }
-  const persist = () => sessionStorage.setItem(key, JSON.stringify(tables));
-  const currentTrip = () => (tables.trips.at(-1) ?? DEMO_TRIP) as Trip;
+  // Keeping the visitor's changes is a nicety: a full sessionStorage must never break the demo.
+  const persist = () => { try { sessionStorage.setItem(key, JSON.stringify(tables)); } catch { /* changes last until the page reloads */ } };
+  const currentTrip = () => ((options?.tripId && tables.trips.find(t => (t as Row).id === options.tripId)) ?? tables.trips.at(-1) ?? DEMO_TRIP) as Trip;
   const currentCity = () => cities.find(c => c.name === currentTrip().destination) ?? cities[0];
   const catalog = () => {
     const city = currentCity();

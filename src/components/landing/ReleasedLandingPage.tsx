@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Playfair_Display } from 'next/font/google';
 import JourneySignIn from './JourneySignIn';
 import { FUNNEL, funnelEvent, funnelSource } from '@/lib/funnel';
-import { EXAMPLES, exampleStorageKey, type ExampleKey } from '@/app/demo/storageKey';
+import { DEMO_STORAGE_KEY, EXAMPLES, OLD_STORAGE_KEYS, type ExampleKey } from '@/app/demo/storageKey';
 import './connectorLanding.css';
 import './roamLanding.css';
 
@@ -45,7 +45,7 @@ const BLOCKS = WEEK.reduce((n, d) => n + d.blocks.length, 0);
 // Scenes: 0 typing, 1 the week builds, 2 the day on a phone, 3 the group chat.
 type Scene = { scene: 0 | 1 | 2 | 3; n: number };
 
-function HeroLoop() {
+function HeroLoop({ onOpenTrip }: { onOpenTrip: () => void }) {
   const [s, setS] = useState<Scene>({ scene: 0, n: 0 });
   const [typed, setTyped] = useState(0);
   // It plays once and stops on the group chat, with a Replay button (Brennan, 30 Nov 2026).
@@ -105,7 +105,8 @@ function HeroLoop() {
         <div className="rl-chat-hd">Paris trip 🇫🇷 <small>Sam, Maya, Leo</small></div>
         <div className={`rl-msg rl-them ${s.scene === 3 && s.n >= 1 ? 'on' : ''}`}><small>Maya</small>What&apos;s the plan for Saturday?</div>
         <div className={`rl-msg rl-me rl-link ${s.scene === 3 && s.n >= 2 ? 'on' : ''}`}>
-          <span className="rl-link-card"><b>Paris and Normandy</b><span>8 days · roam</span></span>It&apos;s all in here 👇
+          {/* The shared link opens the trip (1 Dec 2026): down to the demo, on Paris. */}
+          <a className="rl-link-card" href="#journey" onClick={onOpenTrip}><b>Paris and Normandy</b><span>8 days · roam</span></a>It&apos;s all in here 👆
         </div>
         <div className={`rl-msg rl-them ${s.scene === 3 && s.n >= 3 ? 'on' : ''}`}><small>Sam</small>Perfect. Eiffel at 9:30, got it 👍</div>
         <div className={`rl-chat-seen ${s.scene === 3 && s.n >= 4 ? 'on' : ''}`}><span className="rl-faces"><i>S</i><i>M</i><i>L</i></span>Opened by Sam, Maya and Leo</div>
@@ -147,7 +148,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
   const signIn = () => auth.current?.showModal();
   const pick = (v: 'week' | 'day') => { setView(v); funnelEvent(FUNNEL.landingDemo); };
   // Start over: forget this tab's changes to the sample and load it fresh.
-  const startOver = () => { try { for (const x of EXAMPLES) sessionStorage.removeItem(exampleStorageKey(x.key)); } catch { /* nothing kept */ } setRun((n) => n + 1); };
+  const startOver = () => { try { for (const k of [DEMO_STORAGE_KEY, ...OLD_STORAGE_KEYS]) sessionStorage.removeItem(k); } catch { /* nothing kept */ } setRun((n) => n + 1); };
   const pickExample = (k: ExampleKey) => { setExample(k); funnelEvent(FUNNEL.landingDemo); };
   async function copyConnector() {
     try {
@@ -180,7 +181,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
             <a className="rl-btn rl-ghost" href="#journey">Try the example</a>
           </div>
         </div>
-        <HeroLoop />
+        <HeroLoop onOpenTrip={() => pickExample('paris')} />
       </div>
     </header>
 

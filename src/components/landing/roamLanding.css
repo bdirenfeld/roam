@@ -474,3 +474,6 @@ html:has(.rl) { scroll-behavior:smooth }
   .rl .rl-tab.on { box-shadow:none }
   .rl .rl-demo-bar { display:block }
 }
+/* The link card in the hero chat is a real link to the demo (1 Dec 2026). */
+.rl a.rl-link-card { text-decoration:none; cursor:pointer; transition:transform .15s, box-shadow .15s }
+.rl a.rl-link-card:hover { transform:translateY(-1px); box-shadow:0 6px 16px -8px rgba(0,0,0,.35) }

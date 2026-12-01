@@ -50,7 +50,7 @@ export const P = {
   takoyaki: 'ChIJY971B2vnAGAR9orLBLBsj8Y',
 } as const;
 
-export const JAPAN_NAME = "Marcus's bachelor, Japan";
+export const JAPAN_NAME = "Jake's bachelor, Japan";
 
 // Who flies where: indexes into the trip's travellers (japan/fixtures FRIENDS).
 const TORONTO = [0, 1, 2, 3], VANCOUVER = [4, 5], NEW_YORK = [6, 7];
@@ -72,7 +72,7 @@ const DAYS: SampleCard[][] = [
     { googlePlaceId: P.hnd, startTime: '12:00', endTime: '15:30', confirmed: true,
       details: { title: 'Fly to Tokyo (New York)', named: true, airline: 'Example Air', flight_number: 'EX 101', origin_airport: 'New York JFK (JFK)', arriving_at: 'Tokyo Haneda (HND)', confirmation: 'EXAMPLE60', who: NEW_YORK, notes: 'Omar and Luca. Lands first: they get the hotel keys.' } },
     { googlePlaceId: P.hnd, startTime: '13:30', endTime: '16:00', confirmed: true,
-      details: { title: 'Fly to Tokyo (Toronto)', named: true, airline: 'Example Air', flight_number: 'EX 11', origin_airport: 'Toronto Pearson (YYZ)', arriving_at: 'Tokyo Haneda (HND)', confirmation: 'EXAMPLE61', who: TORONTO, notes: 'Marcus, Jordan, Dev and Chris. Thirteen hours: sleep for the second half.', prep: 'Download the Suica card into your phone wallet before you board.' } },
+      details: { title: 'Fly to Tokyo (Toronto)', named: true, airline: 'Example Air', flight_number: 'EX 11', origin_airport: 'Toronto Pearson (YYZ)', arriving_at: 'Tokyo Haneda (HND)', confirmation: 'EXAMPLE61', who: TORONTO, notes: 'Jake, Jordan, Dev and Chris. Thirteen hours: sleep for the second half.', prep: 'Download the Suica card into your phone wallet before you board.' } },
     { googlePlaceId: P.hnd, startTime: '16:30', endTime: '18:40', confirmed: true,
       details: { title: 'Fly to Tokyo (Vancouver)', named: true, airline: 'Example Air', flight_number: 'EX 31', origin_airport: 'Vancouver (YVR)', arriving_at: 'Tokyo Haneda (HND)', confirmation: 'EXAMPLE62', who: VANCOUVER, notes: 'Ethan and Kenji. Last in: meet everyone in Golden Gai.' } },
   ],
@@ -90,11 +90,11 @@ const DAYS: SampleCard[][] = [
     { googlePlaceId: P.tsukiji, startTime: '08:30', endTime: '10:00', details: { notes: 'Breakfast walking around: tamagoyaki, tuna, strawberries.' } },
     { googlePlaceId: P.teamlab, startTime: '10:30', endTime: '12:30', confirmed: true, details: { confirmation: 'EXAMPLE64', cost_per_person: 38, notes: 'Timed entry, 10:30, eight tickets. You walk through water: wear shorts.' } },
     { googlePlaceId: P.streetKart, startTime: '14:00', endTime: '16:00', confirmed: true,
-      details: { confirmation: 'EXAMPLE65', cost_per_person: 95, notes: 'Go-karts through the streets in costumes. The surprise: Marcus does not know.', prep: 'Everyone brings their International Driving Permit, or they will not let you drive.' } },
+      details: { confirmation: 'EXAMPLE65', cost_per_person: 95, notes: 'Go-karts through the streets in costumes. The surprise: Jake does not know.', prep: 'Everyone brings their International Driving Permit, or they will not let you drive.' } },
     { googlePlaceId: P.shibuyaSky, startTime: '17:40', endTime: '18:40', confirmed: true, details: { confirmation: 'EXAMPLE66', cost_per_person: 25, notes: 'Timed entry at sunset. Bags in the lockers; nothing loose on the roof.' } },
     { googlePlaceId: P.shibuyaCrossing, startTime: '18:45', endTime: '19:00', details: { notes: 'Cross it once, for the video.' } },
     { googlePlaceId: P.gonpachi, startTime: '19:30', confirmed: true, details: { confirmation: 'EXAMPLE67', cost_per_person: 60, notes: 'The Kill Bill restaurant. Table for eight upstairs, set menu.' } },
-    { googlePlaceId: P.karaoke, startTime: '22:00', endTime: '00:00', confirmed: true, details: { confirmation: 'EXAMPLE68', cost_per_person: 30, notes: 'Private room for eight, two hours, drinks included. Marcus opens.' } },
+    { googlePlaceId: P.karaoke, startTime: '22:00', endTime: '00:00', confirmed: true, details: { confirmation: 'EXAMPLE68', cost_per_person: 30, notes: 'Private room for eight, two hours, drinks included. Jake opens.' } },
   ],
   // Sat: temples and sumo
   [

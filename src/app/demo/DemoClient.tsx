@@ -9,7 +9,7 @@ import { installStub } from './dataAdapter';
 import { DEMO_CARDS, DEMO_DAYS, DEMO_TRIP, DEMO_WEEK, DEMO_PLACES, DEMO_SAVED, demoDeadlines } from './fixtures';
 import { PARIS_CARDS, PARIS_DAYS, PARIS_HOME, PARIS_OWNER, PARIS_PEOPLE, PARIS_PLACES, PARIS_SAVED, PARIS_TRIP, parisDeadlines, parisRoute } from './parisFixtures';
 import DemoJourneys from './DemoJourneys';
-import { EXAMPLES, exampleOf, exampleStorageKey } from './storageKey';
+import { DEMO_STORAGE_KEY, EXAMPLES, exampleOf } from './storageKey';
 import { ITALY_CARDS, ITALY_DAYS, ITALY_PEOPLE, ITALY_PLACES, ITALY_SAVED, ITALY_TRIP, italyDeadlines, italyRoute } from './italy/fixtures';
 import { CRUISE_CARDS, CRUISE_DAYS, CRUISE_PEOPLE, CRUISE_PLACES, CRUISE_SAVED, CRUISE_TRIP, cruiseDeadlines, cruiseRoute } from './cruise/fixtures';
 import { JAPAN_CARDS, JAPAN_DAYS, JAPAN_PEOPLE, JAPAN_PLACES, JAPAN_SAVED, JAPAN_TRIP, japanDeadlines, japanRoute } from './japan/fixtures';
@@ -68,11 +68,12 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
     // guided steps (?guide=) still walk the small New York fixture they were written for.
     const model = training ? createTrainingState(query.get('reset') === 'true')
       : guideCard ? createTrainingState(false, { key: 'roam-finished-demo-v7', tables: { trips: [DEMO_TRIP], days: DEMO_DAYS, cards: [...guidedCards, ...DEMO_SAVED], places: DEMO_PLACES, people: [], trip_deadlines: demoDeadlines() } })
-      : createTrainingState(false, { key: exampleStorageKey(example), tables: {
+      : createTrainingState(false, { key: DEMO_STORAGE_KEY, tripId: exampleId, tables: {
           // The open example last: the model's current trip is the last one.
-          trips: [PARIS_TRIP, ITALY_TRIP, CRUISE_TRIP, JAPAN_TRIP].sort((a, b) => Number(a.id === exampleId) - Number(b.id === exampleId)),
+          trips: [PARIS_TRIP, ITALY_TRIP, CRUISE_TRIP, JAPAN_TRIP],
           days: [...PARIS_DAYS, ...ITALY_DAYS, ...CRUISE_DAYS, ...JAPAN_DAYS],
-          cards: [...PARIS_CARDS, ...PARIS_SAVED, ...ITALY_CARDS, ...ITALY_SAVED, ...CRUISE_CARDS, ...CRUISE_SAVED, ...JAPAN_CARDS, ...JAPAN_SAVED],
+          // Without their place: the model joins it back from places (trainingState cards), so it is stored once.
+          cards: [...PARIS_CARDS, ...PARIS_SAVED, ...ITALY_CARDS, ...ITALY_SAVED, ...CRUISE_CARDS, ...CRUISE_SAVED, ...JAPAN_CARDS, ...JAPAN_SAVED].map(({ place: _place, ...c }) => c),
           places: [...PARIS_PLACES, ...ITALY_PLACES, ...CRUISE_PLACES, ...JAPAN_PLACES].filter((p, i, all) => all.findIndex((q) => q.id === p.id) === i),
           people: [...PARIS_PEOPLE, ...ITALY_PEOPLE, ...CRUISE_PEOPLE, ...JAPAN_PEOPLE], users: [PARIS_OWNER],
           trip_deadlines: [...parisDeadlines(), ...italyDeadlines(), ...cruiseDeadlines(), ...japanDeadlines()],

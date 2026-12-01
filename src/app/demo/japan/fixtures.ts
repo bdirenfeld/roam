@@ -4,7 +4,7 @@ import { JAPAN_NAME, JAPAN_SPEC, P } from './itinerary';
 import places from './places.json';
 import routes from './routes.json';
 
-// The front page's fourth example: Marcus's bachelor trip to Japan, eight friends from three cities
+// The front page's fourth example: Jake's bachelor trip to Japan, eight friends from three cities
 // (japan/itinerary).
 
 export const JAPAN_ID = 'landing-japan';
@@ -30,7 +30,7 @@ const NOTES = [
 
 // The groom and seven friends: four from Toronto, two from Vancouver, two from New York. Made up.
 const FRIENDS = [
-  { name: 'Marcus Reid', seat: '41A', birthdate: '1993-04-18' },
+  { name: 'Jake Turner', seat: '41A', birthdate: '1993-04-18' },
   { name: 'Jordan Blake', seat: '41B', birthdate: '1992-09-07' },
   { name: 'Dev Patel', seat: '41C', birthdate: '1994-01-25' },
   { name: 'Chris Lam', seat: '41D', birthdate: '1993-06-30' },

@@ -54,14 +54,20 @@ export function buildExample(input: ExampleInput): Example {
   // route as the stored copy, so the card's small photo and the swipeable gallery both load.
   const withPhotos = (p: Record<string, unknown>): Place => {
     const id = p.id as string;
-    const refs = ((p.details as { photos?: unknown[] } | null)?.photos ?? []).slice(0, DEMO_GALLERY);
+    const g = (p.details ?? {}) as { photos?: { html_attributions?: unknown }[]; types?: unknown; website?: unknown };
+    const refs = (g.photos ?? []).slice(0, DEMO_GALLERY);
     const cache: Record<string, { url: string; until: string }> = {};
     refs.forEach((_, i) => { cache[String(i)] = { url: photoUrl(id, i), until }; cache[`t${i}`] = { url: photoUrl(id, i, true), until }; });
     return {
       cover_image_url: null, rating: null, price_level: null, hours: null, loved: false,
       ...p,
+      // Only what the screens read (types, website); the rest of Google's answer stays on the server.
+      // The demo keeps its tables in sessionStorage, about 5 MB a site: four trips of full details went over
+      // it and the second trip a visitor opened crashed (1 Dec 2026).
+      details: { ...(g.types ? { types: g.types } : {}), ...(g.website ? { website: g.website } : {}) },
       photo_count: refs.length,
-      photos: refs,
+      // The gallery counts these and shows each one's credit; the picture itself comes from photo_cache.
+      photos: refs.map((x) => ({ html_attributions: x.html_attributions ?? [] })),
       photo_cache: cache,
       ...(refs.length ? { photo_t0: { url: photoUrl(id, 0, true), until } } : {}),
     } as unknown as Place;
