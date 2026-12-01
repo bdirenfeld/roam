@@ -82,7 +82,7 @@ describe('four examples in one set of tables', () => {
   // The demo keeps these in sessionStorage (about 5 MB a site): too big and the second trip a visitor
   // opened crashed (1 Dec 2026). Stored as DemoClient stores them: cards without their place.
   it('fit comfortably in sessionStorage', () => {
-    const cards = [...PARIS_CARDS, ...PARIS_SAVED, ...ITALY_CARDS, ...ITALY_SAVED, ...CRUISE_CARDS, ...CRUISE_SAVED, ...JAPAN_CARDS, ...JAPAN_SAVED].map(({ place: _p, ...c }) => c);
+    const cards = [...PARIS_CARDS, ...PARIS_SAVED, ...ITALY_CARDS, ...ITALY_SAVED, ...CRUISE_CARDS, ...CRUISE_SAVED, ...JAPAN_CARDS, ...JAPAN_SAVED].map((c) => ({ ...c, place: undefined }));
     const tables = { days: [...PARIS_DAYS, ...ITALY_DAYS, ...CRUISE_DAYS, ...JAPAN_DAYS], cards, places: [...PARIS_PLACES, ...ITALY_PLACES, ...CRUISE_PLACES, ...JAPAN_PLACES], people: [...PARIS_PEOPLE, ...ITALY_PEOPLE, ...CRUISE_PEOPLE, ...JAPAN_PEOPLE] };
     const chars = JSON.stringify(tables).length;
     console.log('demo tables', Math.round(chars / 1024), 'KB');

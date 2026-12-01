@@ -73,7 +73,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
           trips: [PARIS_TRIP, ITALY_TRIP, CRUISE_TRIP, JAPAN_TRIP],
           days: [...PARIS_DAYS, ...ITALY_DAYS, ...CRUISE_DAYS, ...JAPAN_DAYS],
           // Without their place: the model joins it back from places (trainingState cards), so it is stored once.
-          cards: [...PARIS_CARDS, ...PARIS_SAVED, ...ITALY_CARDS, ...ITALY_SAVED, ...CRUISE_CARDS, ...CRUISE_SAVED, ...JAPAN_CARDS, ...JAPAN_SAVED].map(({ place: _place, ...c }) => c),
+          cards: [...PARIS_CARDS, ...PARIS_SAVED, ...ITALY_CARDS, ...ITALY_SAVED, ...CRUISE_CARDS, ...CRUISE_SAVED, ...JAPAN_CARDS, ...JAPAN_SAVED].map((c) => ({ ...c, place: undefined })),
           places: [...PARIS_PLACES, ...ITALY_PLACES, ...CRUISE_PLACES, ...JAPAN_PLACES].filter((p, i, all) => all.findIndex((q) => q.id === p.id) === i),
           people: [...PARIS_PEOPLE, ...ITALY_PEOPLE, ...CRUISE_PEOPLE, ...JAPAN_PEOPLE], users: [PARIS_OWNER],
           trip_deadlines: [...parisDeadlines(), ...italyDeadlines(), ...cruiseDeadlines(), ...japanDeadlines()],
