@@ -194,21 +194,12 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           <div className="rl-bar"><i /><i /><i /><span>Paris and Normandy · 8 days</span></div>
           <iframe key={`${view}-${run}`} src={`/demo?view=${view}`} title="Interactive Roam sample journey" loading="lazy" />
         </div></div>
-        {/* What Roam does, in six lines (1 Dec 2026): planners want proof of depth before they click. */}
-        <ul className="rl-feats">
-          <li><h3>When to leave</h3><p>For every stop, including the airport.</p></li>
-          <li><h3>Flights</h3><p>A boarding pass for each traveller.</p></li>
-          <li><h3>Bookings</h3><p>Every booking and book-by deadline in one list.</p></li>
-          <li><h3>Find places</h3><p>Travellers&apos; picks and Google, for your dates.</p></li>
-          <li><h3>Plan my trip</h3><p>Your saved places become days.</p></li>
-          <li><h3>One link</h3><p>Your group opens it. No account, no app.</p></li>
-        </ul>
       </div></section>
 
       <section className="rl-section rl-ai" id="connect"><div className="rl-wrap rl-ai-grid">
         <div>
           <h2>Plan your trip with Claude, ChatGPT or Muse.</h2>
-          <p className="rl-sub">Use Roam&apos;s MCP connector to help plan your entire trip. Whatever AI tool you use, Roam can connect and modify the trip.</p>
+          <p className="rl-sub">Use Roam&apos;s MCP connector to help plan your entire trip. Whatever AI tool you use, Roam can connect and modify the&nbsp;trip.</p>
           <div className="rl-conn">
             <label className="rl-conn-label" htmlFor="connector-url">Connector link</label>
             <input ref={connector} id="connector-url" className="rl-conn-url" value={CONNECTOR_URL} readOnly onFocus={e => e.target.select()} />
