@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { tokenOwner } from "@/lib/mcp/store";
 import { originOf } from "@/lib/mcp/oauth";
 import { toolList, callTool } from "@/lib/mcp/tools";
+import { connectorGuidePage, connectorGuideText } from "@/lib/mcp/setupGuide";
 
 // The Roam connector (28 Nov 2026): a Model Context Protocol server over Streamable HTTP, stateless,
 // JSON responses. Claude signs in with OAuth (lib/mcp/oauth) and calls the trip-planning tools
@@ -19,9 +20,15 @@ export function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: { ...CORS, "access-control-allow-methods": "POST, GET, OPTIONS" } });
 }
 
-export function GET() {
-  // No server-sent stream: every answer comes back on the POST.
-  return new NextResponse("Method Not Allowed", { status: 405, headers: { ...CORS, allow: "POST" } });
+export function GET(req: NextRequest) {
+  const accept = req.headers.get("accept") ?? "";
+  // A connector asking for a server-sent stream: there is none, every answer comes back on the POST.
+  if (accept.includes("text/event-stream")) return new NextResponse("Method Not Allowed", { status: 405, headers: { ...CORS, allow: "POST" } });
+  // Anyone else opened the link the wrong way (1 Dec 2026, lib/mcp/setupGuide): a person in a browser gets
+  // the steps and a sign-in button; an AI that fetched it is told to add it as a connector itself.
+  const url = `${originOf(req)}/api/mcp`;
+  if (accept.includes("text/html")) return new NextResponse(connectorGuidePage(url, originOf(req)), { headers: { ...CORS, "content-type": "text/html; charset=utf-8" } });
+  return new NextResponse(connectorGuideText(url), { headers: { ...CORS, "content-type": "text/plain; charset=utf-8" } });
 }
 
 export async function POST(req: NextRequest) {
@@ -29,7 +36,8 @@ export async function POST(req: NextRequest) {
   const who = await tokenOwner(createAdminClient(), bearer);
   const userId = who?.userId ?? null;
   if (!who || !userId) {
-    return NextResponse.json({ error: "unauthorized" }, {
+    // The OAuth answer a connector expects, plus the setup steps for an AI that called it without connecting.
+    return NextResponse.json({ error: "unauthorized", error_description: "Sign in to Roam first: add this URL as a connector and the sign-in opens.", how_to_connect: connectorGuideText(`${originOf(req)}/api/mcp`) }, {
       status: 401,
       headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${originOf(req)}/.well-known/oauth-protected-resource"` },
     });

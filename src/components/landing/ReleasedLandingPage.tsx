@@ -226,7 +226,8 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
             <label className="rl-conn-label" htmlFor="connector-url">Connector link</label>
             <input ref={connector} id="connector-url" className="rl-conn-url" value={CONNECTOR_URL} readOnly onFocus={e => e.target.select()} />
             <button className="rl-btn rl-gold rl-conn-copy" onClick={copyConnector}>Copy link</button>
-            <p className="rl-copy-status" role="status">{copyStatus}</p>
+            {/* The one step people miss (1 Dec 2026): an AI given the link in chat can add it itself. */}
+            <p className="rl-copy-status" role="status">{copyStatus || 'Paste it into your AI and say "add this as a connector."'}</p>
           </div>
         </div>
         <div className="rl-flow">
