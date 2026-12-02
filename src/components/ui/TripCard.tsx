@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { nextDue, whenLabel, timesLine, type Deadline } from "@/lib/deadlines/deadlines";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DotsThree, Archive, Trash, Copy, GearSix } from "@phosphor-icons/react";
@@ -31,8 +30,6 @@ interface Props {
   owner?: boolean;
   /** Flights, stays, car: booked or not, in the photo's corner (25 Nov 2026). Absent: none drawn. */
   marks?: BookingMark[];
-  /** Booking deadlines still to do: the next one shows in its last two weeks (29 Nov 2026). */
-  deadlines?: Deadline[];
   /** A phone: the marks lead to this day with Bookings open (null: no link). */
   marksPhoneDayId?: string | null;
   phone?: boolean;
@@ -58,7 +55,7 @@ function formatDateCompact(start: string, end: string): string {
   return `${sMonth} ${sDay} – ${eMonth} ${eDay} · ${nightsStr}`;
 }
 
-export default function TripCard({ trip, href, owner = false, marks, marksPhoneDayId, phone = false, deadlines }: Props) {
+export default function TripCard({ trip, href, owner = false, marks, marksPhoneDayId, phone = false }: Props) {
   const router = useRouter();
   const [menuOpen,      setMenuOpen]      = useState(false);
   const { open: openSettings } = useTripSettings();
@@ -178,10 +175,6 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
           />
         )}
 
-        {/* The next booking deadline in its last two weeks (29 Nov 2026, mock approved): one tap to Bookings. */}
-        {deadlines && deadlines.length > 0 && (
-          <DueReminder deadlines={deadlines} href={phone ? (marksPhoneDayId ? bookingsHref(trip.id, marksPhoneDayId) : null) : bookingsHref(trip.id)} />
-        )}
 
         {/* ··· menu — one deliberate door for manage actions. Always visible, on a
             computer too (26 Nov 2026, his ask: "not wait until someone mouses
@@ -269,35 +262,4 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
       )}
     </>
   );
-}
-
-/**
- * "⏰ Takayama to Kanazawa bus · Tonight · 7:00 PM your time" over the photo (29 Nov 2026). Worked
- * out in the browser, after the page arrives, so "tonight" is the traveller's tonight.
- */
-function DueReminder({ deadlines, href }: { deadlines: Deadline[]; href: string | null }) {
-  const [line, setLine] = useState<{ title: string; when: string; time: string } | null>(null);
-  useEffect(() => {
-    const now = new Date();
-    const next = nextDue(deadlines, new Set(), now);
-    if (!next) { setLine(null); return; }
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const t = timesLine(next.due_at, next.time_zone, tz);
-    setLine({ title: next.title, when: whenLabel(next.due_at, now, next.time_zone).label, time: t.includes(" · ") ? t.split(" · ").pop()! : t });
-  }, [deadlines]);
-  if (!line) return null;
-  const body = (
-    <>
-      <span aria-hidden="true" className="text-[15px]">⏰</span>
-      <span className="flex-1 min-w-0">
-        <span className="block truncate text-[13.5px] font-semibold" style={{ color: "#1A1A2E" }}>{line.title}</span>
-        <span className="block truncate text-[11.5px] mt-px" style={{ color: "#B0541F" }}>{line.when} · {line.time}</span>
-      </span>
-      {href && <span aria-hidden="true" className="text-[17px]" style={{ color: "rgba(26,26,46,0.4)" }}>›</span>}
-    </>
-  );
-  const cls = "absolute left-3 right-3 top-11 z-10 flex items-center gap-2 rounded-xl px-2.5 py-2 bg-white/95 shadow-[0_2px_10px_rgba(0,0,0,0.18)]";
-  return href
-    ? <Link href={href} data-testid="due-reminder" className={cls} onClick={(e) => e.stopPropagation()}>{body}</Link>
-    : <div data-testid="due-reminder" className={cls}>{body}</div>;
 }

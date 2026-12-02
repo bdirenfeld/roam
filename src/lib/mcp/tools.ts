@@ -731,7 +731,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_deadline", description: "Add a booking deadline to a trip: a moment before (or during) the trip when something must be booked or goes on sale — 'Ghibli Museum tickets', 'Flights for April 2028'. Give date, time and time_zone (IANA, e.g. Asia/Tokyo) as the seller states it; Roam shows it in the traveller's time too and puts it in their calendar. Link it to its card with card_id: marking that card booked ticks the deadline.",
+    name: "add_deadline", description: "Add a booking deadline to a trip: a moment before (or during) the trip when something must be booked or goes on sale — 'Ghibli Museum tickets', 'Flights for April 2028'. Give date, time and time_zone (IANA, e.g. Asia/Tokyo) as the seller states it; Roam shows it in the traveller's time too and puts it in their calendar. Always link it to its card with card_id when there is one: the deadline shows on that card as Book by (there is no separate deadlines list in the app) and marking the card booked ticks it. The traveller gets it in their phone calendar; if they have not connected it yet, Roam offers to the next time they open the trip.",
     inputSchema: S({ trip_id: T, title: T, date: { type: "string", description: "YYYY-MM-DD in time_zone" }, time: { type: "string", description: "HH:MM in time_zone" }, time_zone: { type: "string", description: "IANA zone, e.g. Asia/Tokyo; default the traveller's (America/Toronto)" }, card_id: T, note: T }, ["trip_id", "title", "date", "time"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));

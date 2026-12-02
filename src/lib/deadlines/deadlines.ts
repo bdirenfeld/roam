@@ -90,6 +90,12 @@ export function ordered<D extends Deadline>(list: D[], bookedCards: Set<string>)
   return { open: list.filter((d) => !isDone(d, bookedCards)).sort(by), done: list.filter((d) => isDone(d, bookedCards)).sort(by) };
 }
 
+/** "Book Ghibli Museum tickets": the calendar event's name. A title that already says Book is left alone. */
+export function eventTitle(title: string): string {
+  const t = title.trim();
+  return /^book\b/i.test(t) ? t : `Book ${t}`;
+}
+
 const icsText = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const icsStamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 /** Lines over 75 octets fold onto the next with a leading space (RFC 5545). */
@@ -97,7 +103,7 @@ const fold = (line: string) => { const out: string[] = []; let l = line; while (
 
 /**
  * The calendar everyone subscribes to once (RFC 5545). Each open deadline is a 30-minute event at its
- * moment, in UTC so every phone shows it on its own clock, with an alert 15 minutes before.
+ * moment, in UTC so every phone shows it on its own clock, named "Book …", alerting a day and 15 minutes before.
  */
 export function toIcs(items: { d: Deadline; trip: string }[], now: Date, origin: string): string {
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Roam//Booking deadlines//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
@@ -105,10 +111,13 @@ export function toIcs(items: { d: Deadline; trip: string }[], now: Date, origin:
   for (const { d, trip } of items) {
     const start = new Date(d.due_at), end = new Date(start.getTime() + 30 * 60_000);
     lines.push("BEGIN:VEVENT", `UID:${d.id}@roam`, `DTSTAMP:${icsStamp(now)}`, `DTSTART:${icsStamp(start)}`, `DTEND:${icsStamp(end)}`,
-      fold(`SUMMARY:${icsText(d.title)}`),
+      fold(`SUMMARY:${icsText(eventTitle(d.title))}`),
       fold(`DESCRIPTION:${icsText([trip, d.time_zone ? `${time(start, d.time_zone)} ${zoneName(d.time_zone)}` : null, d.note].filter(Boolean).join(" · "))}`),
       fold(`URL:${origin}/trips/${d.trip_id}`),
-      "BEGIN:VALARM", "ACTION:DISPLAY", fold(`DESCRIPTION:${icsText(d.title)}`), "TRIGGER:-PT15M", "END:VALARM", "END:VEVENT");
+      // Two alerts (2 Dec 2026, Brennan's yes): the day before, so it isn't missed on a night out,
+      // and 15 minutes before. Apple and Outlook honour them; Google ignores a subscribed feed's alerts.
+      "BEGIN:VALARM", "ACTION:DISPLAY", fold(`DESCRIPTION:${icsText(eventTitle(d.title))}`), "TRIGGER:-P1D", "END:VALARM",
+      "BEGIN:VALARM", "ACTION:DISPLAY", fold(`DESCRIPTION:${icsText(eventTitle(d.title))}`), "TRIGGER:-PT15M", "END:VALARM", "END:VEVENT");
   }
   lines.push("END:VCALENDAR");
   return lines.join("\r\n") + "\r\n";

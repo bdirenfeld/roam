@@ -42,13 +42,15 @@ describe("booking deadlines (29 Nov 2026)", () => {
     expect(o.open.map((x) => x.id)).toEqual(["u", "b", "g"]);
     expect(o.done.map((x) => x.id)).toEqual(["f"]);
   });
-  it("the calendar: one 30-minute event per deadline at its moment in UTC, with a 15-minute alert", () => {
+  it("the calendar: one 30-minute event per deadline at its moment in UTC, named Book…, alerting a day and 15 minutes before", () => {
     const ics = toIcs([{ d: ghibli, trip: "Japan" }], NOW, "https://roam-roan.vercel.app");
     expect(ics).toContain("BEGIN:VCALENDAR");
     expect(ics).toContain("DTSTART:20280310T010000Z");
     expect(ics).toContain("DTEND:20280310T013000Z");
-    expect(ics).toContain("SUMMARY:Ghibli Museum tickets");
+    expect(ics).toContain("SUMMARY:Book Ghibli Museum tickets");
+    expect(ics).toContain("TRIGGER:-P1D");
     expect(ics).toContain("TRIGGER:-PT15M");
+    expect(ics.split("BEGIN:VALARM").length - 1).toBe(2);
     expect(ics).toContain("UID:g@roam");
     expect(ics).toContain("DESCRIPTION:Japan · 10:00 AM Tokyo");
     expect(ics.split("\r\n").every((l) => l.length <= 75)).toBe(true);

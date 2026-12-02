@@ -67,7 +67,7 @@ import { withDetails } from "@/lib/cardDetails";
 import { UNTITLED_NOTE, cardTitle, deletedToast } from "@/lib/cardTitle";
 import TravelLegPanel, { LegRoute, LegEstimateRow, LegParkRow, LegWaysRow, useDefaultFrom } from "./TravelLegPanel";
 import { readLegs, runLegs, currentWay, waysLabel, cardModeOf, type Way } from "@/lib/travel/ways";
-import { onSaleLine, timesLine, whenLabel, type Deadline } from "@/lib/deadlines/deadlines";
+import CardBookBy from "./CardBookBy";
 import RouteEditor, { useRouteCards } from "./RouteEditor";
 import { travelEnd } from "./travelEnd";
 import { getAuthUser } from "@/lib/supabase/authUser";
@@ -766,16 +766,6 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
 
   // Car and transit times for this From / To (lib/travel/estimate): asked once
   // per pair, kept on the card, so reopening it costs nothing.
-  // The card's booking deadlines (29 Nov 2026): "Ghibli Museum tickets · Fri 10 Mar, 10:00 AM Tokyo".
-  // Once the card is Booked they are done, so the line goes.
-  const [cardDeadlines, setCardDeadlines] = useState<Deadline[]>([]);
-  useEffect(() => {
-    let off = false;
-    supabase.from("trip_deadlines").select("id, trip_id, title, due_at, time_zone, card_id, done_at").eq("card_id", localCard.id).is("done_at", null).order("due_at")
-      .then(({ data }) => { if (!off) setCardDeadlines((data ?? []) as Deadline[]); });
-    return () => { off = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [localCard.id]);
   // A run still made of separate cards shows as one (28 Nov 2026): its legs, to the last card's place.
   const runOn = !!run && run.length > 1 && run[0].id === localCard.id && !readLegs(localCard.details);
   const runEnd = runOn ? run![run!.length - 1] : null;
@@ -2259,20 +2249,18 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         <div className={passOn ? "relative flex-1" : "relative flex-1 min-h-0"}>
           <div ref={scrollRef} className={passOn ? "px-5 pt-1 pb-8" : "absolute inset-0 overflow-y-auto px-5 py-5"}>
             <NoteDisplay.Provider value={weekdayText ? withoutHoursLine : identityNote}>
-              {localCard.confirmed !== true && cardDeadlines.map((d) => {
-                const tz = typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : "America/Toronto";
-                const t = timesLine(d.due_at, d.time_zone, tz);
-                const w = whenLabel(d.due_at, new Date(), d.time_zone);
-                return (
-                  <div key={d.id} data-testid="card-deadline" className="flex items-start gap-2.5 rounded-[14px] px-3 py-2.5 mb-4" style={{ background: "#FBF3EC" }}>
-                    <span aria-hidden="true" className="text-[16px] leading-[20px]">⏰</span>
-                    <span className="flex-1 min-w-0">
-                      <span className="block text-[14px] font-semibold" style={{ color: "#1A1A2E" }}>{d.title} · {onSaleLine(d.due_at, d.time_zone, tz)}</span>
-                      <span className="block text-[12px] mt-0.5" style={{ color: "#B0541F" }}>{[t.includes(" · ") ? t.split(" · ").pop() : null, w.label].filter(Boolean).join(" · ")}</span>
-                    </span>
-                  </div>
-                );
-              })}
+              {/* Book by (2 Dec 2026, flow mock v3b): the card's booking deadline, one field. Set
+                  from Add details; goes once the card is Booked. Not on travel legs. */}
+              {!legCard && (
+                <CardBookBy
+                  cardId={localCard.id}
+                  tripId={localCard.trip_id}
+                  title={localCard.place?.title ?? ((localCard.details as { title?: string } | null)?.title || "Booking")}
+                  canEdit={!readOnly}
+                  showEmpty={showEmptyFields}
+                  booked={localCard.confirmed === true}
+                />
+              )}
               {legCapable && place && (!readOnly || legFrom) && (
                 <TravelLegPanel
                   merged={legMerged}

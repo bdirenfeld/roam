@@ -49,8 +49,6 @@ vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ toast }) }));
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const queuedUpdate = vi.fn((...args: unknown[]) => args && Promise.resolve({ queued: false, error: null as null | { message: string } }));
-// Book by has its own tests (BookBySection.test); here it would ask Supabase who is signed in (29 Nov 2026 CI).
-vi.mock("./BookBySection", () => ({ default: () => null }));
 vi.mock("@/lib/offline/queuedWrite", () => ({ queuedUpdate: (...a: unknown[]) => queuedUpdate(...a) }));
 
 import ToBookSection from "./ToBookSection";

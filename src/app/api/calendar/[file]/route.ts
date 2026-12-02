@@ -17,7 +17,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ file
   const { data: feed } = await db.from("calendar_feeds").select("user_id").eq("token", token).maybeSingle();
   const userId = (feed as { user_id: string } | null)?.user_id;
   if (!userId) return new NextResponse("Not found", { status: 404 });
-  const { data: trips } = await db.from("trips").select("id, title").eq("user_id", userId);
+  const { data: trips } = await db.from("trips").select("id, title").eq("user_id", userId).is("archived_at", null); // an archived trip's deadlines stay out of the calendar (2 Dec 2026)
   const tripList = (trips ?? []) as { id: string; title: string }[];
   const titleOf = new Map(tripList.map((t) => [t.id, t.title]));
   const { data: rows } = tripList.length
