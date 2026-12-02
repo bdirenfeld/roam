@@ -27,7 +27,7 @@ vi.mock("@/components/overlays/AppOverlays", () => {
 // run for minutes. The rows are what is being tested, not the glyphs.
 vi.mock("@phosphor-icons/react", () => {
   const Glyph = () => null;
-  return { CalendarBlank: Glyph, Coins: Glyph, DotsThree: Glyph, Gear: () => <i data-icon="gear" />, NotePencil: Glyph, ShareNetwork: Glyph, Lightbulb: Glyph, Bed: Glyph, Question: Glyph };
+  return { Coins: Glyph, DotsThree: Glyph, Gear: () => <i data-icon="gear" />, NotePencil: Glyph, ShareNetwork: Glyph, Lightbulb: Glyph, Bed: Glyph, Question: Glyph };
 });
 
 const vids = vi.hoisted(() => ({ available: {} as Record<string, number>, markSeen: () => {} }));
@@ -50,11 +50,11 @@ function rows(guest: boolean) {
 }
 
 describe("the journey menu", () => {
-  it("is six tiles for the owner: Videos and Walkthrough live inside Help (24 Nov 2026); Reminders for booking deadlines (2 Dec 2026)", () => {
+  it("is five tiles for the owner: Videos and Walkthrough live inside Help (24 Nov 2026)", () => {
     vids.available = { "first-journey": 1 };
     render(<JourneyGuidanceContext.Provider value={{ resume: () => {}, restart: () => {}, resumable: true }}><AppMenu variant="mobile" tripId="t1" extra={bookings} triggerClassName="" /></JourneyGuidanceContext.Provider>);
     fireEvent.click(screen.getByLabelText("More options"));
-    expect(screen.getAllByRole("menuitem").map((el) => el.textContent?.trim())).toEqual(["Budget", "Notes", "Bookings", "Reminders", "Settings", "Help"]);
+    expect(screen.getAllByRole("menuitem").map((el) => el.textContent?.trim())).toEqual(["Budget", "Notes", "Bookings", "Settings", "Help"]);
     vids.available = {};
   });
 

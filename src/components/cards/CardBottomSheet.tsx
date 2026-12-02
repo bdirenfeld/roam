@@ -67,7 +67,6 @@ import { withDetails } from "@/lib/cardDetails";
 import { UNTITLED_NOTE, cardTitle, deletedToast } from "@/lib/cardTitle";
 import TravelLegPanel, { LegRoute, LegEstimateRow, LegParkRow, LegWaysRow, useDefaultFrom } from "./TravelLegPanel";
 import { readLegs, runLegs, currentWay, waysLabel, cardModeOf, type Way } from "@/lib/travel/ways";
-import CardBookBy from "./CardBookBy";
 import RouteEditor, { useRouteCards } from "./RouteEditor";
 import { travelEnd } from "./travelEnd";
 import { getAuthUser } from "@/lib/supabase/authUser";
@@ -2249,18 +2248,6 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         <div className={passOn ? "relative flex-1" : "relative flex-1 min-h-0"}>
           <div ref={scrollRef} className={passOn ? "px-5 pt-1 pb-8" : "absolute inset-0 overflow-y-auto px-5 py-5"}>
             <NoteDisplay.Provider value={weekdayText ? withoutHoursLine : identityNote}>
-              {/* Book by (2 Dec 2026, flow mock v3b): the card's booking deadline, one field. Set
-                  from Add details; goes once the card is Booked. Not on travel legs. */}
-              {!legCard && (
-                <CardBookBy
-                  cardId={localCard.id}
-                  tripId={localCard.trip_id}
-                  title={localCard.place?.title ?? ((localCard.details as { title?: string } | null)?.title || "Booking")}
-                  canEdit={!readOnly}
-                  showEmpty={showEmptyFields}
-                  booked={localCard.confirmed === true}
-                />
-              )}
               {legCapable && place && (!readOnly || legFrom) && (
                 <TravelLegPanel
                   merged={legMerged}

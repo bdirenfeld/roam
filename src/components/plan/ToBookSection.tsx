@@ -334,8 +334,6 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
           )}
         </button>
       )}
-      {/* No Book by list here any more (2 Dec 2026, flow mock v3b): a deadline lives on its card
-          and in the phone's calendar (cards/CardBookBy, deadlines/CalendarAsk). */}
       {rows.map((r) => {
         const mine = filesFor(r.key, files);
         const canOpen = openable(mine);

@@ -2844,11 +2844,6 @@ No grey helper text in this sheet, no "what's sent" link (his ruling); the priva
   - The link is Viator's search for the destination's first part, with `pid=P00335507&mcid=42383&medium=link`. That is exactly what Viator's link tool adds (partners.viator.com → Tools → Links), and it earns 8% on anything booked from the visit.
   - When open, the row shows no circle, because an empty ○ would read as a job left. It shows a green ✓ when a Booked card on the days is a tour: sub_type tour, guided or hosted, or notes naming Viator, which search_tours' add_places settings write.
 
-## Booking deadlines live on the card and in the calendar (2 Dec 2026)
+## Booking deadlines: removed (2 Dec 2026)
 
-Brennan rejected every in-app deadlines list ("too noisy"). Approved flow (mock deadlines-flow-v3b):
-- A deadline shows only on its card, as a **Book by** field (`components/cards/CardBookBy.tsx`), hidden until set or Add details is on. Gone once the card is Booked.
-- No Book by list in Bookings, no reminder on the Journeys card. `BookBySection` was deleted.
-- **Remind you to book?** (`components/deadlines/CalendarAsk.tsx`, mounted once by AppMenu) asks ONCE: after the first deadline set on a card, or on opening a trip with upcoming deadlines (an AI set them) and no calendar yet. "Not now" is remembered per device (localStorage `roam.calendarAsk.dismissed`). The ··· menu **Reminders** tile reopens it (forced).
-- One tap: iPhone/Mac → webcal:// (Apple then shows its own Subscribe box; Roam cannot skip it), Android → Google, computer → choose. The feed `/api/calendar/<token>.ics` updates itself. Events are named "Book …", alerting 1 day and 15 min before (Google ignores feed alerts).
-- Pure rules: `lib/deadlines/calendarAsk.ts`. Connector `add_deadline` tells the AI to always pass card_id: a card-less deadline only reaches the calendar.
+Brennan removed booking deadlines from Roam entirely, after rejecting every in-app list and every calendar setup as "too complex for an end user". His ruling: reminders are the AI's job. Claude or Muse puts them straight in the user's own calendar; Roam doesn't do calendars. The connector's add/list/update_deadline tools, the card's Book by field, the "Remind you to book?" sheet, the Reminders tile and /api/calendar are gone. The tables trip_deadlines and calendar_feeds are still in the database, untouched, so this can be reversed. Don't rebuild any of it without asking.

@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  CalendarBlank,
   Coins,
   DotsThree,
   NotePencil,
@@ -10,7 +9,6 @@ import {
   Question,
 } from "@phosphor-icons/react";
 import HelpSheet from "@/components/help/HelpSheet";
-import CalendarAsk, { askForCalendar } from "@/components/deadlines/CalendarAsk";
 import HelpDot from "@/components/help/HelpDot";
 import { useHelpUnread } from "@/lib/help/unread";
 import {
@@ -96,7 +94,7 @@ export default function AppMenu({
   // top-right, so the menu must open there, not make the thumb travel.
   // The public sample shows Help too (30 Nov 2026): its videos and walkthroughs work there, and
   // writing to us says it needs an account (demo/DemoClient).
-  const ownerItems = tripId ? (guest ? 1 : 4) + (extra?.length ?? 0) + 1 : 1;
+  const ownerItems = tripId ? (guest ? 1 : 3) + (extra?.length ?? 0) + 1 : 1;
   const tileCols = Math.min(3, Math.max(1, ownerItems));
 
   // Tiles on the desktop too (Brennan, 25 Sep 2026): the same two rows.
@@ -238,22 +236,6 @@ export default function AppMenu({
                 </button>
               ))}
 
-              {/* Reminders (2 Dec 2026, Brennan's yes; not "Calendar": the date at the top already opens one): booking deadlines into the phone's calendar,
-                  for anyone who said "Not now" to the one-time ask, or a second phone. */}
-              {owner && (
-                <button
-                  role="menuitem"
-                  data-testid="menu-calendar"
-                  onClick={() => { setOpen(false); askForCalendar({ tripId, force: true }); }}
-                  style={itemStyle}
-                >
-                  <span style={glyphStyle}>
-                    <CalendarBlank size={15} weight="light" />
-                  </span>
-                  <Label title="Reminders" />
-                </button>
-              )}
-
               {/* No Stay tile (6 Oct 2026, Brennan's yes): Where to stay's door
                   is the Stays row of To book in Bookings (ToBookSection, same
                   path: /map?stays=1 on the phone, /plan?stays=1 on a computer,
@@ -309,7 +291,6 @@ export default function AppMenu({
       )}
 
       {helpOpen && <HelpSheet guest={guest} onClose={() => setHelpOpen(false)} />}
-      <CalendarAsk tripId={guest ? null : tripId} />
     </div>
   );
 }

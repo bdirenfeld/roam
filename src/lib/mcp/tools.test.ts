@@ -228,33 +228,6 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     expect(db.tables.cards.filter((c) => c.place_id === "p-vivoli")).toHaveLength(1);
   });
 
-  describe("booking deadlines (29 Nov 2026)", () => {
-    it("add one in Tokyo time, linked to its card; it reads back, and booking the card marks it done", async () => {
-      const r = await call("add_deadline", { trip_id: "tus", title: "Vivoli gelato class", date: "2027-08-01", time: "10:00", time_zone: "Europe/Rome", card_id: "c-vivoli" });
-      expect(r.json.due_at).toBe("2027-08-01T08:00:00.000Z");
-      let list = (await call("list_deadlines", { trip_id: "tus" })).json.deadlines;
-      expect(list[0]).toMatchObject({ title: "Vivoli gelato class", card_id: "c-vivoli", done: false });
-      await call("update_card", { card_id: "c-vivoli", booked: true });
-      list = (await call("get_trip", { trip_id: "tus" })).json.deadlines;
-      expect(list[0].done).toBe(true);
-    });
-    it("tick, change the time, remove; a bad zone or another trip's card is refused; no second of the same", async () => {
-      const r = await call("add_deadline", { trip_id: "tus", title: "Uffizi tickets", date: "2027-07-01", time: "09:00" });
-      expect((await call("add_deadline", { trip_id: "tus", title: "Uffizi tickets", date: "2027-07-02", time: "09:00" })).text).toContain("already has");
-      expect((await call("add_deadline", { trip_id: "tus", title: "x", date: "2027-07-01", time: "09:00", time_zone: "Mars/Base" })).isError).toBe(true);
-      expect((await call("add_deadline", { trip_id: "tus", title: "y", date: "2027-07-01", time: "09:00", card_id: "c-theirs" })).isError).toBe(true);
-      await call("update_deadline", { deadline_id: r.json.deadline_id, done: true, time: "11:30" });
-      const d = db.tables.trip_deadlines.find((x) => x.id === r.json.deadline_id)!;
-      expect(d.done_at).toBeTruthy();
-      expect(d.due_at).toBe("2027-07-01T15:30:00.000Z");
-      await call("update_deadline", { deadline_id: r.json.deadline_id, remove: true });
-      expect(db.tables.trip_deadlines.find((x) => x.id === r.json.deadline_id)).toBeUndefined();
-    });
-    it("someone else's trip: no deadlines read or added", async () => {
-      expect((await call("list_deadlines", { trip_id: "theirs" })).isError).toBe(true);
-      expect((await call("add_deadline", { trip_id: "theirs", title: "x", date: "2027-07-01", time: "09:00" })).isError).toBe(true);
-    });
-  });
 
   describe("29 Nov 2026 feedback", () => {
     it("a wrong value or a setting the tool doesn't have is refused before anything runs", async () => {
