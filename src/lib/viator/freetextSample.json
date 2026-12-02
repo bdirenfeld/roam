@@ -1,0 +1,187 @@
+{
+ "products": {
+  "totalCount": 184,
+  "results": [
+   {
+    "productCode": "318847P2",
+    "title": "Sunset Cruise & Manta Night Snorkeling Charter",
+    "description": "You enjoy sunset cruising, and then, You enjoy the world famous Manta ray night snorkeling by private charter on our comfortable Luxury boat. It will be a wonderful and unforgettable experience of your life!",
+    "images": [
+     {
+      "imageSource": "SUPPLIER_PROVIDED",
+      "caption": "",
+      "isCover": true,
+      "variants": [
+       {
+        "height": 200,
+        "width": 200,
+        "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-200x200/0c/0c/0a/16.jpg"
+       },
+       {
+        "height": 480,
+        "width": 720,
+        "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/0c/0c/0a/16.jpg"
+       }
+      ]
+     }
+    ],
+    "reviews": {
+     "sources": [
+      {
+       "provider": "TRIPADVISOR",
+       "totalCount": 1,
+       "averageRating": 5
+      }
+     ],
+     "totalReviews": 1,
+     "combinedAverageRating": 5
+    },
+    "duration": {
+     "fixedDurationInMinutes": 180
+    },
+    "confirmationType": "INSTANT",
+    "pricing": {
+     "summary": {
+      "fromPrice": 990,
+      "fromPriceBeforeDiscount": 990
+     },
+     "partnerNetFromPrice": 822.39,
+     "currency": "USD"
+    },
+    "productUrl": "https://www.viator.com/tours/Kona/x/d669-318847P2?mcid=42383&pid=P00335507&medium=api&api_version=2.0",
+    "destinations": [
+     {
+      "ref": "669",
+      "primary": true
+     }
+    ],
+    "flags": [
+     "FREE_CANCELLATION",
+     "PRIVATE_TOUR",
+     "LIKELY_TO_SELL_OUT"
+    ]
+   },
+   {
+    "productCode": "35441P11",
+    "title": "Jackson Hole & Grand Teton Park - Full-Day Wildlife Tour",
+    "description": "Join us for an Amazing day in Jackson Hole as we explore the wildlife sweet spots of the area to search for Elk, Big Horn Sheep, Moose, Bison, Bald Eagles, Coyotes, Foxes and maybe more!  Your guide will pick you up in one of our tall, comfortable vans or SUVs at 8:00am from your lodging in Teton Village or the Town of Jackson, WY and drop you back off around 4:00pm.  Your guide will educate you on the many features of the area including the history, wildlife & more.\n\nCost includes:  Transportation, Tour Guide, Light Breakfast, Lunch, Park Entry Fee, Elk Refuge Sleigh Ride (Dec 15-Apr 5) and use of Binoculars.  Guide gratuity not included. ",
+    "images": [
+     {
+      "imageSource": "SUPPLIER_PROVIDED",
+      "caption": "",
+      "isCover": true,
+      "variants": [
+       {
+        "height": 200,
+        "width": 200,
+        "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-200x200/0b/9b/c1/b3.jpg"
+       },
+       {
+        "height": 480,
+        "width": 720,
+        "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/0b/9b/c1/b3.jpg"
+       }
+      ]
+     }
+    ],
+    "reviews": {
+     "sources": [
+      {
+       "provider": "TRIPADVISOR",
+       "totalCount": 3,
+       "averageRating": 5
+      }
+     ],
+     "totalReviews": 3,
+     "combinedAverageRating": 5
+    },
+    "duration": {
+     "fixedDurationInMinutes": 480
+    },
+    "confirmationType": "INSTANT",
+    "pricing": {
+     "summary": {
+      "fromPrice": 975,
+      "fromPriceBeforeDiscount": 975
+     },
+     "partnerNetFromPrice": 809.93,
+     "currency": "USD"
+    },
+    "productUrl": "https://www.viator.com/tours/Kona/x/d669-35441P11?mcid=42383&pid=P00335507&medium=api&api_version=2.0",
+    "destinations": [
+     {
+      "ref": "51006",
+      "primary": true
+     }
+    ],
+    "flags": [
+     "LIKELY_TO_SELL_OUT"
+    ]
+   },
+   {
+    "productCode": "30433P3",
+    "title": "Kona Sport-Fishing Private Charter - 6 Hours",
+    "description": "Enjoy 6 hours out on the water off the Kona Coast on this private chartered fishing and boating excursion. Sit back, relax and drink in the amazing blue scenery or, pole in hands, wait to hopefully catch a big one. All fishing equipment is complimentary so it doesn't matter if you're a beginner or an expert. Not into fishing? Then request a fishing and snorkeling combo which makes for a fun-family excursion.",
+    "images": [
+     {
+      "imageSource": "SUPPLIER_PROVIDED",
+      "caption": "Mahimahi",
+      "isCover": true,
+      "variants": [
+       {
+        "height": 200,
+        "width": 200,
+        "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-200x200/06/e5/a5/4e.jpg"
+       },
+       {
+        "height": 480,
+        "width": 720,
+        "url": "https://hare-media-cdn.tripadvisor.com/media/attractions-splice-spp-720x480/06/e5/a5/4e.jpg"
+       }
+      ]
+     }
+    ],
+    "reviews": {
+     "sources": [
+      {
+       "provider": "VIATOR",
+       "totalCount": 1,
+       "averageRating": 5
+      },
+      {
+       "provider": "TRIPADVISOR",
+       "totalCount": 19,
+       "averageRating": 4
+      }
+     ],
+     "totalReviews": 20,
+     "combinedAverageRating": 4.2
+    },
+    "duration": {
+     "fixedDurationInMinutes": 360
+    },
+    "confirmationType": "INSTANT",
+    "pricing": {
+     "summary": {
+      "fromPrice": 969.41,
+      "fromPriceBeforeDiscount": 969.41
+     },
+     "partnerNetFromPrice": 774.31,
+     "currency": "USD"
+    },
+    "productUrl": "https://www.viator.com/tours/Kona/x/d669-30433P3?mcid=42383&pid=P00335507&medium=api&api_version=2.0",
+    "destinations": [
+     {
+      "ref": "669",
+      "primary": true
+     }
+    ],
+    "flags": [
+     "FREE_CANCELLATION",
+     "PRIVATE_TOUR",
+     "LIKELY_TO_SELL_OUT"
+    ]
+   }
+  ]
+ }
+}

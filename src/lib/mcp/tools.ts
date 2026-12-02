@@ -29,6 +29,7 @@ import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/payw
 import { validZone, zonedToUtc, isDone, zoneName } from "@/lib/deadlines/deadlines";
 import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch";
 import { searchHotels, searchCars } from "./kayakSearch";
+import { searchTours, tourSearchOn } from "./tourSearch";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -431,6 +432,21 @@ export const TOOLS: Tool[] = [
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       try { return await searchCars(c.db, c.userId, t, a, process.env, { ip: c.clientIp }); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
+    },
+  },
+  {
+    name: "search_tours", on: () => tourSearchOn(),
+    description: "Find tours, activities and experiences for a trip on Viator: 3 to 5 options (Viator's top match, best rated, most booked, cheapest, a private one), each with why it's there, how long it runs, its guest rating, cancellation, and the from-price per adult. Give query for what they want ('cooking class', 'Vatican skip the line', 'boat day kids'); leave it out for the place's best overall. The trip fills in where and when. Nothing is booked: show the options, let the traveller book the one they want through its book.url (keep that link unchanged), then put it on its day with add_places (each option carries its add_places settings).",
+    inputSchema: S({
+      trip_id: T, query: { type: "string", description: "What kind of tour or activity; default the place's best overall" },
+      near: { type: "string", description: "A town or city, e.g. 'Florence'; default the trip's destination" },
+      from_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, to_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" },
+      max_hours: { type: "number", description: "Longest it may run, e.g. 4 for half a day" }, private_only: { type: "boolean" },
+      max_results: { type: "integer", description: "1 to 10, default 5" },
+    }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      try { return await searchTours(t, a, process.env); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
     },
   },
   {
