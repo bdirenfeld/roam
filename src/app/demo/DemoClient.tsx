@@ -9,7 +9,7 @@ import { installStub } from './dataAdapter';
 import { DEMO_CARDS, DEMO_DAYS, DEMO_TRIP, DEMO_WEEK, DEMO_PLACES, DEMO_SAVED, demoDeadlines } from './fixtures';
 import { PARIS_CARDS, PARIS_DAYS, PARIS_HOME, PARIS_OWNER, PARIS_PEOPLE, PARIS_PLACES, PARIS_SAVED, PARIS_TRIP, parisDeadlines, parisRoute } from './parisFixtures';
 import DemoJourneys from './DemoJourneys';
-import { DEMO_STORAGE_KEY, EXAMPLES, exampleOf } from './storageKey';
+import { DEMO_STORAGE_KEY, EXAMPLES, OLD_STORAGE_KEYS, exampleOf } from './storageKey';
 import { ITALY_CARDS, ITALY_DAYS, ITALY_PEOPLE, ITALY_PLACES, ITALY_SAVED, ITALY_TRIP, italyDeadlines, italyRoute } from './italy/fixtures';
 import { CRUISE_CARDS, CRUISE_DAYS, CRUISE_PEOPLE, CRUISE_PLACES, CRUISE_SAVED, CRUISE_TRIP, cruiseDeadlines, cruiseRoute } from './cruise/fixtures';
 import { JAPAN_CARDS, JAPAN_DAYS, JAPAN_PEOPLE, JAPAN_PLACES, JAPAN_SAVED, JAPAN_TRIP, japanDeadlines, japanRoute } from './japan/fixtures';
@@ -86,6 +86,8 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
   const exampleId = EXAMPLES.find((e) => e.key === example)!.id;
   const [practice, setPractice] = useState<ReturnType<typeof createTrainingState> | null>(null);
   useEffect(() => {
+    // Copies saved by an older demo would show old trips and fill the tab's storage: drop them.
+    try { for (const k of OLD_STORAGE_KEYS) sessionStorage.removeItem(k); } catch { /* nothing kept */ }
     // The finished sample is the Paris and Normandy example every account starts with; the
     // guided steps (?guide=) still walk the small New York fixture they were written for.
     const model = training ? createTrainingState(query.get('reset') === 'true')
@@ -251,7 +253,7 @@ export default function DemoClient({ initialView = 'day', initialDay, initialCar
         {notice && <div role="dialog" aria-label="About this demo" className="fixed inset-x-4 top-4 z-[200] p-5 rounded-xl bg-white shadow-xl border"><p>{notice}</p><button className="mt-3 underline" onClick={() => setNotice('')}>Got it</button></div>}
         {view === 'home' && paris ? <DemoJourneys trips={EXAMPLES.map((e) => practice?.tables.trips.find((t) => (t as { id: string }).id === e.id)).filter(Boolean) as unknown as (typeof trip)[]} />
           : view === 'booking' && practice ? <SampleBooking model={practice} /> : view === 'new' ? <NewJourneyForm practiceDestinations={practiceDestinations} seed={{ destDisplay: 'New York, NY, USA', destLat: 40.724, destLng: -73.999, start: '2026-07-23', end: '2026-07-26' }} onDismiss={() => window.parent.postMessage({ type: 'roam-demo-close' }, window.location.origin)} onCreated={() => window.parent.postMessage({ type: 'roam-training-created' }, window.location.origin)} />
-          : view === 'week' ? <WeekBoard defaultMapWidth={paris ? 300 : undefined} rememberMapWidth={!paris} mapAlways={paris} minPxPerHour={paris ? 56 : 0} trip={trip} initialDays={week} initialSaved={practice ? allCards.filter(c => !c.day_id) : guideCard && !guideScheduled ? guidedCards : []} />
+          : view === 'week' ? <WeekBoard defaultMapWidth={paris ? 420 : undefined} rememberMapWidth={!paris} mapAlways={paris} minPxPerHour={paris ? 46 : 0} trip={trip} initialDays={week} initialSaved={practice ? allCards.filter(c => !c.day_id) : guideCard && !guideScheduled ? guidedCards : []} />
           : view === 'map' ? <FullMapClient trip={trip} days={allDays} cards={allCards} />
           : day ? <DayViewClient key={day.id} trip={trip} days={allDays} dayWithCards={day} hotelCards={allCards.filter(c => c.place?.sub_type === 'hotel')} initialNotes={null} phone example={paris} /> : <LoadingSample />}
         {chosen && open && <CardBottomSheet card={chosen} days={DEMO_DAYS} tripDestination={DEMO_TRIP.destination ?? ''} partySize={2} onClose={() => setOpen(false)} />}

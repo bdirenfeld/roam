@@ -520,3 +520,9 @@ html:has(.rl) { scroll-behavior:smooth }
   .rl .rl-stage:not(.rl-phone) .rl-browser { height:900px }
   .rl .rl-stage:not(.rl-phone) .rl-browser iframe { width:calc(100% / .85); height:calc(900px / .85); transform:scale(.85) }
 }
+/* Easier to read on a computer (1 Dec 2026): 92% in a shorter 780px frame; the demo's hours are a
+   little shorter so the whole day still fits, and its map is wider. */
+@media (min-width:901px) {
+  .rl .rl-stage:not(.rl-phone) .rl-browser { height:780px }
+  .rl .rl-stage:not(.rl-phone) .rl-browser iframe { width:calc(100% / .92); height:calc(780px / .92); transform:scale(.92) }
+}

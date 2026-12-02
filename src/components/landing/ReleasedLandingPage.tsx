@@ -234,7 +234,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           {/* A plain chat box, then the real app (1 Dec 2026): the made-up slice read as fake. */}
           <div className="rl-prompt"><p>Plan 8 days in Paris and Normandy for the four of us.</p></div>
           <span className="rl-arrow">↓</span>
-          <img className="rl-shot" src="/landing/paris-week.jpg" alt="Saturday of the Paris and Normandy trip in Roam: Eiffel Tower, a picnic, the boat and dinner" width={464} height={1260} loading="lazy" />
+          <img className="rl-shot" src="/landing/paris-week.jpg" alt="Saturday of the Paris and Normandy trip in Roam: Eiffel Tower, a picnic, the boat and dinner" width={464} height={796} loading="lazy" />
         </div>
       </div></section>
 
