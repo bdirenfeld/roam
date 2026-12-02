@@ -185,10 +185,11 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
         onTouchMove={drag.onTouchMove}
         onTouchEnd={drag.onTouchEnd}
         onTouchCancel={drag.onTouchCancel}
-        className="relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet max-h-[75dvh] flex flex-col animate-in slide-in-from-bottom duration-300"
+        className="relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet max-h-[90dvh] flex flex-col animate-in slide-in-from-bottom duration-300"
         style={{ willChange: "transform" }}
       >
-        {/* Drag handle */}
+        {/* Drag handle. The sheet may take 90% of the screen (2 Dec 2026, Brennan: with the Tours row
+            it was "too tall… hard to see everything" at 75%); it is only as tall as what it holds. */}
         <div className="flex justify-center pt-2.5 flex-shrink-0">
           <div className="w-9 h-[3px] rounded-full bg-gray-200" />
         </div>
