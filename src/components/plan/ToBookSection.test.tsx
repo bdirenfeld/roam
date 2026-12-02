@@ -104,7 +104,14 @@ describe("Bookings: three rows, one mark each", () => {
     expect(screen.queryByText(/Other files/)).toBeNull();
     // The count: three marks, three rows, the button, the link — and nothing else to tap.
     const box = within(screen.getByTestId("to-book"));
-    expect(box.getAllByRole("checkbox").length + box.getAllByRole("button").length + box.getAllByRole("link").length).toBe(3 + 3 + 1 + 1);
+    // The count: three marks, three rows, the button, the link, and the Tours row (2 Dec 2026).
+    expect(box.getAllByRole("checkbox").length + box.getAllByRole("button").length + box.getAllByRole("link").length).toBe(3 + 3 + 1 + 1 + 1);
+    // Tours: a plain link to Viator with Roam's partner tag; no circle while nothing is booked, never in Book on Kayak.
+    const tours = screen.getByTestId("to-book-tours-row");
+    expect(tours.textContent).toBe("ToursTuscany · tours and day trips on Viator›");
+    expect(tours.getAttribute("href")).toBe("https://www.viator.com/searchResults/all?text=Tuscany&pid=P00335507&mcid=42383&medium=link");
+    expect(tours.getAttribute("target")).toBe("_blank");
+    expect(screen.getByTestId("to-book-tours").querySelector(".rounded-full")).toBeNull();
     expect(screen.getByTestId("to-book-hint").textContent).toBe("Tap a circle to tick it");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

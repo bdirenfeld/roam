@@ -38,6 +38,7 @@ import {
   type CheckCard, type CheckInput, type CheckRow, type Choice, type Cost, type RowKey,
 } from "@/lib/booking/checklist";
 import { bookLabel, runSteps, searchSteps, whereToStayHref, type Step } from "@/lib/booking/search";
+import { toursRow } from "@/lib/booking/viator";
 import { filesFor, openable, otherFiles, rowLine, rowTap, type BookingFile } from "@/lib/booking/files";
 import { asking, readOpened, sessionStore, withOpened, withoutOpened, writeOpened } from "@/lib/booking/didYouBook";
 
@@ -288,6 +289,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
   const others = otherFiles(files);
   const currencies = costCurrencies(data.currency, data.local).options;
   const asks = asking(rows, asked);
+  const tours = toursRow(data);
 
   const tap = (r: CheckRow) => {
     const t = rowTap(r, files, stayInApp);
@@ -492,6 +494,21 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
           </div>
         );
       })}
+      {/* Tours on Viator (2 Dec 2026): optional, so not a checklist row — no menu, not in Book on
+          Kayak. ✓ once a tour on the days is Booked; the row always opens Viator with Roam's tag. */}
+      <div style={{ borderTop: `1px solid ${RULE}` }}>
+        <div className="relative flex items-center" data-testid="to-book-tours" data-state={tours.state}>
+          {/* No empty circle: tours are optional, so an open one would read as a job left. */}
+          <span aria-hidden="true" className="-ml-[10px] w-11 h-11 grid place-items-center flex-shrink-0">{tours.state === "booked" && <Mark state="booked" />}</span>
+          <a href={tours.url} target="_blank" rel="noopener noreferrer sponsored" data-testid="to-book-tours-row" className="flex-1 min-w-0 flex items-center gap-2 py-[13px] pl-1.5 text-left active:opacity-70">
+            <span className="flex-1 min-w-0">
+              <span className="block text-[15px] font-semibold" style={{ color: INK }}>{tours.title}</span>
+              <span className="block text-[12.5px] mt-0.5 leading-snug" style={{ color: CAPTION }}>{tours.line}</span>
+            </span>
+            <span aria-hidden="true" className="text-[17px] flex-shrink-0" style={{ color: FAINT }}>›</span>
+          </a>
+        </div>
+      </div>
       {/* How the circle works, while something is still to book (28 Nov 2026, mock approved). */}
       {rows.some((r) => r.state === "open") && (
         <p data-testid="to-book-hint" className="pt-3 text-center text-[12.5px]" style={{ color: CAPTION }}>Tap a circle to tick it</p>
