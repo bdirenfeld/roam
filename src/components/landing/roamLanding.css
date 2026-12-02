@@ -529,3 +529,9 @@ html:has(.rl) { scroll-behavior:smooth }
 /* Phones skip the AI section's prompt-and-day picture (1 Dec 2026): the hero and the demo already show the app;
    the heading, the sentence and the connector link stay. */
 @media (max-width:760px) { .rl .rl-ai .rl-flow { display:none } }
+
+/* Phones: a bigger headline and slimmer, matching buttons, so the headline leads (1 Dec 2026). */
+@media (max-width:760px) {
+  .rl .rl-hero h1 { font-size:10.6vw; line-height:1.04 }
+  .rl .rl-hero .rl-ctas .rl-btn { font-size:15px; font-weight:600; padding:12px 20px }
+}
