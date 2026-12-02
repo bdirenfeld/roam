@@ -2822,3 +2822,16 @@ No grey helper text in this sheet, no "what's sent" link (his ruling); the priva
   - While on sandbox, the result's note starts "TEST DATA" so the AI doesn't present the prices as real.
   - Production needs KAYAK to grant it. Then set KAYAK_API_HOST to the production host, and KAYAK_CURRENCY (e.g. CAD) if wanted.
 - lib/flights/kayakSample.json is four real results from a sandbox search, used as the test fixture.
+- **Hotels and cars (same day):** `search_hotels` and `search_cars` live in lib/mcp/kayakSearch, and their pure parts in lib/kayak/hotels and lib/kayak/cars. They share flights' switch, key, host and client (`kayakClient`/`kayak` in flightSearch.ts). Each option carries book.url plus add_stay or add_car_rental settings.
+  - **Hotels are GETs, not polls.** `/api/3.0/hotels?destination=…&checkin&checkout&rooms` is repeated until `isComplete`.
+    - destination is `klatlon:lat,lng` from the trip's map point, or the hotels autocomplete `entityKey` for `near` or a trip with no point.
+    - The list gives only a nightly `lowestRate` and no booking link. So `/api/3.0/hotel?hotel=khotel:…` is called once for each hotel shown, to get its whole-stay `totalRate`, room, seller and `bookUri`.
+    - The live API puts those rates under `results`, not `rates` as the docs say.
+    - `searchTimeout` returns HTTP 400, so never send it.
+    - rooms looks like `2:9,7|1`. KAYAK finds no hotels for five in one room, so the default is four people to a room.
+  - **Cars poll like flights:** `/i/api/affiliate/search/car/v1/poll`.
+    - Pick-up is an airport IATA code, or a city id from the cars autocomplete. The default is where the trip's flight cards land.
+    - Times are whole or half hours only. Drop-off is at the same place.
+    - Cars with fewer seats than the party are dropped, unless none fit.
+    - Prices use priceMode "total", and `days` comes from KAYAK.
+  - Test fixtures: lib/kayak/{hotelsSample,hotelSample,carsSample}.json, all real sandbox answers. Sandbox hotels are made up: Rome hotels have Cambridge, MA addresses.

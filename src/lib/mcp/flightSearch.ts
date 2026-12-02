@@ -18,27 +18,37 @@ import { kayakOptions, kayakPassengers, kayakStart, type KayakResponse } from "@
 
 export class FlightSearchError extends Error {}
 type Env = Record<string, string | undefined>;
-const SANDBOX = "https://sandbox-en-us.kayakaffiliates.com";
+export const KAYAK_SANDBOX = "https://sandbox-en-us.kayakaffiliates.com";
+const SANDBOX = KAYAK_SANDBOX;
 // KAYAK refuses a bare product name; this is an honest browser-style token naming Roam.
 const UA = "Mozilla/5.0 (compatible; RoamTripPlanner/1.0; +https://roam-roan.vercel.app)";
 
+/** One switch for the connector's KAYAK searches: flights, hotels and cars. */
 export function flightSearchOn(env: Env = process.env): boolean {
   return env.ROAM_FLIGHT_SEARCH === "on" && !!env.KAYAK_API_KEY?.trim();
 }
 
 const IATA = /^[A-Z]{3}$/;
-const code = (v: unknown) => (typeof v === "string" && IATA.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : null);
+export const code = (v: unknown) => (typeof v === "string" && IATA.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : null);
 
-interface Kayak { host: string; key: string; ip: string; track: string }
+export interface Kayak { host: string; key: string; ip: string; track: string; sandbox: boolean }
+
+/** A KAYAK caller for one search: the key, the host (sandbox unless KAYAK_API_HOST), the traveller's IP, a fresh userTrackId. */
+export function kayakClient(env: Env, ip?: string | null): Kayak {
+  const key = env.KAYAK_API_KEY?.trim();
+  if (!key) throw new FlightSearchError("Search isn't configured on the server.");
+  const host = (env.KAYAK_API_HOST?.trim() || SANDBOX).replace(/\/$/, "");
+  return { host, key, ip: ip?.trim() || "127.0.0.1", track: crypto.randomUUID(), sandbox: host === SANDBOX };
+}
 const headers = (k: Kayak) => ({ "content-type": "application/json", accept: "application/json", "user-agent": UA, "x-original-client-ip": k.ip });
 
-async function kayak(k: Kayak, path: string, body?: unknown): Promise<KayakResponse> {
+export async function kayak<T = KayakResponse>(k: Kayak, path: string, body?: unknown): Promise<T> {
   const sep = path.includes("?") ? "&" : "?";
   const r = await fetch(`${k.host}${path}${sep}apiKey=${encodeURIComponent(k.key)}&userTrackId=${k.track}`, {
     method: body ? "POST" : "GET", cache: "no-store", headers: headers(k), ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const j = await r.json().catch(() => null) as KayakResponse | null;
-  if (!r.ok || !j || j.errorCode) throw new FlightSearchError(`The flight search didn't answer (${j?.errorMessage ?? j?.errorCode ?? `HTTP ${r.status}`}).`);
+  const j = await r.json().catch(() => null) as (T & { errorCode?: string; errorMessage?: string }) | null;
+  if (!r.ok || !j || j.errorCode) throw new FlightSearchError(`KAYAK didn't answer (${j?.errorMessage ?? j?.errorCode ?? `HTTP ${r.status}`}).`);
   return j;
 }
 
@@ -49,7 +59,7 @@ export function passengers(partySize: number | null, kidAges: number[] | null, o
   return [...Array.from({ length: Math.min(adults, 9) }, () => ({ type: "adult" as const })), ...kids.slice(0, 9 - Math.min(adults, 9)).map((age) => ({ age }))];
 }
 
-interface Trip { id: string; destination: string | null; destination_lat: number | null; destination_lng: number | null; start_date: string; end_date: string; party_size: number | null }
+export interface Trip { id: string; destination: string | null; destination_lat: number | null; destination_lng: number | null; start_date: string; end_date: string; party_size: number | null }
 type Args = Record<string, unknown>;
 
 /** Where the trip lands: its own flight cards first, else the first airport KAYAK finds for its name. */
@@ -61,18 +71,15 @@ async function destinationAirport(db: SupabaseClient, k: Kayak, t: Trip, home: s
   }
   const name = (t.destination ?? "").split(",")[0].trim();
   if (!name) return null;
-  const ac = await fetch(`${k.host}/api/affiliate/autocomplete/v1/flights?apiKey=${encodeURIComponent(k.key)}&searchTerm=${encodeURIComponent(name)}`, { cache: "no-store", headers: headers(k) })
-    .then((r) => r.json() as Promise<{ results?: { primaryPlaceType?: string; iataCode?: string }[] }>).catch(() => null);
+  const ac = await kayak<{ results?: { primaryPlaceType?: string; iataCode?: string }[] }>(k, `/api/affiliate/autocomplete/v1/flights?searchTerm=${encodeURIComponent(name)}`).catch(() => null);
   const ap = ac?.results?.find((p) => p.primaryPlaceType === "airport" && code(p.iataCode) && code(p.iataCode) !== home);
   return ap ? code(ap.iataCode) : null;
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function searchFlights(db: SupabaseClient, userId: string, t: Trip, a: Args, env: Env = process.env, client: { ip?: string | null } = {}, pollMs = 1500) {
-  const key = env.KAYAK_API_KEY?.trim();
-  if (!key) throw new FlightSearchError("Flight search isn't configured on the server.");
-  const k: Kayak = { host: (env.KAYAK_API_HOST?.trim() || SANDBOX).replace(/\/$/, ""), key, ip: client.ip?.trim() || "127.0.0.1", track: crypto.randomUUID() };
+  const k = kayakClient(env, client.ip);
   const { data: me } = await db.from("users").select("home_airport").eq("id", userId).maybeSingle();
   const { data: tripRow } = await db.from("trips").select("party_ages").eq("id", t.id).maybeSingle();
   const from = code(a.from) ?? code((me as { home_airport?: string } | null)?.home_airport);
@@ -101,7 +108,7 @@ export async function searchFlights(db: SupabaseClient, userId: string, t: Trip,
   const kids = pax.some((p) => p.age != null && p.age < 12);
   const picks = shortlist(all, { kids, max: Number.isInteger(a.max_results) ? (a.max_results as number) : 5 });
   const people = pax.length;
-  const sandbox = k.host === SANDBOX;
+  const sandbox = k.sandbox;
   return {
     search: { from, to, depart_date: out, ...(back ? { return_date: back } : { one_way: true }), passengers: people, ...(kids ? { children: pax.filter((p) => p.age != null).map((p) => p.age) } : {}), cabin },
     offers_seen: all.length,

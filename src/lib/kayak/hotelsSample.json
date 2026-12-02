@@ -1,0 +1,127 @@
+{
+ "isComplete": true,
+ "currencyCode": "CAD",
+ "totalResults": 3082,
+ "results": [
+  {
+   "id": 84715,
+   "key": "khotel:84715",
+   "name": "Hotel Alpi",
+   "address": "10 Canal Park, Cambridge",
+   "latitude": 42.36861,
+   "longitude": -71.0753,
+   "starRating": 4,
+   "lowestRate": 197,
+   "distance": 583,
+   "guestRating": 8.8,
+   "numberOfReviews": 1637,
+   "images": [
+    {
+     "large": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "small": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "sprites": []
+    }
+   ]
+  },
+  {
+   "id": 1922,
+   "key": "khotel:1922",
+   "name": "Hotel Morgana",
+   "address": "10 Canal Park, Cambridge",
+   "latitude": 42.36861,
+   "longitude": -71.0753,
+   "starRating": 4,
+   "lowestRate": 214,
+   "distance": 631,
+   "guestRating": 8,
+   "numberOfReviews": 945,
+   "images": [
+    {
+     "large": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "small": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "sprites": []
+    }
+   ]
+  },
+  {
+   "id": 344226,
+   "key": "khotel:344226",
+   "name": "Hotel Mozart",
+   "address": "10 Canal Park, Cambridge",
+   "latitude": 42.36861,
+   "longitude": -71.0753,
+   "starRating": 4,
+   "lowestRate": 202,
+   "distance": 1590,
+   "guestRating": 8.4,
+   "numberOfReviews": 1598,
+   "images": [
+    {
+     "large": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "small": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "sprites": []
+    }
+   ]
+  },
+  {
+   "id": 138122,
+   "key": "khotel:138122",
+   "name": "Best Western Blu Hotel Roma",
+   "address": "10 Canal Park, Cambridge",
+   "latitude": 42.36861,
+   "longitude": -71.0753,
+   "starRating": 4,
+   "lowestRate": 212,
+   "distance": 3252,
+   "guestRating": 8,
+   "numberOfReviews": 921,
+   "images": [
+    {
+     "large": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "small": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "sprites": []
+    }
+   ]
+  },
+  {
+   "id": 204846,
+   "key": "khotel:204846",
+   "name": "Aparthotel Colombo Roma",
+   "address": "10 Canal Park, Cambridge",
+   "latitude": 42.36861,
+   "longitude": -71.0753,
+   "starRating": 4,
+   "lowestRate": 213,
+   "distance": 4118,
+   "guestRating": 8.7,
+   "numberOfReviews": 1339,
+   "images": [
+    {
+     "large": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "small": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "sprites": []
+    }
+   ]
+  },
+  {
+   "id": 88852,
+   "key": "khotel:88852",
+   "name": "Hotel La Giocca",
+   "address": "10 Canal Park, Cambridge",
+   "latitude": 42.36861,
+   "longitude": -71.0753,
+   "starRating": 4,
+   "lowestRate": 230,
+   "distance": 9506,
+   "guestRating": 8.9,
+   "numberOfReviews": 789,
+   "images": [
+    {
+     "large": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "small": "https://content.r9cdn.net/rimg/affiliate/sandbox.png",
+     "sprites": []
+    }
+   ]
+  }
+ ]
+}

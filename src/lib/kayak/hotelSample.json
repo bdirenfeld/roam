@@ -1,0 +1,61 @@
+{
+ "key": "khotel:84715",
+ "name": "Hotel Alpi",
+ "isComplete": true,
+ "currencyCode": "CAD",
+ "providers": [
+  {
+   "code": "CTRIPHOTELENHC",
+   "name": "Trip.com"
+  },
+  {
+   "code": "EXPEDIAHOTELAFFILIATES",
+   "name": "Expedia"
+  },
+  {
+   "code": "HOTELSDOTCOMAFFILIATE",
+   "name": "Hotels.com"
+  }
+ ],
+ "results": [
+  {
+   "roomName": "Family Room",
+   "totalRate": 722,
+   "isCheapestRate": false,
+   "hasFreeCancellation": true,
+   "canPayLater": false,
+   "isBundledRate": false,
+   "inclusions": [],
+   "availableRooms": 9,
+   "providerIndex": 1,
+   "isDeprioritisedForExcludedCharges": false,
+   "bookUri": "https://affiliates.kayak.com/sandbox-clickout"
+  },
+  {
+   "roomName": "Family Room - Free Wi-Fi",
+   "totalRate": 713,
+   "isCheapestRate": true,
+   "hasFreeCancellation": true,
+   "canPayLater": false,
+   "isBundledRate": false,
+   "inclusions": [],
+   "availableRooms": 9,
+   "providerIndex": 0,
+   "isDeprioritisedForExcludedCharges": false,
+   "bookUri": "https://affiliates.kayak.com/sandbox-clickout"
+  },
+  {
+   "roomName": "Family Room",
+   "totalRate": 722,
+   "isCheapestRate": false,
+   "hasFreeCancellation": true,
+   "canPayLater": false,
+   "isBundledRate": false,
+   "inclusions": [],
+   "availableRooms": 9,
+   "providerIndex": 2,
+   "isDeprioritisedForExcludedCharges": false,
+   "bookUri": "https://affiliates.kayak.com/sandbox-clickout"
+  }
+ ]
+}

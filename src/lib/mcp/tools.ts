@@ -28,6 +28,7 @@ import { isTravelLeg } from "@/lib/travel/leg";
 import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/paywall/allowance";
 import { validZone, zonedToUtc, isDone, zoneName } from "@/lib/deadlines/deadlines";
 import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch";
+import { searchHotels, searchCars } from "./kayakSearch";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -402,6 +403,34 @@ export const TOOLS: Tool[] = [
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       try { return await searchFlights(c.db, c.userId, t, a, process.env, { ip: c.clientIp }); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
+    },
+  },
+  {
+    name: "search_hotels", on: () => flightSearchOn(),
+    description: "Find hotels that suit a trip: 3 to 5 options (best all-round, cheapest, best rated), each with why it's there, stars, guest rating, the room and the price for the whole stay and party. The trip fills in what you leave out: where it is, its dates and who's going (children by age). Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_stay (each option carries its add_stay settings). If the note says TEST DATA, the prices and hotels are made up: say so.",
+    inputSchema: S({
+      trip_id: T, near: { type: "string", description: "A town or neighbourhood, e.g. 'Trastevere, Rome'; default the trip's destination" },
+      check_in_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, check_out_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" },
+      adults: { type: "integer", description: "Default: the trip's party, less its children" }, child_ages: { type: "array", items: { type: "integer" }, description: "Default: the trip's children" },
+      rooms: { type: "integer", description: "Default: four people to a room" }, min_stars: { type: "integer", description: "1 to 5" }, max_results: { type: "integer", description: "1 to 5, default 5" },
+    }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      try { return await searchHotels(c.db, t, a, process.env, { ip: c.clientIp }); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
+    },
+  },
+  {
+    name: "search_cars", on: () => flightSearchOn(),
+    description: "Find rental cars that suit a trip: 3 to 5 options with enough seats for the party (best all-round, cheapest, cheapest automatic, most room for bags), each with why it's there, the car, agency, pick-up spot, cancellation and the price for the whole rental. The trip fills in what you leave out: the airport its flights land at, its dates and how many are going. Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_car_rental (each option carries its add_car_rental settings). If the note says TEST DATA, the prices are made up: say so.",
+    inputSchema: S({
+      trip_id: T, pickup: { type: "string", description: "Airport code (e.g. PSA) or a town; default where the trip's flights land" },
+      pickup_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, pickup_time: { type: "string", description: "HH:MM, default 12:00; use an hour after the flight lands" },
+      dropoff_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" }, dropoff_time: { type: "string", description: "HH:MM, default 10:00" },
+      min_seats: { type: "integer", description: "Default: everyone on the trip" }, automatic_only: { type: "boolean" }, max_results: { type: "integer", description: "1 to 5, default 5" },
+    }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      try { return await searchCars(c.db, c.userId, t, a, process.env, { ip: c.clientIp }); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
     },
   },
   {

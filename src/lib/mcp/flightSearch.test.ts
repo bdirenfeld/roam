@@ -82,7 +82,7 @@ describe("search_flights (1 Dec 2026, KAYAK)", () => {
   it("with no flight card, finds the airport by the destination's name (an airport, not a city code)", async () => {
     const r = await callTool(ctx(), "search_flights", { trip_id: "rome", nonstop_only: true });
     expect(r.isError).toBe(false);
-    expect(sent[0].url).toContain("/autocomplete/v1/flights?apiKey=kayak-test-key&searchTerm=Rome");
+    expect(sent[0].url).toContain("/autocomplete/v1/flights?searchTerm=Rome&apiKey=kayak-test-key");
     const start = sent.find((s) => s.url.includes("/poll"))!;
     expect(start.body).toMatchObject({ searchStartParameters: { legs: [{ destination: { airports: ["CIA"] } }, {}] }, resultParameters: { maxStops: 0 } });
     expect(JSON.parse(r.text).search).toMatchObject({ from: "YYZ", to: "CIA" });

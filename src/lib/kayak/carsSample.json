@@ -1,0 +1,838 @@
+{
+ "status": "complete",
+ "currency": "USD",
+ "days": 4,
+ "priceMode": "total",
+ "results": [
+  {
+   "id": "2eb6cd8aa07325d8a93c86fcb193d67b",
+   "bookingOptions": [
+    {
+     "providerCode": "IPRICELINECARAFFILIATE",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "compactSuv",
+       "displayName": "Compact SUV",
+       "group": [
+        "suv"
+       ]
+      },
+      "brand": "Fiat 500X",
+      "bags": 2,
+      "passengers": 5,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAIRPORTRENTALCARS",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "compactSuv",
+       "displayName": "Compact SUV",
+       "group": [
+        "suv"
+       ]
+      },
+      "brand": "Fiat 500X",
+      "bags": 2,
+      "passengers": 5,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a54cf638a271fb2ab447645029c1a792",
+   "bookingOptions": [
+    {
+     "providerCode": "IPRICELINECARAFFILIATE",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "mini",
+       "displayName": "Mini",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Class Mini Car",
+      "bags": 2,
+      "passengers": 4,
+      "transmission": "automatic"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAIRPORTRENTALCARS",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "mini",
+       "displayName": "Mini",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Class Mini Car",
+      "bags": 2,
+      "passengers": 4,
+      "transmission": "automatic"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "92052dab600afd3656d4ebcbbc7d628b",
+   "bookingOptions": [
+    {
+     "providerCode": "IBOOKINGGROUP",
+     "agencyCode": "targetitaly",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": false,
+       "limitHours": 48,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "mini",
+       "displayName": "Mini",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Fiat Panda",
+      "bags": 1,
+      "passengers": 4,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1812,
+      "displayPrice": "$1812.0"
+     },
+     "pickupLocationId": "67969",
+     "paymentType": "deposit",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAUTOEUROPE",
+     "agencyCode": "targetitaly",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": false,
+       "limitHours": 48,
+       "nonCancellationFee": {
+        "price": 47,
+        "displayPrice": "$47.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "mini",
+       "displayName": "Mini",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Fiat Panda",
+      "bags": 2,
+      "passengers": 5,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1844,
+      "displayPrice": "$1844.0"
+     },
+     "pickupLocationId": "67969",
+     "paymentType": "prepay",
+     "badges": [
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b7150d5aeffdb3b7029378fa65847df9",
+   "bookingOptions": [
+    {
+     "providerCode": "IPRICELINECARAFFILIATE",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "compactSuv",
+       "displayName": "Compact SUV",
+       "group": [
+        "suv"
+       ]
+      },
+      "brand": "Toyota Yaris Cross",
+      "bags": 4,
+      "passengers": 5,
+      "transmission": "automatic"
+     },
+     "price": {
+      "price": 1812,
+      "displayPrice": "$1812.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      },
+      {
+       "code": "hybrid",
+       "displayName": "Hybrid"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAIRPORTRENTALCARS",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "compactSuv",
+       "displayName": "Compact SUV",
+       "group": [
+        "suv"
+       ]
+      },
+      "brand": "Toyota Yaris Cross",
+      "bags": 4,
+      "passengers": 5,
+      "transmission": "automatic"
+     },
+     "price": {
+      "price": 1812,
+      "displayPrice": "$1812.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      },
+      {
+       "code": "hybrid",
+       "displayName": "Hybrid"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "d00c9b424e8e268501b5e6f735171e6c",
+   "bookingOptions": [
+    {
+     "providerCode": "IPRICELINECARAFFILIATE",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "compact",
+       "displayName": "Compact",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Toyota Corolla",
+      "bags": 4,
+      "passengers": 5,
+      "transmission": "automatic"
+     },
+     "price": {
+      "price": 1812,
+      "displayPrice": "$1812.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      },
+      {
+       "code": "hybrid",
+       "displayName": "Hybrid"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAIRPORTRENTALCARS",
+     "agencyCode": "u-save",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": true,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "compact",
+       "displayName": "Compact",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Toyota Corolla",
+      "bags": 4,
+      "passengers": 5,
+      "transmission": "automatic"
+     },
+     "price": {
+      "price": 1812,
+      "displayPrice": "$1812.0"
+     },
+     "pickupLocationId": "103095",
+     "paymentType": "payAtPickup",
+     "badges": [
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      },
+      {
+       "code": "hybrid",
+       "displayName": "Hybrid"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1804c9ac9f655d818d340c2003991706",
+   "bookingOptions": [
+    {
+     "providerCode": "IBOOKINGGROUP",
+     "agencyCode": "targetitaly",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": false,
+       "limitHours": 48,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "economy",
+       "displayName": "Economy",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Ford Fiesta",
+      "bags": 1,
+      "passengers": 5,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "67969",
+     "paymentType": "deposit",
+     "badges": [
+      {
+       "code": "greatDeal",
+       "displayName": "Great Deal"
+      },
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAUTOEUROPE",
+     "agencyCode": "targetitaly",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": false,
+       "limitHours": 48,
+       "nonCancellationFee": {
+        "price": 47,
+        "displayPrice": "$47.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "economy",
+       "displayName": "Economy",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Ford Fiesta",
+      "bags": 3,
+      "passengers": 5,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1840,
+      "displayPrice": "$1840.0"
+     },
+     "pickupLocationId": "67969",
+     "paymentType": "prepay",
+     "badges": [
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "95de5a1d87a0bcad9c55c6d92e0ccd48",
+   "bookingOptions": [
+    {
+     "providerCode": "IPRICELINECARAFFILIATE",
+     "agencyCode": "viaggiare",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": false,
+       "limitHours": 48,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "economy",
+       "displayName": "Economy",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Fiat Panda",
+      "bags": 2,
+      "passengers": 4,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "111651",
+     "paymentType": "prepay",
+     "badges": [
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAIRPORTRENTALCARS",
+     "agencyCode": "viaggiare",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "economy",
+       "displayName": "Economy",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Fiat Panda",
+      "bags": 2,
+      "passengers": 4,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "111651",
+     "paymentType": "prepay"
+    }
+   ]
+  },
+  {
+   "id": "b0bc978037899195b8036d3457726761",
+   "bookingOptions": [
+    {
+     "providerCode": "IPRICELINECARAFFILIATE",
+     "agencyCode": "viaggiare",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "cancellation": {
+       "isUnlimited": false,
+       "limitHours": 48,
+       "nonCancellationFee": {
+        "price": 46,
+        "displayPrice": "$46.0"
+       }
+      },
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "mini",
+       "displayName": "Mini",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Renault Twingo",
+      "bags": 2,
+      "passengers": 4,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "111651",
+     "paymentType": "prepay",
+     "badges": [
+      {
+       "code": "freeCancellation",
+       "displayName": "Free Cancellation"
+      }
+     ]
+    },
+    {
+     "providerCode": "IAIRPORTRENTALCARS",
+     "agencyCode": "viaggiare",
+     "bookingUrl": "https://affiliates.kayak.com/sandbox-clickout",
+     "policy": {
+      "mileage": {
+       "code": "unlimited"
+      }
+     },
+     "car": {
+      "type": {
+       "code": "mini",
+       "displayName": "Mini",
+       "group": [
+        "small"
+       ]
+      },
+      "brand": "Renault Twingo",
+      "bags": 2,
+      "passengers": 4,
+      "transmission": "manual"
+     },
+     "price": {
+      "price": 1813,
+      "displayPrice": "$1813.0"
+     },
+     "pickupLocationId": "111651",
+     "paymentType": "prepay"
+    }
+   ]
+  }
+ ],
+ "agencies": {
+  "u-save": {
+   "code": "u-save",
+   "displayName": "U-Save",
+   "logoUrls": {
+    "horizontalUrl": "https://content.r9cdn.net/rimg/affiliate/sandbox.png"
+   },
+   "type": "regular"
+  },
+  "targetitaly": {
+   "code": "targetitaly",
+   "displayName": "Target Italy",
+   "logoUrls": {
+    "horizontalUrl": "https://content.r9cdn.net/rimg/affiliate/sandbox.png"
+   },
+   "type": "regular"
+  },
+  "viaggiare": {
+   "code": "viaggiare",
+   "displayName": "Viaggiare Rent",
+   "logoUrls": {
+    "horizontalUrl": "https://content.r9cdn.net/rimg/affiliate/sandbox.png"
+   },
+   "type": "regular"
+  }
+ },
+ "carLocations": {
+  "67969": {
+   "locationId": "67969",
+   "coordinates": {
+    "latitude": 41.79352,
+    "longitude": 12.25259
+   },
+   "displayDistance": "0.5 mi",
+   "airport": {
+    "code": "FCO",
+    "displayName": "Rome Fiumicino"
+   },
+   "address": "Via dell'Aeroporto di Fiumicino, 164, Fiumicino RM, Italy",
+   "locationType": "shuttle",
+   "cityName": "Fiumicino",
+   "countryCode": "IT"
+  },
+  "103095": {
+   "locationId": "103095",
+   "coordinates": {
+    "latitude": 41.79352,
+    "longitude": 12.25259
+   },
+   "displayDistance": "0.3 mi",
+   "airport": {
+    "code": "FCO",
+    "displayName": "Rome Fiumicino"
+   },
+   "address": "Fiumicino, Via Remo La Valle 30",
+   "locationType": "shuttle",
+   "cityName": "Fiumicino",
+   "countryCode": "IT"
+  },
+  "111651": {
+   "locationId": "111651",
+   "coordinates": {
+    "latitude": 41.79352,
+    "longitude": 12.25259
+   },
+   "displayDistance": "0.1 mi",
+   "airport": {
+    "code": "FCO",
+    "displayName": "Rome Fiumicino"
+   },
+   "address": "Rome Fiumicino airport",
+   "locationType": "shuttle",
+   "cityName": "Fiumicino",
+   "countryCode": "IT"
+  }
+ },
+ "providers": {
+  "IPRICELINECARAFFILIATE": {
+   "displayName": "Priceline"
+  },
+  "IAIRPORTRENTALCARS": {
+   "displayName": "AirportRentalCars"
+  },
+  "IBOOKINGGROUP": {
+   "displayName": "EconomyBookings"
+  },
+  "IAUTOEUROPE": {
+   "displayName": "Auto Europe"
+  }
+ }
+}
