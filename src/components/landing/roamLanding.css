@@ -526,3 +526,6 @@ html:has(.rl) { scroll-behavior:smooth }
   .rl .rl-stage:not(.rl-phone) .rl-browser { height:780px }
   .rl .rl-stage:not(.rl-phone) .rl-browser iframe { width:calc(100% / .92); height:calc(780px / .92); transform:scale(.92) }
 }
+/* Phones skip the AI section's prompt-and-day picture (1 Dec 2026): the hero and the demo already show the app;
+   the heading, the sentence and the connector link stay. */
+@media (max-width:760px) { .rl .rl-ai .rl-flow { display:none } }
