@@ -18,7 +18,12 @@
 //     Photos are left out. Offline, /trips/{id} (it redirects online, so it is
 //     never cached) answers with a redirect to today's saved day.
 //
-// Bump VERSION to invalidate every cache on the next deploy.
+//   - Boarding passes and booking files (2 Dec 2026): the PAGE copies them into
+//     "roam-files-v1" (lib/offline/fileCache); this worker never fetches them,
+//     it only keeps every "roam-files" cache when it clears old versions.
+//
+// Bump VERSION to invalidate every cache on the next deploy. (Not bumped for the
+// files change: a bump also drops every saved day until the next 12-hour save.)
 const VERSION = "roam-sw-v3";
 const PAGE_CACHE = `${VERSION}-pages`;
 const STATIC_CACHE = `${VERSION}-static`;
@@ -36,7 +41,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => !KNOWN.includes(k)).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => !KNOWN.includes(k) && !k.startsWith("roam-files")).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

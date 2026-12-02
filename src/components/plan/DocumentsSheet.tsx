@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { Document } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
+import { isOffline, openFileStore, readIndex, savedFileUrl } from "@/lib/offline/fileCache";
 import { useToast } from "@/components/ui/Toast";
 import { useWalkthrough } from "@/components/onboarding/JourneyGuidanceContext";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
@@ -80,6 +81,7 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
   // Fetch both stores, newest first.
   useEffect(() => {
     let cancelled = false;
+    const madeUrls: string[] = [];
     Promise.all([
       supabase.from("documents").select("*").eq("trip_id", tripId).order("created_at", { ascending: false }),
       supabase
@@ -94,7 +96,13 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
       // never resolves ("Bucket not found" on the phone). Sign every path in
       // one call before the rows render, so each tap is a plain link — no
       // await in the gesture, which iOS Safari would block.
-      const allRows = (a.data ?? []) as unknown as AttachmentRow[];
+      // No signal (2 Dec 2026): the journey's file list saved with its files.
+      const offline = isOffline() || !!a.error;
+      const store = offline ? await openFileStore() : null;
+      const allRows = (offline
+        ? (store ? await readIndex(store, tripId) : [])
+        : (a.data ?? [])) as unknown as AttachmentRow[];
+      if (cancelled) return;
       const pathOf = (r: { file_path: string | null; file_url: string | null }) =>
         r.file_path ?? (r.file_url ? decodeURIComponent(r.file_url.split("/card-attachments/")[1] ?? "") : "") ?? "";
       // One entry per file (27 Nov 2026): an upload is now kept on each card it made.
@@ -106,9 +114,15 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
       setDocs(once.docs.map((x) => x.doc));
       const paths = rowsRaw.map(pathOf).filter(Boolean);
       const signed = new Map<string, string>();
-      if (paths.length) {
-        const { data: urls } = await supabase.storage.from("card-attachments").createSignedUrls(paths, 3600);
+      if (paths.length && !offline) {
+        const { data: urls } = await supabase.storage.from("card-attachments").createSignedUrls(paths, 3600).then((r) => r, () => ({ data: null }));
         for (const u of urls ?? []) if (u.signedUrl && u.path) signed.set(u.path, u.signedUrl);
+      }
+      // Anything not signed (offline, or the call failed): the phone's saved copy.
+      for (const p of paths) {
+        if (signed.has(p)) continue;
+        const local = await savedFileUrl(p);
+        if (local) { signed.set(p, local); madeUrls.push(local); }
       }
       if (cancelled) return;
       setAtts(
@@ -129,7 +143,7 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
       );
       setLoading(false);
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; madeUrls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [tripId, supabase]);
 
   // An upload record goes in its row too: it names the booking, holds no file.

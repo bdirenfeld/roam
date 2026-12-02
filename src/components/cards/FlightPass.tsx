@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from "react";
 import { firstName, travellersOf, viewFor, type BoardingPass } from "@/lib/flights/travellers";
 import type { Card, Day } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
+import { useFileUrl } from "@/hooks/useFileUrl";
 import { formatTimeValue } from "@/lib/formatTime";
 import { lengthLabel } from "@/lib/flights/airportZones";
 import { passDate, airportSearch, type FlightPassView } from "@/lib/flights/pass";
@@ -175,18 +176,9 @@ export function FlightPassBody({ view, details, readOnly, onSave, onTime, name, 
   );
 }
 
-/** A private file's address, signed for an hour (card-attachments is a private bucket). */
+/** A private file's address: signed online, the phone's saved copy offline (hooks/useFileUrl). */
 export function useSignedUrl(path: string | null | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!path) { setUrl(null); return; }
-    let off = false;
-    createClient().storage.from("card-attachments").createSignedUrl(path, 3600)
-      .then(({ data }) => { if (!off) setUrl(data?.signedUrl ?? null); })
-      .catch(() => { /* no picture: the row still says Boarding pass */ });
-    return () => { off = true; };
-  }, [path]);
-  return url;
+  return useFileUrl(path).url;
 }
 
 const isImageFile = (bp: BoardingPass) => (bp.type ?? "").startsWith("image/") || /\.(png|jpe?g|gif|webp|heic)$/i.test(bp.name);
@@ -346,10 +338,10 @@ export function BoardingPassViewer({ details, start, readOnly, onRemove, onClose
 }
 
 function PassPage({ bp }: { bp: BoardingPass }) {
-  const url = useSignedUrl(bp.path);
+  const { url, state } = useFileUrl(bp.path);
   return (
     <div className="flex-[0_0_100%] flex items-center justify-center px-4" style={{ scrollSnapAlign: "center" }}>
-      {!url ? <p className="text-[13px]" style={{ color: CAP }}>Opening…</p>
+      {!url ? <p className="text-[13px] text-center" style={{ color: CAP }}>{state === "failed" ? "Not saved on this phone yet. Open the trip once with signal." : "Opening…"}</p>
         : isImageFile(bp)
           // eslint-disable-next-line @next/next/no-img-element
           ? <img src={url} alt="Boarding pass" className="max-w-full max-h-full object-contain" />

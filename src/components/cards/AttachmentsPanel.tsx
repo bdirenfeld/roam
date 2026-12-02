@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import FileViewer from "@/components/ui/FileViewer";
 import { createClient } from "@/lib/supabase/client";
+import { isOffline, openFileStore, readIndex, savedFileUrl } from "@/lib/offline/fileCache";
 import type { Card, CardAttachment, DayWithCards } from "@/types/database";
 import ConfirmationPreviewSheet from "@/components/plan/ConfirmationPreviewSheet";
 import { scheduleCardOnDay } from "@/lib/scheduleCard";
@@ -169,7 +170,16 @@ function AttachmentRow({
     const path = attachment.file_path;
     if (!path) { setSignState("unavailable"); setSignedUrl(null); return; }
     let cancelled = false;
+    let local: string | null = null;
     setSignState("loading");
+    // No signal: the copy useSaveFilesOffline kept on the phone (2 Dec 2026).
+    const fromPhone = () => savedFileUrl(path).then((u) => {
+      local = u;
+      if (cancelled) { if (u) URL.revokeObjectURL(u); return; }
+      setSignedUrl(u);
+      setSignState(u ? "ready" : "failed");
+    });
+    if (isOffline()) { void fromPhone(); return () => { cancelled = true; if (local) URL.revokeObjectURL(local); }; }
     supabase.storage
       .from("card-attachments")
       .createSignedUrl(path, 3600)
@@ -177,14 +187,13 @@ function AttachmentRow({
         if (cancelled) return;
         if (error || !data?.signedUrl) {
           console.error("[attachments] createSignedUrl failed", { id: attachment.id, path, error });
-          setSignState("failed");
-          setSignedUrl(null);
+          void fromPhone();
         } else {
           setSignedUrl(data.signedUrl);
           setSignState("ready");
         }
-      });
-    return () => { cancelled = true; };
+      }, () => { if (!cancelled) void fromPhone(); });
+    return () => { cancelled = true; if (local) URL.revokeObjectURL(local); };
   }, [attachment.id, attachment.file_path, supabase]);
 
   const isUnavailable = signState === "unavailable" || signState === "failed";
@@ -328,14 +337,25 @@ export default function AttachmentsPanel({ card, onClose, onCardUpdate, onCardsA
 
   // ── Fetch attachments ───────────────────────────────────────
   const fetchAttachments = useCallback(async () => {
-    const { data } = await supabase
-      .from("card_attachments")
-      .select("*")
-      .eq("card_id", card.id)
-      .order("created_at", { ascending: false });
+    const { data, error } = isOffline()
+      ? { data: null, error: true }
+      : await supabase
+        .from("card_attachments")
+        .select("*")
+        .eq("card_id", card.id)
+        .order("created_at", { ascending: false })
+        .then((r) => r, () => ({ data: null, error: true }));
+    if (error || !data) {
+      // No signal: the journey's list saved with its files (lib/offline/fileCache).
+      const store = await openFileStore();
+      const saved = store ? (await readIndex(store, card.trip_id)).filter((r) => r.card_id === card.id) : [];
+      setAttachments(saved as unknown as CardAttachment[]);
+      setIsLoading(false);
+      return;
+    }
     setAttachments((data ?? []) as CardAttachment[]);
     setIsLoading(false);
-  }, [card.id, supabase]);
+  }, [card.id, card.trip_id, supabase]);
 
   useEffect(() => { fetchAttachments(); }, [fetchAttachments]);
 
