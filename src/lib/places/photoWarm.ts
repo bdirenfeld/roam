@@ -30,8 +30,8 @@ export const WARM_KEY = "warmed";
 /** How long a copy (and the warm marker) lives. Google terms: temporary only. */
 export const CACHE_DAYS = 30;
 
-/** Google never returns more than ten photos for a place; never copy more. */
-export const MAX_GALLERY = 10;
+/** At most three photos per place (1 Dec 2026, the Google bill): lib/places/photoStore's MAX_PHOTOS. */
+export const MAX_GALLERY = 3;
 
 /** Cache key: the bare index for the full image, "t0" for its thumbnail. */
 export function photoCacheKey(index: number, size: PhotoSize = "full"): string {

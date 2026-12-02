@@ -39,7 +39,7 @@ beforeEach(() => {
       photos: [{ photo_reference: "ref1" }], url: "https://maps.google.com/?cid=1", website: "https://daenzoal29.com", price_level: 2,
       opening_hours: { weekday_text: ["Monday: Closed", "Tuesday: 12:30 – 3:00 PM", "Wednesday: 12:30 – 3:00 PM", "Thursday: 12:30 – 3:00 PM", "Friday: 12:30 – 3:00 PM", "Saturday: 12:30 – 3:00 PM", "Sunday: 12:30 – 3:00 PM"] },
     } }) };
-    if (url.startsWith("/api/places/photo/by-reference")) return { ok: true, json: async () => ({ url: "https://photos.example/1.jpg" }) };
+    if (url.startsWith("/api/places/photos?")) return { ok: true, json: async () => ({ urls: ["https://photos.example/1.jpg"] }) };
     return { ok: true, json: async () => ({ imported: [{ place_id: "p1", google_place_id: "g1", title: "Da Enzo al 29" }] }) };
   }));
 });
@@ -113,7 +113,7 @@ describe("Find sheet", { timeout: 20000 }, () => {
       calls.push({ url, body: init?.body ? JSON.parse(init.body) : {} });
       if (url === "/api/find") return { ok: true, json: async () => ({ results: [google] }) };
       if (url.startsWith("/api/places/details")) return { ok: true, json: async () => ({ result: { editorial_summary: { overview: "Medieval stone bridge over the Serchio." }, photos: [{ photo_reference: "r1" }] } }) };
-      if (url.startsWith("/api/places/photo/by-reference")) return { ok: true, json: async () => ({ url: "https://photos.example/b.jpg" }) };
+      if (url.startsWith("/api/places/photos?")) return { ok: true, json: async () => ({ urls: ["https://photos.example/b.jpg"] }) };
       return { ok: true, json: async () => ({}) };
     }));
     const onFocus = vi.fn();

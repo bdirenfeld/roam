@@ -73,13 +73,9 @@ function fmtRange(start: string, end: string): string {
 async function loadPhotos(googlePlaceId: string): Promise<{ photos: string[]; website: string | null }> {
   const res = await fetch(`/api/places/details?place_id=${encodeURIComponent(googlePlaceId)}`);
   const json = await res.json();
-  const refs: string[] = ((json.result?.photos ?? []) as { photo_reference?: string }[])
-    .map((p) => p.photo_reference).filter((r): r is string => !!r).slice(0, 8);
-  const urls = (await Promise.all(refs.map(async (r) => {
-    const pr = await fetch(`/api/places/photo/by-reference?photo_reference=${encodeURIComponent(r)}&maxwidth=800`);
-    const pj = await pr.json();
-    return (pj.url as string | undefined) ?? null;
-  }))).filter((u): u is string => !!u);
+  const urls: string[] = (json.result?.photos ?? []).length
+    ? ((await (await fetch(`/api/places/photos?google_place_id=${encodeURIComponent(googlePlaceId)}&count=3`)).json()) as { urls?: string[] }).urls ?? []
+    : [];
   return { photos: urls, website: (json.result?.website as string | undefined) ?? null };
 }
 

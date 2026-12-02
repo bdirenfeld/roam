@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { galleryUrls, indexesToWarm } from "@/lib/places/photoWarm";
+import { galleryUrls, indexesToWarm, MAX_GALLERY } from "@/lib/places/photoWarm";
 import { isOwnCredit } from "@/lib/places/photoCredit";
 
 /** Shape of one entry in places.details.photos (raw Google place_details). */
@@ -93,7 +93,7 @@ export default function PlacePhotoGallery({
             console.error("Failed to load place photos", error.message);
             return; // stay on the single cover
           }
-          const list = Array.isArray(data?.photos) ? (data.photos as PlacePhoto[]) : [];
+          const list = Array.isArray(data?.photos) ? (data.photos as PlacePhoto[]).slice(0, MAX_GALLERY) : [];
           const cached = galleryUrls(data?.photo_cache, list.length);
           photosCache.set(placeId, list);
           urlsCache.set(placeId, cached);

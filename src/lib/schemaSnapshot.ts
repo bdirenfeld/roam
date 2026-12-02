@@ -34,6 +34,7 @@ export const SCHEMA: Record<string, string[]> = {
   companion_messages: ["id", "trip_id", "role", "content", "created_at", "conversation_id", "user_id"],
   days: ["id", "trip_id", "date", "day_number", "day_name", "narrative_position", "theme", "created_at"],
   find_cache: ["key", "results", "created_at"],
+  google_place_photos: ["google_place_id", "slots", "total", "lease_until", "updated_at"],
   mcp_clients: ["id", "name", "redirect_uris", "created_at"],
   trip_deadlines: ["id", "trip_id", "title", "due_at", "time_zone", "note", "card_id", "done_at", "created_at"],
   calendar_feeds: ["user_id", "token", "created_at"],

@@ -8,6 +8,7 @@ import { NEAR_PLAN, withinWalk } from "@/lib/find/near";
 import { mergeFind, fitsCategory, isBeach, isTour, FAR_KM, EVENT_FAR_KM, type FindResult } from "@/lib/find/merge";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ticketmasterUrl, parseTicketmaster } from "@/lib/find/ticketmaster";
+import { storedPhotos } from "@/app/api/places/photo/store";
 
 // ── Find: places for one of a journey's gaps (29 Sep 2026) ────────────────
 //
@@ -264,12 +265,10 @@ export async function POST(req: NextRequest) {
   // showed photos on 5 of 12 when only the top 12 were done. Resolved once
   // here and kept with the answer in the shared cache, so a photo is paid for
   // once per place per month, not on every open. A failed one leaves the tile.
+  // Since 1 Dec 2026 through the shared photo store: fetched from Google once, ever.
   await Promise.all(found.filter((r) => r.photoRef).map(async (r) => {
-    const u = new URL("https://maps.googleapis.com/maps/api/place/photo");
-    u.searchParams.set("photoreference", r.photoRef!);
-    u.searchParams.set("maxwidth", "240");
-    u.searchParams.set("key", googleKey);
-    r.photo = await fetch(u.toString(), { redirect: "manual" }).then((x) => x.headers.get("location")).catch(() => null);
+    const [slot] = await storedPhotos(r.placeId, { want: 1, refs: [r.photoRef] }).catch(() => []);
+    r.photo = slot?.thumb ?? null;
   }));
   // An empty answer is not kept: it is more likely a hiccup than the truth.
   if (admin && found.length > 0 && !tm) await admin.from("find_cache").upsert({ key, results: found, created_at: new Date().toISOString() });

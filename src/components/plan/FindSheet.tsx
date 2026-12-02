@@ -391,10 +391,9 @@ function FindPlace({ r, dates, away, saved, onSave, onBack }: { r: FindResult; d
       if (!live) return;
       const det = res?.result ?? {};
       setD(det);
-      const refs = (det.photos ?? []).slice(0, 4).map((p) => p.photo_reference);
-      const urls = await Promise.all(refs.map((ref) =>
-        fetch(`/api/places/photo/by-reference?photo_reference=${encodeURIComponent(ref)}&maxwidth=640`).then((x) => x.json()).then((j: { url?: string }) => j.url ?? null).catch(() => null)));
-      const got = urls.filter((u): u is string => !!u);
+      const got = det.photos?.length
+        ? await fetch(`/api/places/photos?google_place_id=${encodeURIComponent(r.placeId)}&count=3`).then((x) => x.json()).then((j: { urls?: string[] }) => j.urls ?? []).catch(() => [] as string[])
+        : [];
       if (live && got.length) setPhotos(got);
     })();
     return () => { live = false; };

@@ -456,31 +456,31 @@ open on a DB error and logs. Five routes had no sign-in check before this.
   cards/days explicitly since they don't cascade), storage cleanup, admin
   deleteUser. Sign-in by email = `signInWithEmail` (signInWithOtp) landing on
   the same `/auth/callback` as Google.
-- Place photos are cached: `/api/places/photo` serves `places.photo_cache`
-  (public `place-photos` bucket) and only calls Google when the entry is
-  missing or past its 30 days. THIRTY DAYS IS DELIBERATE — the Google Maps
-  terms allow temporary caching, not permanent copies. Never remove the
-  expiry. The quota is counted only on a real Google fetch.
+- **Place photos are fetched from Google ONCE, ever (1 Dec 2026, the Google bill).** November was
+  4,543 Places Photo requests ($34.83 of $37.87) for ~200 new places: copies lapsed after 30 days, thumb
+  and full were bought separately, and Find, stays, add-a-place and the front page asked Google on every
+  open. Now EVERY photo goes through `lib/places/photoStore` (`placePhotos`, tested) via
+  `app/api/places/photo/store.ts` (`storedPhotos`), keyed by GOOGLE place id in `google_place_photos`
+  (service role only; migration 030): `slots` one per index tried, `{url, thumb}` or null = refused or
+  failed, never asked again; `total` = how many Google has; `lease_until` = one fetch per place at a
+  time. **Max 3 photos per place** (`MAX_PHOTOS`, `MAX_GALLERY`, `DEMO_GALLERY`). The thumbnail is the
+  same Google image link with `=w320` (`thumbLink`), not a second request. Copies land in
+  `place-photos/g/<gid>/` and are mirrored into every matching `places.photo_cache` with until 9999 plus
+  `warmed`, so the screens that read that column load storage directly. Callers: `/api/places/photo`
+  (by places.id), `/photo/warm`, `/api/places/photos?google_place_id&count` (pre-save screens; replaces
+  `/photo/by-reference`, deleted), `api/find` thumbnails, `stays/_shared` `placeExtras`, `demo/photo`.
+  **Never call maps/api/place/photo anywhere else** — the only call is `resolvePhotoLocation` in
+  `app/api/places/photo/google.ts`, used only by the store. Google unavailable or over the daily quota =
+  nothing recorded (another day tries). Brennan chose permanent copies over the old 30-day expiry
+  (Google's terms only allow temporary caching) — his call, made 1 Dec 2026.
 - No Sentry (it needs an account). Failures the app can't handle go to
   `public.client_errors` via `/api/errors`, posted by `ui/ErrorReporter.tsx`
   in (app)/layout. RLS is on with no policies: only the service role writes,
   and only SQL reads. Deduped per session, 5 per page load, 60 per user/day.
-- Photos come in two sizes: `&size=thumb` (320px, cache key `t{index}`) for card
-  rows and plan tiles, full 800px for the gallery and card sheet. A row drawing
-  52px used to pull the 800px original.
-- **A gallery is copied in on its first open (5 Oct 2026, speed).** `PlacePhotoGallery`
-  reads `photo_cache` with the photo list and points each `<img>` straight at our
-  storage copy (no `/api/places/photo` hop). If slides 1..n lack a copy it POSTs
-  `/api/places/photo/warm` once: the server copies them all in parallel, writes them
-  plus a `warmed` marker in ONE write, and returns the URLs. The marker makes it at
-  most once per place per 30 days; the cover (index 0) is never warmed, the card's
-  own request stores it. Rules in `lib/places/photoWarm.ts` (tested). While a warm is
-  out, uncopied slides wait unless in view, so Google is not paid twice.
-- **`photo_cache` writes are compare-and-swap** (`recordPhotos`): update only where
-  the column still equals what was read, else re-read. It was read-merge-write, and
-  three gallery requests at once lost each other's entries: 35 copies in the bucket
-  (32 places) that the column had forgotten and that were paid for again. PostgREST
-  compares jsonb by value, so `.eq("photo_cache", JSON.stringify(old))` works.
+- Photos come in two sizes: `&size=thumb` (320px, cache key `t{index}`) for card rows and plan tiles,
+  full 800px for the gallery and card sheet. Both come from ONE Google request (see above).
+- `PlacePhotoGallery` reads `photo_cache` and points each `<img>` straight at our copy; slides without
+  one POST `/api/places/photo/warm` once per session, which runs the store for up to 3 photos.
 - `/api/embed` follows short links outbound, so it is signed-in + quota'd.
 - **PRICING (30 Nov 2026, replaces the C$5 unlock for new buyers):** first journey free, then C$29.95 for one
   more journey (`users.trip_credits` +1) or C$70 once for every journey for a year (`users.pass_until` = a

@@ -48,19 +48,19 @@ describe("liveCachedUrl", () => {
 describe("galleryUrls", () => {
   it("gives the gallery our copy where there is one, null elsewhere", () => {
     const urls = galleryUrls(LIVE_ROW, 10, NOW);
-    expect(urls).toHaveLength(10);
+    expect(urls).toHaveLength(3);
     expect(urls[0]).toBe(`${BASE}/0.jpg`);
     expect(urls[1]).toBe(`${BASE}/1.png`);
     expect(urls.slice(2).every((u) => u === null)).toBe(true);
   });
-  it("never lists more than Google's ten", () => {
-    expect(galleryUrls({}, 25, NOW)).toHaveLength(10);
+  it("never lists more than three (1 Dec 2026, the Google bill)", () => {
+    expect(galleryUrls({}, 25, NOW)).toHaveLength(3);
   });
 });
 
 describe("indexesToWarm", () => {
   it("copies every slide still missing, except the cover the card fetches itself", () => {
-    expect(indexesToWarm(LIVE_ROW, 10, NOW)).toEqual([2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(indexesToWarm(LIVE_ROW, 10, NOW)).toEqual([2]);
   });
   it("re-copies a lapsed slide", () => {
     const later = Date.parse("2026-10-25T00:00:00Z"); // photo 1 has lapsed by now
@@ -70,7 +70,7 @@ describe("indexesToWarm", () => {
     const warmed = { ...LIVE_ROW, [WARM_KEY]: warmMarker(NOW) };
     expect(indexesToWarm(warmed, 10, NOW)).toEqual([]);
     // ...and asks again after the marker lapses, when the copies have too.
-    expect(indexesToWarm(warmed, 10, NOW + 31 * 86400_000)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(indexesToWarm(warmed, 10, NOW + 31 * 86400_000)).toEqual([1, 2]);
   });
   it("has nothing to do for a one-photo or photo-less place", () => {
     expect(indexesToWarm({}, 1, NOW)).toEqual([]);

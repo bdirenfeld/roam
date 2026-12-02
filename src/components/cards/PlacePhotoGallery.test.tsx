@@ -32,9 +32,9 @@ function show(placeId: string, n: number) {
 }
 
 describe("PlacePhotoGallery", () => {
-  it("renders a slide for every photo — ten photos, ten slides", async () => {
+  it("shows three slides at most, however many photos Google has (1 Dec 2026, the Google bill)", async () => {
     const { container } = show("place-ten", 10);
-    await waitFor(() => expect(container.querySelectorAll(".snap-start").length).toBe(10));
+    await waitFor(() => expect(container.querySelectorAll(".snap-start").length).toBe(3));
     // No "1/10" on the photo (6 Oct 2026); the next arrow is the other door.
     expect(screen.queryByText("1/10")).toBeNull();
     expect(screen.getByLabelText("Next photo")).toBeInTheDocument();
@@ -65,21 +65,21 @@ describe("PlacePhotoGallery", () => {
     expect(container.querySelector('a[href="y"]')?.textContent).toBe("Francisco Pardo");
   });
 
-  it("loads the photo in view and the next two, not all ten (speed, 3 Oct 2026)", async () => {
+  it("loads the photo in view and the next two (speed, 3 Oct 2026)", async () => {
     const { container } = show("place-ten-c", 10);
-    await waitFor(() => expect(container.querySelectorAll(".snap-start").length).toBe(10));
+    await waitFor(() => expect(container.querySelectorAll(".snap-start").length).toBe(3));
     const srcs = Array.from(container.querySelectorAll(".snap-start img")).map((i) => i.getAttribute("src"));
     expect(srcs).toEqual([0, 1, 2].map((i) => `/api/places/photo?place_id=place-ten-c&index=${i}`));
   });
 
-  it("shows dots for a handful and none past five", async () => {
+  it("shows a dot per slide", async () => {
     const three = show("place-three", 3);
     await waitFor(() => expect(three.container.querySelectorAll(".snap-start").length).toBe(3));
     expect(three.container.querySelectorAll('[aria-label^="Photo "]').length).toBe(3);
     three.unmount();
 
     const ten = show("place-ten-b", 10);
-    await waitFor(() => expect(ten.container.querySelectorAll(".snap-start").length).toBe(10));
-    expect(ten.container.querySelectorAll('[aria-label^="Photo "]').length).toBe(0);
+    await waitFor(() => expect(ten.container.querySelectorAll(".snap-start").length).toBe(3));
+    expect(ten.container.querySelectorAll('[aria-label^="Photo "]').length).toBe(3);
   });
 });

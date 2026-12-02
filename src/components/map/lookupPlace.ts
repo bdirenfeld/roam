@@ -18,12 +18,11 @@ export async function lookupPlace(placeId: string, sessionToken: string): Promis
 
     // Resolve cover photo via server-side proxy
     let coverPhotoUrl: string | undefined;
-    const photoRef = result.photos?.[0]?.photo_reference as string | undefined;
-    if (photoRef) {
+    if (result.photos?.length) {
       try {
-        const photoRes  = await fetch(`/api/places/photo/by-reference?photo_reference=${encodeURIComponent(photoRef)}&maxwidth=800`);
-        const photoData = await photoRes.json();
-        if (photoData.url) coverPhotoUrl = photoData.url as string;
+        const photoRes  = await fetch(`/api/places/photos?google_place_id=${encodeURIComponent(placeId)}&count=1`);
+        const photoData = await photoRes.json() as { urls?: string[] };
+        if (photoData.urls?.[0]) coverPhotoUrl = photoData.urls[0];
       } catch {
         // best-effort
       }
