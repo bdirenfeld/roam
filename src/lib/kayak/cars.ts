@@ -61,19 +61,31 @@ export function carOptions(r: KayakCars): CarOption[] {
   return out;
 }
 
+/** A car the party fits in. A car whose seat count KAYAK didn't give doesn't count as fitting. */
+export const seatsFor = (c: CarOption, seats: number | undefined) => !seats || (c.seats ?? 0) >= seats;
+
+/** The classes built for six or more: minivans, people carriers and full-size SUVs (not compact ones). */
+export function bigPartyClass(type: string | null | undefined): boolean {
+  const t = type ?? "";
+  return /van|mpv|people|passenger/i.test(t) || (/suv/i.test(t) && !/compact|mini|small|intermediate/i.test(t));
+}
+
 /**
  * Three to five cars that fit the party, each with why: the best all-round, the cheapest, the cheapest
- * automatic, the most room for bags. Cars with too few seats are dropped while any fit; automatic_only
- * keeps only automatics.
+ * automatic, the most room for bags. Only cars that seat everyone (2 Dec 2026, Brennan: a search for 7
+ * came back with a Fiat 500, a Focus and a C3, the first labelled "best all-round"). It used to fall back
+ * to smaller cars when none fit; now nothing fits means nothing is picked, and the caller says so
+ * (underCapacity lists the biggest smaller cars, flagged, never ranked). For six or more, minivans and
+ * full-size SUVs rank first. automatic_only keeps only automatics.
  */
 export function pickCars(all: CarOption[], opts: { seats?: number; automaticOnly?: boolean; max?: number } = {}): CarOption[] {
   const max = Math.min(5, Math.max(1, opts.max ?? 5));
-  let pool = opts.automaticOnly ? all.filter((c) => c.automatic === true) : all;
-  const fit = pool.filter((c) => !opts.seats || (c.seats ?? 0) >= opts.seats);
-  if (fit.length) pool = fit;
+  const pool = (opts.automaticOnly ? all.filter((c) => c.automatic === true) : all).filter((c) => seatsFor(c, opts.seats));
   if (!pool.length) return [];
+  const big = (opts.seats ?? 0) >= 6;
   const minP = Math.min(...pool.map((c) => c.price));
-  const score = (c: CarOption) => c.price / minP + (c.automatic === false ? 0.15 : 0) + (c.inTerminal ? 0 : 0.08) + (c.freeCancellation ? 0 : 0.05) - 0.03 * Math.min(c.bags ?? 0, 5);
+  const score = (c: CarOption) => c.price / minP + (c.automatic === false ? 0.15 : 0) + (c.inTerminal ? 0 : 0.08) + (c.freeCancellation ? 0 : 0.05) - 0.03 * Math.min(c.bags ?? 0, 5)
+    - (big && bigPartyClass(c.type) ? 0.25 : 0);
   const ranked = [...pool].sort((a, b) => score(a) - score(b));
   const picked: CarOption[] = [];
   const take = (c: CarOption | undefined, why: string) => {
@@ -87,4 +99,15 @@ export function pickCars(all: CarOption[], opts: { seats?: number; automaticOnly
   take([...pool].sort((a, b) => (b.bags ?? 0) - (a.bags ?? 0) || a.price - b.price)[0], "most room for bags");
   for (const c of ranked) if (picked.length < max && !picked.some((p) => p.id === c.id)) take(c, "good value");
   return picked;
+}
+
+/**
+ * When nothing seats the party: the biggest cars there are, most seats first, each marked under capacity
+ * with how many seats short — for the traveller to weigh (two cars, say), never as a recommendation.
+ */
+export function underCapacity(all: CarOption[], opts: { seats: number; automaticOnly?: boolean; max?: number }) {
+  const pool = (opts.automaticOnly ? all.filter((c) => c.automatic === true) : all).filter((c) => c.seats != null && c.seats < opts.seats);
+  return [...pool].sort((a, b) => (b.seats ?? 0) - (a.seats ?? 0) || (b.bags ?? 0) - (a.bags ?? 0) || a.price - b.price)
+    .slice(0, Math.max(1, opts.max ?? 3))
+    .map((c) => ({ ...c, why: [`UNDER CAPACITY: seats ${c.seats} of ${opts.seats} needed`] }));
 }

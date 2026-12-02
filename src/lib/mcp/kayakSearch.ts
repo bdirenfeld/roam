@@ -8,7 +8,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { FlightSearchError, kayak, kayakClient, code, passengers, wait, type Kayak, type Trip } from "./flightSearch";
 import { hotelRooms, hotelOptions, pickHotels, cheapestRate, type KayakHotelList, type KayakHotelDetail } from "@/lib/kayak/hotels";
-import { carStart, carOptions, pickCars, type KayakCars } from "@/lib/kayak/cars";
+import { carStart, carOptions, pickCars, underCapacity, type KayakCars, type CarOption } from "@/lib/kayak/cars";
 
 type Env = Record<string, string | undefined>;
 type Args = Record<string, unknown>;
@@ -126,19 +126,30 @@ export async function searchCars(db: SupabaseClient, userId: string, t: Trip, a:
   }
   const all = carOptions(res);
   const picks = pickCars(all, { seats, automaticOnly: a.automatic_only === true, max: Number.isInteger(a.max_results) ? (a.max_results as number) : 5 });
+  // Nothing seats everyone: say so, and show the biggest smaller cars apart, flagged, never ranked.
+  const short = picks.length ? [] : underCapacity(all, { seats, automaticOnly: a.automatic_only === true });
   const days = res.days || Math.max(1, nightsBetween(pickupDate, dropoffDate));
+  const carOut = (c: CarOption) => ({
+    why: c.why.join(", "), car: c.car, type: c.type, seats: c.seats, bags: c.bags, transmission: c.automatic == null ? null : c.automatic ? "automatic" : "manual",
+    agency: c.agency, pickup_at: c.pickupAt, in_terminal: c.inTerminal, free_cancellation: c.freeCancellation, pay_at_pickup: c.payAtPickup, unlimited_km: c.unlimitedKm,
+    price: { total: Math.round(c.price), per_day: Math.round(c.price / days), currency: c.currency, covers: `${days} day${days > 1 ? "s" : ""}` },
+    book: { url: c.bookingUrl, seller: c.seller },
+  });
+  const biggest = Math.max(0, ...all.map((c) => c.seats ?? 0));
   return {
     search: { pickup: pickup.type === "airport" ? pickup.value : asked || t.destination, pickup_date: pickupDate, pickup_time: pickupTime, dropoff_date: dropoffDate, dropoff_time: dropoffTime, seats_needed: seats, ...(a.automatic_only === true ? { automatic_only: true } : {}) },
     cars_seen: all.length,
     options: picks.map((c) => ({
-      why: c.why.join(", "), car: c.car, type: c.type, seats: c.seats, bags: c.bags, transmission: c.automatic == null ? null : c.automatic ? "automatic" : "manual",
-      agency: c.agency, pickup_at: c.pickupAt, in_terminal: c.inTerminal, free_cancellation: c.freeCancellation, pay_at_pickup: c.payAtPickup, unlimited_km: c.unlimitedKm,
-      price: { total: Math.round(c.price), per_day: Math.round(c.price / days), currency: c.currency, covers: `${days} day${days > 1 ? "s" : ""}` },
-      book: { url: c.bookingUrl, seller: c.seller },
+      ...carOut(c),
       add_car_rental: { query: [c.agency, c.pickupAt].filter(Boolean).join(", ") || `${pickup.value} car rental`, pickup_date: pickupDate, pickup_time: pickupTime, dropoff_date: dropoffDate, car_class: [c.type, c.car].filter(Boolean).join(": "), cost: Math.round(c.price), cost_per: "party", currency: c.currency },
     })),
+    ...(short.length ? { under_capacity: short.map((c) => ({ ...carOut(c), under_capacity: true, seats_short: seats - (c.seats ?? 0) })) } : {}),
     note: testNote(k) + (picks.length
-      ? "Prices from KAYAK for the whole rental. Nothing is booked: the traveller books the one they choose through its book.url, then add it to the trip with add_car_rental. Pick-up time defaults to noon: if the trip has a flight landing, search again with pickup_time an hour after it lands."
-      : "No cars came back. Try other dates or another pick-up place."),
+      ? `Every option seats at least ${seats}. Prices from KAYAK for the whole rental. Nothing is booked: the traveller books the one they choose through its book.url, then add it to the trip with add_car_rental. Pick-up time defaults to noon: if the trip has a flight landing, search again with pickup_time an hour after it lands.`
+      : !all.length
+        ? "No cars came back. Try other dates or another pick-up place."
+        : `No cars found that seat ${seats}: KAYAK returned ${all.length} car${all.length > 1 ? "s" : ""}${biggest ? `, the biggest seating ${biggest}` : ""}. Tell the traveller that plainly. `
+          + (short.length ? "The cars under under_capacity do NOT fit the party; never present one as a recommendation. " : "")
+          + "Ways forward: two cars, an airport pick-up (airports carry most minivans), other dates, or a seat count the traveller confirms."),
   };
 }

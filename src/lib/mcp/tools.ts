@@ -422,12 +422,12 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "search_cars", on: () => flightSearchOn(),
-    description: "Find rental cars that suit a trip: 3 to 5 options with enough seats for the party (best all-round, cheapest, cheapest automatic, most room for bags), each with why it's there, the car, agency, pick-up spot, cancellation and the price for the whole rental. The trip fills in what you leave out: the airport its flights land at, its dates and how many are going. Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_car_rental (each option carries its add_car_rental settings). If the note says TEST DATA, the prices are made up: say so.",
+    description: "Find rental cars that suit a trip: 3 to 5 options that ALL seat the party (best all-round, cheapest, cheapest automatic, most room for bags; minivans and full-size SUVs first for six or more), each with why it's there, the car, agency, pick-up spot, cancellation and the price for the whole rental. The trip fills in what you leave out: the airport its flights land at, its dates and how many are going. Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_car_rental (each option carries its add_car_rental settings). Show each option's seats and bags. If nothing seats the party, options is empty: say so plainly; any under_capacity cars do not fit and are never a recommendation. If the note says TEST DATA, the prices are made up: say so.",
     inputSchema: S({
       trip_id: T, pickup: { type: "string", description: "Airport code (e.g. PSA) or a town; default where the trip's flights land" },
       pickup_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, pickup_time: { type: "string", description: "HH:MM, default 12:00; use an hour after the flight lands" },
       dropoff_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" }, dropoff_time: { type: "string", description: "HH:MM, default 10:00" },
-      min_seats: { type: "integer", description: "Default: everyone on the trip" }, automatic_only: { type: "boolean" }, max_results: { type: "integer", description: "1 to 5, default 5" },
+      min_seats: { type: "integer", description: "Seats the car must have; only cars with at least this many come back. Default: everyone on the trip" }, automatic_only: { type: "boolean" }, max_results: { type: "integer", description: "1 to 5, default 5" },
     }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));

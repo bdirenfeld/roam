@@ -108,6 +108,25 @@ describe("search_hotels and search_cars (1 Dec 2026, KAYAK)", () => {
     expect(sent.find((s) => s.url.includes("/poll"))!.body).toMatchObject({ searchStartParameters: { pickup: { location: { type: "city", value: "25465" } } } });
   });
 
+  it("cars: seven seats when the biggest car seats 5 — no options, says so plainly, smaller cars flagged apart (2 Dec 2026)", async () => {
+    const r = await callTool(ctx(), "search_cars", { trip_id: "tus", min_seats: 7 });
+    expect(r.isError).toBe(false);
+    const out = JSON.parse(r.text);
+    expect(out.search.seats_needed).toBe(7);
+    expect(out.options).toEqual([]);
+    expect(out.note).toContain("No cars found that seat 7");
+    expect(out.note).toContain("the biggest seating 5");
+    expect(out.under_capacity.length).toBeGreaterThan(0);
+    for (const c of out.under_capacity) {
+      expect(c).toMatchObject({ under_capacity: true, seats_short: 7 - c.seats });
+      expect(c.why).toMatch(/^UNDER CAPACITY/);
+      expect(c.seats).toBeLessThan(7);
+      expect(c.bags).not.toBeUndefined();
+      expect(c.add_car_rental).toBeUndefined();
+    }
+    expect((await callTool(ctx(), "search_cars", { trip_id: "tus", seats_needed: 7 })).isError).toBe(true); // a wrong name is refused, not ignored
+  });
+
   it("never searches someone else's trip", async () => {
     expect((await callTool(ctx(), "search_hotels", { trip_id: "theirs" })).isError).toBe(true);
     expect((await callTool(ctx(), "search_cars", { trip_id: "theirs" })).isError).toBe(true);
