@@ -1,4 +1,6 @@
 import type { Card, Day, Place, Trip } from '@/types/database';
+import { agendaOrder } from '@/lib/agendaOrder';
+import { cardTimes } from '@/lib/cardTime';
 import { buildSample, type SamplePlace, type SampleSpec } from '@/lib/sampleTrip/plan';
 import { endAfter, estimateKey, planMinutes } from '@/lib/travel/estimate';
 import { cardModeOf, type Way } from '@/lib/travel/ways';
@@ -124,12 +126,14 @@ export function buildExample(input: ExampleInput): Example {
     return 60;
   };
   for (const day of days) {
-    const timed = cards.filter((c) => c.day_id === day.id && c.start_time).sort((x, y) => toM(x.start_time!) - toM(y.start_time!));
+    // The day in the app's own order (lib/agendaOrder): an arriving flight sits at its landing, not its push-back.
+    const timed = cards.filter((c) => c.day_id === day.id && c.start_time).sort(agendaOrder);
+    const at = (x: Card) => toM(cardTimes(x).start ?? x.start_time!);
     timed.forEach((c, i) => {
       if (c.end_time || c.place?.sub_type === 'hotel' || (c.details as { airline?: unknown } | null)?.airline) return;
       const start = toM(c.start_time!);
-      const next = timed.slice(i + 1).find((x) => toM(x.start_time!) > start && x.place?.sub_type !== 'port');
-      const end = Math.min(start + lengthOf(c), next ? toM(next.start_time!) : 24 * 60 - 1, 24 * 60 - 1);
+      const next = timed.slice(i + 1).find((x) => at(x) > start && x.place?.sub_type !== 'port');
+      const end = Math.min(start + lengthOf(c), next ? at(next) : 24 * 60 - 1, 24 * 60 - 1);
       if (end > start) c.end_time = hhmm(end);
     });
   }
