@@ -44,6 +44,7 @@ import { useMemberJoinedToast } from "@/hooks/useMemberJoinedToast";
 import { useEveOfDepartureToast } from "@/hooks/useEveOfDepartureToast";
 import { useSaveDaysOffline } from "@/hooks/useSaveDaysOffline";
 import { useSaveFilesOffline } from "@/hooks/useSaveFilesOffline";
+import { monthTitle } from "@/lib/day/monthTitle";
 import { formatTimeRange } from "@/lib/formatTime";
 import { agendaOrder } from "@/lib/agendaOrder";
 import dynamic from "next/dynamic";
@@ -994,7 +995,10 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
             getting a weather line and the date can have the room. Decided from
             the date, not from whether the fetch has landed — keying it on the
             data would shrink the title the moment weather arrived. */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-[2px] pointer-events-none">
+        {/* Kept 96px in from both sides (2 Dec 2026): the long date ran under the List/Day
+            switch and taps on the date hit it. 96 clears the two 44px buttons on the right;
+            the same on the left keeps it centred. */}
+        <div className="absolute inset-y-0 inset-x-[96px] flex flex-col items-center justify-center gap-[2px] pointer-events-none">
           {/* The date opens the journey calendar (27 Sep 2026) — the phone's
               door to any day, as the masthead dates are on a computer. */}
           <button
@@ -1007,7 +1011,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
             aria-expanded={phoneCal !== null}
             aria-haspopup="dialog"
             aria-label={`${formatDayTitle(dayWithCards.date)}. Open the calendar`}
-            className={`relative pointer-events-auto flex items-center gap-[5px] px-2 py-px rounded-md font-display text-gray-900 ${
+            className={`relative pointer-events-auto flex items-center gap-[5px] max-w-full px-2 py-px rounded-md font-display text-gray-900 ${
               weatherReachable ? "text-[16px]" : "text-[18px]"
             }`}
             style={{ background: phoneCal !== null ? "rgba(26,26,46,0.06)" : "transparent" }}
@@ -1017,7 +1021,8 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
                 side, and they split the 2px between them, so neither takes
                 the other's tap. With no weather line the date grows both ways. */}
             <span aria-hidden="true" data-testid="date-target" className={`absolute -left-2 right-0 -top-2 ${weatherReachable && dayWeather ? "-bottom-px" : weatherReachable ? "-bottom-[22px]" : "-bottom-2"}`} />
-            {formatDayTitle(dayWithCards.date)}
+            {/* The month only (2 Dec 2026): the day strip below already shows the day. */}
+            <span className="truncate">{monthTitle(dayWithCards.date)}</span>
             <span
               aria-hidden
               className="text-[8px] transition-transform duration-200"
