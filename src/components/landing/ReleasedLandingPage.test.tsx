@@ -58,3 +58,12 @@ it('opens sign-in straight away when a trip link or the connector sent the visit
   render(<ReleasedLandingPage openSignIn />);
   expect(document.querySelector('dialog.roam-auth')?.hasAttribute('open')).toBe(true);
 });
+
+it('Connect your AI shows the AI chat building the trip in Roam, not the old day screenshot', () => {
+  const { container } = render(<ReleasedLandingPage />);
+  const chat = container.querySelector('#connect .rl-aic');
+  expect(chat).not.toBeNull();
+  const text = chat!.textContent ?? '';
+  for (const step of ['Created the trip', 'Added 24 places across 8 days', 'Flights there and back', 'Two hotels', 'Trains and drives between', 'Open in Roam']) expect(text).toContain(step);
+  expect(container.querySelector('#connect img[src*="paris-week"]')).toBeNull();
+});

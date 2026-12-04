@@ -45,6 +45,46 @@ const BLOCKS = WEEK.reduce((n, d) => n + d.blocks.length, 0);
 // Scenes: 0 typing, 1 the week builds, 2 the day on a phone, 3 the group chat.
 type Scene = { scene: 0 | 1 | 2 | 3; n: number };
 
+// Connect your AI (3 Dec 2026, mock approved): your AI's chat building the trip in Roam, in place
+// of a day screenshot that read as an empty calendar. The steps tick in once the section is seen.
+const AI_STEPS: [string, string][] = [
+  ['Created the trip', 'Jun 3 – 10'],
+  ['Added 24 places across 8 days', 'Eiffel Tower, Bayeux…'],
+  ['Flights there and back', 'YYZ ⇄ CDG'],
+  ['Two hotels', 'Le Marais · Bayeux'],
+  ['Trains and drives between', 'Paris → Bayeux'],
+];
+
+function AiChat() {
+  const box = useRef<HTMLDivElement>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || typeof IntersectionObserver === 'undefined') { setOn(true); return; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setOn(true); io.disconnect(); } }, { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={box} className={`rl-aic${on ? ' on' : ''}`} role="img" aria-label="Your AI, connected to Roam, plans 8 days in Paris and Normandy: it creates the trip, adds 24 places, flights, two hotels and the trains between, then hands you the trip to open in Roam.">
+      <div className="rl-aic-hd"><b><span className="rl-aic-spark">✦</span>Your AI</b><span className="rl-aic-pill"><i />Roam connected</span></div>
+      <div className="rl-aic-body">
+        <div className="rl-aic-me">{PROMPT}</div>
+        <div className="rl-aic-ai rl-aic-in" style={{ transitionDelay: '.5s' }}>On it. I&apos;m building it in Roam.</div>
+        <div className="rl-aic-steps rl-aic-in" style={{ transitionDelay: '.9s' }}>
+          <div className="rl-aic-via">Working in <em>Roam</em></div>
+          {AI_STEPS.map(([what, detail], i) => (
+            <div key={what} className="rl-aic-step rl-aic-in" style={{ transitionDelay: `${1.3 + i * 0.55}s` }}><span className="rl-aic-ok">✓</span>{what}<small>{detail}</small></div>
+          ))}
+        </div>
+        <div className="rl-aic-card rl-aic-in" style={{ transitionDelay: `${1.5 + AI_STEPS.length * 0.55}s` }}><span className="rl-aic-tile">Roam</span><div><b>Paris and Normandy</b><span>Jun 3 – 10 · 8 days · 4 people</span></div><span className="rl-aic-open">Open in Roam</span></div>
+        <div className="rl-aic-ai rl-aic-in" style={{ transitionDelay: `${1.9 + AI_STEPS.length * 0.55}s` }}>It&apos;s all in Roam. Tell me anything you want changed.</div>
+      </div>
+      <div className="rl-aic-input">Reply…</div>
+    </div>
+  );
+}
+
 function HeroLoop({ onOpenTrip }: { onOpenTrip: () => void }) {
   const [s, setS] = useState<Scene>({ scene: 0, n: 0 });
   const [typed, setTyped] = useState(0);
@@ -231,10 +271,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
           </div>
         </div>
         <div className="rl-flow">
-          {/* A plain chat box, then the real app (1 Dec 2026): the made-up slice read as fake. */}
-          <div className="rl-prompt"><p>Plan 8 days in Paris and Normandy for the four of us.</p></div>
-          <span className="rl-arrow">↓</span>
-          <img className="rl-shot" src="/landing/paris-week.jpg" alt="Saturday of the Paris and Normandy trip in Roam: Eiffel Tower, a picnic, the boat and dinner" width={464} height={796} loading="lazy" />
+          <AiChat />
         </div>
       </div></section>
 
