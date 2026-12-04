@@ -1,5 +1,6 @@
 // The front page hero rotates through Brennan's own trip photos (3 Dec 2026): a random one each
-// visit, never the same one twice in a row. Only his photos, never a face. Files live in
+// visit, never the same one twice in a row. Only his photos. He asked for every shortlisted one
+// (3 Dec 2026), including Marrakech, which has a crowd in it. Files live in
 // public/landing at 1600px wide.
 export type HeroPhoto = { src: string; alt: string };
 
@@ -17,6 +18,12 @@ export const HERO_PHOTOS: HeroPhoto[] = [
   { src: '/landing/hero-rome.jpg', alt: 'The temple on the lake, Villa Borghese, Rome' },
   { src: '/landing/hero-seville.jpg', alt: 'A courtyard garden in the Alcázar, Seville' },
   { src: '/landing/hero-gili.jpg', alt: 'Turquoise water off a white beach, Gili Islands' },
+  { src: '/landing/hero-singapore-sunset.jpg', alt: 'The skyline at sunset, Singapore' },
+  { src: '/landing/hero-marrakech.jpg', alt: 'Jemaa el-Fna square at dusk, Marrakech' },
+  { src: '/landing/hero-kyoto-pavilion.jpg', alt: 'The Golden Pavilion across its pond, Kyoto' },
+  { src: '/landing/hero-kyoto-garden.jpg', alt: 'The zen rock garden in blossom season, Kyoto' },
+  { src: '/landing/hero-montserrat.jpg', alt: 'The mountains of Montserrat, Spain' },
+  { src: '/landing/hero-haleakala-crater.jpg', alt: 'Haleakalā crater above the clouds, Maui' },
 ];
 
 export const HERO_LAST_KEY = 'roam-hero-last';
