@@ -29,6 +29,7 @@ import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/payw
 import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch";
 import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
+import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayDay } from "./today";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -243,6 +244,31 @@ function cardOut(r: Row) {
   };
 }
 
+
+/**
+ * Two days of forecast for get_today (4 Dec 2026): Open-Meteo, no key, the trip's own clock
+ * (timezone=auto). Best effort: no coordinates, a date past the 16-day horizon, or a slow answer
+ * is just no weather.
+ */
+async function forecast(lat: number | null, lng: number | null, from: string, to: string): Promise<Record<string, DayWeather>> {
+  if (lat == null || lng == null) return {};
+  try {
+    const u = new URL("https://api.open-meteo.com/v1/forecast");
+    u.searchParams.set("latitude", String(lat)); u.searchParams.set("longitude", String(lng));
+    u.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,precipitation_probability_max");
+    u.searchParams.set("timezone", "auto"); u.searchParams.set("start_date", from); u.searchParams.set("end_date", to);
+    const r = await fetch(u, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return {};
+    const j = await r.json() as { daily?: { time?: string[]; temperature_2m_max?: (number | null)[]; temperature_2m_min?: (number | null)[]; precipitation_probability_max?: (number | null)[] } };
+    const d = j.daily, out: Record<string, DayWeather> = {};
+    (d?.time ?? []).forEach((day, i) => {
+      const r0 = (v: number | null | undefined) => (typeof v === "number" ? Math.round(v) : null);
+      out[day] = { high_c: r0(d?.temperature_2m_max?.[i]), low_c: r0(d?.temperature_2m_min?.[i]), rain_chance: r0(d?.precipitation_probability_max?.[i]) };
+    });
+    return out;
+  } catch { return {}; }
+}
+
 // ── The tools ───────────────────────────────────────────────────────────────
 const S = (props: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties: props, required, additionalProperties: false });
 const T = { type: "string" };
@@ -272,6 +298,45 @@ export const TOOLS: Tool[] = [
     run: async (c) => {
       const { data } = await c.db.from("trips").select("id, title, destination, start_date, end_date, party_size, status").eq("user_id", c.userId).order("start_date", { ascending: false });
       return { trips: ((data ?? []) as { id: string }[]).map((t) => ({ ...t, app_url: appUrl(c, t.id) })) };
+    },
+  },
+  {
+    name: "get_today",
+    description: "What is happening today and tomorrow on the trip the user is on (or the next one, if none is on): each day's plan in order (time, title, address, booked, confirmation), the weather, and heads_up — things to tell the user: a stop that is closed or opens late, a flight, checking in or out, rain, the last day. Pass the user's local date. Leave trip_id out to use the trip happening on that date.",
+    inputSchema: S({ trip_id: T, date: { type: "string", description: "The user's local date, YYYY-MM-DD. Default: today (UTC)." } }),
+    run: async (c, a) => {
+      const today = date(a, "date") ?? new Date().toISOString().slice(0, 10);
+      const tomorrow = addDays(today, 1);
+      type TripRow = { id: string; title: string; destination: string | null; destination_lat: number | null; destination_lng: number | null; start_date: string; end_date: string };
+      let t: TripRow, underway: boolean;
+      if (str(a, "trip_id")) {
+        t = await ownTrip(c, str(a, "trip_id"));
+        underway = t.start_date <= today && today <= t.end_date;
+      } else {
+        const { data } = await c.db.from("trips").select("id, title, destination, destination_lat, destination_lng, start_date, end_date").eq("user_id", c.userId).not("archived", "is", true);
+        const pick = pickTrip(((data ?? []) as TripRow[]).filter((x) => x.start_date && x.end_date), today);
+        if (!pick) return { underway: false, message: "No trip is on today and none is coming up." };
+        ({ trip: t, underway } = pick);
+      }
+      const trip = { id: t.id, title: t.title, destination: t.destination, start_date: t.start_date, end_date: t.end_date };
+      if (!underway) {
+        const days = Math.round((Date.parse(t.start_date) - Date.parse(today)) / 86_400_000);
+        return { underway: false, trip, app_url: appUrl(c, t.id), ...(days > 0 ? { starts_in_days: days } : {}), message: days > 0 ? `Not on a trip today. ${t.title} starts ${t.start_date}.` : `${t.title} has ended.` };
+      }
+      const [{ data: days }, { data: cards }, wx] = await Promise.all([
+        c.db.from("days").select("id, date, day_number, theme").eq("trip_id", t.id).in("date", [today, tomorrow]),
+        c.db.from("cards").select("id, day_id, status, start_time, end_time, position, confirmed, details, place:places (title, type, sub_type, address, hours)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut"),
+        forecast(t.destination_lat, t.destination_lng, today, tomorrow),
+      ]);
+      const ds = (days ?? []) as TodayDay[], cs = (cards ?? []) as unknown as TodayCard[];
+      const stays = cs.filter((x) => typeof x.details?.check_out === "string" && x.status !== "interested");
+      return {
+        underway: true,
+        trip,
+        app_url: appUrl(c, t.id),
+        today: dayOut("today", ds.find((d) => d.date === today) ?? null, cs, stays, t.end_date, wx[today] ?? null),
+        tomorrow: dayOut("tomorrow", ds.find((d) => d.date === tomorrow) ?? null, cs, stays, t.end_date, wx[tomorrow] ?? null),
+      };
     },
   },
   {

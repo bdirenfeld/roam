@@ -2866,3 +2866,13 @@ from `lib/day/dayMessage`: trip name · date · Day N · day title, timed stops,
 It orders and clocks cards through `agendaOrder` / `cardTimes` — the house-rules test fails any other
 comparator on `start_time`. Brennan's ruling: a small, plain button, not a pill; no "send tomorrow",
 prep lines or photo previews ("too clever"). Two 44px glyphs a side keep the centred date at 96px inset.
+
+## get_today in the connector (4 Dec 2026)
+
+`get_today` (lib/mcp/tools.ts, logic in lib/mcp/today.ts) gives an AI today's and tomorrow's plan on
+the trip that is on (or `underway:false` with the next trip), weather (Open-Meteo, best effort) and
+`heads_up` — flight, check-in/out, closed or opening late (getOpeningHoursConflict), rain >= 60%, last
+day. Roam can't message anyone: the server instructions tell the AI to check it each morning and the
+evening before and do the reminding (his ruling: reminders are the AI's job). Same ordering rule as the
+app (agendaOrder / cardTimes). Rejected the same day: tap-to-copy rows, and a "never rank paid tours
+above better free ones" rule ("how would you define better").

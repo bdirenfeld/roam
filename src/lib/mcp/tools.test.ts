@@ -356,3 +356,18 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     });
   });
 });
+
+describe("get_today (4 Dec 2026): what an AI reminds the user of during a trip", () => {
+  it("finds the trip that is on, and gives today's plan and tomorrow's heads-up", async () => {
+    const r = await call("get_today", { date: "2027-08-28" });
+    expect(r.json).toMatchObject({ underway: true, trip: { id: "tus", title: "Tuscany" } });
+    expect(r.json.today).toMatchObject({ date: "2027-08-28", day: 2, plan: [{ card_id: "c-vivoli", time: "14:10", title: "Vivoli" }] });
+    expect(r.json.tomorrow).toMatchObject({ date: "2027-08-29", plan: [], heads_up: ["Tomorrow is the last day of the trip."] });
+  });
+
+  it("before the trip it says when it starts; another person's trip is refused", async () => {
+    expect((await call("get_today", { date: "2027-08-20" })).json).toMatchObject({ underway: false, trip: { id: "tus" }, starts_in_days: 7 });
+    expect((await call("get_today", { trip_id: "theirs", date: "2027-01-01" })).isError).toBe(true);
+    expect((await call("get_today", { date: "2028-01-01" })).json).toMatchObject({ underway: false, message: "No trip is on today and none is coming up." });
+  });
+});
