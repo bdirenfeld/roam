@@ -304,13 +304,12 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
         {/* One quiet line (1 Dec 2026): the price panel read as a hard sell. */}
         <div className="rl-pricing-head"><p className="rl-eyebrow">Pricing</p><h2>One trip, or <em>every trip.</em></h2></div>
         <div className="rl-tiers">
-          {/* Postcards (3 Dec 2026): each price on one of his trip photos; Unlimited tiles six trips. */}
+          {/* Postcards (3 Dec 2026): each price on one of his trip photos; Unlimited tiles six trips.
+              No place names on them (4 Dec 2026): a label read as if the price were for that destination. */}
           <div className="rl-tier" style={{ backgroundImage: 'url(/landing/hero-lombok-pool.jpg)', backgroundPosition: '60% 50%' }}>
-            <span className="rl-tier-place">Lombok</span>
             <div className="rl-tier-in"><h3>First trip</h3><p className="rl-tier-amt">Free</p><p className="rl-tier-note">Your first group trip, on us.</p></div>
           </div>
           <div className="rl-tier" style={{ backgroundImage: 'url(/landing/hero-iguazu.jpg)', backgroundPosition: '70% 50%' }}>
-            <span className="rl-tier-place">Iguazú Falls</span>
             <div className="rl-tier-in"><h3>Per trip</h3><p className="rl-tier-amt">$29.95</p><p className="rl-tier-note">One journey, with your group.</p></div>
           </div>
           <div className="rl-tier">

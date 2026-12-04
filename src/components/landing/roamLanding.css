@@ -394,7 +394,6 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl .rl-tier::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(22,24,43,0) 35%,rgba(22,24,43,.25) 55%,rgba(22,24,43,.88) 100%); pointer-events:none }
 .rl .rl-tier-grid { position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(3,1fr); gap:3px; background:#16182B }
 .rl .rl-tier-grid i { display:block; background:center/cover no-repeat }
-.rl .rl-tier-place { position:absolute; top:18px; left:18px; z-index:2; font-size:11.5px; font-weight:600; color:#fff; background:rgba(22,24,43,.45); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); padding:5px 10px; border-radius:999px }
 .rl .rl-tier-in { position:absolute; left:26px; right:26px; bottom:26px; z-index:2 }
 .rl .rl-tier h3 { font-size:12px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:var(--gold) }
 .rl .rl-tier-amt { font-family:var(--rl-serif),Georgia,serif; font-size:58px; font-weight:500; line-height:1; margin:10px 0 8px !important; color:#fff }
