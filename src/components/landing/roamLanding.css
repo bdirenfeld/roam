@@ -29,10 +29,11 @@ html:has(.rl) { scroll-behavior:smooth }
 
 /* Hero */
 .rl-hero { position:relative; min-height:600px; height:82vh; max-height:780px; color:#fff; overflow:hidden; background:var(--night) }
-.rl-hero-img { position:absolute; top:0; bottom:0; right:0; left:30%; background:url(/landing/trip-hero.jpg) 30% 60%/cover;
+.rl-hero-img { position:absolute; top:0; bottom:0; right:0; left:30%; background:30% 60%/cover no-repeat; opacity:0; transition:opacity .9s ease;
   -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%); mask-image:linear-gradient(90deg,transparent 0%,#000 38%);
   transform:scale(1.04); animation:rl-drift 24s ease-out forwards }
 @keyframes rl-drift { to { transform:scale(1) } }
+.rl-hero-img.on { opacity:1 }
 @media (prefers-reduced-motion:reduce) { .rl-hero-img { animation:none; transform:none } html:has(.rl) { scroll-behavior:auto } }
 .rl-hero::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(22,24,43,.55) 0%,rgba(22,24,43,0) 22%,rgba(22,24,43,0) 80%,rgba(22,24,43,.35) 100%); pointer-events:none }
 .rl-hero .rl-hero-copy { position:relative; z-index:2; height:100%; display:flex; flex-direction:column; justify-content:center; padding-top:50px }
@@ -177,7 +178,7 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl-slice-deadline b { color:#1a1a2e }
 
 /* ── Round 3 (30 Nov 2026): four shapes ─────────────────────────────── */
-/* Hero: words left, the product working on the right, Haleakalā behind as the still. */
+/* Hero: words left, the product working on the right, one of his trip photos behind, picked at random each visit. */
 .rl-hero .rl-hero-grid { position:relative; z-index:2; height:100%; display:grid; grid-template-columns:1.05fr 1fr; gap:56px; align-items:center; padding-top:60px }
 .rl-hero .rl-hero-copy { height:auto; padding-top:0; display:block }
 .rl-hero .rl-ctas { margin-top:0 }

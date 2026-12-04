@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Playfair_Display } from 'next/font/google';
 import JourneySignIn from './JourneySignIn';
 import { FUNNEL, funnelEvent, funnelSource } from '@/lib/funnel';
+import { HERO_LAST_KEY, HERO_PHOTOS, pickHero, type HeroPhoto } from '@/lib/landing/heroPhotos';
 import { DEMO_STORAGE_KEY, EXAMPLES, OLD_STORAGE_KEYS, type ExampleKey } from '@/app/demo/storageKey';
 import './connectorLanding.css';
 import './roamLanding.css';
@@ -156,6 +157,27 @@ function HeroLoop({ onOpenTrip }: { onOpenTrip: () => void }) {
   </div>;
 }
 
+// The hero photo: a random one of his trip photos each visit, never last visit's (lib/landing/heroPhotos).
+// Picked after mount so the server and browser agree; it fades in once loaded, so no photo flashes first.
+function HeroPhotoBg() {
+  const [photo, setPhoto] = useState<HeroPhoto | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let last: number | null = null;
+    try { const v = localStorage.getItem(HERO_LAST_KEY); if (v) last = Number(v); } catch { /* private mode */ }
+    const i = pickHero(HERO_PHOTOS.length, Number.isInteger(last) ? last : null, Math.random());
+    try { localStorage.setItem(HERO_LAST_KEY, String(i)); } catch { /* private mode */ }
+    const p = HERO_PHOTOS[i];
+    const img = new Image();
+    img.onload = () => setLoaded(true);
+    img.onerror = () => setLoaded(true);
+    img.src = p.src;
+    setPhoto(p);
+  }, []);
+  return <div className={`rl-hero-img ${loaded ? 'on' : ''}`} role="img" aria-label={photo?.alt ?? 'A trip photo'}
+    style={photo ? { backgroundImage: `url(${photo.src})` } : undefined} />;
+}
+
 /** openSignIn: arrived from a page that needs sign-in (a trip link, the connector's approval), which comes back after it. */
 export default function ReleasedLandingPage({ signInFailed = false, openSignIn = false }: { signInFailed?: boolean; openSignIn?: boolean }) {
   const auth = useRef<HTMLDialogElement>(null);
@@ -211,7 +233,7 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
 
     <header className="rl-hero" id="top">
       <span id="top-edge" className="rl-top-edge" aria-hidden />
-      <div className="rl-hero-img" role="img" aria-label="Sunrise above the clouds, Haleakalā, Maui" />
+      <HeroPhotoBg />
       <div className="rl-wrap rl-hero-grid">
         <div className="rl-hero-copy">
           <h1><span className="rl-nowrap">All of the trip.</span><br /><em className="rl-nowrap">None of the friction.</em></h1>
