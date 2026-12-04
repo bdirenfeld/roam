@@ -387,14 +387,21 @@ html:has(.rl) { scroll-behavior:smooth }
 @media (max-width:900px) { .rl .rl-hero h1 { font-size:clamp(38px,10vw,56px) } }
 .rl .rl-ai .rl-flow { max-width:440px }
 @media (max-width:420px) { .rl .rl-links .rl-btn { display:inline-flex; padding:8px 14px; font-size:13.5px } }
-/* Pricing as three quiet cards (1 Dec 2026): visual, not a hard sell. */
-.rl .rl-tiers { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; max-width:660px; margin:0 auto }
-.rl .rl-tier { background:#fff; border-radius:16px; padding:22px 16px; text-align:center; box-shadow:0 0 0 1px var(--rule) }
-.rl .rl-tier h3 { font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--cap) }
-.rl .rl-tier-amt { font-family:var(--rl-serif),Georgia,serif; font-size:36px; line-height:1; margin:10px 0 0 !important; color:#1a1a2e }
-.rl .rl-tier-amt span { font-family:'DM Sans',sans-serif; font-size:14px; color:var(--cap) }
-.rl .rl-tier:first-child .rl-tier-amt { color:var(--sienna); font-style:italic }
-@media (max-width:520px) { .rl .rl-tiers { gap:8px } .rl .rl-tier { padding:16px 6px } .rl .rl-tier-amt { font-size:26px } .rl .rl-tier-amt span { display:block; margin-top:4px; font-size:12px } }
+/* Pricing as postcards (3 Dec 2026, Brennan's pick of four mocks): each price on one of his trip
+   photos, the price in white over a dark fade at the bottom. Unlimited is six trips tiled. */
+.rl .rl-tiers { display:grid; grid-template-columns:repeat(3,1fr); gap:24px; max-width:1070px; margin:0 auto }
+.rl .rl-tier { position:relative; height:440px; border-radius:22px; overflow:hidden; background:#16182B center/cover no-repeat; color:#fff; text-align:left; box-shadow:0 30px 50px -30px rgba(22,24,43,.6) }
+.rl .rl-tier::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(22,24,43,0) 35%,rgba(22,24,43,.25) 55%,rgba(22,24,43,.88) 100%); pointer-events:none }
+.rl .rl-tier-grid { position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:repeat(3,1fr); gap:3px; background:#16182B }
+.rl .rl-tier-grid i { display:block; background:center/cover no-repeat }
+.rl .rl-tier-place { position:absolute; top:18px; left:18px; z-index:2; font-size:11.5px; font-weight:600; color:#fff; background:rgba(22,24,43,.45); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); padding:5px 10px; border-radius:999px }
+.rl .rl-tier-in { position:absolute; left:26px; right:26px; bottom:26px; z-index:2 }
+.rl .rl-tier h3 { font-size:12px; font-weight:600; letter-spacing:.16em; text-transform:uppercase; color:var(--gold) }
+.rl .rl-tier-amt { font-family:var(--rl-serif),Georgia,serif; font-size:58px; font-weight:500; line-height:1; margin:10px 0 8px !important; color:#fff }
+.rl .rl-tier-amt span { font-family:'DM Sans',sans-serif; font-size:15px; opacity:.8 }
+.rl .rl-tier-note { margin:0 !important; font-size:15.5px; line-height:1.45; color:rgba(255,255,255,.92) }
+@media (max-width:900px) { .rl .rl-tiers { gap:14px } .rl .rl-tier { height:380px } .rl .rl-tier-amt { font-size:46px } }
+@media (max-width:760px) { .rl .rl-tiers { grid-template-columns:1fr; max-width:420px; gap:14px } .rl .rl-tier { height:260px } .rl .rl-tier-in { left:20px; right:20px; bottom:20px } .rl .rl-tier-amt { font-size:44px } }
 .rl .rl-legal { text-align:center; margin-top:40px !important; font-size:13px; color:var(--cap) }
 .rl .rl-legal a { color:var(--cap); text-decoration:none }
 .rl .rl-legal a:hover { color:#1a1a2e }
@@ -412,14 +419,7 @@ html:has(.rl) { scroll-behavior:smooth }
 .rl .rl-pricing .rl-pricing-head { margin-bottom:40px }
 .rl .rl-pricing .rl-eyebrow { color:var(--cap); letter-spacing:.24em; margin-bottom:8px !important }
 .rl .rl-pricing h2 { font-size:clamp(34px,4.2vw,52px) }
-.rl .rl-tiers { max-width:980px; gap:24px }
-.rl .rl-tier { padding:34px 24px 30px }
-.rl .rl-tier h3 { letter-spacing:.06em }
-.rl .rl-tier-amt { font-size:56px; margin-top:18px !important }
-.rl .rl-tier:first-child .rl-tier-amt { color:#1a1a2e; font-style:normal }
-.rl .rl-tier-note { margin:18px auto 0 !important; max-width:220px; font-size:16px; line-height:1.5; color:var(--ink-soft) }
 .rl .rl-pricing .rl-guests { margin-top:30px !important; font-size:17px }
-@media (max-width:760px) { .rl .rl-tiers { grid-template-columns:1fr; max-width:360px; gap:12px } .rl .rl-tier { padding:22px 18px } .rl .rl-tier-amt { font-size:42px } .rl .rl-tier-amt span { display:inline; font-size:14px } }
 .rl .rl-ai .rl-flow { max-width:520px }
 /* Example trip tiles above the demo (1 Dec 2026). */
 .rl .rl-examples { display:flex; gap:12px; margin:0 0 18px; flex-wrap:wrap }
@@ -499,13 +499,9 @@ html:has(.rl) { scroll-behavior:smooth }
   .rl .rl-loop { justify-self:center; max-width:100%; margin:0 auto }
   /* The AI heading at a phone size, so "Muse." is not left alone. */
   .rl .rl-ai h2 { font-size:30px; line-height:1.15 }
-  /* Pricing as three compact rows: the name and its line on the left, the price on the right. */
-  .rl .rl-tiers { grid-template-columns:1fr; gap:10px; max-width:none }
-  .rl .rl-tier { display:grid; grid-template-columns:1fr auto; align-items:center; column-gap:12px; text-align:left; padding:16px 18px }
-  .rl .rl-tier h3 { grid-column:1; grid-row:1 }
-  .rl .rl-tier .rl-tier-note { grid-column:1; grid-row:2; margin:4px 0 0 !important; max-width:none; font-size:14px }
-  .rl .rl-tier .rl-tier-amt { grid-column:2; grid-row:1 / span 2; margin:0 !important; font-size:32px }
-  .rl .rl-tier .rl-tier-amt span { display:inline; font-size:13px }
+  /* Pricing postcards stack full width on a phone. */
+  .rl .rl-tiers { max-width:none }
+  .rl .rl-tier { height:240px }
   .rl .rl-pricing h2 { font-size:30px }
 }
 /* The trip picture is one day now (1 Dec 2026), so it reads on a phone: keep it day-width on a computer. */

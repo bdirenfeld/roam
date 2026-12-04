@@ -17,6 +17,9 @@ const serif = Playfair_Display({ subsets: ['latin'], weight: ['500'], style: ['n
 
 const CONNECTOR_URL = 'https://roam-roan.vercel.app/api/mcp';
 
+// The Unlimited price card: six of his trips tiled, "every trip" in one picture.
+const UNLIMITED_TILES = ['sydney', 'sahara-dunes', 'kyoto-pavilion', 'lake-louise', 'rome', 'singapore'].map((n) => `/landing/hero-${n}.jpg`);
+
 // The example trips above the demo (1 Dec 2026): a tap swaps the trip in the frame. The picture is
 // each place's own Google photo through the demo's photo route.
 const EXAMPLE_TILES: Record<ExampleKey, { name: string; line: string; photo: string }> = {
@@ -299,11 +302,23 @@ export default function ReleasedLandingPage({ signInFailed = false, openSignIn =
 
       <section className="rl-section rl-pricing" id="pricing"><div className="rl-wrap">
         {/* One quiet line (1 Dec 2026): the price panel read as a hard sell. */}
-        <div className="rl-pricing-head"><p className="rl-eyebrow">Pricing</p><h2>One trip, or every trip.</h2></div>
+        <div className="rl-pricing-head"><p className="rl-eyebrow">Pricing</p><h2>One trip, or <em>every trip.</em></h2></div>
         <div className="rl-tiers">
-          <div className="rl-tier"><h3>First trip</h3><p className="rl-tier-amt">Free</p><p className="rl-tier-note">Your first group trip, on us.</p></div>
-          <div className="rl-tier"><h3>Per trip</h3><p className="rl-tier-amt">$29.95</p><p className="rl-tier-note">One journey, with your group.</p></div>
-          <div className="rl-tier"><h3>Unlimited</h3><p className="rl-tier-amt">$70<span> / year</span></p><p className="rl-tier-note">Every trip you organize.</p></div>
+          {/* Postcards (3 Dec 2026): each price on one of his trip photos; Unlimited tiles six trips. */}
+          <div className="rl-tier" style={{ backgroundImage: 'url(/landing/hero-lombok-pool.jpg)', backgroundPosition: '60% 50%' }}>
+            <span className="rl-tier-place">Lombok</span>
+            <div className="rl-tier-in"><h3>First trip</h3><p className="rl-tier-amt">Free</p><p className="rl-tier-note">Your first group trip, on us.</p></div>
+          </div>
+          <div className="rl-tier" style={{ backgroundImage: 'url(/landing/hero-iguazu.jpg)', backgroundPosition: '70% 50%' }}>
+            <span className="rl-tier-place">Iguazú Falls</span>
+            <div className="rl-tier-in"><h3>Per trip</h3><p className="rl-tier-amt">$29.95</p><p className="rl-tier-note">One journey, with your group.</p></div>
+          </div>
+          <div className="rl-tier">
+            <div className="rl-tier-grid" aria-hidden>
+              {UNLIMITED_TILES.map((src) => <i key={src} style={{ backgroundImage: `url(${src})` }} />)}
+            </div>
+            <div className="rl-tier-in"><h3>Unlimited</h3><p className="rl-tier-amt">$70<span> / year</span></p><p className="rl-tier-note">Every trip you organize.</p></div>
+          </div>
         </div>
         <p className="rl-guests">The organizer pays. Guests are always free.</p>
         <div className="rl-final-wrap"><button className="rl-btn rl-gold" onClick={signIn}>Plan a journey →</button></div>

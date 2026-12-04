@@ -67,3 +67,16 @@ it('Connect your AI shows the AI chat building the trip in Roam, not the old day
   for (const step of ['Created the trip', 'Added 24 places across 8 days', 'Flights there and back', 'Two hotels', 'Trains and drives between', 'Open in Roam']) expect(text).toContain(step);
   expect(container.querySelector('#connect img[src*="paris-week"]')).toBeNull();
 });
+it('pricing shows each price on one of his trip photos, and every photo exists', async () => {
+  const { existsSync } = await import('node:fs');
+  const path = await import('node:path');
+  const { container } = render(<ReleasedLandingPage />);
+  const tiers = Array.from(container.querySelectorAll('#pricing .rl-tier')) as HTMLElement[];
+  expect(tiers).toHaveLength(3);
+  const srcs = [tiers[0].style.backgroundImage, tiers[1].style.backgroundImage,
+    ...Array.from(tiers[2].querySelectorAll('.rl-tier-grid i')).map((i) => (i as HTMLElement).style.backgroundImage)]
+    .map((b) => b.replace(/^url\(["']?|["']?\)$/g, ''));
+  expect(srcs).toHaveLength(8);
+  for (const s of srcs) expect(existsSync(path.join(process.cwd(), 'public', s)), s).toBe(true);
+  expect(tiers.map((t) => t.querySelector('.rl-tier-amt')?.textContent)).toEqual(['Free', '$29.95', '$70 / year']);
+});
