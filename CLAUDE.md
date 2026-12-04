@@ -2856,3 +2856,13 @@ Brennan removed booking deadlines from Roam entirely, after rejecting every in-a
 
 ## Front page hero photo rotates (3 Dec 2026)
 The hero picture is a random one of Brennan's own trip photos each visit, never the same twice in a row (last pick in localStorage `roam-hero-last`). The list and the picker live in `src/lib/landing/heroPhotos.ts`; the files are `public/landing/trip-hero.jpg` plus `hero-*.jpg`, at 1600px wide and under 500 KB, which the test enforces. The photo is picked after mount, so server and client agree, and fades in once loaded; the CSS must never hard-code a `url()` on `.rl-hero-img` (also tested). To add a photo: only his Drive photos, no faces, resize, add a row.
+
+## Send this day (4 Dec 2026)
+
+The phone day header has a share glyph beside the back arrow ("Send this day", `data-testid="send-day"`).
+It opens the phone's share sheet (`navigator.share`, else clipboard + toast) with the day as plain text
+from `lib/day/dayMessage`: trip name · date · Day N · day title, timed stops, "Also:" for untimed,
+"Staying at", and the shared-page link only if one already exists (sending never creates a link).
+It orders and clocks cards through `agendaOrder` / `cardTimes` — the house-rules test fails any other
+comparator on `start_time`. Brennan's ruling: a small, plain button, not a pill; no "send tomorrow",
+prep lines or photo previews ("too clever"). Two 44px glyphs a side keep the centred date at 96px inset.
