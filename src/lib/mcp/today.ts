@@ -58,6 +58,16 @@ function flightLine(c: TodayCard): string {
   return `${name}${route ? ` ${route}` : ""}${leaves ? `, departs ${leaves}` : ""}`;
 }
 
+/** Notes cut at a sentence, else a word, never mid-word (Muse: "Att…" lost the rest). */
+export function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const sentence = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  if (sentence > max * 0.5) return cut.slice(0, sentence + 1);
+  const word = cut.lastIndexOf(" ");
+  return (word > 0 ? cut.slice(0, word) : cut).replace(/[,;:]$/, "") + "…";
+}
+
 export function planFor(cards: TodayCard[]) {
   return cards.filter(counts).sort(agendaOrder).map((c) => {
     const d = det(c);
@@ -66,9 +76,10 @@ export function planFor(cards: TodayCard[]) {
       time: hm(cardTimes(c).start),
       title: title(c),
       ...(c.place?.address ? { address: c.place.address } : {}),
-      ...(c.confirmed ? { booked: true } : {}),
+      // Always said (4 Dec 2026, Muse's test): absent read as "unknown". false = not marked booked in Roam.
+      booked: c.confirmed === true,
       ...(s(d.confirmation) ? { confirmation: s(d.confirmation) } : {}),
-      ...(s(d.notes) ? { notes: s(d.notes)!.slice(0, 200) } : {}),
+      ...(s(d.notes) ? { notes: clip(s(d.notes)!, 400) } : {}),
     };
   });
 }
@@ -95,7 +106,9 @@ export function headsUpFor(when: "today" | "tomorrow", day: TodayDay, cards: Tod
     const sig = getOpeningHoursConflict(c.place?.hours, day.date, c.start_time, c.place?.sub_type ?? null, c.end_time);
     if (!sig) continue;
     const { lead, tail } = hoursClash(sig);
-    out.push(`${title(c)} (${hm(c.start_time)}): ${lead}${tail}.`);
+    // Google's hours, saved when the place was added, can be another season's (Parco di Pinocchio:
+    // November's weekends-only hours read as "closed Tuesday" in August). Said as Google's, never as fact.
+    out.push(`${title(c)} (${hm(c.start_time)}): Google's hours say ${lead}${tail}. Hours can change with the season; check before you go.`);
   }
   if (weather?.rain_chance != null && weather.rain_chance >= 60) out.push(`Rain likely ${when} (${weather.rain_chance}%).`);
   if (day.date === lastDate) out.push(`${when === "today" ? "Today" : "Tomorrow"} is the last day of the trip.`);

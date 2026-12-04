@@ -302,7 +302,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "get_today",
-    description: "What is happening today and tomorrow on the trip the user is on (or the next one, if none is on): each day's plan in order (time, title, address, booked, confirmation), the weather, and heads_up — things to tell the user: a stop that is closed or opens late, a flight, checking in or out, rain, the last day. Pass the user's local date. Leave trip_id out to use the trip happening on that date.",
+    description: "What is happening today and tomorrow on the trip the user is on (or the next one, if none is on): each day's plan in order (time, title, address, booked true/false, confirmation), the weather (only when the date is within about 16 days; no forecast reaches further), and heads_up — things to tell the user: a stop that is closed or opens late, a flight, checking in or out, rain, the last day. Pass the user's local date. Leave trip_id out to use the trip happening on that date.",
     inputSchema: S({ trip_id: T, date: { type: "string", description: "The user's local date, YYYY-MM-DD. Default: today (UTC)." } }),
     run: async (c, a) => {
       const today = date(a, "date") ?? new Date().toISOString().slice(0, 10);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { addDays, dayOut, pickTrip, type TodayCard, type TodayDay } from "./today";
+import { addDays, clip, dayOut, pickTrip, type TodayCard, type TodayDay } from "./today";
 
 // Google's hours shape. Day 0 = Sunday; 2027-07-01 is a Thursday.
 const p = (d: number) => ({ open: { day: d, time: "0900" }, close: { day: d, time: "1700" } });
@@ -27,7 +27,7 @@ describe("get_today's day", () => {
       date: "2027-07-01", day: 3, title: "Museums", weather: { high_c: 31, low_c: 19, rain_chance: 10 },
       plan: [
         expect.objectContaining({ time: "10:00", title: "Uffizi", address: "Piazzale degli Uffizi", booked: true, confirmation: "UF-123" }),
-        expect.objectContaining({ time: "13:00", title: "Lunch" }),
+        expect.objectContaining({ time: "13:00", title: "Lunch", booked: false }),
       ],
       heads_up: [],
     });
@@ -48,7 +48,7 @@ describe("get_today's day", () => {
       "BA BA603 FLR → LHR, departs 18:00 tomorrow.",
       "Check out of Villa Rosa tomorrow.",
       "Check in to Hotel Savoy tomorrow from 16:00.",
-      "Bargello (11:00): Closed on Thursday.",
+      "Bargello (11:00): Google's hours say Closed on Thursday. Hours can change with the season; check before you go.",
       "Rain likely tomorrow (70%).",
       "Tomorrow is the last day of the trip.",
     ]);
@@ -76,5 +76,13 @@ describe("pickTrip", () => {
   });
   it("addDays crosses months", () => {
     expect(addDays("2027-06-30", 1)).toBe("2027-07-01");
+  });
+});
+
+describe("clip", () => {
+  it("keeps short notes, cuts long ones at a sentence, else at a word, never mid-word", () => {
+    expect(clip("Short note.", 400)).toBe("Short note.");
+    expect(clip("Two-day summit. Attendance is mandatory for all sessions and the badge pickup.", 26)).toBe("Two-day summit.");
+    expect(clip("Bring passports for the Colosseum entry and water", 30)).toBe("Bring passports for the…");
   });
 });
