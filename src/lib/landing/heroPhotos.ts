@@ -11,6 +11,12 @@ export const HERO_PHOTOS: HeroPhoto[] = [
   { src: '/landing/hero-croatia.jpg', alt: 'Sailboats in a green bay, Croatia' },
   { src: '/landing/hero-maui.jpg', alt: 'Beach and turquoise sea, Maui' },
   { src: '/landing/hero-lake-louise.jpg', alt: 'Lake Louise under the glacier, Banff' },
+  { src: '/landing/hero-singapore.jpg', alt: 'Marina Bay Sands across the water, Singapore' },
+  { src: '/landing/hero-iguazu.jpg', alt: 'Iguazú Falls through the rainforest, Argentina' },
+  { src: '/landing/hero-sahara-dunes.jpg', alt: 'Orange dunes under a blue sky, Sahara, Morocco' },
+  { src: '/landing/hero-rome.jpg', alt: 'The temple on the lake, Villa Borghese, Rome' },
+  { src: '/landing/hero-seville.jpg', alt: 'A courtyard garden in the Alcázar, Seville' },
+  { src: '/landing/hero-gili.jpg', alt: 'Turquoise water off a white beach, Gili Islands' },
 ];
 
 export const HERO_LAST_KEY = 'roam-hero-last';
