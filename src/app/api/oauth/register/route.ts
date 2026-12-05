@@ -7,6 +7,8 @@ import { registerClient } from "@/lib/mcp/store";
 export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null) as { client_name?: unknown; redirect_uris?: unknown } | null;
   const out = await registerClient(createAdminClient(), body?.client_name, body?.redirect_uris);
+  // Connector sign-in trace (5 Dec 2026: Muse asked a new user for a Client ID): what each app registers.
+  console.log("[connector] register", JSON.stringify({ name: body?.client_name ?? null, redirect_uris: body?.redirect_uris ?? null, ok: !("error" in out), ua: (req.headers.get("user-agent") ?? "").slice(0, 120) }));
   if ("error" in out) return NextResponse.json({ error: out.error }, { status: 400 });
   return NextResponse.json({
     client_id: out.id, client_name: body?.client_name ?? null, redirect_uris: out.redirect_uris,

@@ -16,6 +16,8 @@ describe("the connector's sign-in helpers (28 Nov 2026)", () => {
     expect(redirectOk("http://localhost:6274/oauth/callback")).toBe(true);
     expect(redirectOk("http://evil.example/cb")).toBe(false);
     expect(redirectOk("javascript:alert(1)")).toBe(false);
+    expect(redirectOk("com.meta.muse:/oauth/callback")).toBe(true);
+    expect(redirectOk("data:text/html,x")).toBe(false);
     expect(redirectOk("https://claude.ai/cb#frag")).toBe(false);
   });
   it("stores hashes, not tokens", () => {
@@ -27,7 +29,10 @@ describe("the connector's sign-in helpers (28 Nov 2026)", () => {
     const m = serverMetadata("https://roam-roan.vercel.app");
     expect(m.authorization_endpoint).toBe("https://roam-roan.vercel.app/oauth/authorize");
     expect(m.code_challenge_methods_supported).toEqual(["S256"]);
-    expect(resourceMetadata("https://roam-roan.vercel.app").resource).toBe("https://roam-roan.vercel.app/api/mcp");
+    // The whole site (5 Dec 2026): a prefix of both the bare address Muse's chat fills in and /api/mcp.
+    const res = resourceMetadata("https://roam-roan.vercel.app").resource;
+    expect(res).toBe("https://roam-roan.vercel.app/");
+    for (const typed of ["https://roam-roan.vercel.app/", "https://roam-roan.vercel.app/api/mcp"]) expect(typed.startsWith(res)).toBe(true);
   });
 });
 

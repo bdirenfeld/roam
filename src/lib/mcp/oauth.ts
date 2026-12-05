@@ -29,6 +29,10 @@ export function redirectOk(uri: unknown): uri is string {
     const u = new URL(uri);
     if (u.hash) return false;
     if (u.protocol === "https:") return true;
+    // A phone app's own callback (RFC 8252 private-use scheme, reverse domain: com.example.app:/cb).
+    // 5 Dec 2026: a new Muse user on a phone was asked for a Client ID; a refused registration is one way
+    // that happens. PKCE still guards the code.
+    if (/^[a-z][a-z0-9+-]*(\.[a-z0-9+-]+)+:$/.test(u.protocol)) return true;
     return u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]");
   } catch {
     return false;
@@ -85,10 +89,15 @@ export function serverMetadata(origin: string) {
   };
 }
 
-/** The protected resource's metadata (RFC 9728): the connector at /api/mcp. */
+/**
+ * The protected resource's metadata (RFC 9728). The resource is the whole site, not /api/mcp
+ * (5 Dec 2026): Muse's chat fills in only "roam-roan.vercel.app", and MCP clients refuse to sign in
+ * when the resource named here is not a prefix of the address they were given, falling back to a
+ * Client ID box. The site's root is a prefix of both "/" and "/api/mcp", so either address signs in.
+ */
 export function resourceMetadata(origin: string) {
   return {
-    resource: `${origin}/api/mcp`,
+    resource: `${origin}/`,
     authorization_servers: [origin],
     scopes_supported: ["trips"],
     bearer_methods_supported: ["header"],

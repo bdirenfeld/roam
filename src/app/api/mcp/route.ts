@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
   const userId = who?.userId ?? null;
   if (!who || !userId) {
     // The OAuth answer a connector expects, plus the setup steps for an AI that called it without connecting.
+    console.log("[connector] 401", JSON.stringify({ path: req.nextUrl.pathname, ua: (req.headers.get("user-agent") ?? "").slice(0, 120) }));
     return NextResponse.json({ error: "unauthorized", error_description: "Sign in to Roam first: add this URL as a connector and the sign-in opens.", how_to_connect: connectorGuideText(`${originOf(req)}/api/mcp`) }, {
       status: 401,
       headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${originOf(req)}/.well-known/oauth-protected-resource"` },
