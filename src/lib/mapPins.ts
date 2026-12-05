@@ -188,6 +188,7 @@ export const MATERIAL_ICONS: Record<string, string> = {
   flight_departure: "flight_takeoff",
   transit:          "directions_transit",
   port:             "anchor",
+  cruise:           "directions_boat",
   // A travel leg shows how you go, not just "transit" (10 Nov 2026, lib/travel/leg iconSubType).
   leg_drive:        "directions_car",
   leg_bus:          "directions_bus",

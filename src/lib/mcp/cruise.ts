@@ -83,8 +83,11 @@ export function tidyTitle(title: string): string {
  */
 export function tourPhotoQuery(title: string, near: string | null): string {
   const core = title.replace(/\([^)]*\)/g, " ").replace(/\b(half|full)[- ]day\b/gi, " ").replace(/[:&]/g, " ").replace(/\s{2,}/g, " ").trim();
-  const where = (near ?? "").split(",").map((p) => p.trim()).filter(Boolean).pop();
-  return where ? `${core}, ${where}` : core;
+  // The town and the country (5 Dec 2026: the country alone found photos from anywhere on it), never a
+  // plus code or a street. " | " parts the tour from its place: tour names have commas of their own.
+  const parts = (near ?? "").split(",").map((p) => p.trim()).filter((p) => p && !p.includes("+") && !/\d/.test(p));
+  const where = parts.slice(-2).join(", ");
+  return where ? `${core} | ${where}` : core;
 }
 
 /** Notes without the "PLANNED — not booked." boilerplate (booked is a field, not a sentence). */

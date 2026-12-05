@@ -3,7 +3,8 @@ import { cruisePlan, tidyNotes, tidyTitle, tourPhotoQuery } from "./cruise";
 
 describe("a tour's photo search (5 Dec 2026: every tour needs a photo)", () => {
   it("the tour's name and the island", () => {
-    expect(tourPhotoQuery("Half-Day Beach Escape: Snorkel, Swim & Turtle Encounters", "Willemstad cruise terminal, Curaçao")).toBe("Beach Escape Snorkel, Swim Turtle Encounters, Curaçao");
+    expect(tourPhotoQuery("Half-Day Beach Escape: Snorkel, Swim & Turtle Encounters", "Willemstad cruise terminal, Curaçao")).toBe("Beach Escape Snorkel, Swim Turtle Encounters | Willemstad cruise terminal, Curaçao");
+    expect(tourPhotoQuery("Speedboat Tour to the Pitons", "2273+QW8, Castries, St Lucia")).toBe("Speedboat Tour to the Pitons | Castries, St Lucia");
     expect(tourPhotoQuery("Farewell Barbados (Tour & Airport Transfer)", null)).toBe("Farewell Barbados");
   });
 });

@@ -38,3 +38,18 @@ describe("an event keeps its own name over its venue (7 Oct 2026)", () => {
     expect(cardTitle({ place: venue, details: { title: "Something else" } })).toBe("Irving Convention Center at Las Colinas");
   });
 });
+
+describe("a cruise's boarding and getting-off cards (5 Dec 2026)", () => {
+  const terminal = { title: "Bridgetown cruise terminal", sub_type: "transit" };
+  it("show the ship, not the terminal, and a ship, not a train", async () => {
+    expect(cardTitle({ place: terminal, details: { title: "Board Silver Spirit" } })).toBe("Board Silver Spirit");
+    expect(cardTitle({ place: terminal, details: { title: "Disembark Silver Spirit" } })).toBe("Disembark Silver Spirit");
+    const { iconSubType } = await import("./travel/leg");
+    expect(iconSubType({ place: terminal, details: { title: "Board Silver Spirit" } })).toBe("cruise");
+    const { getMaterialIconHTML } = await import("./mapPins");
+    expect(getMaterialIconHTML("cruise", 12)).toBe(getMaterialIconHTML("leg_ferry", 12));
+  });
+  it("a port call keeps its port's name", () => {
+    expect(cardTitle({ place: { title: "Castries", sub_type: "port" }, details: { title: "Board the tender" } })).toBe("Castries");
+  });
+});

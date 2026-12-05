@@ -31,6 +31,8 @@ interface Props {
   fallbackLng: number | null;
   title: string;
   height?: number;
+  /** A tour's photo credit, "Name · CC BY 2.0" (5 Dec 2026): Commons photos must show it. */
+  credit?: string | null;
 }
 
 function mapboxFallbackUrl(lat: number | null, lng: number | null): string | null {
@@ -53,6 +55,7 @@ function mapboxFallbackUrl(lat: number | null, lng: number | null): string | nul
 export const LOOKAHEAD = 2;
 
 export default function PlacePhotoGallery({
+  credit: coverCredit,
   placeId,
   hasGooglePhotos,
   fallbackLat,
@@ -135,7 +138,10 @@ export default function PlacePhotoGallery({
     const fallback = mapboxFallbackUrl(fallbackLat, fallbackLng);
     const src = coverFailed ? fallback : srcFor(0);
     return (
-      <div style={{ height }} className="w-full bg-gray-100 flex-shrink-0">
+      <div style={{ height }} className="relative w-full bg-gray-100 flex-shrink-0">
+        {coverCredit && !coverFailed && (
+          <span data-testid="photo-credit" className="absolute bottom-2 left-2 z-10 max-w-[60%] truncate text-[9px] leading-none text-white/80" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.5)" }}>© {coverCredit}</span>
+        )}
         {src && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img

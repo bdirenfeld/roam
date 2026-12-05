@@ -4,7 +4,7 @@ import { callTool, toolList, toTime, datesBetween } from "./tools";
 
 const cover = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock("@/lib/unsplash", () => ({ fetchDestinationPhoto: async () => "https://images.example/tour.jpg", fetchAndStoreCover: async (_db: unknown, _id: string, dest: string) => { cover.calls.push(dest); return "https://images.example/rome.jpg"; } }));
-vi.mock("@/lib/cruise/shipPhoto", () => ({ fetchShipPhoto: async (ship: string) => ({ url: "https://upload.wikimedia.org/ship.jpg", credit: "Mark König · CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/" + ship }) }));
+vi.mock("@/lib/cruise/shipPhoto", () => ({ fetchShipPhoto: async (ship: string) => ({ url: "https://upload.wikimedia.org/ship.jpg", credit: "Mark König · CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/" + ship }), fetchCommonsPhoto: async () => ({ url: "https://upload.wikimedia.org/tour.jpg", credit: "x", page: "y" }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Error("no admin in tests"); } }));
 
 // His Tuscany trip, and someone else's trip the connector must never touch (28 Nov 2026).
@@ -71,10 +71,17 @@ describe("cruises, tours and tidy notes (5 Dec 2026: his dad's cruise came back 
     const had = pre.json.added[0].card_id;
     const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27" }, disembark: { date: "2027-08-29" }, ports: [{ port: "Portofino, Italy", date: "2027-08-28", arrive: "08:00", depart: "18:00" }] });
     const placeId = db.tables.cards.find((c) => c.id === had)!.place_id;
-    const onDay = db.tables.cards.filter((c) => c.day_id === "d28" && c.place_id === placeId && !c.archived_at);
+    const onDay = db.tables.cards.filter((c) => c.day_id === "d28" && c.place_id === placeId && c.archived !== true);
     expect(onDay).toHaveLength(1);
     expect(onDay[0]).toMatchObject({ id: had, start_time: "08:00:00", end_time: "18:00:00" });
     expect(r.json.added.find((x: { kind: string }) => x.kind === "port").card_id).toBe(had);
+  });
+  it("add_cruise never revives an archived card (the app hides by archived, not archived_at)", async () => {
+    const pre = await call("add_places", { trip_id: "tus", places: [{ query: "Portofino, Italy", date: "2027-08-28" }] });
+    const had = db.tables.cards.find((c) => c.id === pre.json.added[0].card_id)!;
+    had.archived = true;
+    const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27" }, disembark: { date: "2027-08-29" }, ports: [{ port: "Portofino, Italy", date: "2027-08-28", arrive: "08:00", depart: "18:00" }] });
+    expect(r.json.added.find((x: { kind: string }) => x.kind === "port").card_id).not.toBe(had.id);
   });
   it("add_cruise titles an empty sea day", async () => {
     const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27" }, disembark: { date: "2027-08-29" }, sea_days: ["2027-08-28"] });
@@ -88,6 +95,24 @@ describe("cruises, tours and tidy notes (5 Dec 2026: his dad's cruise came back 
     const p = db.tables.places.find((x) => x.id === card.place_id)!;
     expect(p).toMatchObject({ type: "activity", sub_type: "guided", google_place_id: null, cover_image_url: "https://images.example/tour.jpg", website: "https://www.viator.com/tours/x?pid=P00335507" });
     expect(card.details).toMatchObject({ booking_url: "https://www.viator.com/tours/x?pid=P00335507" });
+  });
+  it("add_tour puts the description first and asks for one when it is bare (5 Dec 2026)", async () => {
+    const about = "A fast boat down the west coast to the Pitons, with a swim and snorkel stop at Anse Cochon. About 3.5 hours; meets at the pier.";
+    const r = await call("add_tour", { trip_id: "tus", title: "Pitons speedboat", date: "2027-08-28", start_time: "09:00", description: about, notes: "Bring reef-safe sunscreen." });
+    expect(db.tables.cards.find((c) => c.id === r.json.card_id)!.details).toMatchObject({ notes: about + "\n\nBring reef-safe sunscreen." });
+    expect(r.json.warnings ?? []).not.toContainEqual(expect.stringMatching(/no real description/));
+    const bare = await call("add_tour", { trip_id: "tus", title: "Island tour", date: "2027-08-28", start_time: "14:00", description: "Island tour." });
+    expect(bare.json.warnings).toContainEqual(expect.stringMatching(/no real description/));
+  });
+  it("update_card gives a tour its photo, never a Google place (5 Dec 2026)", async () => {
+    const r = await call("add_tour", { trip_id: "tus", title: "Pitons speedboat", date: "2027-08-28", start_time: "09:00" });
+    const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    const u = await call("update_card", { card_id: card.id, photo: "https://operator.example/pitons.jpg" });
+    expect(u.isError).toBeFalsy();
+    expect(db.tables.places.find((p) => p.id === card.place_id)!.cover_image_url).toBe("https://operator.example/pitons.jpg");
+    const g = await call("add_places", { trip_id: "tus", places: [{ query: "Portofino, Italy", date: "2027-08-28" }] });
+    const bad = await call("update_card", { card_id: g.json.added[0].card_id, photo: "https://x.example/a.jpg" });
+    expect(bad.text).toMatch(/come from Google/);
   });
   it("add_note refuses unless the user asked for the note (5 Dec 2026)", async () => {
     const n = await call("add_note", { trip_id: "tus", user_asked: false, title: "Explore the waterfront", date: "2027-08-28" });

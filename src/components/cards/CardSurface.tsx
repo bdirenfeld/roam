@@ -10,7 +10,7 @@ import { getOpeningHoursConflict, openingHoursCaption, openingHoursTone } from "
 import LovedHeart from "@/components/ui/LovedHeart";
 import CardBadges from "./CardBadges";
 import { streetAndTown } from "@/lib/week/cardText";
-import { UNTITLED_NOTE, cardTitle } from "@/lib/cardTitle";
+import { UNTITLED_NOTE, cardTitle, isCruiseCard } from "@/lib/cardTitle";
 import { isTravelLeg, legTitle, legSubtitle, readMode, LEG_MODE_GLYPH } from "@/lib/travel/leg";
 import { dropTown } from "@/lib/day/dayFlow";
 import { stripDuration } from "@/lib/week/travelStrip";
@@ -128,7 +128,7 @@ export default function CardSurface({ card, dayDate, onTap, isHighlighted, onTim
   const legMode    = isLeg ? readMode(det) : null;
   // A typed note with no place yet shows its kind's glyph (10 Nov 2026).
   const noteKind   = place ? null : readNoteKind(det);
-  const rowIcon = legMode ? legGlyph(legMode) : place ? getMaterialIconHTML(place.sub_type ?? null, 20) : getGlyphHTML(noteKind?.glyph ?? "edit_note", 20);
+  const rowIcon = legMode ? legGlyph(legMode) : place ? getMaterialIconHTML(isCruiseCard({ place, details: det }) ? "cruise" : place.sub_type ?? null, 20) : getGlyphHTML(noteKind?.glyph ?? "edit_note", 20);
 
   const surfRating = place?.type === "food" ? place.rating : null;
   const isLoved    = place?.loved === true;

@@ -31,7 +31,7 @@ import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
 import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayDay } from "./today";
 import { fetchDestinationPhoto } from "@/lib/unsplash";
-import { fetchShipPhoto } from "@/lib/cruise/shipPhoto";
+import { fetchCommonsPhoto, fetchShipPhoto } from "@/lib/cruise/shipPhoto";
 import { cruisePlan, tidyNotes, tidyTitle, tourPhotoQuery, type CruiseIn, type CruisePortIn, type CruiseRow } from "./cruise";
 
 export class ToolError extends Error {}
@@ -684,8 +684,8 @@ export const TOOLS: Tool[] = [
           // The port already has a card that day (Muse added "Castries" before calling this; his dad's
           // cruise came out with every port twice, 5 Dec 2026): that card becomes the port call.
           if (r.kind === "port") {
-            const { data: had } = await c.db.from("cards").select("id, details, archived_at").eq("day_id", dId).eq("place_id", p.place_id);
-            const keep = ((had ?? []) as { id: string; details: Record<string, unknown> | null; archived_at: string | null }[]).find((x) => !x.archived_at);
+            const { data: had } = await c.db.from("cards").select("id, details, archived").eq("day_id", dId).eq("place_id", p.place_id);
+            const keep = ((had ?? []) as { id: string; details: Record<string, unknown> | null; archived: boolean | null }[]).find((x) => x.archived !== true);
             if (keep) {
               await c.db.from("cards").update({ start_time: r.start, end_time: r.end, details: { ...(keep.details ?? {}), ...details } }).eq("id", keep.id);
               made.push({ card_id: keep.id, date: r.date, kind: r.kind, title: details.title, ...(r.start && r.end ? { time: `${r.start.slice(0, 5)}–${r.end.slice(0, 5)}` } : {}) });
@@ -706,14 +706,15 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_tour", description: "Add a tour, shore excursion, class or experience as a real activity card (type tour, with its map pin, booking link and price), even when Google has no listing for it. Use it for every search_tours pick (pass its add_tour settings) and any excursion you know of. Never a note.",
+    name: "add_tour", description: "Add a tour, shore excursion, class or experience as a real activity card (type tour, with its map pin, booking link and price), even when Google has no listing for it. Use it for every search_tours pick (pass its add_tour settings) and any excursion you know of. Never a note. Give it a real description (look it up on the operator's page if you don't have one) and a photo URL from that page when you can.",
     inputSchema: S({
       trip_id: T, title: { type: "string", description: "The tour's name, e.g. 'Speedboat Tour to the Pitons and Snorkeling'" },
       date: { type: "string", description: "YYYY-MM-DD; leave out to save it to the trip's map without a day" },
       start_time: T, end_time: T,
       near: { type: "string", description: "Its meeting point or town, for the map pin, e.g. 'Castries cruise port, Saint Lucia'; default the trip's destination" },
       book_url: { type: "string", description: "Where it is booked (keep a search_tours book.url unchanged)" },
-      photo: { type: "string", description: "Image URL, e.g. search_tours' photo" },
+      photo: { type: "string", description: "Image URL, e.g. search_tours' photo or the operator's page" },
+      description: { type: "string", description: "2 to 4 sentences from the operator's page: what you do, how long, where it meets, what to bring. Look it up if you don't have it; never leave it bare" },
       operator: T, confirmation: T, notes: T, booked: { type: "boolean" },
       cost: { type: "number" }, cost_per: { type: "string", enum: ["person", "party"] }, currency: T,
     }, ["trip_id", "title"]),
@@ -725,12 +726,16 @@ export const TOOLS: Tool[] = [
       const url = str(a, "book_url");
       // Every tour shows a photo (5 Dec 2026): the one given (search_tours' Viator photo), else Unsplash.
       const given = str(a, "photo") && /^https:\/\//.test(str(a, "photo")!) ? str(a, "photo") : null;
-      const photo = given ?? await fetchDestinationPhoto(tourPhotoQuery(title, near ?? hit?.address ?? null)).catch(() => null);
+      // Then Commons, which needs no key (Unsplash's is on the server only).
+      const query = tourPhotoQuery(title, near ?? hit?.address ?? null);
+      const unsplash = given ? null : await fetchDestinationPhoto(query).catch(() => null);
+      const commons = given || unsplash ? null : await fetchCommonsPhoto(query).catch(() => null);
+      const photo = given ?? unsplash ?? commons?.url ?? null;
       const { data: pl, error: pe } = await c.db.from("places").insert({
         user_id: c.userId, google_place_id: null, title, type: "activity", sub_type: "guided",
         lat: hit?.lat ?? t.destination_lat, lng: hit?.lng ?? t.destination_lng, address: hit?.address ?? near ?? null,
         website: url && /^https:\/\//.test(url) ? url : null, cover_image_url: photo,
-        details: { source: "connector", ...(str(a, "operator") ? { operator: str(a, "operator") } : {}) },
+        details: { source: "connector", ...(str(a, "operator") ? { operator: str(a, "operator") } : {}), ...(commons ? { photo_credit: commons.credit, photo_page: commons.page } : {}) },
       }).select("id").single();
       if (pe || !pl) throw new ToolError(pe?.message ?? "Couldn't save the tour");
       const d = date(a, "date");
@@ -738,7 +743,10 @@ export const TOOLS: Tool[] = [
       const start = dId ? toTime(a.start_time, "start_time") : null;
       const end = dId ? (toTime(a.end_time, "end_time") ?? defaultEnd(start, "activity", "guided")) : null;
       const details: Record<string, unknown> = {};
-      if (str(a, "notes")) details.notes = tidyNotes(str(a, "notes")!);
+      // The description first, then any notes (5 Dec 2026, Brennan: "the descriptions are pretty basic").
+      const about = str(a, "description");
+      const notes = [about, str(a, "notes") ? tidyNotes(str(a, "notes")!) : null].filter(Boolean).join("\n\n");
+      if (notes) details.notes = notes;
       if (str(a, "confirmation")) details.confirmation = str(a, "confirmation");
       if (url) details.booking_url = url;
       Object.assign(details, costDetails(a));
@@ -749,11 +757,13 @@ export const TOOLS: Tool[] = [
       }).select("id").single();
       if (error) throw new ToolError(error.message);
       const warn = await warningsFor(c, { tripId: t.id, dayId: dId, date: d, start, end, placeId, cardId: (data as { id: string }).id });
+      if (!photo) warn.push("This tour has no photo. Find one on the operator's page (or book_url) and call update_card with photo: its https image URL.");
+      if (!about || about.length < 80) warn.push("This tour has no real description. Look it up (the operator's page or book_url) and call update_card with notes: what you do, how long, where it meets, what to bring.");
       return { card_id: (data as { id: string }).id, title, date: d ?? "saved to map", ...(start ? { time: `${start.slice(0, 5)}–${end?.slice(0, 5) ?? ""}` } : {}), ...(warn.length ? { warnings: warn } : {}) };
     },
   },
   {
-    name: "add_note", description: "Only when the user asks for a note in their own words (set user_asked: true); otherwise it is refused. A note has NO place: a reminder, a to-do, 'kids school drop-off'. Free time somewhere (explore the waterfront, the market, a beach) is a place: add_places. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. The time goes in time, never in the title; whether it is booked is not written in the note.",
+    name: "add_note", description: "Only when the user asks for a note in their own words (set user_asked: true); otherwise it is refused. A note has NO place: a reminder, a to-do, 'kids school drop-off'. Free time somewhere (explore the waterfront, the market, a beach) is a place: add_places. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. A meal out is a restaurant you recommend (add_places), never a 'lunch' note; getting to the airport or a station is add_travel. The time goes in time, never in the title; whether it is booked is not written in the note.",
     inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T, end_time: T, user_asked: { type: "boolean", description: "true only when the user asked you for this note in their own words" } }, ["trip_id", "title", "user_asked"]),
     run: async (c, a) => {
       // No notes unless the user asked (5 Dec 2026, Brennan: "we can't have any notes being created by the ai
@@ -893,8 +903,8 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number. Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
-    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, place_query: T, google_place_id: T, ...MONEY }, ["card_id"]),
+    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
+    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, ...MONEY }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
@@ -924,8 +934,20 @@ export const TOOLS: Tool[] = [
         if ("title" in a && str(a, "title")) { det.title = str(a, "title"); det.named = true; }
         patch.details = det;
       }
-      if (!Object.keys(patch).length) throw new ToolError("Nothing to change.");
-      const version = await writeCard(c, card, patch, a.version);
+      // A tour's photo (5 Dec 2026): the AI that found the tour finds its picture; Google places keep theirs.
+      const photo = str(a, "photo");
+      let photoSet = false;
+      if (photo) {
+        if (!/^https:\/\//.test(photo)) throw new ToolError("photo must be an https image URL.");
+        const { data: pl } = card.place_id ? await c.db.from("places").select("id, google_place_id").eq("id", card.place_id).maybeSingle() : { data: null };
+        const row = pl as { id: string; google_place_id: string | null } | null;
+        if (!row) throw new ToolError("This card has no place to give a photo to.");
+        if (row.google_place_id) throw new ToolError("This place's photos come from Google; it needs no photo.");
+        await c.db.from("places").update({ cover_image_url: photo }).eq("id", row.id);
+        photoSet = true;
+      }
+      if (!Object.keys(patch).length && !photoSet) throw new ToolError("Nothing to change.");
+      const version = Object.keys(patch).length ? await writeCard(c, card, patch, a.version) : null;
       const dayNow = patch.day_id !== undefined ? (patch.day_id as string | null) : card.day_id;
       let warn: string[] = [];
       if (dayNow) {

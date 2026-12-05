@@ -24,6 +24,7 @@ import { stripDuration } from "@/lib/week/travelStrip";
 import { cardTimes, type TimedCard } from "@/lib/cardTime";
 import { stayRuns, addDays, type StayCard } from "@/lib/stays/stayRuns";
 import { readLegs, waysLabel } from "@/lib/travel/ways";
+import { isCruiseCard } from "@/lib/cardTitle";
 
 export type LegMode = "drive" | "bus" | "train" | "ferry";
 
@@ -106,6 +107,7 @@ export function canBeLeg(place: { type?: string | null; sub_type?: string | null
  */
 export function iconSubType(card: { details?: unknown; place?: { type?: string | null; sub_type?: string | null } | null } | null | undefined): string | null {
   const sub = card?.place?.sub_type ?? null;
+  if (isCruiseCard(card)) return "cruise"; // a ship, not a train (5 Dec 2026)
   if (!card || !legCapable(card) || !readFrom(card.details)) return sub;
   const mode = readMode(card.details);
   return mode ? `leg_${mode}` : sub;

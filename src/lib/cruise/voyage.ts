@@ -117,6 +117,8 @@ const flightOf = (c: C) => { const d = det(c); return s(d.origin_airport) && s(d
 const label = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`; };
 
 /** The getting-off morning: the night before, docking, off the ship, then what is on that day. */
+const clock12 = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+
 export function morningOf(off: C, days: D[], cards: C[]): MorningStep[] {
   const date = days.find((d) => d.id === off.day_id)?.date ?? null;
   const steps: MorningStep[] = [];
@@ -124,9 +126,14 @@ export function morningOf(off: C, days: D[], cards: C[]): MorningStep[] {
   const docks = hm(off.start_time);
   steps.push({ key: "docks", time: docks, title: "Ship docks", sub: off.place?.title ?? null, kind: "ship" });
   const offBy = hm(s(det(off).off_by));
-  steps.push({ key: "off", time: offBy, title: "Off the ship", sub: offBy ? null : "Usually by 9:30 am", kind: "off" });
   const sameDay = cards.filter((c) => c.id !== off.id && c.day_id === off.day_id && c.start_time && (!docks || c.start_time.slice(0, 5) >= docks) && !isPortCard(c) && cruiseRole(c) === null)
     .sort(agendaOrder);
+  // Something planned before the usual 9:30 (5 Dec 2026: Dad's 8:00 farewell tour sat under "usually by
+  // 9:30" and read as a clash): you are off in time for it, so say that instead.
+  const first = sameDay[0] && !flightOf(sameDay[0]) ? hm(sameDay[0].start_time) : null;
+  const early = first && first < "09:30" ? first : null;
+  const sub = offBy ? null : early ? `In time for ${clock12(early)}: the ship lets you off early` : "Usually by 9:30 am";
+  steps.push({ key: "off", time: offBy, title: "Off the ship", sub, kind: "off" });
   let lastEnd: string | null = offBy ?? docks;
   for (const c of sameDay) {
     const f = flightOf(c);
@@ -145,22 +152,37 @@ export function morningOf(off: C, days: D[], cards: C[]): MorningStep[] {
   return steps;
 }
 
-/** Fit the route into a w×h box (equirectangular, padded), for the little map. */
-export function routeLayout(stops: VoyageStop[], w: number, h: number, pad = 22): { x: number; y: number; name: string; ends?: boolean }[] {
-  if (!stops.length) return [];
-  const lats = stops.map((p) => p.lat);
-  const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
-  const k = Math.cos((midLat * Math.PI) / 180);
-  const xs = stops.map((p) => p.lng * k), ys = stops.map((p) => -p.lat);
+
+/**
+ * The route on a real map (5 Dec 2026, Brennan: "the route doesn't look right"): a dotted line on a
+ * blank panel had no islands or sea to read it by. Web Mercator, as a Mapbox static image draws it:
+ * the centre and zoom that fit every stop with `pad` to spare, and each stop's pixel on that image.
+ */
+export function routeView(stops: VoyageStop[], w: number, h: number, pad = 26): { lng: number; lat: number; zoom: number; pts: { x: number; y: number; name: string; ends?: boolean }[] } | null {
+  if (!stops.length) return null;
+  const mx = (lng: number) => (lng + 180) / 360;
+  const my = (lat: number) => { const s = Math.sin((lat * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+  const xs = stops.map((p) => mx(p.lng)), ys = stops.map((p) => my(p.lat));
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const scale = Math.min((w - 2 * pad) / Math.max(x1 - x0, 1e-6), (h - 2 * pad) / Math.max(y1 - y0, 1e-6));
-  const ox = (w - (x1 - x0) * scale) / 2, oy = (h - (y1 - y0) * scale) / 2;
-  return stops.map((p, i) => ({ x: Math.round(ox + (xs[i] - x0) * scale), y: Math.round(oy + (ys[i] - y0) * scale), name: p.name, ends: p.ends }));
+  // 512 px world at zoom 0 (Mapbox GL tiles); capped at 11 so one port alone still shows its coast.
+  const fit = Math.min((w - 2 * pad) / Math.max((x1 - x0) * 512, 1e-9), (h - 2 * pad) / Math.max((y1 - y0) * 512, 1e-9));
+  const zoom = Math.max(0, Math.min(11, Math.floor(Math.log2(fit) * 100) / 100));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ws = 512 * 2 ** zoom;
+  const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * cy))) * 180) / Math.PI;
+  return {
+    lng: Math.round((cx * 360 - 180) * 1e4) / 1e4, lat: Math.round(lat * 1e4) / 1e4, zoom,
+    pts: stops.map((p, i) => ({ x: Math.round(w / 2 + (xs[i] - cx) * ws), y: Math.round(h / 2 + (ys[i] - cy) * ws), name: p.name, ends: p.ends })),
+  };
 }
 
-/** Where each label goes: right, left, above or below its dot, never over another label; null when nothing fits. */
-export function placeLabels(pts: { x: number; y: number; name: string }[], w: number, h: number, charW = 6, lineH = 12): ({ x: number; y: number; anchor: "start" | "end" | "middle" } | null)[] {
-  const boxes: [number, number, number, number][] = pts.map((p) => [p.x - 3, p.y - 3, p.x + 3, p.y + 3]);
+/** Where each label goes: right, left, above or below its dot, never over another label or across the
+ *  route's line (5 Dec 2026: Kralendijk and Canouan sat on the line); null when nothing fits. */
+export function placeLabels(pts: { x: number; y: number; name: string }[], w: number, h: number, charW = 6, lineH = 12, line: { x: number; y: number }[] = [], avoid: [number, number, number, number][] = []): ({ x: number; y: number; anchor: "start" | "end" | "middle" } | null)[] {
+  const boxes: [number, number, number, number][] = [...pts.map((p): [number, number, number, number] => [p.x - 3, p.y - 3, p.x + 3, p.y + 3]), ...avoid];
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 5));
+    for (let j = 1; j < n; j++) { const x = a.x + ((b.x - a.x) * j) / n, y = a.y + ((b.y - a.y) * j) / n; boxes.push([x - 1.5, y - 1.5, x + 1.5, y + 1.5]); }
+  }
   const hit = (b: [number, number, number, number]) => b[0] < 0 || b[2] > w || b[1] < 0 || b[3] > h || boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
   return pts.map((p) => {
     const tw = p.name.length * charW;

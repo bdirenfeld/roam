@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cruiseRole, morningOf, placeLabels, routeArrows, routeLayout, shipName, voyageOf } from "./voyage";
+import { cruiseRole, morningOf, placeLabels, routeArrows, routeView, shipName, voyageOf } from "./voyage";
 
 // His dad's Silver Spirit cruise as it is in Roam (5 Dec 2026), trimmed to what the cards read.
 const pl = (title: string, sub_type: string, lat: number, lng: number) => ({ title, sub_type, type: sub_type === "port" || sub_type === "transit" || sub_type === "flight_arrival" ? "logistics" : "activity", lat, lng });
@@ -59,7 +59,7 @@ describe("the getting-off morning", () => {
       ["plan", "08:00", "Farewell Barbados (Tour & Airport Transfer)"],
       ["flight", "16:00", "Flight AC1467 to YYZ"],
     ]);
-    expect(m[2].sub).toBe("Usually by 9:30 am");
+    expect(m[2].sub).toBe("In time for 8:00 am: the ship lets you off early"); // not "usually by 9:30" over an 8:00 tour
     expect(m[4].spare).toBe("5 h spare before it leaves");
   });
   it("a time he set for getting off replaces the usual one", () => {
@@ -69,12 +69,23 @@ describe("the getting-off morning", () => {
 });
 
 describe("the little route map", () => {
-  it("fits every stop inside the box and keeps labels apart", () => {
+  it("fits every stop inside the map's box, on a real Mercator map", () => {
     const v = voyageOf(board, days, cards);
-    const pts = routeLayout(v.stops, 335, 150);
-    for (const p of pts) { expect(p.x).toBeGreaterThanOrEqual(0); expect(p.x).toBeLessThanOrEqual(335); expect(p.y).toBeGreaterThanOrEqual(0); expect(p.y).toBeLessThanOrEqual(150); }
-    const labels = placeLabels(pts.slice(0, -1), 335, 150);
-    expect(labels.filter(Boolean).length).toBeGreaterThanOrEqual(8);
+    const view = routeView(v.stops, 335, 170)!;
+    for (const p of view.pts) { expect(p.x).toBeGreaterThanOrEqual(20); expect(p.x).toBeLessThanOrEqual(315); expect(p.y).toBeGreaterThanOrEqual(20); expect(p.y).toBeLessThanOrEqual(150); }
+    // Bridgetown (13.1N, 59.6W) sits east of Oranjestad (12.5N, 70.0W) and the zoom fits the Caribbean.
+    const at = (n: string) => view.pts.find((p) => p.name === n)!;
+    expect(at("Bridgetown").x).toBeGreaterThan(at("Oranjestad").x);
+    expect(view.zoom).toBeGreaterThan(3); expect(view.zoom).toBeLessThan(6);
+  });
+  it("puts labels clear of each other and of the route's line", () => {
+    const pts = [{ x: 20, y: 50, name: "A" }, { x: 120, y: 50, name: "B" }];
+    // A's first choice (right of its dot) lies across the line to B: it goes elsewhere.
+    const l = placeLabels(pts, 200, 100, 6, 12, pts)[0]!;
+    expect(l.anchor === "start" && l.y === 54).toBe(false);
+    const v = voyageOf(board, days, cards);
+    const view = routeView(v.stops, 335, 170)!;
+    expect(placeLabels(view.pts.slice(0, -1), 335, 170, 6, 12, view.pts).filter(Boolean).length).toBeGreaterThanOrEqual(7);
   });
 });
 

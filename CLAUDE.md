@@ -2896,3 +2896,12 @@ above better free ones" rule ("how would you define better").
 - Times the cruise line did not give are labelled "usually", never stated (Brennan's rule: don't present a guess as fact).
 - The ship photo is Wikimedia Commons (lib/cruise/shipPhoto), picked once by add_cruise and kept as `details.ship_photo {url, credit, page}`; the credit is shown because the licence needs it. Getting off uses a stored photo of the port near the terminal, else the ship.
 - During the cruise, each day's Port card already says docks → all aboard; don't put day-of status on the boarding card (Brennan: nobody goes back to day 1 to see day 6).
+
+### Cruise cards, round 2 (5 Dec 2026)
+- **Hidden = `cards.archived = true`, never `archived_at` alone.** The app filters `.not("archived","is",true)`; a card with only `archived_at` set still shows. Code that asks "is this card gone?" reads `archived`.
+- **The route is drawn on a real map**: `lib/cruise/voyage routeView` fits the stops in Web Mercator and returns the centre/zoom for a Mapbox static `satellite-v9` image (no printed labels to collide with ours) plus each stop's pixel. `placeLabels` keeps labels off the route line and off the Mapbox logo/credit boxes.
+- **Board/disembark rows show the card's own title and a ship** (`lib/cardTitle isCruiseCard` → `cardTitle`, `iconSubType` → "cruise" → `directions_boat`). Not the terminal name under a train.
+- **The cruise sheet has no time chip / Booked row**: the Board / Ship docks time is the chip, Booked sits on the photo.
+- **Tours: the AI supplies the description and the photo.** `add_tour` takes `description` (2–4 sentences) and warns when it is bare or there is no photo; `update_card photo` sets a tour's (non-Google) cover. The server fallback is Unsplash, then Wikimedia Commons (`fetchCommonsPhoto`: town-named, scenery first, never vehicles/plaques), and it misses often (the Pitons are filed under Soufrière) — so the instructions push the AI to bring the operator's photo.
+- **Commons photos carry a licence credit**: stored as `places.details.photo_credit` / `photo_page` and shown on the single-photo view (`PlacePhotoGallery credit`). Wikimedia throttles anonymous bursts: send the `UA` with a contact URL, search one at a time.
+- **AI instructions**: a meal out is a recommended restaurant (add_places), never a "lunch" note; getting to the airport is add_travel.

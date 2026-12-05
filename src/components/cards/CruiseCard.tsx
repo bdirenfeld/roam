@@ -12,7 +12,7 @@ import type { Card } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { formatTimeValue } from "@/lib/formatTime";
 import { passDate } from "@/lib/flights/pass";
-import { morningOf, placeLabels, routeArrows, routeLayout, voyageOf, type MorningStep } from "@/lib/cruise/voyage";
+import { morningOf, placeLabels, routeArrows, routeView, voyageOf, type MorningStep } from "@/lib/cruise/voyage";
 import { PassText } from "./FlightPass";
 
 const INK = "#1A1A2E";
@@ -27,7 +27,7 @@ export function useTripCruise(tripId: string | null | undefined, enabled: boolea
   useEffect(() => {
     if (!enabled || !tripId) return;
     let off = false;
-    createClient().from("cards").select("*, place:places(*)").eq("trip_id", tripId).not("archived", "is", true).is("archived_at", null)
+    createClient().from("cards").select("*, place:places(*)").eq("trip_id", tripId).not("archived", "is", true)
       .then(({ data }) => { if (!off) setCards((data ?? []) as unknown as Card[]); });
     return () => { off = true; };
   }, [tripId, enabled]);
@@ -94,17 +94,20 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
   const v = voyageOf(card, days, cards.some((c) => c.id === card.id) ? cards.map((c) => (c.id === card.id ? card : c)) : [...cards, card]);
   const d = (card.details ?? {}) as Record<string, unknown>;
   const photo = shipPhotoOf(card);
-  const W = 335, H = 150;
-  const pts = routeLayout(v.stops, W, H);
+  const W = 335, H = 170;
+  const view = routeView(v.stops, W, H, 36);
+  const pts = view?.pts ?? [];
   const labelPts = v.roundTrip ? pts.slice(0, -1) : pts;
-  const labels = placeLabels(labelPts, W, H);
+  // The Mapbox logo (bottom left) and its credit (bottom right) stay readable: no label over them.
+  const labels = placeLabels(labelPts, W, H, 6, 12, pts, [[0, H - 26, 92, H], [W - 150, H - 14, W, H]]);
+  const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
+  const mapUrl = view && token ? `https://api.mapbox.com/styles/v1/mapbox/satellite-v9/static/${view.lng},${view.lat},${view.zoom},0/${W}x${H}@2x?access_token=${token}` : null;
+  const facts = [v.nights ? `${v.nights} nights` : null, v.roundTrip && v.startName ? `${v.startName} round trip` : null, v.ports ? `${v.ports} ports` : null, v.seaDays ? `${v.seaDays} at sea` : null].filter(Boolean).join(" · ");
   return (
     <div data-testid="cruise-board">
       <Hero url={photo?.url ?? null} caption={v.ship ?? "The ship"} credit={photo?.credit} page={photo?.page} booked={card.confirmed === true} />
-      <p className="mt-3 text-[13px] font-semibold" style={{ color: "rgba(26,26,46,0.7)" }}>
-        {[v.nights ? `${v.nights} nights` : null, v.roundTrip && v.startName ? `${v.startName} round trip` : null].filter(Boolean).join(" · ")}
-      </p>
-      <div className="mt-3 rounded-2xl px-3.5 pt-3.5 pb-3" style={{ background: "#F6F7F9" }}>
+      {facts && <p className="mt-2.5 text-[13px] font-semibold" style={{ color: "rgba(26,26,46,0.7)" }}>{facts}</p>}
+      <div className="mt-2.5 rounded-2xl px-3.5 pt-3.5 pb-3" style={{ background: "#F6F7F9" }}>
         <div className="flex gap-3">
           <div className="flex-1 min-w-0">
             <p className="text-[10.5px] uppercase tracking-wide" style={{ color: CAP }}>Board</p>
@@ -127,9 +130,10 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
 
       {pts.length > 1 && (
         <>
-          <p className="mt-4 text-[12px] font-bold uppercase tracking-wide" style={{ color: CAP }}>The route</p>
-          <div className="mt-2 rounded-2xl overflow-hidden" style={{ background: "#EAF3FA" }}>
-            <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Route: ${v.stops.map((s) => s.name).join(", ")}`} data-testid="cruise-route">
+          <div className="relative mt-3 rounded-2xl overflow-hidden" style={{ background: "#EAF3FA", aspectRatio: `${W} / ${H}` }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {mapUrl && <img src={mapUrl} alt="" className="absolute inset-0 w-full h-full" loading="lazy" data-testid="cruise-route-map" />}
+            <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="relative block" role="img" aria-label={`Route: ${v.stops.map((s) => s.name).join(", ")}`} data-testid="cruise-route">
               <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke={BLUE} strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" />
               {routeArrows(pts).map((a, i) => (
                 <path key={`a${i}`} d="M -4 -4 L 4 0 L -4 4 Z" fill={BLUE} transform={`translate(${a.x} ${a.y}) rotate(${a.deg})`} data-testid="cruise-arrow" />
@@ -140,7 +144,7 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
                 const l = labels[i];
                 if (!l) return null;
                 const name = p.name;
-                return <text key={`t${i}`} x={l.x} y={l.y} textAnchor={l.anchor} fontSize={10} fontWeight={600} fill={INK}>{name}</text>;
+                return <text key={`t${i}`} x={l.x} y={l.y} textAnchor={l.anchor} fontSize={10} fontWeight={700} fill={INK} stroke="#fff" strokeWidth={3} strokeLinejoin="round" style={{ paintOrder: "stroke" }}>{name}</text>;
               })}
             </svg>
           </div>
@@ -149,7 +153,7 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
 
       {v.days.length > 1 && (
         <>
-          <div className="flex gap-[3px] mt-3" data-testid="cruise-days">
+          <div className="flex gap-[3px] mt-2.5" data-testid="cruise-days" aria-label={`Blue: in port, grey: at sea${v.seaDays ? ` (${v.seaDays})` : ""}`}>
             {v.days.map((x) => (
               <div key={x.date} className="flex-1 text-center" title={x.kind === "sea" ? `${passDate(x.date)} · at sea` : `${passDate(x.date)} · ${x.name ?? ""}`}>
                 <i className="block h-1.5 rounded" style={{ background: x.kind === "sea" ? "#C9D6E2" : x.kind === "port" ? BLUE : INK }} />
@@ -157,7 +161,6 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
               </div>
             ))}
           </div>
-          <p className="text-[11px] mt-1.5" style={{ color: CAP }}>Blue: in port · grey: at sea{v.seaDays ? ` (${v.seaDays})` : ""} · {v.ports} ports</p>
         </>
       )}
     </div>
@@ -210,7 +213,7 @@ export function CruiseOffBody({ card, days, cards, readOnly, onSave, onOpen, onT
   const ship = shipPhotoOf(boardCard);
   return (
     <div data-testid="cruise-off">
-      <Hero url={portUrl ?? ship?.url ?? null} caption={portUrl ? (v.startName ?? card.place?.title ?? "") : (v.ship ?? "The ship")} credit={portUrl ? null : ship?.credit} page={portUrl ? null : ship?.page} />
+      <Hero url={portUrl ?? ship?.url ?? null} caption={portUrl ? (v.startName ?? card.place?.title ?? "") : (v.ship ?? "The ship")} credit={portUrl ? null : ship?.credit} page={portUrl ? null : ship?.page} booked={card.confirmed === true} />
       <p className="mt-3 text-[13px] font-semibold" style={{ color: "rgba(26,26,46,0.7)" }}>{v.offDate ? passDate(v.offDate) : ""} · last day{v.ship ? ` on ${v.ship}` : ""}</p>
       <p className="mt-4 text-[12px] font-bold uppercase tracking-wide" style={{ color: CAP }}>Your morning</p>
       <div className="relative mt-2.5 pl-[22px]">

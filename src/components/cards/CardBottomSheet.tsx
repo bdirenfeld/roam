@@ -1556,6 +1556,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
               fallbackLng={place.lng}
               title={place.title}
               height={photoHeight}
+              credit={typeof ((place as unknown as { details?: { photo_credit?: unknown } | null }).details)?.photo_credit === "string" ? (place as unknown as { details: { photo_credit: string } }).details.photo_credit : null}
             />
             {/* Gradient overlay so drag handle is visible */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/20 to-transparent pointer-events-none" style={{ zIndex: 20 }} />
@@ -2122,8 +2123,9 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
             )}
           </div>
 
-          {/* Editable time row — a leg's too (16 Nov 2026): one time chip on every card. */}
-          {(
+          {/* Editable time row — a leg's too (16 Nov 2026): one time chip on every card.
+              Not on a cruise card (5 Dec 2026, "too tall"): its Board / Ship docks time is the chip, and Booked is on the photo. */}
+          {!cruiseAs && (
 
           <div className="flex items-center gap-1 mt-1 flex-wrap -ml-2">
             {/* A hotel has no time chip (17 Nov 2026, Brennan): "3:00 PM – 11:00 AM
