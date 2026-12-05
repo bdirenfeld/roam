@@ -169,3 +169,19 @@ describe("CardSurface — a travel leg (7 Oct 2026)", () => {
     expect(queryByTestId("row-length")?.textContent).toBe("13 h");
   });
 });
+
+describe("a flight in the list sits at takeoff (5 Dec 2026)", () => {
+  it("Dad's 8:15 YYZ → BGI reads 8:15 on the rail, 'lands 2:25 PM' on its line, with a takeoff glyph", () => {
+    const flight = {
+      ...placeCard, id: "fl", start_time: "08:15:00", end_time: "14:25:00",
+      details: { origin_airport: "YYZ", arriving_at: "BGI", departure_time: "08:15", arrival_time: "14:25" },
+      place: { ...placeCard.place!, title: "Grantley Adams International Airport", type: "logistics", sub_type: "flight_arrival", address: null },
+    } as unknown as Card;
+    const { container } = render(<CardSurface card={flight} dayDate="2027-01-04" />);
+    const text = container.textContent ?? "";
+    expect(text).toMatch(/8:15/);
+    expect(text).toMatch(/YYZ → BGI · lands 2:25/);
+    expect(container.innerHTML).toContain("flight_takeoff");
+    expect(container.innerHTML).not.toContain("flight_land");
+  });
+});

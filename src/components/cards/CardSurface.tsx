@@ -4,14 +4,14 @@ import { getMaterialIconHTML, getGlyphHTML } from "@/lib/mapPins";
 import { readNoteKind } from "@/lib/cards/noteKinds";
 import { getPriceRange } from "@/lib/priceRange";
 import { formatTimeRange } from "@/lib/formatTime";
-import { cardTimes } from "@/lib/cardTime";
+import { cardTimes, gridTimes } from "@/lib/cardTime";
 import { subTypeLabel } from "@/lib/subTypeLabel";
 import { getOpeningHoursConflict, openingHoursCaption, openingHoursTone } from "@/lib/openingHours";
 import LovedHeart from "@/components/ui/LovedHeart";
 import CardBadges from "./CardBadges";
 import { streetAndTown } from "@/lib/week/cardText";
-import { UNTITLED_NOTE, cardTitle, isCruiseCard } from "@/lib/cardTitle";
-import { isTravelLeg, legTitle, legSubtitle, readMode, LEG_MODE_GLYPH } from "@/lib/travel/leg";
+import { UNTITLED_NOTE, cardTitle } from "@/lib/cardTitle";
+import { isTravelLeg, legTitle, legSubtitle, readMode, LEG_MODE_GLYPH, iconSubType } from "@/lib/travel/leg";
 import { dropTown } from "@/lib/day/dayFlow";
 import { stripDuration } from "@/lib/week/travelStrip";
 
@@ -95,8 +95,12 @@ export default function CardSurface({ card, dayDate, onTap, isHighlighted, onTim
   const place     = card.place;
   const det       = card.details as Record<string, unknown> | null;
   const subLabel  = subTypeLabel(place?.sub_type);
-  const shown    = cardTimes(card);
+  // A same-day flight is listed at takeoff, like the week and the hour view (5 Dec 2026, Brennan on
+  // Dad's 8:15 YYZ-BGI listed at 2:30 PM); its line says when it lands.
+  const shown    = gridTimes(card);
+  const landsAt  = cardTimes(card).start;
   const timeRange = formatTimeRange(shown.start, shown.end);
+  const routeTime = landsAt && landsAt !== shown.start ? `lands ${formatTimeRange(landsAt, null)}` : timeRange;
   // The end time goes in too (7 Oct 2026): ending after closing reads "Closes 11:00 PM".
   const hoursSignal = place ? getOpeningHoursConflict(place.hours, dayDate ?? null, card.start_time, place.sub_type, card.end_time) : null;
   const noteSnippet = !place ? (det?.notes as string | undefined) : undefined;
@@ -118,7 +122,7 @@ export default function CardSurface({ card, dayDate, onTap, isHighlighted, onTim
   const detail = isLeg
     ? legSubtitle(card)
     : isFlight
-    ? flightRoute(det, timeRange)
+    ? flightRoute(det, routeTime)
     : place
       ? ((inTown ? dropTown(shortAddress(place.address)) : shortAddress(place.address)) || subLabel || null)
       : noteLeadOf(det);
@@ -128,7 +132,7 @@ export default function CardSurface({ card, dayDate, onTap, isHighlighted, onTim
   const legMode    = isLeg ? readMode(det) : null;
   // A typed note with no place yet shows its kind's glyph (10 Nov 2026).
   const noteKind   = place ? null : readNoteKind(det);
-  const rowIcon = legMode ? legGlyph(legMode) : place ? getMaterialIconHTML(isCruiseCard({ place, details: det }) ? "cruise" : place.sub_type ?? null, 20) : getGlyphHTML(noteKind?.glyph ?? "edit_note", 20);
+  const rowIcon = legMode ? legGlyph(legMode) : place ? getMaterialIconHTML(iconSubType(card), 20) : getGlyphHTML(noteKind?.glyph ?? "edit_note", 20);
 
   const surfRating = place?.type === "food" ? place.rating : null;
   const isLoved    = place?.loved === true;
