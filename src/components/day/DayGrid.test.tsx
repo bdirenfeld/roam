@@ -94,7 +94,7 @@ describe("the phone Day view (28 Nov 2026)", () => {
     expect(screen.getByTestId("day-grid").textContent).toContain("3 AM");
   });
 
-  it("a flight in the air: the grey band takeoff to landing, and its card at the landing, as the week draws it (28 Nov 2026)", () => {
+  it("a flight in the air: the grey band takeoff to landing, its card at the takeoff, label below it (5 Dec 2026)", () => {
     const flight = day[0]; // AC8458 YYZ 9:20 → LGA 10:55
     const onTap = vi.fn();
     render(<DayGrid cards={day} cardNumberById={nums} onCardTap={onTap} air={[{ from: 9 * 60 + 20, to: 10 * 60 + 55, takeoff: true, card: flight, dest: "LGA" }]} />);
@@ -102,8 +102,10 @@ describe("the phone Day view (28 Nov 2026)", () => {
     expect(band.textContent).toContain("In the air · to LGA");
     fireEvent.click(band.querySelector("button")!);
     expect(onTap).toHaveBeenCalledWith(flight);
-    // The card sits at the landing for half an hour, below the band, not over the takeoff.
+    // The card starts the band at takeoff (9:20, not the 10:55 landing), and the band's label sits under it.
     const block = screen.getAllByTestId("day-grid-block").find((b) => b.dataset.cardId === "in")!;
-    expect(parseFloat(block.style.top)).toBeGreaterThanOrEqual(parseFloat(band.style.top) + parseFloat(band.style.height) - 2);
+    expect(Math.abs(parseFloat(block.style.top) - parseFloat(band.style.top))).toBeLessThanOrEqual(2);
+    const label = band.querySelector("[data-air-label]") as HTMLElement;
+    expect(parseFloat(band.style.top) + parseFloat(label.style.top)).toBeGreaterThanOrEqual(parseFloat(block.style.top) + parseFloat(block.style.height));
   });
 });

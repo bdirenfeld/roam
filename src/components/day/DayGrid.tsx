@@ -20,7 +20,7 @@ import { travelHeading } from "@/lib/day/dayFlow";
 import type { Card } from "@/types/database";
 import { layoutDay, hourLabel, canMove, movedTimes, minAt } from "@/lib/day/dayGrid";
 import { formatTimeValue } from "@/lib/formatTime";
-import { cardTimes } from "@/lib/cardTime";
+import { gridTimes } from "@/lib/cardTime";
 import { getGlyphHTML } from "@/lib/mapPins";
 import { getMaterialIconHTML } from "@/lib/mapPins";
 import { cardTitle } from "@/lib/cardTitle";
@@ -30,6 +30,8 @@ import { noteLead } from "@/lib/noteLead";
 
 /** One hour's height (the mock's 40 px). */
 const HOUR = 40;
+/** The air band's label sits under the flight's half-hour card, which now starts the band (5 Dec 2026). */
+const LABEL_BELOW_CARD = HOUR / 2 + 4;
 /** The time rail's width, labels included. */
 // 42, was 52 (28 Nov 2026, Brennan: "does the hour view need to be shifted to the left?"): the
 // labels sat 17 px in from the map's edge; now the widest, "10 AM", lines up with it.
@@ -79,7 +81,7 @@ const SLOP = 8;
 export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap, onTravelTap, onMove, onEmptyTap, strips = [], air = [] }: {
   cards: Card[];
   /** Flights as the desktop week draws them (28 Nov 2026, "the phone view [doesn't have] the shaded
-   *  in the air time"): a grey band takeoff to landing, the flight's card at its landing. */
+   *  in the air time"): a grey band takeoff to landing, the flight's card at its takeoff (5 Dec 2026). */
   air?: AirBand[];
   /** Before a flight, as the desktop week draws it (28 Nov 2026, Brennan: "you can't see the drive
    *  and all that stuff that you see on the desktop view on the mobile"). */
@@ -113,11 +115,11 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
   // Travel runs go through the same layout as stops, as cards with the run's times.
   const slots = new Map<string, Slot>();
   const timed: (Card | (Card & { __travel: true }))[] = [];
-  // A flight with a band sits at its landing for half an hour, below the band (28 Nov 2026 phone ruling; the desktop week sits it at takeoff since 5 Dec, lib/cardTime gridTimes).
+  // A flight with a band sits at its TAKEOFF for half an hour, as on the week (5 Dec 2026, Brennan: "2:45 ... but that's when you land"). The band's label moves below it.
   const banded = new Set(air.map((b) => b.card.id));
   for (const c of cards) {
     slots.set(c.id, { kind: "card", card: c });
-    const land = banded.has(c.id) ? cardTimes(c).start : null;
+    const land = banded.has(c.id) ? gridTimes(c).start : null;
     if (land) {
       const m = Number(land.slice(0, 2)) * 60 + Number(land.slice(3, 5));
       timed.push({ ...c, start_time: land, end_time: hhmm(Math.min(m + 30, 24 * 60 - 1)) });
@@ -169,8 +171,9 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
             const Tag = (onCardTap ? "button" : "span") as "button";
             return (
               <Tag type={onCardTap ? "button" : undefined} onClick={onCardTap ? () => onCardTap(b.card) : undefined}
-                className="absolute left-1.5 top-1 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-medium max-w-[calc(100%-12px)] truncate"
-                style={{ color: "#5E6070" }}>
+                style={{ color: "#5E6070", top: LABEL_BELOW_CARD }} data-air-label="1"
+                className="absolute left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-medium max-w-[calc(100%-12px)] truncate"
+                >
                 <span aria-hidden="true" className="inline-flex flex-shrink-0" dangerouslySetInnerHTML={{ __html: getGlyphHTML("flight", 11) }} />
                 <span className="truncate">In the air · to {b.dest}{b.via ? ` · via ${b.via}` : ""}</span>
               </Tag>
@@ -287,7 +290,7 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
               </span>
             )}
             <span className="flex items-center gap-[5px] min-w-0 text-[12px] leading-[1.3]" style={{ fontWeight: booked ? 600 : 500 }}>
-              {icon(card.place?.sub_type ?? null, 14)}
+              {icon(iconSubType(card), 14)}
               {num != null && <span className="flex-none font-medium" style={{ color: "rgba(26,26,46,0.45)" }}>{num} ·</span>}
               <span className="truncate">{title}</span>
             </span>
