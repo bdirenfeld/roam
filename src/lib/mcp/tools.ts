@@ -990,9 +990,17 @@ export const TOOLS: Tool[] = [
       const clearCost = "budget" in money && money.budget === undefined;
       if (str(a, "confirmation")) money.confirmation = str(a, "confirmation");
       const pax = Array.isArray(a.passengers) && a.passengers.length > 0;
-      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace || pax) {
+      // A flight's times live twice (the card's and the pass's): change one, change both (5 Dec 2026: Dad's
+      // flight home said 4:05 PM on the week and 4:00 PM on the pass after an AI fixed only the card's).
+      const isFlight = typeof (card.details as { origin_airport?: unknown } | null)?.origin_airport === "string";
+      const flightTimes = isFlight && (typeof patch.start_time === "string" || typeof patch.end_time === "string");
+      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace || pax || flightTimes) {
         let det: Record<string, unknown> = { ...(card.details ?? {}), ...money };
         if (pax) det = withPassengerList(det, a.passengers);
+        if (flightTimes) {
+          if (typeof patch.start_time === "string") det.departure_time = (patch.start_time as string).slice(0, 5);
+          if (typeof patch.end_time === "string") det.arrival_time = (patch.end_time as string).slice(0, 5);
+        }
         if (clearCost) delete det.budget;
         // A note made into its place: the place's own name shows; the note's title stays in the notes.
         if (newPlace && typeof det.title === "string" && !("title" in a)) {

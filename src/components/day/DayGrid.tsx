@@ -113,7 +113,7 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
   // Travel runs go through the same layout as stops, as cards with the run's times.
   const slots = new Map<string, Slot>();
   const timed: (Card | (Card & { __travel: true }))[] = [];
-  // A flight with a band sits at its landing for half an hour, the way the week chips it.
+  // A flight with a band sits at its landing for half an hour, below the band (28 Nov 2026 phone ruling; the desktop week sits it at takeoff since 5 Dec, lib/cardTime gridTimes).
   const banded = new Set(air.map((b) => b.card.id));
   for (const c of cards) {
     slots.set(c.id, { kind: "card", card: c });

@@ -298,6 +298,11 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
         expect(g.json.invited.map((i: { email: string }) => i.email).sort()).toEqual(["isha@example.com", "sai@example.com"]);
       } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
     });
+    it("a flight's new times reach its pass too (times live twice)", async () => {
+      const r = await call("add_flight", { trip_id: "tus", date: "2027-08-28", from_airport: "PSA", to_airport: "YYZ", depart_time: "16:00", arrive_time: "20:50" });
+      await call("update_card", { card_id: r.json.card_id, start_time: "16:05", end_time: "21:00" });
+      expect(db.tables.cards.find((c) => c.id === r.json.card_id)!.details).toMatchObject({ departure_time: "16:05", arrival_time: "21:00" });
+    });
     it("a confirmation number goes on the card", async () => {
       await call("update_card", { card_id: "c-vivoli", confirmation: "B24EDV" });
       expect(db.tables.cards.find((c) => c.id === "c-vivoli")!.details).toMatchObject({ confirmation: "B24EDV" });

@@ -212,7 +212,8 @@ function Step({ s, onOpen, readOnly, onSave, onTime }: { s: MorningStep; onOpen?
       <span className="absolute rounded-full" style={{ left: -21, top: 4, width: 10, height: 10, border: "2px solid", ...dot }} />
       {s.card_id && onOpen ? <button type="button" className="text-left py-3 -my-3" onClick={() => onOpen(s.card_id!)}>{title}</button>
         : s.kind === "ship" && onTime && !readOnly ? <button type="button" className="text-left py-3 -my-3" aria-label="Change when the ship docks" onClick={onTime}>{title}</button> : title}
-      {s.sub && <p className="text-[12px] mt-px" style={{ color: "rgba(26,26,46,0.6)" }}>{s.sub}</p>}
+      {/* No grey line under each step (5 Dec 2026, Brennan: "do you really need the light grey underneath
+          each bolded heading?"): the times and the plan names already say it. */}
       {s.spare && <span className="inline-block mt-1 text-[11.5px] font-bold rounded-full px-2 py-0.5" style={{ color: "#1D7A46", background: "#E3F3EA" }}>{s.spare}</span>}
     </div>
   );

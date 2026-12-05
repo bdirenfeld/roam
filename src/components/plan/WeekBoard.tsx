@@ -41,7 +41,7 @@ import { iconSubType, isTravelLeg, legDestTitle } from "@/lib/travel/leg";
 import { joinLegs, stripDest, stripDuration } from "@/lib/week/travelStrip";
 import { autoDayTitle } from "@/lib/autoDayTitle";
 import { useToast } from "@/components/ui/Toast";
-import { cardTimes } from "@/lib/cardTime";
+import { gridTimes as cardTimes } from "@/lib/cardTime"; // the grid: a flight sits at takeoff
 import CardBottomSheet from "@/components/cards/CardBottomSheet";
 import DocumentsSheet from "./DocumentsSheet";
 import AddTravelSheet from "./AddTravelSheet";

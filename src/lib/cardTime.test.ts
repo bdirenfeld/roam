@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cardTimes, storedOnLandingDay } from "./cardTime";
+import { cardTimes, gridTimes, storedOnLandingDay } from "./cardTime";
 import type { Card, CardDetails, Place } from "@/types/database";
 
 /**
@@ -146,5 +146,21 @@ describe("cardTimes — a flight that lands on a later day sits at takeoff (30 N
   it("a same-day flight still shows its landing", () => {
     const c = flightCard("flight_arrival", "09:00:00", "10:30:00", { departure_time: "09:00", origin_airport: "YYZ", arriving_at: "YUL" });
     expect(cardTimes(c)).toEqual({ start: "10:30:00", end: null });
+  });
+});
+
+describe("gridTimes: where the block sits on the week (5 Dec 2026)", () => {
+  it("Dad's Fly to Grantley sits at its 8:15 takeoff, not its 2:25 landing", () => {
+    const c = flightCard("flight_arrival", "08:15:00", "14:25:00", { departure_time: "08:15", arrival_time: "14:25", origin_airport: "YYZ", arriving_at: "BGI" });
+    expect(cardTimes(c).start).toBe("14:25:00"); // the text still says when you land
+    expect(gridTimes(c)).toEqual({ start: "08:15:00", end: null });
+  });
+  it("an overnight flight stored on its landing day keeps its landing", () => {
+    const c = flightCard("flight_arrival", "19:45:00", "10:20:00", { departure_time: "19:45", origin_airport: "YYZ", arriving_at: "FCO" });
+    expect(gridTimes(c)).toEqual(cardTimes(c));
+  });
+  it("anything that is not a flight is untouched", () => {
+    const c = flightCard("restaurant", "18:00:00", "20:00:00", {});
+    expect(gridTimes(c)).toEqual({ start: "18:00:00", end: "20:00:00" });
   });
 });

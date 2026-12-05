@@ -58,6 +58,27 @@ export function cardTimes(card: TimedCard): { start: string | null; end: string 
 }
 
 /**
+ * Where a card sits on a time grid (the week board, the day grid).
+ *
+ * 5 Dec 2026, Dad's cruise: "Fly to Grantley" 08:15 YYZ → 14:25 BGI sat at
+ * 2:45 PM on the desktop week — the landing — so the block read as if you
+ * left then. On a grid the block is the takeoff: a same-day flight with both
+ * airports sits at start_time. Everything else, and the text that says when
+ * you land, keeps cardTimes.
+ */
+export function gridTimes(card: TimedCard): { start: string | null; end: string | null } {
+  const det = card.details as Record<string, unknown> | null;
+  if (
+    card.place?.sub_type === "flight_arrival" &&
+    card.start_time && card.end_time &&
+    typeof det?.origin_airport === "string" &&
+    typeof det?.arriving_at === "string" &&
+    card.end_time.slice(0, 5) > card.start_time.slice(0, 5)
+  ) return { start: card.start_time, end: null };
+  return cardTimes(card);
+}
+
+/**
  * An overnight flight kept on the day it LANDS (19 Nov 2026): the same cards
  * cardTimes moves to their landing, with a landing earlier than the takeoff.
  * Rome AC890 sits on Wed 22 Apr, 19:45 → 10:20: it left Toronto Tue 21 Apr
