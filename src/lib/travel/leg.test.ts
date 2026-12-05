@@ -233,3 +233,10 @@ describe("renamed legs (12 Nov 2026)", () => {
     expect(withTo({ named: true, title: "Truck day" }, "Chipata")).toEqual({ named: true, title: "Truck day" });
   });
 });
+
+describe("a flight card shows a plane taking off (5 Dec 2026, Dad's Jan 4 flight showed a landing plane)", () => {
+  it("flight_arrival, the type both directions are stored as, draws flight_takeoff", () => {
+    const glyph = (c: Parameters<typeof iconSubType>[0]) => getMaterialIconHTML(iconSubType(c)).match(/>([a-z_]+)<\/span>/)![1];
+    expect(glyph({ details: { origin_airport: "YYZ", arriving_at: "BGI" }, place: { type: "logistics", sub_type: "flight_arrival" } })).toBe("flight_takeoff");
+  });
+});

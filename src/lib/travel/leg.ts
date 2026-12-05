@@ -108,6 +108,9 @@ export function canBeLeg(place: { type?: string | null; sub_type?: string | null
 export function iconSubType(card: { details?: unknown; place?: { type?: string | null; sub_type?: string | null } | null } | null | undefined): string | null {
   const sub = card?.place?.sub_type ?? null;
   if (isCruiseCard(card)) return "cruise"; // a ship, not a train (5 Dec 2026)
+  // A flight card sits on the day it leaves, at takeoff: a plane taking off, not landing (5 Dec 2026,
+  // Brennan on Dad's Jan 4 flight). Both directions are stored as flight_arrival, so the type can't say.
+  if (sub === "flight_arrival" || sub === "flight_departure") return "flight_departure";
   if (!card || !legCapable(card) || !readFrom(card.details)) return sub;
   const mode = readMode(card.details);
   return mode ? `leg_${mode}` : sub;

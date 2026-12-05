@@ -117,3 +117,12 @@ describe("passengers from an AI tool (5 Dec 2026, Dad's AC1466 for two)", () => 
     expect(withPassengerList({ a: 1 }, [])).toEqual({ a: 1 });
   });
 });
+
+describe("the booking's notes are on everyone's pass (5 Dec 2026: only the first person had them)", () => {
+  it("a family read from one confirmation all get its notes", async () => {
+    const { withPassengers, withPassengerList } = await import("./travellers");
+    const base = { confirmation: "AGXL4Z", notes: "Airbus A330-300, Economy, Wi-Fi" };
+    expect(travellersOf(withPassengers(base, [{ name: "Ira Direnfeld" }, { name: "Arlene Direnfeld" }]))[1].notes).toBe(base.notes);
+    expect(travellersOf(withPassengerList(base, [{ name: "Ira Direnfeld" }, { name: "Arlene Direnfeld" }]))[1].notes).toBe(base.notes);
+  });
+});

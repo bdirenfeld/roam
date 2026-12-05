@@ -278,6 +278,30 @@ describe("the week says when the ship docks (1 Dec 2026)", () => {
   });
 });
 
+describe("the Docked line never sits on a plan that starts when the ship docks (5 Dec 2026, Dad's Pitons tour)", () => {
+  it("moves above the docking time, clear of the tour's card", () => {
+    const port = { id: "cast", title: "Castries", type: "logistics", sub_type: "port", lat: 14.01, lng: -60.99, address: "Castries" };
+    const withTour = days.map((d, i) => i === 1 ? { ...d, cards: [
+      card("p12", d.id, port as typeof villa, { start_time: "08:00:00", end_time: "17:00:00" }),
+      card("t1", d.id, cathedral as typeof villa, { start_time: "08:00:00", end_time: "12:00:00" }),
+    ] } : d) as unknown as DayWithCards[];
+    const { container } = render(<WeekBoard trip={trip} initialDays={withTour} initialSaved={[]} />);
+    const docked = container.querySelector('[data-docked="p12"]') as HTMLElement | null;
+    const block = container.querySelector('[data-card-id="t1"]') as HTMLElement;
+    const bt = parseFloat(block.style.top), bh = parseFloat(block.style.height);
+    if (docked) {
+      const y = parseFloat(docked.style.top);
+      expect(y + 18 <= bt || y >= bt + bh).toBe(true);
+    }
+    const ships = Array.from(container.querySelectorAll("[data-ship-label]")) as HTMLElement[];
+    for (const sl of ships) {
+      const band = sl.parentElement as HTMLElement;
+      const y = parseFloat(band.style.top) + parseFloat(sl.style.top);
+      if (band.dataset.ship === block.closest("[data-daycol]")?.getAttribute("data-daycol")) expect(y + 18 <= bt || y >= bt + bh).toBe(true);
+    }
+  });
+});
+
 describe("clicking the ship's label opens the port it left (18 Nov 2026)", () => {
   it("On board and At sea open the card of the port the ship just left; the blue itself stays unclickable", () => {
     const port = { id: "grund3", title: "Grundarfjörður", type: "logistics", sub_type: "port", lat: 64.92, lng: -23.25, address: "Grundarfjörður" };

@@ -66,6 +66,7 @@ import {
 } from "@/lib/week/layout";
 // The same name the day view and card use: an event keeps its own over the venue (7 Oct 2026).
 import { cardTitle } from "@/lib/cardTitle";
+import { bandSpots, LABEL_H, labelTop, type Rect } from "@/lib/week/labelSpot";
 import { dayChip, spansMonths } from "@/lib/dayChip";
 import { takenOffDayToast } from "@/lib/takenOff";
 import { givenTimesLine } from "@/lib/plan/givenTimes";
@@ -962,6 +963,13 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   // ── layout per day ─────────────────────────────────────────────
   // Time on a cruise ship, per day (lib/plan/cruiseDays): painted pale blue on the grid.
   const ship = useMemo(() => shipSpans(days, days.flatMap((d) => d.cards)), [days]);
+  /** Where a stretch's "On board" / "At sea" label sits: on stretches of 2 h or more, down the blue to the
+   *  first spot clear of the plans, or nowhere (5 Dec 2026, lib/week/labelSpot). */
+  const shipLabelSpot = (a: number, z: number, plans: Rect[]): number | null => {
+    const a2 = Math.max(a, HOUR_START * 60), z2 = Math.min(z, (HOUR_END + 1) * 60);
+    if (z2 - a2 < 120) return null;
+    return labelTop(bandSpots((a2 / 60 - HOUR_START) * pph, ((z2 - a2) / 60) * pph), plans);
+  };
   // Leave home → the airport, and landing → home (19 Nov 2026, lib/flights/homeLegs): yours only, not a guest's.
   const myHome = useHome(!readOnly);
   // "In the air · lands Toronto 9:30 PM · home ~11:05 PM (Toronto time)": the flight home's label.
@@ -1259,13 +1267,16 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                       const a2 = Math.max(a, HOUR_START * 60), z2 = Math.min(z, (HOUR_END + 1) * 60);
                       if (z2 <= a2) return null;
                       // A quiet label on stretches of 2 h or more (17 Nov 2026): the blue alone had to be guessed.
-                      const label = z2 - a2 >= 120 ? (a <= 0 && z >= 24 * 60 ? "At sea" : "On board") : null;
+                      const bandTop = (a2 / 60 - HOUR_START) * pph;
+                      // Clear of the plans (5 Dec 2026, lib/week/labelSpot): down the band to the first free spot, or none.
+                      const labelY = shipLabelSpot(a, z, placed);
+                      const label = labelY !== null ? (a <= 0 && z >= 24 * 60 ? "At sea" : "On board") : null;
                       // The port the ship just left (or the boarding card): the label opens that card, the one the
                       // port at the top of the day opens, so its times are where people change them (18 Nov 2026).
                       const source = label ? shipSpanSource(days, days.flatMap((x) => x.cards), day.id, a) : null;
                       return (
-                        <div key={a} data-ship={day.id} aria-hidden={source ? undefined : true} className="absolute left-0 right-0 pointer-events-none" style={{ background: SHIP_BLUE, top: (a2 / 60 - HOUR_START) * pph, height: ((z2 - a2) / 60) * pph }}>
-                          {label && (source ? (
+                        <div key={a} data-ship={day.id} aria-hidden={source ? undefined : true} className="absolute left-0 right-0 pointer-events-none" style={{ background: SHIP_BLUE, top: bandTop, height: ((z2 - a2) / 60) * pph }}>
+                          {label && labelY !== null && (source ? (
                             <button
                               type="button"
                               data-ship-label
@@ -1273,14 +1284,14 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                               onClick={(e) => { e.stopPropagation(); setSelectedCard(source); }}
                               onPointerDown={(e) => e.stopPropagation()}
                               title={`${label} · open ${cardTitle(source)}`}
-                              className="pointer-events-auto absolute top-1 left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium hover:bg-[rgba(74,111,158,0.14)] hover:underline underline-offset-2"
-                              style={{ color: SHIP_INK }}
+                              className="pointer-events-auto absolute left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium hover:bg-[rgba(74,111,158,0.14)] hover:underline underline-offset-2"
+                              style={{ color: SHIP_INK, top: labelY - bandTop }}
                             >
                               <span className="inline-flex" dangerouslySetInnerHTML={{ __html: getGlyphHTML("directions_boat", 11) }} />
                               {label}
                             </button>
                           ) : (
-                            <span data-ship-label className="absolute top-1.5 left-2 flex items-center gap-1 text-[10px] font-medium" style={{ color: SHIP_INK }}>
+                            <span data-ship-label className="absolute left-2 flex items-center gap-1 text-[10px] font-medium" style={{ color: SHIP_INK, top: labelY - bandTop + 2 }}>
                               <span className="inline-flex" dangerouslySetInnerHTML={{ __html: getGlyphHTML("directions_boat", 11) }} />
                               {label}
                             </span>
@@ -1293,6 +1304,12 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                     {!collapsed(di) && ports.filter((p) => p.start_time).map((p) => {
                       const m = toMin(p.start_time!);
                       if (m < HOUR_START * 60 || m > (HOUR_END + 1) * 60) return null;
+                      // On the docking time, or just above it when a plan starts right then (5 Dec 2026: the Pitons
+                      // tour's title sat under it); neither free, it's left out (the port is named at the top of the day).
+                      const dockY = (m / 60 - HOUR_START) * pph;
+                      const shipLabels: Rect[] = (ship.get(day.id) ?? []).flatMap(([a, z]) => { const y = shipLabelSpot(a, z, placed); return y === null ? [] : [{ top: y, height: LABEL_H }]; });
+                      const y = labelTop([dockY + 2, dockY - LABEL_H - 2], [...placed, ...shipLabels]);
+                      if (y === null) return null;
                       return (
                         <button
                           key={`dock-${p.id}`}
@@ -1301,7 +1318,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                           onClick={(e) => { e.stopPropagation(); setSelectedCard(p); }}
                           onPointerDown={(e) => e.stopPropagation()}
                           className="absolute left-1.5 z-[2] flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium hover:bg-[rgba(74,111,158,0.14)] hover:underline underline-offset-2 max-w-[calc(100%-12px)] truncate"
-                          style={{ top: (m / 60 - HOUR_START) * pph + 2, color: SHIP_INK }}
+                          style={{ top: y, color: SHIP_INK }}
                         >
                           <span aria-hidden="true" className="inline-flex flex-shrink-0" dangerouslySetInnerHTML={{ __html: getMaterialIconHTML("port", 11) }} />
                           <span className="truncate">Docked in {cardTitle(p)} · {fmt12(m)}</span>
@@ -1310,9 +1327,14 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                     })}
                     {/* In the air (18 Nov 2026, lib/week/flightTime): takeoff to landing, across midnight.
                         The label opens the flight's card; on the takeoff day it sits below the card. */}
-                    {!collapsed(di) && (air.get(day.id) ?? []).map((f) => (
-                      <div key={`air-${f.card.id}-${f.from}`} data-air={day.id} aria-hidden={f.label ? undefined : true} className="absolute left-0 right-0 pointer-events-none" style={{ background: AIR_GREY, top: (f.from / 60 - HOUR_START) * pph, height: ((f.to - f.from) / 60) * pph }}>
-                        {f.label && (
+                    {!collapsed(di) && (air.get(day.id) ?? []).map((f) => {
+                      const airTop = (f.from / 60 - HOUR_START) * pph, airH = ((f.to - f.from) / 60) * pph;
+                      // Clear of the plans too (5 Dec 2026, lib/week/labelSpot); its own flight card is the plan above it.
+                      const off = f.takeoff ? 26 : 4;
+                      const ay = f.label ? labelTop([airTop + off, ...bandSpots(airTop, airH, off + LABEL_H + 4)], placed.filter((b) => b.id !== f.card.id)) : null;
+                      return (
+                      <div key={`air-${f.card.id}-${f.from}`} data-air={day.id} aria-hidden={f.label ? undefined : true} className="absolute left-0 right-0 pointer-events-none" style={{ background: AIR_GREY, top: airTop, height: airH }}>
+                        {f.label && ay !== null && (
                           <button
                             type="button"
                             data-air-label
@@ -1321,14 +1343,15 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                             onPointerDown={(e) => e.stopPropagation()}
                             title={`In the air · to ${f.dest}${f.via ? ` · via ${f.via}` : ""} · open the flight`}
                             className="pointer-events-auto absolute left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-medium hover:bg-[rgba(94,96,112,0.14)] hover:underline underline-offset-2 max-w-[calc(100%-12px)] truncate"
-                            style={{ color: AIR_INK, top: f.takeoff ? 26 : 4 }}
+                            style={{ color: AIR_INK, top: ay - airTop }}
                           >
                             <span className="inline-flex flex-shrink-0" dangerouslySetInnerHTML={{ __html: getGlyphHTML("flight", 11) }} />
                             <span className="truncate">{f.landsHome ? homeLanding(f.card, f.landsHome) : <>In the air · to {f.dest}{f.via ? ` · via ${f.via}` : ""}</>}</span>
                           </button>
                         )}
                       </div>
-                    ))}
+                      );
+                    })}
                     {!collapsed(di) && (homeStrips.get(day.id) ?? []).map((h) => (
                       <div key={`home-${h.card.id}-${h.kind}-${h.from}`} data-home={h.kind} className="absolute left-0 right-0 pointer-events-none"
                         style={{

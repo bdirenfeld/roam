@@ -171,7 +171,7 @@ export function withPassengerList(d: Details | null | undefined, passengers: unk
     { ...personFrom(base), name: first.name, boarding_pass: m0?.boarding_pass ?? null },
     ...rest.map((x) => {
       const m = match(x.name);
-      return { name: x.name, seat: x.seat ?? m?.seat ?? null, confirmation: x.confirmation ?? m?.confirmation ?? str(base.confirmation), notes: m?.notes ?? null, boarding_pass: m?.boarding_pass ?? null };
+      return { name: x.name, seat: x.seat ?? m?.seat ?? null, confirmation: x.confirmation ?? m?.confirmation ?? str(base.confirmation), notes: m?.notes ?? str(base.notes), boarding_pass: m?.boarding_pass ?? null };
     }),
   ];
   return { ...base, travellers: stored(people) };
@@ -191,6 +191,6 @@ export function withPassengers(d: Details | null | undefined, passengers: unknow
   base.passenger = list[0].name;
   if (list[0].seat && !str(base.seat)) base.seat = list[0].seat;
   if (list.length === 1) return base;
-  const people: Traveller[] = [personFrom(base), ...list.slice(1).map((x) => ({ name: x.name, seat: x.seat, confirmation: str(base.confirmation), notes: null, boarding_pass: null }))];
+  const people: Traveller[] = [personFrom(base), ...list.slice(1).map((x) => ({ name: x.name, seat: x.seat, confirmation: str(base.confirmation), notes: str(base.notes), boarding_pass: null }))];
   return { ...base, travellers: stored(people) };
 }
