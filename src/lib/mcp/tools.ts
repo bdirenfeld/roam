@@ -27,6 +27,8 @@ import { hoursClash } from "@/lib/places/hoursLine";
 import { isTravelLeg } from "@/lib/travel/leg";
 import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/paywall/allowance";
 import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch";
+import { withPassengerList } from "@/lib/flights/travellers";
+import { FROM_DEFAULT, inviteMail, looksLikeEmail, newShareToken, recordInvite, sendInviteMail } from "@/lib/invites/send";
 import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
 import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayDay } from "./today";
@@ -306,6 +308,12 @@ const MONEY = {
   paid_total: { type: "number", description: "What was actually paid, once booked" }, currency: { type: "string", description: "3-letter code" },
 };
 
+/** Who is flying: one boarding pass each in the app, swiped left and right (5 Dec 2026). */
+const PASSENGERS = {
+  type: "array", description: "Everyone on the booking who is flying, one entry each, with their seat. Each becomes their own boarding pass on the card. Never write the names or seats in notes.",
+  items: { type: "object", properties: { name: { type: "string", description: "Full name as on the ticket" }, seat: { type: "string", description: "e.g. 19A" }, confirmation: { type: "string", description: "Only if this person's differs from the booking's" } }, required: ["name"] },
+};
+
 /** `on`: a tool behind a switch (1 Dec 2026, search_flights) is neither listed nor callable while it is off. */
 interface Tool { name: string; description: string; inputSchema: unknown; on?: () => boolean; run: (c: Ctx, a: Args) => Promise<unknown> }
 
@@ -455,6 +463,64 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    // 5 Dec 2026, Brennan: the AI shares a trip the way Trip settings does: type the address, Roam emails the link.
+    name: "share_trip", description: "Share a trip with other people: Roam emails each address its invite with the trip's link (no account needed to open it), the same as Share in the app's trip settings. Only for addresses the user gave you for this, in their own words; read them back to the user and get their yes before calling, since it sends real email. Set user_asked: true. Up to 10 at once. get_sharing shows who already has it.",
+    inputSchema: S({ trip_id: T, emails: { type: "array", items: { type: "string" }, description: "Email addresses to invite" }, user_asked: { type: "boolean", description: "true only when the user named these addresses and said to share" } }, ["trip_id", "emails", "user_asked"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      if (a.user_asked !== true) throw new ToolError("Share only with addresses the user gave you and said to share with; confirm them, then set user_asked: true.");
+      const raw = (Array.isArray(a.emails) ? a.emails : []).map((e) => (typeof e === "string" ? e.trim() : "")).filter(Boolean);
+      const emails = raw.filter((e, i) => raw.findIndex((x) => x.toLowerCase() === e.toLowerCase()) === i);
+      if (!emails.length) throw new ToolError("Give at least one email address.");
+      if (emails.length > 10) throw new ToolError("Up to 10 addresses at once.");
+      const bad = emails.filter((e) => !looksLikeEmail(e));
+      if (bad.length) throw new ToolError(`These don't look like email addresses: ${bad.join(", ")}`);
+      const { data: u } = await c.db.from("users").select("name, email").eq("id", c.userId).maybeSingle();
+      const me = (u ?? {}) as { name?: string | null; email?: string | null };
+      const { data: tr } = await c.db.from("trips").select("share_token").eq("id", t.id).maybeSingle();
+      let token = (tr as { share_token?: string | null } | null)?.share_token ?? null;
+      if (!token) {
+        token = newShareToken();
+        const { error } = await c.db.from("trips").update({ share_token: token }).eq("id", t.id);
+        if (error) throw new ToolError("Could not turn on the trip's share link.");
+      }
+      const site = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : SITE;
+      const link = `${site}/journey/${token}`;
+      const key = process.env.RESEND_API_KEY;
+      if (!key) return { sent: [], link, message: "Roam can't send email right now. Give the user this link to send themselves." };
+      const own = (me.email ?? "").toLowerCase();
+      const sent: string[] = [], failed: { email: string; reason: string }[] = [], skipped: string[] = [];
+      for (const to of emails) {
+        if (own && to.toLowerCase() === own) { skipped.push(to); continue; }
+        const r = await sendInviteMail(key, inviteMail({ to, url: link, senderName: me.name || me.email || "Someone", senderEmail: me.email, journey: t.title || "a journey", start: t.start_date, end: t.end_date, from: process.env.SHARE_FROM_EMAIL ?? FROM_DEFAULT }));
+        if (r.ok) { sent.push(to); await recordInvite(c.db, t.id, to, c.userId); }
+        else failed.push({ email: to, reason: r.detail });
+      }
+      return { sent, ...(failed.length ? { failed } : {}), ...(skipped.length ? { skipped_own_address: skipped } : {}), link };
+    },
+  },
+  {
+    name: "get_sharing", description: "Who a trip is shared with: the people who joined it, everyone emailed an invite (and whether they opened it), and the share link if it is on.",
+    inputSchema: S({ trip_id: T }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const [{ data: tr }, { data: members }, { data: inv }] = await Promise.all([
+        c.db.from("trips").select("share_token").eq("id", t.id).maybeSingle(),
+        c.db.from("trip_members").select("user_id").eq("trip_id", t.id).eq("role", "guest"),
+        c.db.from("trip_invites").select("email, created_at, accepted_at").eq("trip_id", t.id),
+      ]);
+      const ids = ((members ?? []) as { user_id: string }[]).map((m) => m.user_id);
+      const { data: people } = ids.length ? await c.db.from("users").select("name, email").in("id", ids) : { data: [] };
+      const token = (tr as { share_token?: string | null } | null)?.share_token ?? null;
+      const site = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : SITE;
+      return {
+        link: token ? `${site}/journey/${token}` : null,
+        joined: ((people ?? []) as { name: string | null; email: string | null }[]).map((p) => ({ name: p.name, email: p.email })),
+        invited: ((inv ?? []) as { email: string; created_at: string; accepted_at: string | null }[]).map((i) => ({ email: i.email, sent: i.created_at, opened: !!i.accepted_at })),
+      };
+    },
+  },
+  {
     name: "set_day_title", description: "Give a day its title, e.g. 'Florence (David)'.",
     inputSchema: S({ trip_id: T, date: T, title: T }, ["trip_id", "date", "title"]),
     run: async (c, a) => {
@@ -593,8 +659,8 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times. A flight up to two days before the trip starts (or after it ends) stretches the trip to include its day.",
-    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
+    name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times. A flight up to two days before the trip starts (or after it ends) stretches the trip to include its day. One card per flight, however many are flying: list every traveller in passengers (name and seat) and each gets their own boarding pass on it. Give the booking's confirmation too.",
+    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, confirmation: T, passengers: PASSENGERS, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const from = str(a, "from_airport", true)!.toUpperCase(), to = str(a, "to_airport", true)!.toUpperCase();
@@ -605,11 +671,12 @@ export const TOOLS: Tool[] = [
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
         start_time: dep, end_time: arr, confirmed: a.booked === true, ai_generated: true,
-        details: {
+        details: withPassengerList({
           origin_airport: from, arriving_at: to, departure_time: dep.slice(0, 5), arrival_time: arr.slice(0, 5), title: `Fly to ${p.title}`,
+          ...(str(a, "confirmation") ? { confirmation: str(a, "confirmation") } : {}),
           ...(str(a, "flight_number") ? { flight_number: str(a, "flight_number") } : {}), ...(str(a, "airline") ? { airline: str(a, "airline") } : {}), ...(str(a, "notes") ? { notes: str(a, "notes") } : {}),
           ...costDetails(a),
-        },
+        }, a.passengers),
       }).select("id").single();
       if (error) throw new ToolError(error.message);
       return { card_id: (data as { id: string }).id, flight: `${from} → ${to}`, ...(fd.note ? { note: fd.note } : {}) };
@@ -903,8 +970,8 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
-    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, ...MONEY }, ["card_id"]),
+    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; set a flight's passengers (everyone flying, name and seat: one boarding pass each); give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
+    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, passengers: PASSENGERS, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, ...MONEY }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
@@ -922,8 +989,10 @@ export const TOOLS: Tool[] = [
       const money = costDetails(a);
       const clearCost = "budget" in money && money.budget === undefined;
       if (str(a, "confirmation")) money.confirmation = str(a, "confirmation");
-      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace) {
-        const det = { ...(card.details ?? {}), ...money };
+      const pax = Array.isArray(a.passengers) && a.passengers.length > 0;
+      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace || pax) {
+        let det: Record<string, unknown> = { ...(card.details ?? {}), ...money };
+        if (pax) det = withPassengerList(det, a.passengers);
         if (clearCost) delete det.budget;
         // A note made into its place: the place's own name shows; the note's title stays in the notes.
         if (newPlace && typeof det.title === "string" && !("title" in a)) {

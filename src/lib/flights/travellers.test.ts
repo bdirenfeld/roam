@@ -92,3 +92,28 @@ describe("a family on one confirmation", () => {
     expect(withPassengers(brennan, null)).toEqual(brennan);
   });
 });
+
+describe("passengers from an AI tool (5 Dec 2026, Dad's AC1466 for two)", () => {
+  it("one pass per person, each with their seat and the booking's confirmation", async () => {
+    const { withPassengerList } = await import("./travellers");
+    const d = withPassengerList({ flight_number: "AC1466", confirmation: "AGXL4Z" }, [{ name: "Ira Gary Direnfeld", seat: "19A" }, { name: "Arlene Direnfeld", seat: "19C" }]);
+    expect(travellersOf(d).map((p) => [p.name, p.seat, p.confirmation])).toEqual([["Ira Gary Direnfeld", "19A", "AGXL4Z"], ["Arlene Direnfeld", "19C", "AGXL4Z"]]);
+  });
+  it("giving the list again keeps the boarding passes already added", async () => {
+    const { withPassengerList } = await import("./travellers");
+    const bp = { path: "t/c/arlene.png", name: "Arlene pass", type: "image/png" };
+    let d = withPassengerList({ confirmation: "AGXL4Z" }, [{ name: "Ira Direnfeld", seat: "19A" }, { name: "Arlene Direnfeld", seat: "19C" }]);
+    d = withBoardingPass(d, 1, bp);
+    d = withPassengerList(d, [{ name: "Ira Gary Direnfeld", seat: "19A" }, { name: "Arlene Direnfeld", seat: "19D" }]);
+    const t = travellersOf(d);
+    expect(t[1].boarding_pass).toEqual(bp);
+    expect(t[1].seat).toBe("19D");
+  });
+  it("one passenger names the card; none changes nothing", async () => {
+    const { withPassengerList } = await import("./travellers");
+    const d = withPassengerList({ seat: null }, [{ name: "Ira Direnfeld", seat: "18G" }]);
+    expect(d).toMatchObject({ passenger: "Ira Direnfeld", seat: "18G" });
+    expect(travellersOf(d)).toHaveLength(1);
+    expect(withPassengerList({ a: 1 }, [])).toEqual({ a: 1 });
+  });
+});

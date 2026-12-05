@@ -269,6 +269,35 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect(db.tables.days.filter((d) => d.trip_id === "tus").sort((x, y) => String(x.date).localeCompare(String(y.date))).map((d) => d.day_number)).toEqual([1, 2, 3, 4]);
       expect((await call("add_flight", { trip_id: "tus", date: "2027-08-10", from_airport: "YYZ", to_airport: "PSA", depart_time: "19:00", arrive_time: "09:30" })).isError).toBe(true);
     });
+    it("a flight for two is one card with one boarding pass each", async () => {
+      const r = await call("add_flight", { trip_id: "tus", date: "2027-08-27", from_airport: "YYZ", to_airport: "PSA", depart_time: "19:00", arrive_time: "09:30", confirmation: "AGXL4Z", passengers: [{ name: "Ira Direnfeld", seat: "19A" }, { name: "Arlene Direnfeld", seat: "19C" }] });
+      const d = db.tables.cards.find((c) => c.id === r.json.card_id)!.details as Record<string, unknown>;
+      expect(d).toMatchObject({ passenger: "Ira Direnfeld", seat: "19A", confirmation: "AGXL4Z" });
+      expect(d.travellers).toEqual([{ name: "Ira Direnfeld" }, { name: "Arlene Direnfeld", seat: "19C", confirmation: "AGXL4Z", notes: null }]);
+      await call("update_card", { card_id: r.json.card_id, passengers: [{ name: "Ira Direnfeld", seat: "18G" }, { name: "Arlene Direnfeld", seat: "18F" }] });
+      const d2 = db.tables.cards.find((c) => c.id === r.json.card_id)!.details as Record<string, unknown>;
+      expect([d2.seat, (d2.travellers as Record<string, unknown>[])[1].seat]).toEqual(["18G", "18F"]);
+    });
+    it("share_trip emails each address the trip's link and records it; only when the user asked", async () => {
+      const sends: { to: string[]; text: string }[] = [];
+      vi.stubEnv("RESEND_API_KEY", "test-key");
+      vi.stubGlobal("fetch", async (_u: string, init: { body: string }) => { sends.push(JSON.parse(init.body)); return new Response("{}", { status: 200 }); });
+      try {
+        expect((await call("share_trip", { trip_id: "tus", emails: ["isha@example.com"] })).isError).toBe(true);
+        expect((await call("share_trip", { trip_id: "theirs", emails: ["isha@example.com"], user_asked: true })).isError).toBe(true);
+        expect((await call("share_trip", { trip_id: "tus", emails: ["isha"], user_asked: true })).isError).toBe(true);
+        const r = await call("share_trip", { trip_id: "tus", emails: ["isha@example.com", "ISHA@example.com", "sai@example.com"], user_asked: true });
+        expect(r.json.sent).toEqual(["isha@example.com", "sai@example.com"]);
+        const token = db.tables.trips.find((t) => t.id === "tus")!.share_token as string;
+        expect(token).toBeTruthy();
+        expect(r.json.link).toContain(`/journey/${token}`);
+        expect(sends.map((m) => m.to[0])).toEqual(["isha@example.com", "sai@example.com"]);
+        expect(sends[0].text).toContain(`/journey/${token}`);
+        expect((db.tables.trip_invites ?? []).map((i) => i.email).sort()).toEqual(["isha@example.com", "sai@example.com"]);
+        const g = await call("get_sharing", { trip_id: "tus" });
+        expect(g.json.invited.map((i: { email: string }) => i.email).sort()).toEqual(["isha@example.com", "sai@example.com"]);
+      } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
+    });
     it("a confirmation number goes on the card", async () => {
       await call("update_card", { card_id: "c-vivoli", confirmation: "B24EDV" });
       expect(db.tables.cards.find((c) => c.id === "c-vivoli")!.details).toMatchObject({ confirmation: "B24EDV" });

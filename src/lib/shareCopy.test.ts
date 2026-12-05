@@ -42,7 +42,7 @@ describe("revoke copy says what really happens", () => {
 // error. Proven on the live DB 23 Sep 2026.
 describe("the invite log can actually be written", () => {
   const route = readFileSync(
-    path.resolve(__dirname, "../app/api/share/send-invite/route.ts"),
+    path.resolve(__dirname, "./invites/send.ts"),
     "utf8",
   );
   it("does not upsert on a conflict target the table has no index for", () => {

@@ -141,6 +141,42 @@ export function joinFlight(existing: Details | null | undefined, incoming: Detai
   return out;
 }
 
+const sameName = (a: string | null | undefined, b: string | null | undefined) => {
+  const n = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z ]/g, "").trim().split(/\s+/);
+  const x = n(a), y = n(b);
+  return !!x[0] && x[0] === y[0] && x[x.length - 1] === y[y.length - 1];
+};
+
+/**
+ * Who is flying, as an AI tool gives it (5 Dec 2026, Brennan: Dad's confirmation for two came in
+ * as one card with "Seats: Ira 19A, Arlene 19C" in the notes, so there was one pass to swipe, not two).
+ * One pass per person, each with their seat, in the order given. Anyone already on the card keeps
+ * their boarding pass (matched by name), so giving the list again never loses one.
+ */
+export function withPassengerList(d: Details | null | undefined, passengers: unknown): Details {
+  const base = { ...(d ?? {}) };
+  const list = (Array.isArray(passengers) ? passengers : [])
+    .map((x) => ({ name: str((x as Details)?.name), seat: str((x as Details)?.seat), confirmation: str((x as Details)?.confirmation) }))
+    .filter((x): x is { name: string; seat: string | null; confirmation: string | null } => !!x.name);
+  if (!list.length) return base;
+  const had = Array.isArray(base.travellers) && base.travellers.length ? travellersOf(base) : [];
+  const match = (name: string) => had.find((t) => sameName(t.name, name));
+  const [first, ...rest] = list;
+  const m0 = match(first.name);
+  base.passenger = first.name;
+  if (first.seat) base.seat = first.seat;
+  if (first.confirmation) base.confirmation = first.confirmation;
+  if (list.length === 1 && !had.length) return base;
+  const people: Traveller[] = [
+    { ...personFrom(base), name: first.name, boarding_pass: m0?.boarding_pass ?? null },
+    ...rest.map((x) => {
+      const m = match(x.name);
+      return { name: x.name, seat: x.seat ?? m?.seat ?? null, confirmation: x.confirmation ?? m?.confirmation ?? str(base.confirmation), notes: m?.notes ?? null, boarding_pass: m?.boarding_pass ?? null };
+    }),
+  ];
+  return { ...base, travellers: stored(people) };
+}
+
 /**
  * Everyone the reader found on one booking (a family under one confirmation):
  * the first is the card's own person, the rest join the list with their seats

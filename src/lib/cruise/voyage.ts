@@ -117,7 +117,7 @@ const flightOf = (c: C) => { const d = det(c); return s(d.origin_airport) && s(d
 const label = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return h && m ? `${h} h ${m} min` : h ? `${h} h` : `${m} min`; };
 
 /** The getting-off morning: the night before, docking, off the ship, then what is on that day. */
-const clock12 = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
+const clock12 = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 
 export function morningOf(off: C, days: D[], cards: C[]): MorningStep[] {
   const date = days.find((d) => d.id === off.day_id)?.date ?? null;
@@ -132,8 +132,10 @@ export function morningOf(off: C, days: D[], cards: C[]): MorningStep[] {
   // 9:30" and read as a clash): you are off in time for it, so say that instead.
   const first = sameDay[0] && !flightOf(sameDay[0]) ? hm(sameDay[0].start_time) : null;
   const early = first && first < "09:30" ? first : null;
-  const sub = offBy ? null : early ? `In time for ${clock12(early)}: the ship lets you off early` : "Usually by 9:30 am";
-  steps.push({ key: "off", time: offBy, title: "Off the ship", sub, kind: "off" });
+  // 5 Dec 2026, Brennan's review: "Off the ship by set time" read as a blank, so with a plan that early the
+  // step just says you leave with it.
+  if (!offBy && early) steps.push({ key: "off", time: null, title: "Off the ship", sub: `Leave with your ${clock12(early)} tour`, kind: "plan" });
+  else steps.push({ key: "off", time: offBy, title: "Off the ship", sub: offBy ? null : "Usually by 9:30 AM", kind: "off" });
   let lastEnd: string | null = offBy ?? docks;
   for (const c of sameDay) {
     const f = flightOf(c);
@@ -146,7 +148,7 @@ export function morningOf(off: C, days: D[], cards: C[]): MorningStep[] {
     }
     const name = c.place?.title ?? s(det(c).title);
     if (!name) continue;
-    steps.push({ key: c.id, card_id: c.id, time: hm(c.start_time), title: name, sub: c.end_time ? `Until ${hm(c.end_time)}` : null, kind: "plan" });
+    steps.push({ key: c.id, card_id: c.id, time: hm(c.start_time), title: name, sub: c.end_time ? `Until ${clock12(hm(c.end_time)!)}` : null, kind: "plan" });
     lastEnd = hm(c.end_time) ?? hm(c.start_time);
   }
   return steps;

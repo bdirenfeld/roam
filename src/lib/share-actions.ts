@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getTripAccess } from "@/lib/trip-access";
 import { getAuthUser } from "@/lib/supabase/authUser";
+import { newShareToken } from "@/lib/invites/send";
 
 // Re-assert ownership server-side before any admin write. Throws otherwise.
 async function assertOwner(tripId: string): Promise<void> {
@@ -29,7 +30,7 @@ function generateToken(): string {
   // The link is now the whole permission — holding it shows the itinerary —
   // so a token is two UUIDs' worth of randomness, not 12 characters (Sept
   // 2026). Existing 12-character tokens keep working; only new ones are longer.
-  return (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "").slice(0, 24);
+  return newShareToken();
 }
 
 /** Turn sharing on. Idempotent: returns the existing token if one is set. */

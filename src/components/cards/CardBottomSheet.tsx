@@ -708,7 +708,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   const passView = passOn ? flightPass(localCard, days?.find((d) => d.id === localCard.day_id)?.date ?? null, flightSpan?.landing?.start_time ?? null) : null;
   const passConn = passOn && days ? connectionsOf(days, flightCards, localCard.id) : null;
   // A flight card scrolls as one; every other card scrolls its body under the pinned top.
-  useEffect(() => { dragScrollRef.current = passOn ? drag.sheetRef.current : scrollRef.current; });
+  useEffect(() => { dragScrollRef.current = wholeScroll ? drag.sheetRef.current : scrollRef.current; });
   // The rental voucher (19 Nov 2026, approved mock): a rental car card reads like the voucher, pick-up → drop-off (CarVoucher).
   const carOn = !legCard && isRentalCar(localCard.place?.sub_type);
   const tripRentals = useTripRentals(localCard.trip_id, carOn);
@@ -718,6 +718,9 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   const cruiseAs = !legCard && !passOn && !carOn ? cruiseRole(localCard) : null;
   const tripCruise = useTripCruise(localCard.trip_id, !!cruiseAs);
   const noPhoto = legCard || passOn || carOn || !!cruiseAs;
+  // The whole sheet scrolls as one, like the flight pass (5 Dec 2026, Brennan: on a phone the cruise card
+  // filled the fixed top and left the scrolling part "you could barely see"; at 660 px it was gone).
+  const wholeScroll = passOn || !!cruiseAs;
   // Getting to the airport / getting home (19 Nov 2026, approved mock; components/cards/HomeLeg):
   // only on a flight from or to your home airport, only for you.
   const home = useHome(passOn && !readOnly);
@@ -1519,7 +1522,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         onTouchMove={drag.onTouchMove}
         onTouchEnd={drag.onTouchEnd}
         onTouchCancel={drag.onTouchCancel}
-        className={`relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet h-[95dvh] max-h-[95dvh] flex flex-col ${passOn ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} animate-in slide-in-from-bottom duration-300 ease-spring`}
+        className={`relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet h-[95dvh] max-h-[95dvh] flex flex-col ${wholeScroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} animate-in slide-in-from-bottom duration-300 ease-spring`}
         style={{ willChange: "transform" }}
       >
         {/* Close. On the sheet rather than in the header row, so it sits over
@@ -2261,8 +2264,8 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         </div>{/* end drag/header touch zone */}
 
         {/* Scrollable detail content */}
-        <div className={passOn ? "relative flex-1" : "relative flex-1 min-h-0"}>
-          <div ref={scrollRef} className={passOn ? "px-5 pt-1 pb-8" : "absolute inset-0 overflow-y-auto px-5 py-5"}>
+        <div className={wholeScroll ? "relative flex-1" : "relative flex-1 min-h-0"}>
+          <div ref={scrollRef} className={wholeScroll ? "px-5 pt-1 pb-8" : "absolute inset-0 overflow-y-auto px-5 py-5"}>
             <NoteDisplay.Provider value={weekdayText ? withoutHoursLine : identityNote}>
               {legCapable && place && (!readOnly || legFrom) && !cruiseAs && (
                 <TravelLegPanel

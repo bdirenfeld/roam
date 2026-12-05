@@ -55,11 +55,12 @@ describe("the getting-off morning", () => {
     expect(m.map((x) => [x.kind, x.time, x.title])).toEqual([
       ["night", null, "Bags outside your suite"],
       ["ship", "07:00", "Ship docks"],
-      ["off", null, "Off the ship"],
+      ["plan", null, "Off the ship"],
       ["plan", "08:00", "Farewell Barbados (Tour & Airport Transfer)"],
       ["flight", "16:00", "Flight AC1467 to YYZ"],
     ]);
-    expect(m[2].sub).toBe("In time for 8:00 am: the ship lets you off early"); // not "usually by 9:30" over an 8:00 tour
+    expect(m[2].sub).toBe("Leave with your 8:00 AM tour"); // not "off by [set time]" over an 8:00 tour
+    expect(m[3].sub).toBe("Until 11:00 AM"); // one clock style on the card, never "Until 13:30"
     expect(m[4].spare).toBe("5 h spare before it leaves");
   });
   it("a time he set for getting off replaces the usual one", () => {

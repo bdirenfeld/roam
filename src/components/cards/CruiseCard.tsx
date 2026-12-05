@@ -52,9 +52,9 @@ const portPhotoNear = (cards: Card[], lat: number | null | undefined, lng: numbe
   return null;
 };
 
-function Hero({ url, caption, credit, page, booked }: { url: string | null; caption: string; credit?: string | null; page?: string | null; booked?: boolean }) {
+function Hero({ url, caption, credit, page, booked, height = 150 }: { url: string | null; caption: string; credit?: string | null; page?: string | null; booked?: boolean; height?: number }) {
   return (
-    <div className="relative mt-3 rounded-2xl overflow-hidden" style={{ height: 150, background: "linear-gradient(180deg,#BFDDF0 0%,#8DBEDF 55%,#2F6E9E 56%,#1F4F75 100%)" }} data-testid="cruise-hero">
+    <div className="relative mt-3 rounded-2xl overflow-hidden" style={{ height, background: "linear-gradient(180deg,#BFDDF0 0%,#8DBEDF 55%,#2F6E9E 56%,#1F4F75 100%)" }} data-testid="cruise-hero">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {url && <img src={url} alt={caption} className="absolute inset-0 w-full h-full object-cover" loading="lazy" />}
       <div className="absolute inset-x-0 bottom-0 h-14" style={{ background: "linear-gradient(transparent, rgba(0,0,0,0.45))" }} />
@@ -94,7 +94,7 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
   const v = voyageOf(card, days, cards.some((c) => c.id === card.id) ? cards.map((c) => (c.id === card.id ? card : c)) : [...cards, card]);
   const d = (card.details ?? {}) as Record<string, unknown>;
   const photo = shipPhotoOf(card);
-  const W = 335, H = 170;
+  const W = 335, H = 140;
   const view = routeView(v.stops, W, H, 36);
   const pts = view?.pts ?? [];
   const labelPts = v.roundTrip ? pts.slice(0, -1) : pts;
@@ -105,7 +105,7 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
   const facts = [v.nights ? `${v.nights} nights` : null, v.roundTrip && v.startName ? `${v.startName} round trip` : null, v.ports ? `${v.ports} ports` : null, v.seaDays ? `${v.seaDays} at sea` : null].filter(Boolean).join(" · ");
   return (
     <div data-testid="cruise-board">
-      <Hero url={photo?.url ?? null} caption={v.ship ?? "The ship"} credit={photo?.credit} page={photo?.page} booked={card.confirmed === true} />
+      <Hero url={photo?.url ?? null} caption={v.ship ?? "The ship"} credit={photo?.credit} page={photo?.page} booked={card.confirmed === true} height={116} />
       {facts && <p className="mt-2.5 text-[13px] font-semibold" style={{ color: "rgba(26,26,46,0.7)" }}>{facts}</p>}
       <div className="mt-2.5 rounded-2xl px-3.5 pt-3.5 pb-3" style={{ background: "#F6F7F9" }}>
         <div className="flex gap-3">
@@ -120,12 +120,17 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
             <p className="text-[10.5px] uppercase tracking-wide" style={{ color: CAP }}>Ship sails</p>
             {readOnly ? <p className="text-[17px] font-extrabold mt-0.5" style={{ color: AMBER }}>{t12(v.sails) ?? "–"}</p> : (
               <input type="time" aria-label="When the ship sails" value={v.sails ?? ""} onChange={(e) => onSave("sails_at", e.target.value || null)}
-                className="block text-[17px] font-extrabold mt-0.5 bg-transparent p-0 border-0 w-full" style={{ color: v.sails ? AMBER : "rgba(26,26,46,0.35)" }} />
+                className="block text-[17px] font-extrabold mt-0.5 bg-transparent p-0 border-0 w-full appearance-none [&::-webkit-calendar-picker-indicator]:hidden" style={{ color: v.sails ? AMBER : "rgba(26,26,46,0.35)" }} />
             )}
-            {v.allAboard && <p className="text-[11.5px]" style={{ color: CAP }} data-testid="cruise-all-aboard">All aboard usually by {t12(v.allAboard)}</p>}
           </div>
         </div>
-        <Strip readOnly={readOnly} onSave={onSave} items={[["suite", "Suite", typeof d.suite === "string" ? d.suite : null], ["deck", "Deck", typeof d.deck === "string" ? d.deck : null], ["confirmation", "Booking", v.confirmation]]} />
+        {/* Suite and Deck only once known (5 Dec 2026: "Add · Add" was clutter); until then one quiet Add. */}
+        <Strip readOnly={readOnly} onSave={onSave} items={[
+          ["confirmation", "Booking", v.confirmation],
+          ...(typeof d.suite === "string" && d.suite ? [["suite", "Suite", d.suite] as [string, string, string | null]] : []),
+          ...(typeof d.deck === "string" && d.deck ? [["deck", "Deck", d.deck] as [string, string, string | null]] : []),
+          ...(!readOnly && !(typeof d.suite === "string" && d.suite) ? [["suite", "Suite", null] as [string, string, string | null]] : []),
+        ]} />
       </div>
 
       {pts.length > 1 && (
@@ -153,7 +158,7 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
 
       {v.days.length > 1 && (
         <>
-          <div className="flex gap-[3px] mt-2.5" data-testid="cruise-days" aria-label={`Blue: in port, grey: at sea${v.seaDays ? ` (${v.seaDays})` : ""}`}>
+          <div className="flex gap-[3px] mt-2.5" data-testid="cruise-days">
             {v.days.map((x) => (
               <div key={x.date} className="flex-1 text-center" title={x.kind === "sea" ? `${passDate(x.date)} · at sea` : `${passDate(x.date)} · ${x.name ?? ""}`}>
                 <i className="block h-1.5 rounded" style={{ background: x.kind === "sea" ? "#C9D6E2" : x.kind === "port" ? BLUE : INK }} />
@@ -161,6 +166,12 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
               </div>
             ))}
           </div>
+          {/* The key, back (5 Dec 2026, his review: without it the colours meant nothing). */}
+          <p className="flex items-center gap-3 text-[11px] mt-1.5" style={{ color: CAP }} data-testid="cruise-days-key">
+            <span className="flex items-center gap-1"><i className="inline-block w-3 h-1.5 rounded" style={{ background: BLUE }} />In port</span>
+            <span className="flex items-center gap-1"><i className="inline-block w-3 h-1.5 rounded" style={{ background: "#C9D6E2" }} />At sea</span>
+            <span className="flex items-center gap-1"><i className="inline-block w-3 h-1.5 rounded" style={{ background: INK }} />On / off</span>
+          </p>
         </>
       )}
     </div>
