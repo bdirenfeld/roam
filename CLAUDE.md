@@ -2876,3 +2876,8 @@ day. Roam can't message anyone: the server instructions tell the AI to check it 
 evening before and do the reminding (his ruling: reminders are the AI's job). Same ordering rule as the
 app (agendaOrder / cardTimes). Rejected the same day: tap-to-copy rows, and a "never rank paid tours
 above better free ones" rule ("how would you define better").
+
+## Connector link: bare address and no instructions to the AI (5 Dec 2026)
+- Muse showed "Add custom connector" asking for a Client ID when given just `roam-roan.vercel.app`: the front page answered its POST with HTML, so it found no OAuth. The middleware now rewrites an app call at `/` (POST/DELETE without `next-action` or a form body, OPTIONS, GET for text/event-stream) to /api/mcp (lib/mcp/rootAddress, edge-safe). Browsers and the page's server actions still get the front page.
+- Muse refused the link pasted into chat: "didn't pass a safety check". The plain-text answer used to tell the AI "do it now, without waiting for the person to ask", which reads as a prompt injection. connectorGuideText now only describes, in the third person; setupGuide.test fails on any "you"/"your". Never write fetched-page text that orders an AI around.
+- The link itself did not change: still /api/mcp everywhere, so the website needed no update.
