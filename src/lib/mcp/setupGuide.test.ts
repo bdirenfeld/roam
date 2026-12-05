@@ -8,9 +8,10 @@ describe('connector setup guide', () => {
   it('tells an AI to add the link as a connector itself, and gives the person the steps', () => {
     const t = connectorGuideText(url);
     expect(t).toContain(url);
-    expect(t).toMatch(/add this URL as a custom connector/i);
-    expect(t).toMatch(/do it now, without waiting for the person to ask/);
+    expect(t).toMatch(/adding it as a custom connector/i);
     expect(t).toMatch(/Add custom connector/);
+    // Muse blocked the old text as a prompt injection (5 Dec 2026): nothing addressed to the AI.
+    expect(t).not.toMatch(/\byou\b|\byour\b|do it now|without waiting/i);
     expect(t).toMatch(/tap Allow/);
   });
   it('gives a browser a page with the link, the steps and a way to sign in', () => {

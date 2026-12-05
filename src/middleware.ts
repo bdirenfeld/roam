@@ -1,10 +1,16 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 import { DEV_PREVIEW_PREFIX, devPreviewAllowed } from '@/app/dev/phone/devOnly'
+import { connectorCallAtRoot } from '@/lib/mcp/rootAddress'
 
 export async function middleware(request: NextRequest) {
   // Public, local-only sample screens. These IDs can never identify UUID trips.
   const path = request.nextUrl.pathname;
+  // An AI app pointed at the bare address gets the connector (lib/mcp/rootAddress).
+  if (connectorCallAtRoot(request.method, path, request.headers)) {
+    const target = request.nextUrl.clone(); target.pathname = '/api/mcp';
+    return NextResponse.rewrite(target);
+  }
   if (path === '/welcome') return NextResponse.next({ request });
   if (path === '/demo' || path.startsWith('/demo/')) return NextResponse.next({ request });
   if (path === '/api/places/photo' && request.nextUrl.searchParams.get('place_id')?.startsWith('demo-')) {

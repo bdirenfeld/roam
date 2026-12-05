@@ -25,7 +25,8 @@ export function GET(req: NextRequest) {
   // A connector asking for a server-sent stream: there is none, every answer comes back on the POST.
   if (accept.includes("text/event-stream")) return new NextResponse("Method Not Allowed", { status: 405, headers: { ...CORS, allow: "POST" } });
   // Anyone else opened the link the wrong way (1 Dec 2026, lib/mcp/setupGuide): a person in a browser gets
-  // the steps and a sign-in button; an AI that fetched it is told to add it as a connector itself.
+  // the steps and a sign-in button; an AI that fetched it gets a plain description, never an
+  // instruction (Muse blocked that as a prompt injection, 5 Dec 2026).
   const url = `${originOf(req)}/api/mcp`;
   if (accept.includes("text/html")) return new NextResponse(connectorGuidePage(url, originOf(req)), { headers: { ...CORS, "content-type": "text/html; charset=utf-8" } });
   return new NextResponse(connectorGuideText(url), { headers: { ...CORS, "content-type": "text/plain; charset=utf-8" } });
