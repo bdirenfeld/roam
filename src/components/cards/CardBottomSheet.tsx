@@ -2389,7 +2389,9 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                     }} />
                   </div>
                 )}
-                {renderDetail()}
+                {/* No notes, checklist or Recommended by on a cruise card (5 Dec 2026, Brennan: "you
+                    don't need a notes, checklist or recommended by on either of those cards"). */}
+                {!cruiseAs && renderDetail()}
               </CostContext.Provider>
             </NoteDisplay.Provider>
 
@@ -2400,7 +2402,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                 empty row is showing, so the field never appears twice. */}
             {/* Not on a travel card (16 Nov 2026): its italic "Add a note…" was the
                 one empty box on the leg; a note is still in Add details. */}
-            {place && !legCard && !readOnly && !showEmptyFields && !(localCard.details as { notes?: string } | null)?.notes && (
+            {place && !legCard && !cruiseAs && !readOnly && !showEmptyFields && !(localCard.details as { notes?: string } | null)?.notes && (
               <div className="mt-5 pt-4 border-t border-gray-100">
                 <FieldRow
                   value=""
@@ -2422,7 +2424,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
             {(() => {
               const items = readChecklist(localCard.details);
               const has = items !== null && items.length > 0;
-              if (!has && (readOnly || !showEmptyFields)) return null;
+              if (cruiseAs || (!has && (readOnly || !showEmptyFields))) return null;
               return <CardChecklist items={items} onSave={readOnly ? undefined : saveChecklist} />;
             })()}
 
@@ -2435,7 +2437,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                 always-on (Sep 2026) and found the card cluttered; the casual
                 place to add a recommender is the map popup, which edits it
                 inline. */}
-            {place && (recommendedBy || (!readOnly && showEmptyFields)) && (
+            {place && !cruiseAs && (recommendedBy || (!readOnly && showEmptyFields)) && (
               <div className="mt-5 pt-4 border-t border-gray-100">
                 <SectionLabel>Recommended by</SectionLabel>
                 <FieldRow
@@ -2512,7 +2514,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
             {/* Add details / collapse toggle — owner only, not shown for notes */}
             {/* Not on a drive (25 Nov 2026): notes, a checklist and Recommended by are not
                 what a drive needs. A train, bus or ferry keeps it for its ticket. */}
-            {!readOnly && !(legCard && (readMode(localCard.details) ?? "drive") === "drive") && ((place && place.sub_type !== "note") || noteKind) && (
+            {!readOnly && !cruiseAs && !(legCard && (readMode(localCard.details) ?? "drive") === "drive") && ((place && place.sub_type !== "note") || noteKind) && (
               <button
                 onClick={() => setShowEmptyFields((v) => !v)}
                 data-walk="card-add-details"

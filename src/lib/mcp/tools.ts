@@ -773,7 +773,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_tour", description: "Add a tour, shore excursion, class or experience as a real activity card (type tour, with its map pin, booking link and price), even when Google has no listing for it. Use it for every search_tours pick (pass its add_tour settings) and any excursion you know of. Never a note. Give it a real description (look it up on the operator's page if you don't have one) and a photo URL from that page when you can.",
+    name: "add_tour", description: "Add a tour, shore excursion, class or experience as a real activity card (type tour, with its map pin, booking link and price), even when Google has no listing for it. Use it for every search_tours pick (pass its add_tour settings) and any excursion you know of. Never a note. Give it a real description (look it up on the operator's page if you don't have one) and a photo URL from that page when you can. Not booked yet: leave date out and it is saved to the trip's map as an idea; only a booked tour, or one the user chose for that day, goes on a day.",
     inputSchema: S({
       trip_id: T, title: { type: "string", description: "The tour's name, e.g. 'Speedboat Tour to the Pitons and Snorkeling'" },
       date: { type: "string", description: "YYYY-MM-DD; leave out to save it to the trip's map without a day" },
