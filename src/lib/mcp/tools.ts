@@ -31,6 +31,7 @@ import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
 import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayDay } from "./today";
 import { fetchDestinationPhoto } from "@/lib/unsplash";
+import { fetchShipPhoto } from "@/lib/cruise/shipPhoto";
 import { cruisePlan, tidyNotes, tidyTitle, tourPhotoQuery, type CruiseIn, type CruisePortIn, type CruiseRow } from "./cruise";
 
 export class ToolError extends Error {}
@@ -634,7 +635,7 @@ export const TOOLS: Tool[] = [
     name: "add_cruise", description: "Add a cruise in one call: boarding (at the embark port, from the boarding time), every port of call (docks → all aboard), the sea days, and disembarking. Roam then shows the ship time and each port's hours ashore. Use this for any cruise, never notes or add_places for the ports. The cruise's price, booking number and booked go on the boarding card. Add shore excursions after with add_tour.",
     inputSchema: S({
       trip_id: T, ship: { type: "string", description: "The ship, e.g. 'Silver Spirit'" },
-      board: S({ port: { type: "string", description: "Embark port, e.g. 'Bridgetown, Barbados'" }, date: T, time: { type: "string", description: "HH:MM boarding time, default 17:00" } }, ["port", "date"]),
+      board: S({ port: { type: "string", description: "Embark port, e.g. 'Bridgetown, Barbados'" }, date: T, time: { type: "string", description: "HH:MM boarding time, default 17:00" }, sails: { type: "string", description: "HH:MM the ship leaves port that day, if known" } }, ["port", "date"]),
       disembark: S({ port: { type: "string", description: "Default the embark port" }, date: T, time: { type: "string", description: "HH:MM, default 08:00" } }, ["date"]),
       ports: { type: "array", maxItems: 40, items: S({ port: { type: "string", description: "Town and country, e.g. 'Castries, Saint Lucia'" }, date: T, arrive: { type: "string", description: "HH:MM the ship docks" }, depart: { type: "string", description: "HH:MM all aboard / departs" }, nights: { type: "integer", description: "Nights the ship stays in port (all aboard that many days later); default 0" } }, ["port", "date"]) },
       sea_days: { type: "array", items: { type: "string" }, description: "YYYY-MM-DD dates at sea" },
@@ -674,6 +675,11 @@ export const TOOLS: Tool[] = [
             if (str(a, "confirmation")) details.confirmation = str(a, "confirmation");
             if (str(a, "notes")) details.notes = str(a, "notes");
             Object.assign(details, costDetails(a));
+            const sails = (a.board as { sails?: unknown } | undefined)?.sails;
+            if (typeof sails === "string" && /^\d{1,2}:\d{2}$/.test(sails.trim())) details.sails_at = sails.trim().padStart(5, "0");
+            // The ship's own photo for the boarding card (5 Dec 2026, lib/cruise/shipPhoto).
+            const photo = await fetchShipPhoto(str(a, "ship", true)!).catch(() => null);
+            if (photo) details.ship_photo = photo;
           }
           // The port already has a card that day (Muse added "Castries" before calling this; his dad's
           // cruise came out with every port twice, 5 Dec 2026): that card becomes the port call.

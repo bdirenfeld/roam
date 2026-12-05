@@ -4,6 +4,7 @@ import { callTool, toolList, toTime, datesBetween } from "./tools";
 
 const cover = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock("@/lib/unsplash", () => ({ fetchDestinationPhoto: async () => "https://images.example/tour.jpg", fetchAndStoreCover: async (_db: unknown, _id: string, dest: string) => { cover.calls.push(dest); return "https://images.example/rome.jpg"; } }));
+vi.mock("@/lib/cruise/shipPhoto", () => ({ fetchShipPhoto: async (ship: string) => ({ url: "https://upload.wikimedia.org/ship.jpg", credit: "Mark König · CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/" + ship }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Error("no admin in tests"); } }));
 
 // His Tuscany trip, and someone else's trip the connector must never touch (28 Nov 2026).
@@ -54,13 +55,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("cruises, tours and tidy notes (5 Dec 2026: his dad's cruise came back as 74 notes)", () => {
   it("add_cruise boards, calls at a port, and disembarks as the app's cruise cards", async () => {
-    const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27", time: "18:30" }, disembark: { date: "2027-08-29", time: "07:00" }, ports: [{ port: "Portofino, Italy", date: "2027-08-28", arrive: "08:00", depart: "18:00" }], confirmation: "703929-26", booked: true, cost: 9000, currency: "USD" });
+    const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27", time: "18:30", sails: "23:00" }, disembark: { date: "2027-08-29", time: "07:00" }, ports: [{ port: "Portofino, Italy", date: "2027-08-28", arrive: "08:00", depart: "18:00" }], confirmation: "703929-26", booked: true, cost: 9000, currency: "USD" });
     expect(r.json.failed).toEqual([]);
     expect(r.json.added.map((x: { kind: string; date: string }) => [x.kind, x.date])).toEqual([["board", "2027-08-27"], ["port", "2027-08-28"], ["disembark", "2027-08-29"]]);
     const cards = db.tables.cards.filter((c) => c.trip_id === "tus" && c.id !== "c-vivoli");
     const placeOf = (c: Record<string, unknown>) => db.tables.places.find((p) => p.id === c.place_id)!;
     const board = cards.find((c) => c.day_id === "d27")!, port = cards.find((c) => c.day_id === "d28" && placeOf(c).sub_type === "port")!, off = cards.find((c) => c.day_id === "d29")!;
-    expect(board).toMatchObject({ start_time: "18:30:00", confirmed: true, details: expect.objectContaining({ title: "Board Silver Spirit", confirmation: "703929-26" }) });
+    expect(board).toMatchObject({ start_time: "18:30:00", confirmed: true, details: expect.objectContaining({ title: "Board Silver Spirit", confirmation: "703929-26", sails_at: "23:00", ship_photo: expect.objectContaining({ url: "https://upload.wikimedia.org/ship.jpg" }) }) });
     expect(placeOf(board).sub_type).not.toBe("port"); // a Port card on boarding day would read the evening as ashore
     expect(port).toMatchObject({ start_time: "08:00:00", end_time: "18:00:00" });
     expect(off.details).toMatchObject({ title: "Disembark Silver Spirit" });

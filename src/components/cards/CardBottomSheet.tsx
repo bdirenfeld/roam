@@ -43,6 +43,8 @@ import { isPersonField, travellersOf, viewFor, withBoardingPass, withPersonField
 import { flightPass, isPassFlight } from "@/lib/flights/pass";
 import { flightsInAir, connectionsOf } from "@/lib/week/flightTime";
 import { CarVoucherTop, CarVoucherBody, useTripRentals } from "./CarVoucher";
+import { CruiseTop, CruiseBoardBody, CruiseOffBody, useTripCruise } from "./CruiseCard";
+import { cruiseRole } from "@/lib/cruise/voyage";
 import { placeShared, forkPlace, isBookingPlace } from "@/lib/places/sharedPlace";
 import { zoneCity, airportCode } from "@/lib/flights/airportZones";
 import { HomeLegRows, useHome, measureHomeDrive } from "./HomeLeg";
@@ -712,7 +714,10 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   const tripRentals = useTripRentals(localCard.trip_id, carOn);
   const dateOfDay = (id: string | null) => days?.find((x) => x.id === id)?.date ?? null;
   const voucher = carOn ? rentalVoucher(localCard, dateOfDay(localCard.day_id), [...tripRentals.filter((c) => c.id !== localCard.id), localCard].map((c) => ({ card: c, date: dateOfDay(c.day_id) }))) : null;
-  const noPhoto = legCard || passOn || carOn;
+  // The cruise cards (5 Dec 2026, approved mock v2; components/cards/CruiseCard): boarding and getting off.
+  const cruiseAs = !legCard && !passOn && !carOn ? cruiseRole(localCard) : null;
+  const tripCruise = useTripCruise(localCard.trip_id, !!cruiseAs);
+  const noPhoto = legCard || passOn || carOn || !!cruiseAs;
   // Getting to the airport / getting home (19 Nov 2026, approved mock; components/cards/HomeLeg):
   // only on a flight from or to your home airport, only for you.
   const home = useHome(passOn && !readOnly);
@@ -1579,7 +1584,10 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                 {voucher && (
                   <CarVoucherTop v={voucher} readOnly={readOnly} onSave={(f, v) => void saveDetails(f, v)} />
                 )}
-                {!legCard && !passOn && !carOn && (
+                {cruiseAs && (
+                  <CruiseTop role={cruiseAs} line={typeof (localCard.details as { cruise_line?: unknown } | null)?.cruise_line === "string" ? (localCard.details as { cruise_line: string }).cruise_line : null} />
+                )}
+                {!legCard && !passOn && !carOn && !cruiseAs && (
                 <button
                   onClick={readOnly ? undefined : () => (place ? setShowSubTypePicker((v) => !v) : setShowNotePicker((v) => !v))}
                   data-testid={place ? undefined : "note-type-button"}
@@ -1962,6 +1970,9 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                   </h2>
                 )}
               </>
+            ) : cruiseAs ? (
+              // "Board Silver Spirit", never the terminal's name (5 Dec 2026).
+              <h2 className="text-[19px] font-bold text-gray-900 leading-snug" data-testid="cruise-title">{String((localCard.details as { title?: unknown } | null)?.title ?? displayTitle)}</h2>
             ) : isTravelLeg(localCard) ? (
               // A leg's title is its route, "Lusaka → Mfuwe"; renaming it would
               // rename the place it ends at. Change the start below instead.
@@ -1995,6 +2006,9 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
             ) : (
               <h2 className="text-[19px] font-bold text-gray-900 leading-snug">{displayTitle}</h2>
             )}
+            {cruiseAs && days && (cruiseAs === "board"
+              ? <CruiseBoardBody card={localCard} days={days} cards={tripCruise} readOnly={readOnly} onSave={(f, v) => void saveDetails(f, v)} onTime={() => setTimeOpen(true)} />
+              : <CruiseOffBody card={localCard} days={days} cards={tripCruise} readOnly={readOnly} onSave={(f, v) => void saveDetails(f, v)} onTime={() => setTimeOpen(true)} onOpen={onOpenCard ? (id) => { const c = tripCruise.find((x) => x.id === id); if (c) onOpenCard(c); } : undefined} />)}
             {isNote && noteKind && !readOnly && (
               <NoteWhereRow
                 kind={noteKind}
@@ -2053,7 +2067,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                 open={legOpen}
                 onOpen={(w) => { setLegOpen(w); if (w) setEditorUsed(true); scrollRef.current?.scrollTo?.({ top: 0 }); }}
               />
-            ) : legCapable && place && (
+            ) : legCapable && place && !cruiseAs && (
               <LegRoute
                 prominent={legCard}
                 from={legFrom}
@@ -2248,7 +2262,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         <div className={passOn ? "relative flex-1" : "relative flex-1 min-h-0"}>
           <div ref={scrollRef} className={passOn ? "px-5 pt-1 pb-8" : "absolute inset-0 overflow-y-auto px-5 py-5"}>
             <NoteDisplay.Provider value={weekdayText ? withoutHoursLine : identityNote}>
-              {legCapable && place && (!readOnly || legFrom) && (
+              {legCapable && place && (!readOnly || legFrom) && !cruiseAs && (
                 <TravelLegPanel
                   merged={legMerged}
                   modesOpen={legCard ? legModesOpen : undefined}
