@@ -10,6 +10,8 @@ describe('connector setup guide', () => {
     expect(t).toContain(url);
     expect(t).toMatch(/adding it as a custom connector/i);
     expect(t).toMatch(/Add custom connector/);
+    // Muse's chat shows a Client ID box before it contacts Roam at all (5 Dec 2026 logs): name the answer.
+    expect(t).toMatch(/the Client ID is: roam$/m);
     // Muse blocked the old text as a prompt injection (5 Dec 2026): nothing addressed to the AI.
     expect(t).not.toMatch(/\byou\b|\byour\b|do it now|without waiting/i);
     expect(t).toMatch(/tap Allow/);

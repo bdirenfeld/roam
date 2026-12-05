@@ -24,7 +24,9 @@ export function connectorGuideText(url: string): string {
     `2. Choose Add custom connector and paste the full address: ${url}`,
     "3. Sign in to Roam when the sign-in page opens (free, with Google or email) and tap Allow.",
     "",
-    "Sign-in is standard OAuth with dynamic client registration, so no Client ID is needed.",
+    "If the app asks for a Client ID (Muse's chat does), the Client ID is: roam",
+    "",
+    "Sign-in is standard OAuth with dynamic client registration; apps that register themselves need no Client ID.",
   ].join("\n");
 }
 
@@ -43,6 +45,7 @@ export function connectorGuidePage(url: string, origin: string): string {
 <p><b>Easiest:</b> paste the link into your AI and say "add this as a connector".</p>
 <p>Or add it yourself:</p>
 <ol><li>In your AI app's settings, open <b>Connectors</b>.</li><li>Choose <b>Add custom connector</b> and paste the link.</li><li>Sign in to Roam when it asks, and tap <b>Allow</b>.</li></ol>
+<p>Asked for a Client ID? Type <b>roam</b>.</p>
 <a class="btn" href="${o}/?signin=1">Sign in to Roam</a>
 </main></body></html>`;
 }
