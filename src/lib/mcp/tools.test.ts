@@ -52,6 +52,38 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+describe("cruises, tours and tidy notes (5 Dec 2026: his dad's cruise came back as 74 notes)", () => {
+  it("add_cruise boards, calls at a port, and disembarks as the app's cruise cards", async () => {
+    const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27", time: "18:30" }, disembark: { date: "2027-08-29", time: "07:00" }, ports: [{ port: "Portofino, Italy", date: "2027-08-28", arrive: "08:00", depart: "18:00" }], confirmation: "703929-26", booked: true, cost: 9000, currency: "USD" });
+    expect(r.json.failed).toEqual([]);
+    expect(r.json.added.map((x: { kind: string; date: string }) => [x.kind, x.date])).toEqual([["board", "2027-08-27"], ["port", "2027-08-28"], ["disembark", "2027-08-29"]]);
+    const cards = db.tables.cards.filter((c) => c.trip_id === "tus" && c.id !== "c-vivoli");
+    const placeOf = (c: Record<string, unknown>) => db.tables.places.find((p) => p.id === c.place_id)!;
+    const board = cards.find((c) => c.day_id === "d27")!, port = cards.find((c) => c.day_id === "d28" && placeOf(c).sub_type === "port")!, off = cards.find((c) => c.day_id === "d29")!;
+    expect(board).toMatchObject({ start_time: "18:30:00", confirmed: true, details: expect.objectContaining({ title: "Board Silver Spirit", confirmation: "703929-26" }) });
+    expect(placeOf(board).sub_type).not.toBe("port"); // a Port card on boarding day would read the evening as ashore
+    expect(port).toMatchObject({ start_time: "08:00:00", end_time: "18:00:00" });
+    expect(off.details).toMatchObject({ title: "Disembark Silver Spirit" });
+  });
+  it("add_cruise titles an empty sea day", async () => {
+    const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27" }, disembark: { date: "2027-08-29" }, sea_days: ["2027-08-28"] });
+    expect(r.json.added).toContainEqual({ date: "2027-08-28", day_title: "Day at sea" });
+    expect(db.tables.days.find((d) => d.id === "d28")!.theme).toBe("Day at sea");
+  });
+  it("add_tour makes a tour card with no Google listing, its link and price", async () => {
+    const r = await call("add_tour", { trip_id: "tus", title: "PROPOSAL — Speedboat Tour to the Pitons", date: "2027-08-28", start_time: "09:00", end_time: "12:30", near: "Castries cruise port", book_url: "https://www.viator.com/tours/x?pid=P00335507", cost: 120, cost_per: "person", currency: "USD" });
+    expect(r.json).toMatchObject({ title: "Speedboat Tour to the Pitons", time: "09:00–12:30" });
+    const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    const p = db.tables.places.find((x) => x.id === card.place_id)!;
+    expect(p).toMatchObject({ type: "activity", sub_type: "guided", google_place_id: null, website: "https://www.viator.com/tours/x?pid=P00335507" });
+    expect(card.details).toMatchObject({ booking_url: "https://www.viator.com/tours/x?pid=P00335507" });
+  });
+  it("add_note keeps the time out of the title and booked out of the note", async () => {
+    const r = await call("add_note", { trip_id: "tus", title: "19:00 Dinner onboard — PLANNED", text: "First dinner. PLANNED — not booked.", date: "2027-08-28", time: "19:00" });
+    expect(db.tables.cards.find((c) => c.id === r.json.card_id)!.details).toEqual({ title: "Dinner onboard", notes: "First dinner." });
+  });
+});
+
 describe("the Roam connector's tools (28 Nov 2026)", () => {
   it("offers the trip-planning tools", () => {
     const names = toolList().map((t) => t.name);

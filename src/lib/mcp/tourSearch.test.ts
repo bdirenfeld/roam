@@ -53,7 +53,7 @@ describe("search_tours (2 Dec 2026, Viator)", () => {
     const first = out.options[0];
     expect(first.book.url).toBe(sample.products.results[0].productUrl); // the affiliate link, unchanged
     expect(first.price).toMatchObject({ from_per_person: 990, party_estimate: 4950 });
-    expect(first.add_places).toMatchObject({ query: "Sunset Cruise & Manta Night Snorkeling Charter, Florence", cost: 990, cost_per: "person" });
+    expect(first.add_tour).toMatchObject({ title: "Sunset Cruise & Manta Night Snorkeling Charter", near: "Florence", cost: 990, cost_per: "person" });
   });
 
   it("with no query, searches the place's best overall; near overrides the destination", async () => {

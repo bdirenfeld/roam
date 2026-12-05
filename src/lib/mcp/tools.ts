@@ -30,6 +30,7 @@ import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch
 import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
 import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayDay } from "./today";
+import { cruisePlan, tidyNotes, tidyTitle, type CruiseIn, type CruisePortIn, type CruiseRow } from "./cruise";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -213,6 +214,21 @@ async function place(c: Ctx, a: Args, near: { lat: number | null; lng: number | 
   const r = await importGooglePlace(c.db, c.userId, gid, c.key!, defaults);
   if ("reason" in r) throw new ToolError(`Couldn't add that place (${r.reason}).`);
   return r;
+}
+
+/** A cruise terminal as its own place (logistics/transit, no Google id), reused by name: boarding and disembarking share it. */
+async function terminal(c: Ctx, query: string, near: { lat: number | null; lng: number | null }): Promise<{ place_id: string; title: string }> {
+  const title = query.split(",")[0].replace(/\s+cruise terminal$/i, "").trim() + " cruise terminal";
+  const { data: have } = await c.db.from("places").select("id, title").eq("user_id", c.userId).eq("title", title).is("google_place_id", null).eq("sub_type", "transit").limit(1);
+  const found = (have as { id: string; title: string }[] | null)?.[0];
+  if (found) return { place_id: found.id, title: found.title };
+  const hit = (await search(c, query, near, 1))[0];
+  const { data, error } = await c.db.from("places").insert({
+    user_id: c.userId, google_place_id: null, title, type: "logistics", sub_type: "transit",
+    lat: hit?.lat ?? near.lat, lng: hit?.lng ?? near.lng, address: hit?.address ?? null, details: { source: "connector" },
+  }).select("id, title").single();
+  if (error || !data) throw new ToolError(error?.message ?? "Couldn't save the cruise terminal");
+  return { place_id: (data as { id: string }).id, title };
 }
 
 // ── Reading a trip back ─────────────────────────────────────────────────────
@@ -498,7 +514,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "search_tours", on: () => tourSearchOn(),
-    description: "Find tours, activities and experiences for a trip on Viator: 3 to 5 options (Viator's top match, best rated, most booked, cheapest, a private one), each with why it's there, how long it runs, its guest rating, cancellation, and the from-price per adult. Give query for what they want ('cooking class', 'Vatican skip the line', 'boat day kids'); leave it out for the place's best overall. The trip fills in where and when. Nothing is booked: show the options, let the traveller book the one they want through its book.url (keep that link unchanged), then put it on its day with add_places (each option carries its add_places settings).",
+    description: "Find tours, activities and experiences for a trip on Viator: 3 to 5 options (Viator's top match, best rated, most booked, cheapest, a private one), each with why it's there, how long it runs, its guest rating, cancellation, and the from-price per adult. Give query for what they want ('cooking class', 'Vatican skip the line', 'boat day kids'); leave it out for the place's best overall. The trip fills in where and when. Nothing is booked: show the options, let the traveller book the one they want through its book.url (keep that link unchanged), then put it on its day with add_tour (each option carries its add_tour settings).",
     inputSchema: S({
       trip_id: T, query: { type: "string", description: "What kind of tour or activity; default the place's best overall" },
       near: { type: "string", description: "A town or city, e.g. 'Florence'; default the trip's destination" },
@@ -614,7 +630,109 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_note", description: "Add a note with NO place: a reminder, a to-do, free time, 'kids school drop-off'. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), or it gets no photo, no map pin and no opening hours. On a day (optionally from time to end_time), or to the trip's to-dos when no date is given.",
+    name: "add_cruise", description: "Add a cruise in one call: boarding (at the embark port, from the boarding time), every port of call (docks → all aboard), the sea days, and disembarking. Roam then shows the ship time and each port's hours ashore. Use this for any cruise, never notes or add_places for the ports. The cruise's price, booking number and booked go on the boarding card. Add shore excursions after with add_tour.",
+    inputSchema: S({
+      trip_id: T, ship: { type: "string", description: "The ship, e.g. 'Silver Spirit'" },
+      board: S({ port: { type: "string", description: "Embark port, e.g. 'Bridgetown, Barbados'" }, date: T, time: { type: "string", description: "HH:MM boarding time, default 17:00" } }, ["port", "date"]),
+      disembark: S({ port: { type: "string", description: "Default the embark port" }, date: T, time: { type: "string", description: "HH:MM, default 08:00" } }, ["date"]),
+      ports: { type: "array", maxItems: 40, items: S({ port: { type: "string", description: "Town and country, e.g. 'Castries, Saint Lucia'" }, date: T, arrive: { type: "string", description: "HH:MM the ship docks" }, depart: { type: "string", description: "HH:MM all aboard / departs" }, nights: { type: "integer", description: "Nights the ship stays in port (all aboard that many days later); default 0" } }, ["port", "date"]) },
+      sea_days: { type: "array", items: { type: "string" }, description: "YYYY-MM-DD dates at sea" },
+      cruise_line: T, confirmation: T, notes: T, booked: { type: "boolean" }, ...MONEY,
+    }, ["trip_id", "ship", "board", "disembark"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      let rows: CruiseRow[];
+      try { rows = cruisePlan({ ship: str(a, "ship", true)!, board: a.board as CruiseIn["board"], disembark: a.disembark as CruiseIn["disembark"], ports: a.ports as CruisePortIn[] | undefined, sea_days: a.sea_days as string[] | undefined }); }
+      catch (e) { throw new ToolError(e instanceof Error ? e.message : String(e)); }
+      const made: unknown[] = [], failed: unknown[] = [];
+      for (const r of rows) {
+        try {
+          const dId = await dayId(c, t.id, r.date);
+          if (r.kind === "sea") {
+            const { data: day } = await c.db.from("days").select("theme").eq("id", dId).maybeSingle();
+            if (!(day as { theme: string | null } | null)?.theme) await c.db.from("days").update({ theme: r.title }).eq("id", dId);
+            made.push({ date: r.date, day_title: r.title });
+            continue;
+          }
+          let p: { place_id: string; title: string };
+          if (r.kind === "port") {
+            p = await place(c, { query: r.query }, { lat: t.destination_lat, lng: t.destination_lng }, { type: "logistics", sub_type: "port" });
+            // A town already in the user's places (an earlier "visit Bridgetown") becomes the Port it is.
+            await c.db.from("places").update({ type: "logistics", sub_type: "port" }).eq("id", p.place_id).neq("sub_type", "port");
+          } else {
+            // Boarding and disembarking get a terminal of their own, never the town's place: Google can
+            // answer "Bridgetown cruise terminal" with Bridgetown itself, which a port call then makes a
+            // Port, and a Port on boarding day reads the evening as time ashore.
+            p = await terminal(c, r.query, { lat: t.destination_lat, lng: t.destination_lng });
+          }
+          const first = r.kind === "board";
+          const details: Record<string, unknown> = { title: r.kind === "port" ? p.title.split(",")[0] : r.title };
+          if (r.kind === "port" && r.nights) details.nights = r.nights;
+          if (first) {
+            if (str(a, "cruise_line")) details.cruise_line = str(a, "cruise_line");
+            if (str(a, "confirmation")) details.confirmation = str(a, "confirmation");
+            if (str(a, "notes")) details.notes = str(a, "notes");
+            Object.assign(details, costDetails(a));
+          }
+          const { data, error } = await c.db.from("cards").insert({
+            trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
+            start_time: r.start, end_time: r.kind === "port" ? r.end : null, confirmed: a.booked === true, ai_generated: true, details,
+          }).select("id").single();
+          if (error) throw new ToolError(error.message);
+          made.push({ card_id: (data as { id: string }).id, date: r.date, kind: r.kind, title: details.title, ...(r.start ? { time: r.kind === "port" && r.end ? `${r.start.slice(0, 5)}–${r.end.slice(0, 5)}` : r.start.slice(0, 5) } : {}) });
+        } catch (e) {
+          failed.push({ date: r.date, kind: r.kind, title: r.title, reason: e instanceof Error ? e.message : String(e) });
+        }
+      }
+      return { added: made, failed };
+    },
+  },
+  {
+    name: "add_tour", description: "Add a tour, shore excursion, class or experience as a real activity card (type tour, with its map pin, booking link and price), even when Google has no listing for it. Use it for every search_tours pick (pass its add_tour settings) and any excursion you know of. Never a note.",
+    inputSchema: S({
+      trip_id: T, title: { type: "string", description: "The tour's name, e.g. 'Speedboat Tour to the Pitons and Snorkeling'" },
+      date: { type: "string", description: "YYYY-MM-DD; leave out to save it to the trip's map without a day" },
+      start_time: T, end_time: T,
+      near: { type: "string", description: "Its meeting point or town, for the map pin, e.g. 'Castries cruise port, Saint Lucia'; default the trip's destination" },
+      book_url: { type: "string", description: "Where it is booked (keep a search_tours book.url unchanged)" },
+      photo: { type: "string", description: "Image URL, e.g. search_tours' photo" },
+      operator: T, confirmation: T, notes: T, booked: { type: "boolean" },
+      cost: { type: "number" }, cost_per: { type: "string", enum: ["person", "party"] }, currency: T,
+    }, ["trip_id", "title"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const title = tidyTitle(str(a, "title", true)!);
+      const near = str(a, "near");
+      const hit = near ? (await search(c, near, { lat: t.destination_lat, lng: t.destination_lng }, 1))[0] : null;
+      const url = str(a, "book_url");
+      const { data: pl, error: pe } = await c.db.from("places").insert({
+        user_id: c.userId, google_place_id: null, title, type: "activity", sub_type: "guided",
+        lat: hit?.lat ?? t.destination_lat, lng: hit?.lng ?? t.destination_lng, address: hit?.address ?? near ?? null,
+        website: url && /^https:\/\//.test(url) ? url : null, cover_image_url: str(a, "photo") && /^https:\/\//.test(str(a, "photo")!) ? str(a, "photo") : null,
+        details: { source: "connector", ...(str(a, "operator") ? { operator: str(a, "operator") } : {}) },
+      }).select("id").single();
+      if (pe || !pl) throw new ToolError(pe?.message ?? "Couldn't save the tour");
+      const d = date(a, "date");
+      const dId = d ? await dayId(c, t.id, d) : null;
+      const start = dId ? toTime(a.start_time, "start_time") : null;
+      const end = dId ? (toTime(a.end_time, "end_time") ?? defaultEnd(start, "activity", "guided")) : null;
+      const details: Record<string, unknown> = {};
+      if (str(a, "notes")) details.notes = tidyNotes(str(a, "notes")!);
+      if (str(a, "confirmation")) details.confirmation = str(a, "confirmation");
+      if (url) details.booking_url = url;
+      Object.assign(details, costDetails(a));
+      const placeId = (pl as { id: string }).id;
+      const { data, error } = await c.db.from("cards").insert({
+        trip_id: t.id, day_id: dId, place_id: placeId, status: dId ? "in_itinerary" : "on_map", position: await nextPosition(c, dId, t.id),
+        start_time: start, end_time: end, confirmed: a.booked === true, details, ai_generated: true,
+      }).select("id").single();
+      if (error) throw new ToolError(error.message);
+      const warn = await warningsFor(c, { tripId: t.id, dayId: dId, date: d, start, end, placeId, cardId: (data as { id: string }).id });
+      return { card_id: (data as { id: string }).id, title, date: d ?? "saved to map", ...(start ? { time: `${start.slice(0, 5)}–${end?.slice(0, 5) ?? ""}` } : {}), ...(warn.length ? { warnings: warn } : {}) };
+    },
+  },
+  {
+    name: "add_note", description: "Add a note with NO place: a reminder, a to-do, free time, 'kids school drop-off'. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. The time goes in time, never in the title; whether it is booked is not written in the note.",
     inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T, end_time: T }, ["trip_id", "title"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
@@ -623,7 +741,8 @@ export const TOOLS: Tool[] = [
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: null, status: dId ? "in_itinerary" : "interested", position: await nextPosition(c, dId, t.id),
         start_time: dId ? toTime(a.time) : null, end_time: dId ? toTime(a.end_time, "end_time") : null, ai_generated: true,
-        details: { title: str(a, "title", true), ...(str(a, "text") ? { notes: str(a, "text") } : {}) },
+        // The clock and "PLANNED / not booked" come off (lib/mcp/cruise): the card has a time and a booked flag.
+        details: { title: tidyTitle(str(a, "title", true)!), ...(str(a, "text") && tidyNotes(str(a, "text")!) ? { notes: tidyNotes(str(a, "text")!) } : {}) },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
       return { card_id: (data as { id: string }).id };

@@ -2,7 +2,7 @@
  * The connector's search_tours (2 Dec 2026, Brennan: after flights, hotels and cars, "do as much as you
  * can" on tours): Viator tours and activities for a trip, cut to the few that make sense, each with
  * Viator's link (Roam's affiliate link, 8% commission) where the traveller books it. Search only:
- * nothing is booked or paid here; the AI then puts the chosen one on the trip with add_places.
+ * nothing is booked or paid here; the AI then puts the chosen one on the trip with add_tour.
  *
  * Off unless VIATOR_API_KEY is set (Brennan's production key, Basic Access, partners.viator.com →
  * Tools → API Access). VIATOR_API_HOST may point at the sandbox; VIATOR_CURRENCY defaults to CAD.
@@ -71,10 +71,11 @@ export async function searchTours(t: Trip, a: Args, env: Env = process.env) {
       price: { from_per_person: Math.round(p.price), ...(p.wasPrice ? { was: Math.round(p.wasPrice) } : {}), currency: p.currency, party_estimate: Math.round(p.price * people), covers: `from-price per adult; estimate for ${people}` },
       free_cancellation: p.freeCancellation, likely_to_sell_out: p.likelyToSellOut, private: p.privateTour, instant_confirmation: p.instant, photo: p.photo,
       book: { url: p.url, seller: "Viator" },
-      add_places: { query: `${p.title}, ${dest?.name ?? place}`, cost: Math.round(p.price), cost_per: "person", currency: p.currency, notes: `Viator ${p.code}${p.length ? ` · ${p.length}` : ""}` },
+      // add_tour, not add_places (5 Dec 2026): Google rarely has an excursion by name, so the AI made notes.
+      add_tour: { title: p.title, near: dest?.name ?? place, book_url: p.url, ...(p.photo ? { photo: p.photo } : {}), cost: Math.round(p.price), cost_per: "person", currency: p.currency, notes: `Viator ${p.code}${p.length ? ` · ${p.length}` : ""}` },
     })),
     note: picks.length
-      ? "From-prices from Viator, per adult (children are often less; the exact price shows on Viator for the date chosen). Nothing is booked: the traveller books the one they choose through its book.url — keep that link as it is, it's Roam's — then put it on its day with add_places (each option carries its add_places settings; if Google can't find the tour by name, use the meeting point or the operator)."
+      ? "From-prices from Viator, per adult (children are often less; the exact price shows on Viator for the date chosen). Nothing is booked: the traveller books the one they choose through its book.url — keep that link as it is, it's Roam's — then put it on its day with add_tour (each option carries its add_tour settings; add date and times)."
       : `No tours came back${what ? ` for "${what}"` : ""}. Try other words, other dates, or near another town.`,
   };
 }
