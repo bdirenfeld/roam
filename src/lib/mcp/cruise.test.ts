@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { cruisePlan, tidyNotes, tidyTitle } from "./cruise";
+import { cruisePlan, tidyNotes, tidyTitle, tourPhotoQuery } from "./cruise";
+
+describe("a tour's photo search (5 Dec 2026: every tour needs a photo)", () => {
+  it("the tour's name and the island", () => {
+    expect(tourPhotoQuery("Half-Day Beach Escape: Snorkel, Swim & Turtle Encounters", "Willemstad cruise terminal, Curaçao")).toBe("Beach Escape Snorkel, Swim Turtle Encounters, Curaçao");
+    expect(tourPhotoQuery("Farewell Barbados (Tour & Airport Transfer)", null)).toBe("Farewell Barbados");
+  });
+});
 
 // His dad's Silversea cruise (5 Dec 2026), the case that made this.
 const SPIRIT = {

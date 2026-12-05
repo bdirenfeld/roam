@@ -30,7 +30,8 @@ import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch
 import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
 import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayDay } from "./today";
-import { cruisePlan, tidyNotes, tidyTitle, type CruiseIn, type CruisePortIn, type CruiseRow } from "./cruise";
+import { fetchDestinationPhoto } from "@/lib/unsplash";
+import { cruisePlan, tidyNotes, tidyTitle, tourPhotoQuery, type CruiseIn, type CruisePortIn, type CruiseRow } from "./cruise";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -674,6 +675,17 @@ export const TOOLS: Tool[] = [
             if (str(a, "notes")) details.notes = str(a, "notes");
             Object.assign(details, costDetails(a));
           }
+          // The port already has a card that day (Muse added "Castries" before calling this; his dad's
+          // cruise came out with every port twice, 5 Dec 2026): that card becomes the port call.
+          if (r.kind === "port") {
+            const { data: had } = await c.db.from("cards").select("id, details, archived_at").eq("day_id", dId).eq("place_id", p.place_id);
+            const keep = ((had ?? []) as { id: string; details: Record<string, unknown> | null; archived_at: string | null }[]).find((x) => !x.archived_at);
+            if (keep) {
+              await c.db.from("cards").update({ start_time: r.start, end_time: r.end, details: { ...(keep.details ?? {}), ...details } }).eq("id", keep.id);
+              made.push({ card_id: keep.id, date: r.date, kind: r.kind, title: details.title, ...(r.start && r.end ? { time: `${r.start.slice(0, 5)}–${r.end.slice(0, 5)}` } : {}) });
+              continue;
+            }
+          }
           const { data, error } = await c.db.from("cards").insert({
             trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
             start_time: r.start, end_time: r.kind === "port" ? r.end : null, confirmed: a.booked === true, ai_generated: true, details,
@@ -705,10 +717,13 @@ export const TOOLS: Tool[] = [
       const near = str(a, "near");
       const hit = near ? (await search(c, near, { lat: t.destination_lat, lng: t.destination_lng }, 1))[0] : null;
       const url = str(a, "book_url");
+      // Every tour shows a photo (5 Dec 2026): the one given (search_tours' Viator photo), else Unsplash.
+      const given = str(a, "photo") && /^https:\/\//.test(str(a, "photo")!) ? str(a, "photo") : null;
+      const photo = given ?? await fetchDestinationPhoto(tourPhotoQuery(title, near ?? hit?.address ?? null)).catch(() => null);
       const { data: pl, error: pe } = await c.db.from("places").insert({
         user_id: c.userId, google_place_id: null, title, type: "activity", sub_type: "guided",
         lat: hit?.lat ?? t.destination_lat, lng: hit?.lng ?? t.destination_lng, address: hit?.address ?? near ?? null,
-        website: url && /^https:\/\//.test(url) ? url : null, cover_image_url: str(a, "photo") && /^https:\/\//.test(str(a, "photo")!) ? str(a, "photo") : null,
+        website: url && /^https:\/\//.test(url) ? url : null, cover_image_url: photo,
         details: { source: "connector", ...(str(a, "operator") ? { operator: str(a, "operator") } : {}) },
       }).select("id").single();
       if (pe || !pl) throw new ToolError(pe?.message ?? "Couldn't save the tour");
@@ -732,9 +747,12 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_note", description: "Add a note with NO place: a reminder, a to-do, free time, 'kids school drop-off'. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. The time goes in time, never in the title; whether it is booked is not written in the note.",
-    inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T, end_time: T }, ["trip_id", "title"]),
+    name: "add_note", description: "Only when the user asks for a note in their own words (set user_asked: true); otherwise it is refused. A note has NO place: a reminder, a to-do, 'kids school drop-off'. Free time somewhere (explore the waterfront, the market, a beach) is a place: add_places. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. The time goes in time, never in the title; whether it is booked is not written in the note.",
+    inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T, end_time: T, user_asked: { type: "boolean", description: "true only when the user asked you for this note in their own words" } }, ["trip_id", "title", "user_asked"]),
     run: async (c, a) => {
+      // No notes unless the user asked (5 Dec 2026, Brennan: "we can't have any notes being created by the ai
+      // unless we specifically tell it to"). Everything else is a place, a tour, a stay, a flight or a cruise.
+      if (a.user_asked !== true) throw new ToolError("Notes are only added when the user asks for one. Put a place in with add_places (a market, a waterfront, a beach, a district, a walk's starting point), a tour with add_tour, a cruise with add_cruise; or leave it out.");
       const t = await ownTrip(c, str(a, "trip_id"));
       const d = date(a, "date");
       const dId = d ? await dayId(c, t.id, d) : null;

@@ -3,7 +3,7 @@ import { fakeDb } from "@/testing/fakeDb";
 import { callTool, toolList, toTime, datesBetween } from "./tools";
 
 const cover = vi.hoisted(() => ({ calls: [] as string[] }));
-vi.mock("@/lib/unsplash", () => ({ fetchAndStoreCover: async (_db: unknown, _id: string, dest: string) => { cover.calls.push(dest); return "https://images.example/rome.jpg"; } }));
+vi.mock("@/lib/unsplash", () => ({ fetchDestinationPhoto: async () => "https://images.example/tour.jpg", fetchAndStoreCover: async (_db: unknown, _id: string, dest: string) => { cover.calls.push(dest); return "https://images.example/rome.jpg"; } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Error("no admin in tests"); } }));
 
 // His Tuscany trip, and someone else's trip the connector must never touch (28 Nov 2026).
@@ -65,6 +65,16 @@ describe("cruises, tours and tidy notes (5 Dec 2026: his dad's cruise came back 
     expect(port).toMatchObject({ start_time: "08:00:00", end_time: "18:00:00" });
     expect(off.details).toMatchObject({ title: "Disembark Silver Spirit" });
   });
+  it("add_cruise reuses a port's card that is already on the day, never a second one", async () => {
+    const pre = await call("add_places", { trip_id: "tus", places: [{ query: "Portofino, Italy", date: "2027-08-28", notes: "Walk to the castle" }] });
+    const had = pre.json.added[0].card_id;
+    const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27" }, disembark: { date: "2027-08-29" }, ports: [{ port: "Portofino, Italy", date: "2027-08-28", arrive: "08:00", depart: "18:00" }] });
+    const placeId = db.tables.cards.find((c) => c.id === had)!.place_id;
+    const onDay = db.tables.cards.filter((c) => c.day_id === "d28" && c.place_id === placeId && !c.archived_at);
+    expect(onDay).toHaveLength(1);
+    expect(onDay[0]).toMatchObject({ id: had, start_time: "08:00:00", end_time: "18:00:00" });
+    expect(r.json.added.find((x: { kind: string }) => x.kind === "port").card_id).toBe(had);
+  });
   it("add_cruise titles an empty sea day", async () => {
     const r = await call("add_cruise", { trip_id: "tus", ship: "Silver Spirit", board: { port: "Livorno, Italy", date: "2027-08-27" }, disembark: { date: "2027-08-29" }, sea_days: ["2027-08-28"] });
     expect(r.json.added).toContainEqual({ date: "2027-08-28", day_title: "Day at sea" });
@@ -75,11 +85,17 @@ describe("cruises, tours and tidy notes (5 Dec 2026: his dad's cruise came back 
     expect(r.json).toMatchObject({ title: "Speedboat Tour to the Pitons", time: "09:00–12:30" });
     const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
     const p = db.tables.places.find((x) => x.id === card.place_id)!;
-    expect(p).toMatchObject({ type: "activity", sub_type: "guided", google_place_id: null, website: "https://www.viator.com/tours/x?pid=P00335507" });
+    expect(p).toMatchObject({ type: "activity", sub_type: "guided", google_place_id: null, cover_image_url: "https://images.example/tour.jpg", website: "https://www.viator.com/tours/x?pid=P00335507" });
     expect(card.details).toMatchObject({ booking_url: "https://www.viator.com/tours/x?pid=P00335507" });
   });
+  it("add_note refuses unless the user asked for the note (5 Dec 2026)", async () => {
+    const n = await call("add_note", { trip_id: "tus", user_asked: false, title: "Explore the waterfront", date: "2027-08-28" });
+    expect(n.isError).toBe(true);
+    expect(n.text).toMatch(/only added when the user asks/);
+    expect(db.tables.cards.some((c) => (c.details as { title?: string } | null)?.title === "Explore the waterfront")).toBe(false);
+  });
   it("add_note keeps the time out of the title and booked out of the note", async () => {
-    const r = await call("add_note", { trip_id: "tus", title: "19:00 Dinner onboard — PLANNED", text: "First dinner. PLANNED — not booked.", date: "2027-08-28", time: "19:00" });
+    const r = await call("add_note", { trip_id: "tus", user_asked: true, title: "19:00 Dinner onboard — PLANNED", text: "First dinner. PLANNED — not booked.", date: "2027-08-28", time: "19:00" });
     expect(db.tables.cards.find((c) => c.id === r.json.card_id)!.details).toEqual({ title: "Dinner onboard", notes: "First dinner." });
   });
 });
@@ -157,9 +173,9 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
   });
 
   it("add_note: on a day at a time, or to the to-dos with no date", async () => {
-    const a = await call("add_note", { trip_id: "tus", title: "Passports", date: "2027-08-27", time: "7am".replace("7am", "07:00") });
+    const a = await call("add_note", { trip_id: "tus", user_asked: true, title: "Passports", date: "2027-08-27", time: "7am".replace("7am", "07:00") });
     expect(db.tables.cards.find((c) => c.id === a.json.card_id)).toMatchObject({ day_id: "d27", place_id: null, start_time: "07:00:00", details: { title: "Passports" } });
-    const b = await call("add_note", { trip_id: "tus", title: "Pack chargers" });
+    const b = await call("add_note", { trip_id: "tus", user_asked: true, title: "Pack chargers" });
     expect(db.tables.cards.find((c) => c.id === b.json.card_id)).toMatchObject({ day_id: null, status: "interested" });
   });
 
@@ -199,7 +215,7 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       const r = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi", date: "2027-08-28", start_time: "14:15" }] });
       expect(r.json.added[0].time).toBe("14:15–15:45");
       expect(r.json.added[0].warnings).toEqual(expect.arrayContaining([expect.stringContaining("Overlaps Vivoli")]));
-      const n = await call("add_note", { trip_id: "tus", title: "Siesta", date: "2027-08-27", time: "13:00", end_time: "15:00" });
+      const n = await call("add_note", { trip_id: "tus", user_asked: true, title: "Siesta", date: "2027-08-27", time: "13:00", end_time: "15:00" });
       expect(db.tables.cards.find((c) => c.id === n.json.card_id)).toMatchObject({ start_time: "13:00:00", end_time: "15:00:00" });
     });
     it("4. date null takes a card off its day and back to the map; duplicates are listed", async () => {
@@ -212,7 +228,7 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect(t.duplicates[0].card_ids).toHaveLength(2);
     });
     it("a note made into its real place: it gets the place, the old title moves to the notes", async () => {
-      const n = await call("add_note", { trip_id: "tus", title: "Dinner at Uffizi", date: "2027-08-28", time: "19:00" });
+      const n = await call("add_note", { trip_id: "tus", user_asked: true, title: "Dinner at Uffizi", date: "2027-08-28", time: "19:00" });
       const r = await call("update_card", { card_id: n.json.card_id, place_query: "Uffizi Gallery" });
       expect(r.json.place).toBe("Uffizi Gallery");
       const card = db.tables.cards.find((c) => c.id === n.json.card_id)!;
@@ -269,7 +285,7 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
       expect(r.isError).toBe(true);
       expect(r.text).toBe('way can\'t be "train". Allowed: drive, transit, mix.');
       expect(f).not.toHaveBeenCalled();
-      const u = await call("add_note", { trip_id: "tus", title: "x", colour: "red" });
+      const u = await call("add_note", { trip_id: "tus", user_asked: true, title: "x", colour: "red" });
       expect(u.isError).toBe(true);
       expect(u.text).toContain("Unknown setting colour");
       expect((await call("set_budget", { trip_id: "tus", totals: { hotel: 5 } })).text).toContain("Unknown setting totals.hotel");

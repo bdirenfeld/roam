@@ -76,6 +76,17 @@ export function tidyTitle(title: string): string {
   return t || title.trim();
 }
 
+/**
+ * What to ask Unsplash for when a tour comes with no photo (5 Dec 2026, Brennan: "any tour day ...
+ * needs to have photos in it somehow"): the tour's name without its brackets, and the place's last
+ * part (the island or country). coverQueries then falls back to the place alone.
+ */
+export function tourPhotoQuery(title: string, near: string | null): string {
+  const core = title.replace(/\([^)]*\)/g, " ").replace(/\b(half|full)[- ]day\b/gi, " ").replace(/[:&]/g, " ").replace(/\s{2,}/g, " ").trim();
+  const where = (near ?? "").split(",").map((p) => p.trim()).filter(Boolean).pop();
+  return where ? `${core}, ${where}` : core;
+}
+
 /** Notes without the "PLANNED — not booked." boilerplate (booked is a field, not a sentence). */
 export function tidyNotes(text: string): string {
   const t = text
