@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { holidayFor, isBirthday, weatherFx, pickDailyFx, localDateKey, HEAT_C, WIND_KMH, type FxWeather } from "./pick";
+import { holidayFor, isBirthday, weatherFx, pickDailyFx, localDateKey, HEAT_C, WIND_KMH, readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS, type FxWeather } from "./pick";
 
 /** A day that is `code` all day long unless hours are given. */
 function day(code: number, over: Partial<FxWeather> = {}): FxWeather {
@@ -98,5 +98,34 @@ describe("pickDailyFx", () => {
 describe("localDateKey", () => {
   it("is the local calendar day, zero padded", () => {
     expect(localDateKey(new Date(2027, 0, 5, 23, 30))).toBe("2027-01-05");
+  });
+});
+
+describe("once per trip per day (6 Dec 2026)", () => {
+  const today = "2026-12-06";
+  it("lets each journey play once, and keeps the record only for today", () => {
+    let p = readPlayed(null, today);
+    expect(alreadyPlayed(p, "trip-a")).toBe(false);
+    p = markScope(p, "trip-a");
+    expect(alreadyPlayed(p, "trip-a")).toBe(true);
+    expect(alreadyPlayed(p, "trip-b")).toBe(false);
+    const kept = JSON.stringify(p);
+    expect(alreadyPlayed(readPlayed(kept, today), "trip-a")).toBe(true);
+    expect(alreadyPlayed(readPlayed(kept, "2026-12-07"), "trip-a")).toBe(false);
+  });
+  it("on a holiday it plays once for the whole app, then nothing else", () => {
+    expect(playScope("2026-12-25", "trip-a")).toBe("app");
+    expect(playScope(today, "trip-a")).toBe("trip-a");
+    expect(playScope(today, null)).toBeNull();
+    const p = markScope(readPlayed(null, "2026-12-25"), "app");
+    expect(alreadyPlayed(p, "trip-b")).toBe(true);
+  });
+  it("starts a fresh day from the old single-date format or junk", () => {
+    expect(readPlayed("2026-12-06", today)).toEqual({ date: today, done: [] });
+    expect(readPlayed("{not json", today)).toEqual({ date: today, done: [] });
+    expect(readPlayed(JSON.stringify({ date: today, done: ["a", 3] }), today)).toEqual({ date: today, done: ["a"] });
+  });
+  it("waits a beat before starting", () => {
+    expect(START_DELAY_MS).toBe(1000);
   });
 });

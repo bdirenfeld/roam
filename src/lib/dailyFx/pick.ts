@@ -108,3 +108,40 @@ export function localDateKey(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+// ── What has played today (6 Dec 2026, Brennan: once per trip per day) ────
+// He opened three test journeys and only the first played. Now each journey
+// plays its own weather (or birthday) the first time it is opened that day.
+// A holiday is not about a journey, so it plays once a day for the whole app,
+// and on a holiday nothing else plays.
+
+/** What localStorage keeps: the day, and the scopes ("app" or a trip id) that played on it. */
+export interface PlayedToday { date: string; done: string[] }
+
+/** Read what was kept. Anything else (an older format, junk, another day) starts the day fresh. */
+export function readPlayed(raw: string | null, today: string): PlayedToday {
+  try {
+    const o = JSON.parse(raw ?? "") as Partial<PlayedToday>;
+    if (o && o.date === today && Array.isArray(o.done)) return { date: today, done: o.done.filter((s) => typeof s === "string") };
+  } catch { /* fresh day */ }
+  return { date: today, done: [] };
+}
+
+/** Who a play belongs to: the whole app on a holiday, otherwise the journey. */
+export function playScope(today: string, tripId: string | null): string | null {
+  if (holidayFor(today)) return "app";
+  return tripId;
+}
+
+/** True when nothing may play: this scope played today, or a holiday already played. */
+export function alreadyPlayed(p: PlayedToday, scope: string): boolean {
+  return p.done.includes("app") || p.done.includes(scope);
+}
+
+/** What to keep after `scope` plays. */
+export function markScope(p: PlayedToday, scope: string): PlayedToday {
+  return p.done.includes(scope) ? p : { date: p.date, done: [...p.done, scope] };
+}
+
+/** How long the screen settles before the animation starts (ms). */
+export const START_DELAY_MS = 1000;

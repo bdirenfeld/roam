@@ -9,9 +9,11 @@
 // - A birthday and the weather need a journey, so the day view offers them
 //   (offerDailyFx below): a traveller's birthday on any day of that journey,
 //   the weather only when the day on screen is today.
-// - Whatever plays, plays once: the date is kept in localStorage and every
-//   later open that day is quiet. A day when nothing applied is not marked,
-//   so opening a journey later that day can still play its weather.
+// - Once per journey per day (6 Dec 2026, Brennan): each journey plays its
+//   own weather or birthday the first time it is opened that day; a holiday
+//   plays once for the whole app. What played is kept in localStorage
+//   (lib/dailyFx/pick readPlayed / markScope). Nothing applied = nothing kept.
+// - It starts a beat after the screen opens (START_DELAY_MS), not mid-draw.
 // - The canvas never takes a tap. Touching the screen fades it out early and
 //   the tap still lands on what is underneath.
 // - `?dailyfx=<kind>` on any app address plays that one now, on any device,
@@ -25,6 +27,7 @@ import { createClient } from "@/lib/supabase/client";
 import { createFx } from "./engine";
 import {
   DAILY_FX_KINDS, holidayFor, isBirthday, localDateKey, pickDailyFx,
+  readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS,
   type DailyFxKind, type WeatherFx,
 } from "@/lib/dailyFx/pick";
 
@@ -47,11 +50,14 @@ export function offerDailyFx(offer: DailyFxOffer): void {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(OFFER_EVENT));
 }
 
-function playedToday(today: string): boolean {
-  try { return window.localStorage.getItem(PLAYED_KEY) === today; } catch { return true; }
+function played(today: string, scope: string): boolean {
+  try { return alreadyPlayed(readPlayed(window.localStorage.getItem(PLAYED_KEY), today), scope); } catch { return true; }
 }
-function markPlayed(today: string): void {
-  try { window.localStorage.setItem(PLAYED_KEY, today); } catch { /* private mode: plays again, harmless */ }
+function markPlayed(today: string, scope: string): void {
+  try {
+    const p = readPlayed(window.localStorage.getItem(PLAYED_KEY), today);
+    window.localStorage.setItem(PLAYED_KEY, JSON.stringify(markScope(p, scope)));
+  } catch { /* private mode: plays again, harmless */ }
 }
 
 /** One lookup per journey per day; a failure counts as "no birthday". */
@@ -94,23 +100,30 @@ export default function DailyFx() {
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
 
     let gone = false;
-    const start = (k: DailyFxKind, today: string) => {
-      if (gone || busy.current || playedToday(today)) return;
-      busy.current = true;
-      markPlayed(today);
-      setKind(k);
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    // A beat after the screen opens, and only if it is still that screen.
+    const start = (k: DailyFxKind, today: string, scope: string) => {
+      if (gone || busy.current || timer || played(today, scope)) return;
+      timer = setTimeout(() => {
+        timer = null;
+        if (gone || busy.current || document.visibilityState !== "visible" || played(today, scope)) return;
+        if (scope !== "app" && lastOffer?.tripId !== scope) return; // moved to another journey meanwhile
+        busy.current = true;
+        markPlayed(today, scope);
+        setKind(k);
+      }, START_DELAY_MS);
     };
     const consider = async () => {
       if (busy.current || document.visibilityState !== "visible") return;
       const today = localDateKey(new Date());
-      if (playedToday(today)) return;
       const holiday = holidayFor(today);
-      if (holiday) return start(holiday, today);
+      if (holiday) return start(holiday, today, "app");
       const offer = lastOffer;
-      if (!offer) return;
+      const scope = playScope(today, offer?.tripId ?? null);
+      if (!offer || !scope || played(today, scope)) return;
       const birthday = await tripHasBirthday(offer.tripId, today);
       const pick = pickDailyFx({ date: today, birthday, weather: offer.weather });
-      if (pick) start(pick, today);
+      if (pick) start(pick, today, scope);
     };
 
     void consider();
@@ -119,6 +132,7 @@ export default function DailyFx() {
     document.addEventListener("visibilitychange", again);
     return () => {
       gone = true;
+      if (timer) clearTimeout(timer);
       window.removeEventListener(OFFER_EVENT, again);
       document.removeEventListener("visibilitychange", again);
     };
