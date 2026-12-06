@@ -10,6 +10,8 @@ import { useSheetDrag } from "@/hooks/useSheetDrag";
 import FileViewer, { type ViewableFile } from "@/components/ui/FileViewer";
 import { cardLabel, documentLabel, rowForCard, rowForDocument, type BookingFile } from "@/lib/booking/files";
 import ToBookSection, { ReadingLine } from "./ToBookSection";
+import GuidesSheet, { type GuideRow } from "./GuidesSheet";
+import { guideCountLabel } from "@/lib/guides/guide";
 import { listedOnce } from "@/lib/booking/attachFile";
 
 // Bookings (6 Oct 2026 redesign, mock approved): for the owner, the three
@@ -59,6 +61,9 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
   // placed in its booking row by its card.
   const [atts,    setAtts]    = useState<BookingFile[]>([]);
   const [viewing, setViewing] = useState<ViewableFile | null>(null);
+  // Guides (6 Dec 2026): a row under Tours opens them (GuidesSheet).
+  const [guides, setGuides] = useState<GuideRow[]>([]);
+  const [showGuides, setShowGuides] = useState(false);
   const [loading, setLoading] = useState(true);
   // Owner (the booking rows) or not (the plain list); null until known.
   const [owner,   setOwner]   = useState<boolean | null>(null);
@@ -77,6 +82,13 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
     document.addEventListener("keydown", handler);
     return () => document.removeEventListener("keydown", handler);
   }, [onClose]);
+
+  useEffect(() => {
+    let off = false;
+    supabase.from("trip_guides").select("*").eq("trip_id", tripId).order("created_at").then(({ data }) => { if (!off) setGuides((data ?? []) as GuideRow[]); }, () => {});
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- supabase is a new client each render
+  }, [tripId]);
 
   // Fetch both stores, newest first.
   useEffect(() => {
@@ -239,10 +251,12 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
             onOwner={setOwner}
             reading={reading}
             readingLabel={readingLabel}
+            extraRow={<GuidesRow guides={guides} onOpen={() => setShowGuides(true)} />}
           />
           {/* Everyone else: the files they always saw, as a plain list. */}
           {owner === false && !loading && (
             <div className="px-5" data-testid="bookings-files">
+              {guides.length > 0 && <GuidesRow guides={guides} onOpen={() => setShowGuides(true)} />}
               {files.length === 0 ? (
                 <p className="text-[13px] py-3" style={{ color: CAPTION }}>Nothing has been added yet.</p>
               ) : files.map((f) => (
@@ -282,6 +296,30 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
         </div>
       </div>
       {viewing && <FileViewer file={viewing} onClose={() => setViewing(null)} />}
+      {showGuides && <GuidesSheet tripId={tripId} owner={owner === true} guides={guides} onGuides={setGuides} onClose={() => setShowGuides(false)} />}
+    </div>
+  );
+}
+
+/** The Guides row (6 Dec 2026): under Tours for the owner, at the top of a guest's list. */
+function GuidesRow({ guides, onOpen }: { guides: GuideRow[]; onOpen: () => void }) {
+  const line = guides.length === 0
+    ? "Tips from your cruise line or host"
+    : guides.length === 1 ? `${guides[0].title} · ${guideCountLabel(guides[0].content)}` : guides.map((g) => g.title).join(", ");
+  return (
+    <div style={{ borderTop: `1px solid ${RULE}` }}>
+      <div className="relative flex items-center">
+        <span aria-hidden="true" className="-ml-[10px] w-11 h-11 grid place-items-center flex-shrink-0">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="1.8" strokeLinejoin="round"><path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1zM21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z" /></svg>
+        </span>
+        <button type="button" onClick={onOpen} data-testid="bookings-guides-row" className="flex-1 min-w-0 flex items-center gap-2 py-[13px] pl-1.5 text-left active:opacity-70">
+          <span className="flex-1 min-w-0">
+            <span className="block text-[15px] font-semibold" style={{ color: INK }}>Guides</span>
+            <span className="block text-[12.5px] mt-0.5 leading-snug truncate" style={{ color: CAPTION }}>{line}</span>
+          </span>
+          <span aria-hidden="true" className="text-[17px] flex-shrink-0" style={{ color: "rgba(26,26,46,0.40)" }}>›</span>
+        </button>
+      </div>
     </div>
   );
 }

@@ -5,6 +5,8 @@ import { callTool, toolList, toTime, datesBetween } from "./tools";
 const cover = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock("@/lib/unsplash", () => ({ fetchDestinationPhoto: async () => "https://images.example/tour.jpg", fetchAndStoreCover: async (_db: unknown, _id: string, dest: string) => { cover.calls.push(dest); return "https://images.example/rome.jpg"; } }));
 vi.mock("@/lib/cruise/shipPhoto", () => ({ fetchShipPhoto: async (ship: string) => ({ url: "https://upload.wikimedia.org/ship.jpg", credit: "Mark König · CC BY-SA 4.0", page: "https://commons.wikimedia.org/wiki/" + ship }), fetchCommonsPhoto: async () => ({ url: "https://upload.wikimedia.org/tour.jpg", credit: "x", page: "y" }) }));
+const anthropic = vi.hoisted(() => ({ reply: "{}" }));
+vi.mock("@anthropic-ai/sdk", () => ({ default: class { messages = { create: async () => ({ content: [{ type: "text", text: anthropic.reply }], usage: { input_tokens: 10, output_tokens: 10 } }) }; } }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => { throw new Error("no admin in tests"); } }));
 
 // His Tuscany trip, and someone else's trip the connector must never touch (28 Nov 2026).
@@ -477,5 +479,57 @@ describe("get_today (4 Dec 2026): what an AI reminds the user of during a trip",
     expect((await call("get_today", { date: "2027-08-20" })).json).toMatchObject({ underway: false, trip: { id: "tus" }, starts_in_days: 7 });
     expect((await call("get_today", { trip_id: "theirs", date: "2027-01-01" })).isError).toBe(true);
     expect((await call("get_today", { date: "2028-01-01" })).json).toMatchObject({ underway: false, message: "No trip is on today and none is coming up." });
+  });
+});
+
+describe("guides through the connector (6 Dec 2026)", () => {
+  const GUIDE = { good: [{ t: "Book 48 hours ahead", s: "" }], places: [
+    { name: "Portofino", date: "2027-08-28", hours: "8:00 AM to 6:00 PM", near: "Portofino, Italy", groups: [{ label: "Highlight experiences", kind: "tour", items: [{ name: "Castle walk", sub: "2 hr", detail: "Up to Castello Brown." }, { name: "Boat to San Fruttuoso", sub: "3 hr", card_id: "c-x", where: "on Sat 28 Aug" }] }] },
+    { name: "Livorno", date: "2027-08-29", hours: null, near: "Livorno, Italy", groups: [{ label: "Eat", kind: "place", items: [{ name: "Cantina Nardi", sub: "Lunch only" }] }] },
+  ] };
+  beforeEach(() => {
+    db.tables.trip_guides = [
+      { id: "g1", trip_id: "tus", title: "Silversea tour booklet", content: GUIDE, created_at: "2026-12-06T00:00:00Z" },
+      { id: "g-theirs", trip_id: "theirs", title: "Secret guide", content: GUIDE, created_at: "2026-12-06T00:00:00Z" },
+    ];
+  });
+  it("get_trip lists the trip's guides as one short line per tip, never another trip's", async () => {
+    const t = (await call("get_trip", { trip_id: "tus" })).json;
+    expect(t.guides).toEqual([{ guide_id: "g1", title: "Silversea tour booklet", good: ["Book 48 hours ahead"], places: [
+      { place: "Portofino", date: "2027-08-28", tips: ["tour: Castle walk · 2 hr", "tour: Boat to San Fruttuoso · 3 hr · already on the trip"] },
+      { place: "Livorno", date: "2027-08-29", tips: ["place: Cantina Nardi · Lunch only"] },
+    ] }]);
+  });
+  it("get_guide gives one port in full, with the call that adds each tip the way the app's + does", async () => {
+    const g = (await call("get_guide", { trip_id: "tus", guide_id: "g1", place: "portofino" })).json;
+    expect(g.places).toHaveLength(1);
+    const [walk, boat] = g.places[0].groups[0].tips;
+    expect(walk).toMatchObject({ name: "Castle walk", detail: "Up to Castello Brown.", add: { tool: "add_tour", args: { trip_id: "tus", title: "Castle walk", date: "2027-08-28" } } });
+    expect(boat).toMatchObject({ on_trip: "on Sat 28 Aug" });
+    expect(boat.add).toBeUndefined();
+    const r = await call(walk.add.tool, walk.add.args);
+    expect(r.isError).toBe(false);
+    expect((await call("get_guide", { trip_id: "tus", guide_id: "g1", place: "Naples" })).text).toMatch(/It has: Portofino, Livorno/);
+  });
+  it("get_guide refuses another trip's guide, even through your own trip", async () => {
+    expect((await call("get_guide", { trip_id: "tus", guide_id: "g-theirs" })).isError).toBe(true);
+    expect((await call("get_guide", { trip_id: "theirs", guide_id: "g-theirs" })).isError).toBe(true);
+  });
+  it("add_guide refuses another person's trip and says when reading isn't set up", async () => {
+    expect((await call("add_guide", { trip_id: "theirs", text: "Hi" })).isError).toBe(true);
+    const key = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    try { expect((await call("add_guide", { trip_id: "tus", text: "Massage €90" })).text).toBe("Reading guides isn't set up."); }
+    finally { if (key !== undefined) process.env.ANTHROPIC_API_KEY = key; }
+    expect(db.tables.trip_guides).toHaveLength(2);
+  });
+  it("add_guide reads a pasted message into a guide on the trip", async () => {
+    anthropic.reply = JSON.stringify({ title: "Villa host message", good: [{ t: "Check-out 10am" }], places: [{ name: "Villa", groups: [{ label: "At the house", kind: "service", items: [{ name: "Massage", sub: "€90 an hour" }] }] }] });
+    process.env.ANTHROPIC_API_KEY = "test";
+    try {
+      const r = (await call("add_guide", { trip_id: "tus", text: "Hi! We can arrange a massage, €90 an hour. Check-out is 10am." })).json;
+      expect(r).toMatchObject({ title: "Villa host message", tips: "1 tip", places: [{ place: "Villa", tips: ["service: Massage · €90 an hour"] }] });
+      expect(db.tables.trip_guides.find((g) => g.id === r.guide_id)).toMatchObject({ trip_id: "tus", user_id: "brennan", source: "text" });
+    } finally { delete process.env.ANTHROPIC_API_KEY; }
   });
 });

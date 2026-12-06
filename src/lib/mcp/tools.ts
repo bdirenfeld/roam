@@ -35,6 +35,11 @@ import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayD
 import { fetchDestinationPhoto } from "@/lib/unsplash";
 import { fetchCommonsPhoto, fetchShipPhoto } from "@/lib/cruise/shipPhoto";
 import { cruisePlan, tidyNotes, tidyTitle, tourPhotoQuery, type CruiseIn, type CruisePortIn, type CruiseRow } from "./cruise";
+import Anthropic from "@anthropic-ai/sdk";
+import { guideAddCall, guideCountLabel, guideSummary, type GuideContent } from "@/lib/guides/guide";
+import { readGuide, GuideReadError } from "@/lib/guides/read";
+import { overBudget, addSpend } from "@/lib/api/spend";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -366,13 +371,14 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "get_trip", description: "Read a whole trip (with app_url, the link that opens it in the Roam app): every day with its cards in time order (places, stays, flights, travel, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), and duplicates. Card ids here are what update_card and remove_card take.",
+    name: "get_trip", description: "Read a whole trip (with app_url, the link that opens it in the Roam app): every day with its cards in time order (places, stays, flights, travel, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), duplicates, and guides: what the cruise line or host gave (shore excursions by port, restaurants, things to do, services like a massage or groceries), one short line per tip. Plan from the guides first: they are what the traveller was actually offered. get_guide gives one in full, with how to add each tip. Card ids here are what update_card and remove_card take.",
     inputSchema: S({ trip_id: T }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
-      const [{ data: days }, { data: cards }] = await Promise.all([
+      const [{ data: days }, { data: cards }, { data: guides }] = await Promise.all([
         c.db.from("days").select("id, date, day_number, theme").eq("trip_id", t.id).order("date"),
         c.db.from("cards").select("id, version, day_id, place_id, status, start_time, end_time, confirmed, details, place:places (title, type, sub_type, address)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut").order("start_time", { ascending: true, nullsFirst: false }),
+        c.db.from("trip_guides").select("id, title, content").eq("trip_id", t.id).order("created_at"),
       ]);
       const rows = (cards ?? []) as unknown as Row[];
       return {
@@ -390,7 +396,57 @@ export const TOOLS: Tool[] = [
           for (const r of rows as (Row & { place_id?: string | null })[]) { const k = (r as { place_id?: string | null }).place_id; if (k) by.set(k, [...(by.get(k) ?? []), r]); }
           return Array.from(by.values()).filter((l) => l.length > 1 && !l.some((r) => r.details && ("from" in r.details || "check_out" in r.details))).map((l) => ({ place: l[0].place?.title, card_ids: l.map((r) => r.id) }));
         })(),
+        // Guides (6 Dec 2026): a booklet's 116 tours cost a few thousand characters here, not the booklet.
+        guides: ((guides ?? []) as { id: string; title: string; content: GuideContent }[]).map((g) => ({ guide_id: g.id, title: g.title, ...guideSummary(g.content) })),
       };
+    },
+  },
+  {
+    name: "get_guide", description: "One of the trip's guides in full (get_trip lists them): every tip with what it is, and add: the exact call that puts it on the trip the way the app's + does (a place on the map, a tour on its port's day, a service as a note). Give place (a port or stay name, as get_trip shows it) to read just that one. For a service, add a date to the add_note call; add a time to any of them if the user chose one.",
+    inputSchema: S({ trip_id: T, guide_id: T, place: { type: "string", description: "A port or stay name from get_trip's guides; leave out for all" } }, ["trip_id", "guide_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const { data } = await c.db.from("trip_guides").select("id, trip_id, title, content").eq("id", str(a, "guide_id", true)!).maybeSingle();
+      const g = data as { id: string; trip_id: string; title: string; content: GuideContent } | null;
+      if (!g || g.trip_id !== t.id) throw new ToolError("No guide on this trip has that id. Use get_trip.");
+      const want = str(a, "place")?.toLowerCase() ?? null;
+      const places = g.content.places.filter((p) => !want || p.name.toLowerCase().includes(want));
+      if (want && !places.length) throw new ToolError(`No place called ${str(a, "place")} in this guide. It has: ${g.content.places.map((p) => p.name).join(", ")}.`);
+      return {
+        guide_id: g.id, title: g.title, good_to_know: guideSummary(g.content).good,
+        places: places.map((p) => ({
+          place: p.name, date: p.date, hours: p.hours, near: p.near,
+          groups: p.groups.map((gr) => ({
+            label: gr.label, kind: gr.kind,
+            tips: gr.items.map((it) => ({ name: it.name, sub: it.sub || undefined, detail: it.detail, ...(it.card_id ? { on_trip: it.where ?? true } : { add: guideAddCall(t.id, g.title, p, gr, it) }) })),
+          })),
+        })),
+      };
+    },
+  },
+  {
+    name: "add_guide", description: "Keep a guide the user pasted on the trip: a host's message, a house guide's text, a list of shore excursions. Roam reads it once into tips (places, tours, services, good-to-know) that get_trip and get_guide then show, and that the user sees under Bookings → Guides. Only for text the user gave you for this trip. A PDF or photo: ask them to upload it in Bookings → Guides.",
+    inputSchema: S({ trip_id: T, text: { type: "string", description: "The guide's text, as the user gave it" }, title: { type: "string", description: "e.g. 'Message from the villa host'" } }, ["trip_id", "text"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const text = str(a, "text", true)!;
+      const apiKey = process.env.ANTHROPIC_API_KEY;
+      if (!apiKey) throw new ToolError("Reading guides isn't set up.");
+      let spendDb: Db | null = null;
+      try { spendDb = createAdminClient(); } catch { spendDb = null; }
+      if (await overBudget(spendDb)) throw new ToolError("Reading guides is paused until tomorrow.");
+      let out;
+      try {
+        out = await readGuide(new Anthropic({ apiKey }), { kind: "text", text }, t);
+      } catch (e) {
+        if (e instanceof GuideReadError) throw new ToolError(e.message);
+        throw e;
+      }
+      await addSpend(spendDb, "read guide", out.usage as never, out.model);
+      const title = str(a, "title") ?? out.title ?? "Message from your host";
+      const { data, error } = await c.db.from("trip_guides").insert({ trip_id: t.id, user_id: c.userId, title, source: "text", source_name: "From Claude", content: out.content }).select("id").single();
+      if (error || !data) throw new ToolError("Couldn't save that guide. Try again.");
+      return { guide_id: (data as { id: string }).id, title, tips: guideCountLabel(out.content), ...guideSummary(out.content) };
     },
   },
   {

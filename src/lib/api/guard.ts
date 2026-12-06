@@ -68,6 +68,7 @@ export const QUOTA = {
   find:          150,  // Find: Claude with web search + Google checks; cache misses only (29 Sep 2026)
   planNotes:     100,  // Card notes: one Claude call per screenful of cards without notes. 30 -> 100 on 30 Sep 2026:
                        // while the Anthropic credit was out every page load asked, failed and still counted (43).
+  readGuide:      30,  // Guides (6 Dec 2026): Claude reading a booklet, house guide or host message
   gettingThere:   30,  // Plan my trip travel cards: one call per plan, two Google routes per day trip (cached)
   findGoogle:    200,  // Find: the fast Google half; cache misses only
   parkNearby:   100,  // Drive, park, walk: car parks near a place + their drive/walk times, cached a month (14 Nov 2026)

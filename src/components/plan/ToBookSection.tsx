@@ -118,9 +118,11 @@ interface Props {
   /** A confirmation is being read (27 Nov 2026): the upload line says so, and Bookings stays open. */
   reading?: boolean;
   readingLabel?: string;
+  /** A row under Tours (6 Dec 2026: Guides). */
+  extraRow?: React.ReactNode;
 }
 
-export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile, onImport, onAddByHand, onRemoveDocument, onOwner, reading, readingLabel }: Props) {
+export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile, onImport, onAddByHand, onRemoveDocument, onOwner, reading, readingLabel, extraRow }: Props) {
   const { toast } = useToast();
   const router = useRouter();
   const [data, setData] = useState<Loaded | null>(null);
@@ -506,6 +508,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
           </a>
         </div>
       </div>
+      {extraRow}
       {/* How the circle works, while something is still to book (28 Nov 2026, mock approved). */}
       {rows.some((r) => r.state === "open") && (
         <p data-testid="to-book-hint" className="pt-3 text-center text-[12.5px]" style={{ color: CAPTION }}>Tap a circle to tick it</p>
