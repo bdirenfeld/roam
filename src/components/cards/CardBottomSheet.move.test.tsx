@@ -83,3 +83,20 @@ describe("CardBottomSheet — Move to day says where it went (7 Oct 2026, taps a
     expect(onCardUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ id: "c1", day_id: "d1", start_time: "12:45:00", position: 3 }));
   });
 });
+
+describe("the cruise cards' ⋯ keeps only Booked (6 Dec 2026)", () => {
+  it("Board Silver Spirit, on desktop: Booked, and no Move, Repeat, Take off or directions switch", async () => {
+    asDesktop();
+    const board = {
+      ...lunch(), id: "cb", start_time: "18:30:00", end_time: null,
+      details: { title: "Board Silver Spirit" },
+      place: { id: "pb", title: "Bridgetown Cruise Terminal", type: "logistics", sub_type: "transit", lat: 13.1, lng: -59.63, address: "Bridgetown, Barbados", details: {} },
+    } as unknown as Card;
+    await act(async () => {
+      render(<CardBottomSheet card={board} onClose={() => {}} onCardUpdate={() => {}} onCardDelete={() => {}} days={days} />);
+    });
+    await userEvent.click(screen.getByLabelText("More options"));
+    const items = Array.from(screen.getByRole("menu").querySelectorAll("button")).map((b) => b.textContent?.trim());
+    expect(items).toEqual(["Booked"]);
+  });
+});

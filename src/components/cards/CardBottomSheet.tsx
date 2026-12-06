@@ -1802,7 +1802,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                         role="menu"
                         className="absolute right-0 top-9 z-50 w-44 bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden"
                       >
-                        {desktop && canMove && days && days.length > 1 && (
+                        {desktop && canMove && !cruiseAs && days && days.length > 1 && (
                           <button
                             role="menuitem"
                             onClick={() => { setShowCardMenu(false); setShowMovePicker(true); }}
@@ -1811,7 +1811,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             Move to day
                           </button>
                         )}
-                        {desktop && canMove && days && days.length > 1 && (
+                        {desktop && canMove && !cruiseAs && days && days.length > 1 && (
                           <button
                             role="menuitem"
                             disabled={isCopying}
@@ -1821,7 +1821,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             {isCopying ? "Copying…" : "Repeat on other days"}
                           </button>
                         )}
-                        {desktop && canMove && onCardDelete && (
+                        {desktop && canMove && !cruiseAs && onCardDelete && (
                           <button
                             role="menuitem"
                             disabled={isDeleting}
@@ -1839,7 +1839,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             role="menuitemcheckbox"
                             aria-checked={!!localCard.confirmed}
                             onClick={() => saveTopLevel("confirmed", !localCard.confirmed)}
-                            className={`w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors${desktop && canMove ? " border-t border-gray-100" : ""}`}
+                            className={`w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors${desktop && canMove && !cruiseAs ? " border-t border-gray-100" : ""}`}
                           >
                             Booked
                             <span aria-hidden style={{
@@ -1902,7 +1902,9 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                         )}
                         {/* Which app the address opens (16 Nov 2026): was a line under
                             the address on every card; switching is rare, so it lives here. */}
-                        {!legCard && navApp && place?.address && directionsUrl(otherApp(navApp), navTarget) && (
+                        {/* The cruise cards keep only Booked (6 Dec 2026, Brennan: "does that card really need all those
+                            options"): the day is the cruise's, Delete is on the card, the app switch is rare. */}
+                        {!legCard && !cruiseAs && navApp && place?.address && directionsUrl(otherApp(navApp), navTarget) && (
                           <button
                             role="menuitem"
                             onClick={() => {

@@ -74,8 +74,9 @@ export function CruiseBoardBody({ card, days, cards, readOnly, onSave, onTime }:
   const labels = placeLabels(labelPts, W, H, 6, 12, pts, [[0, H - 26, 92, H], [W - 150, H - 14, W, H]]);
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
   // A light map (5 Dec 2026, Brennan: the satellite view "doesn't quite seem on brand"; he liked the
-  // first, drawn one). Soft land and sea, so the route reads as Roam's, with the real coastlines.
-  const mapUrl = view && token ? `https://api.mapbox.com/styles/v1/mapbox/light-v11/static/${view.lng},${view.lat},${view.zoom},0/${W}x${H}@2x?access_token=${token}` : null;
+  // first, drawn one). 6 Dec 2026: the same colour streets map as the day, week and full maps
+  // (Brennan: "the same map with colors as we do elsewhere"), not the grey light one.
+  const mapUrl = view && token ? `https://api.mapbox.com/styles/v1/mapbox/streets-v12/static/${view.lng},${view.lat},${view.zoom},0/${W}x${H}@2x?access_token=${token}` : null;
   const endName = v.stops.length ? v.stops[v.stops.length - 1].name : null;
   const sum = [v.ports ? `${v.ports} port${v.ports === 1 ? "" : "s"}` : null, v.seaDays ? `${v.seaDays} at sea` : null].filter(Boolean).join(" · ");
   const Cap = ({ children }: { children: React.ReactNode }) => <p className="text-[10px] font-semibold uppercase tracking-wide" style={{ color: "#9a9aa8" }}>{children}</p>;
