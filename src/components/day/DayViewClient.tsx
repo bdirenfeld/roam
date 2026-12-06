@@ -17,6 +17,8 @@ import { stayGaps, dayGapFlags } from "@/lib/stays/flightGap";
 import { useTripFlights } from "@/components/cards/FlightPass";
 import { dayArea } from "@/lib/places/dayArea";
 import { useRouter } from "next/navigation";
+import { offerDailyFx } from "@/components/fx/DailyFx";
+import { weatherFx, localDateKey } from "@/lib/dailyFx/pick";
 import Link from "next/link";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import DayStrip from "@/components/day/DayStrip";
@@ -627,6 +629,16 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.id, trip.destination_lat, trip.destination_lng, trip.start_date, trip.end_date, dayWithCards.id]);
+
+  // The once-a-day animation (components/fx/DailyFx.tsx) needs a journey for a
+  // birthday and today's forecast for the weather, and this is where both are
+  // known. The weather is only offered when the day on screen is today.
+  useEffect(() => {
+    const now = new Date();
+    const today = weatherByDate?.[dayWithCards.date];
+    const isToday = dayWithCards.date === localDateKey(now);
+    offerDailyFx({ tripId: trip.id, weather: isToday && today ? weatherFx(today, now.getHours()) : null });
+  }, [trip.id, dayWithCards.date, weatherByDate]);
 
   // ── Day cross-fade ─────────────────────────────────────────────────────
   const [contentVisible, setContentVisible] = useState(false);

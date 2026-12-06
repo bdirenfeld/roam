@@ -1,0 +1,102 @@
+import { describe, it, expect } from "vitest";
+import { holidayFor, isBirthday, weatherFx, pickDailyFx, localDateKey, HEAT_C, WIND_KMH, type FxWeather } from "./pick";
+
+/** A day that is `code` all day long unless hours are given. */
+function day(code: number, over: Partial<FxWeather> = {}): FxWeather {
+  return { high_c: 22, condition_code: code, wind_speed_max: 10, snow: false, hourly_condition_codes: Array(24).fill(code), ...over };
+}
+
+describe("holidayFor", () => {
+  it("knows the three fixed days", () => {
+    expect(holidayFor("2026-12-25")).toBe("xmas");
+    expect(holidayFor("2027-01-01")).toBe("newyear");
+    expect(holidayFor("2027-02-14")).toBe("valentine");
+  });
+  it("knows Lunar New Year by its moving date", () => {
+    expect(holidayFor("2027-02-06")).toBe("lunar");
+    expect(holidayFor("2028-01-26")).toBe("lunar");
+    expect(holidayFor("2028-02-06")).toBeNull();
+  });
+  it("leaves every other day alone, including the ones dropped from the mock", () => {
+    expect(holidayFor("2027-10-31")).toBeNull(); // Halloween
+    expect(holidayFor("2027-07-01")).toBeNull(); // Canada Day
+    expect(holidayFor("2026-12-24")).toBeNull();
+    expect(holidayFor("2026-12-31")).toBeNull();
+  });
+});
+
+describe("isBirthday", () => {
+  it("matches month and day, whatever the year", () => {
+    expect(isBirthday(["1984-04-03"], "2027-04-03")).toBe(true);
+    expect(isBirthday(["1984-04-03"], "2027-04-04")).toBe(false);
+  });
+  it("ignores people with no birth date", () => {
+    expect(isBirthday([null, undefined, ""], "2027-04-03")).toBe(false);
+  });
+  it("plays a 29 February birthday on the 28th when there is no 29th", () => {
+    expect(isBirthday(["2020-02-29"], "2027-02-28")).toBe(true);
+    expect(isBirthday(["2020-02-29"], "2028-02-28")).toBe(false);
+    expect(isBirthday(["2020-02-29"], "2028-02-29")).toBe(true);
+  });
+});
+
+describe("weatherFx", () => {
+  it("a thunderstorm beats everything", () => {
+    expect(weatherFx(day(95, { snow: true }), 12)).toBe("storm");
+  });
+  it("snow, by code or by snowfall", () => {
+    expect(weatherFx(day(73), 12)).toBe("snow");
+    expect(weatherFx(day(3, { snow: true }), 12)).toBe("snow");
+  });
+  it("rain", () => {
+    expect(weatherFx(day(61), 9)).toBe("rain");
+    expect(weatherFx(day(80), 9)).toBe("rain");
+  });
+  it("rain this morning and clear now is the rainbow", () => {
+    const hours = Array(24).fill(0);
+    hours[7] = 61; hours[8] = 61;
+    expect(weatherFx(day(61, { hourly_condition_codes: hours }), 14)).toBe("rainbow");
+    // Before the rain has happened it is not a rainbow yet: the day is still a rain day.
+    expect(weatherFx(day(61, { hourly_condition_codes: hours }), 6)).toBe("rain");
+  });
+  it("fog", () => {
+    expect(weatherFx(day(45), 8)).toBe("fog");
+  });
+  it("a clear day is sunny, and heat once it is hot", () => {
+    expect(weatherFx(day(0), 12)).toBe("sun");
+    expect(weatherFx(day(0, { high_c: HEAT_C }), 12)).toBe("heat");
+    expect(weatherFx(day(0, { high_c: HEAT_C - 1 }), 12)).toBe("sun");
+  });
+  it("a windy dry day is wind", () => {
+    expect(weatherFx(day(2, { wind_speed_max: WIND_KMH }), 12)).toBe("wind");
+    expect(weatherFx(day(2, { wind_speed_max: WIND_KMH - 1 }), 12)).toBeNull();
+  });
+  it("a clear sky after dark is the night, not the sun", () => {
+    expect(weatherFx(day(0), 22)).toBe("night");
+    expect(weatherFx(day(0), 2)).toBe("night");
+    expect(weatherFx(day(0, { high_c: 35 }), 23)).toBe("night");
+  });
+  it("plain cloud plays nothing, day or night", () => {
+    expect(weatherFx(day(3), 12)).toBeNull();
+    expect(weatherFx(day(2), 12)).toBeNull();
+    expect(weatherFx(day(3), 23)).toBeNull();
+  });
+  it("copes with a forecast that has no hourly codes", () => {
+    expect(weatherFx(day(61, { hourly_condition_codes: [] }), 12)).toBe("rain");
+  });
+});
+
+describe("pickDailyFx", () => {
+  it("holiday, then birthday, then weather", () => {
+    expect(pickDailyFx({ date: "2026-12-25", birthday: true, weather: "snow" })).toBe("xmas");
+    expect(pickDailyFx({ date: "2026-12-26", birthday: true, weather: "snow" })).toBe("birthday");
+    expect(pickDailyFx({ date: "2026-12-26", birthday: false, weather: "snow" })).toBe("snow");
+    expect(pickDailyFx({ date: "2026-12-26", birthday: false, weather: null })).toBeNull();
+  });
+});
+
+describe("localDateKey", () => {
+  it("is the local calendar day, zero padded", () => {
+    expect(localDateKey(new Date(2027, 0, 5, 23, 30))).toBe("2027-01-05");
+  });
+});

@@ -2919,3 +2919,14 @@ above better free ones" rule ("how would you define better").
 - Reading: POST /api/guides (Haiku, max_tokens 16000, quota `readGuide` 30/day, daily spend cap). Only Vercel has ANTHROPIC_API_KEY, so a real read can only be tested live. Dad's 68-page booklet = 116 tours in 9 ports.
 - The app's + goes through POST /api/guides/add, which calls the connector tool itself (`callTool`), so the app and the AI add a tip identically. It writes card_id/where back onto the item.
 - Connector: get_trip returns `guides` as one short line per tip (guideSummary) and tells the AI to plan from them first; get_guide gives one guide/port in full with each tip's exact add call; add_guide reads pasted text. A PDF must be uploaded in the app.
+
+## The once-a-day animation (6 Dec 2026)
+
+On a phone, the first open of the day plays one short full-screen animation, then gets out of the way. Three files:
+
+- `src/lib/dailyFx/pick.ts`: WHICH one. Holiday (25 Dec, 1 Jan, 14 Feb, Lunar New Year from a date list that ends in 2035) beats a traveller's birthday beats the weather; plain cloud plays nothing. Halloween and Canada Day were mocked and dropped by Brennan: a holiday has to be one "everyone celebrates".
+- `src/components/fx/engine.js`: the drawing. One canvas, a 375-wide space scaled to the screen, every position a pure function of time, so any frame can be drawn alone. Plain JS on purpose (it came from the approved mock).
+- `src/components/fx/DailyFx.tsx`: WHEN. Mounted once in `(app)/layout.tsx`. A holiday plays on any screen; a birthday and the weather need a journey, so `DayViewClient` calls `offerDailyFx({ tripId, weather })`, with the weather only when the day on screen is today. The played date is kept in localStorage (`roam:dailyFx:played`); a day when nothing applied is not marked.
+- The canvas is `pointer-events: none`. A touch fades it early and still lands on what is underneath. Never give it a click handler.
+- Phone only, and nothing at all under `prefers-reduced-motion`.
+- To look at one: `?dailyfx=<kind>` on any app address plays it now on any device without marking the day; `/dev/fx?kind=<kind>&t=<seconds>` freezes a frame in `next dev`, and `/dev/fx?kind=app` exercises the once-a-day rule. Headless Chrome will not go narrower than about 500px, so check frames in the browser pane at the mobile preset, not with `--window-size=375`.

@@ -11,6 +11,7 @@ import InstallBanner from "@/components/ui/InstallBanner";
 import ErrorReporter from "@/components/ui/ErrorReporter";
 import AdminViewBanner from "@/components/ui/AdminViewBanner";
 import HelpHost from "@/components/help/HelpHost";
+import DailyFx from "@/components/fx/DailyFx";
 
 export default function AppLayout({
   children,
@@ -51,6 +52,9 @@ export default function AppLayout({
         <ErrorReporter />
         {/* Help for the doors outside a journey, and the unread dot. */}
         <HelpHost />
+        {/* The once-a-day animation on a phone: a holiday, a birthday or the
+            weather where the journey is (components/fx/DailyFx.tsx). */}
+        <DailyFx />
        </JourneyGuidanceProvider></ToastProvider>
       </AppOverlaysProvider>
     </GlobalSearchProvider>
