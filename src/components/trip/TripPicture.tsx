@@ -11,8 +11,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { NESTED_SHEET_ATTR } from "@/components/ui/Overlay";
-import { BOTTOM_PAD, PICTURE_W, type PictureRow, type TripPictureModel } from "@/lib/share/tripPicture";
+import { BOTTOM_PAD, HEAD_H, PICTURE_H, PICTURE_W, type PictureRow, type TripPictureModel } from "@/lib/share/tripPicture";
 
 const SCALE = 3;
 const FONT = `"DM Sans", system-ui, sans-serif`;
@@ -83,13 +84,66 @@ function spaced(ctx: Ctx, text: string, x: number, y: number, gap: number) {
   }
 }
 
-export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureModel, cover: HTMLImageElement | null) {
+/** Where the words sit when a short trip leaves room: all at the bottom, name on top, or all on top. */
+export type PictureAnchor = "bottom" | "split" | "top";
+
+interface SubPiece { path: string | null; text: string }
+
+/**
+ * The lines under a day's name. The flight and the stay share a line when they
+ * fit; a stay that does not fit takes its own line, and wraps (to three) before
+ * it is ever cut: "the name of the hotel isn't cut off" (Brennan, 7 Dec 2026).
+ */
+function subLines(ctx: Ctx, row: PictureRow, subSize: number): SubPiece[][] {
+  if (!row.flight && !row.stay) return [];
+  ctx.font = `400 ${subSize}px ${FONT}`;
+  const ic = subSize + 0.5 + 4;
+  const avail = NAME_RIGHT - NAME_X;
+  const w = (t: string) => ctx.measureText(t).width;
+  const flight: SubPiece | null = row.flight ? { path: PLANE, text: row.flight } : null;
+  if (!row.stay) return [[flight as SubPiece]];
+  const flightW = flight ? ic + w(flight.text) + 12 : 0;
+  if (flightW + ic + w(row.stay) <= avail) return [[...(flight ? [flight] : []), { path: BED, text: row.stay }]];
+
+  const lines: SubPiece[][] = flight ? [[flight]] : [];
+  const words = row.stay.split(" ");
+  const wrapped: string[] = [];
+  let cur = "";
+  for (const word of words) {
+    const next = cur ? `${cur} ${word}` : word;
+    if (cur && ic + w(next) > avail) { wrapped.push(cur); cur = word; } else cur = next;
+  }
+  if (cur) wrapped.push(cur);
+  const kept = wrapped.slice(0, 3);
+  if (wrapped.length > 3) kept[2] = fit(ctx, wrapped.slice(2).join(" "), avail - ic);
+  kept.forEach((text, i) => lines.push([{ path: i === 0 ? BED : null, text: fit(ctx, text, avail - ic) }]));
+  return lines;
+}
+
+export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureModel, cover: HTMLImageElement | null, anchor: PictureAnchor = "bottom") {
   const W = model.width;
-  const H = model.height;
-  canvas.width = W * SCALE;
-  canvas.height = H * SCALE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
+  const n = model.rows.length;
+  const size = SIZES[model.density];
+  const nameLH = size.name * 1.25;
+  const subLH = size.sub * 1.35;
+
+  // Measure first: a wrapped stay makes its row taller, and the rows above move up.
+  const subs = model.rows.map((r) => subLines(ctx, r, size.sub));
+  const contentH = (i: number) => (model.rows[i].name ? nameLH : 0) + subs[i].length * subLH;
+  const headH = HEAD_H + (model.titleLines - 1) * 34;
+  let base = model.rowH;
+  const rowHs = () => model.rows.map((_, i) => Math.max(base, Math.ceil(contentH(i)) + 12));
+  const total = () => rowHs().reduce((a, b) => a + b, 0);
+  const room = PICTURE_H - BOTTOM_PAD - headH - 30;
+  while (base > 40 && total() > room) base -= 1;
+  const heights = rowHs();
+  const listH = total();
+  const H = Math.max(model.height, 30 + headH + listH + BOTTOM_PAD);
+
+  canvas.width = W * SCALE;
+  canvas.height = H * SCALE;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
 
   // Ground: the journey's own cover, filling the picture, then darkened.
@@ -101,21 +155,21 @@ export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureMod
     const h = cover.naturalHeight * s;
     ctx.drawImage(cover, (W - w) / 2, (H - h) / 2, w, h);
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, "rgba(14,16,24,0.30)");
+    g.addColorStop(0, anchor === "bottom" ? "rgba(14,16,24,0.30)" : "rgba(14,16,24,0.50)");
     g.addColorStop(0.35, "rgba(14,16,24,0.40)");
     g.addColorStop(1, "rgba(14,16,24,0.68)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
 
-  const n = model.rows.length;
-  const size = SIZES[model.density];
-  const listTop = H - BOTTOM_PAD - n * model.rowH;
-  ctx.textBaseline = "alphabetic";
+  // Title block: rule, dates above it, name above those.
+  const bottomTop = H - BOTTOM_PAD - listH;
+  const TOP_Y = 66;
+  const ruleY = anchor === "bottom" ? bottomTop - 22 : Math.min(bottomTop - 22, TOP_Y + headH - 22);
+  const listTop = anchor === "top" ? ruleY + 22 : bottomTop;
 
-  // Title block, built upward from the rows: rule, dates, name.
+  ctx.textBaseline = "alphabetic";
   shadow(ctx, false);
-  const ruleY = listTop - 22;
   ctx.fillStyle = "rgba(255,255,255,0.9)";
   ctx.fillRect(PAD_X, ruleY, W - PAD_X * 2, 1.5);
 
@@ -142,17 +196,18 @@ export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureMod
     ty -= lineH;
   }
 
-  // The spine, first day to last.
+  // Row centres, then the spine from the first day to the last.
+  const centres: number[] = [];
+  let top = listTop;
+  heights.forEach((h) => { centres.push(top + h / 2); top += h; });
   shadow(ctx, false);
-  const cy = (i: number) => listTop + i * model.rowH + model.rowH / 2;
   if (n > 1) {
     ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.fillRect(SPINE_X - 1, cy(0), 2, cy(n - 1) - cy(0));
+    ctx.fillRect(SPINE_X - 1, centres[0], 2, centres[n - 1] - centres[0]);
   }
 
   model.rows.forEach((row: PictureRow, i) => {
-    const y = cy(i);
-    const hasSub = !!(row.flight || row.stay);
+    const y = centres[i];
 
     // Marker.
     shadow(ctx, false);
@@ -195,31 +250,32 @@ export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureMod
     ctx.fillStyle = "rgba(255,255,255,0.72)";
     ctx.fillText(row.weekday, DATE_RIGHT - numW - 5, y);
 
-    // Name, and under it the flight and the stay.
+    // Name, and under it the flight and the stay, centred on the row as one block.
     ctx.textAlign = "left";
-    const nameY = hasSub && row.name ? y - size.sub * 0.62 : y;
+    let lineY = y - contentH(i) / 2;
     if (row.name) {
       ctx.font = `500 ${size.name}px ${FONT}`;
       ctx.fillStyle = "#fff";
-      ctx.fillText(fit(ctx, row.name, NAME_RIGHT - NAME_X), NAME_X, nameY);
+      ctx.fillText(fit(ctx, row.name, NAME_RIGHT - NAME_X), NAME_X, lineY + nameLH / 2);
+      lineY += nameLH;
     }
-    if (hasSub) {
-      const subY = row.name ? y + size.name * 0.62 : y;
-      ctx.font = `400 ${size.sub}px ${FONT}`;
-      const ic = size.sub + 0.5;
+    const ic = size.sub + 0.5;
+    for (const pieces of subs[i]) {
+      const subY = lineY + subLH / 2;
       let x = NAME_X;
-      const piece = (path: string, text: string) => {
-        shadow(ctx, false);
-        icon(ctx, path, x, subY - ic / 2 - 0.5, ic, "rgba(255,255,255,0.8)");
-        shadow(ctx, true);
+      ctx.font = `400 ${size.sub}px ${FONT}`;
+      for (const p of pieces) {
+        if (p.path) {
+          shadow(ctx, false);
+          icon(ctx, p.path, x, subY - ic / 2 - 0.5, ic, "rgba(255,255,255,0.8)");
+          shadow(ctx, true);
+        }
         x += ic + 4;
         ctx.fillStyle = "rgba(255,255,255,0.8)";
-        const t = fit(ctx, text, NAME_RIGHT - x);
-        ctx.fillText(t, x, subY);
-        x += ctx.measureText(t).width + 12;
-      };
-      if (row.flight) piece(PLANE, row.flight);
-      if (row.stay && NAME_RIGHT - x > 60) piece(BED, row.stay);
+        ctx.fillText(p.text, x, subY);
+        x += ctx.measureText(p.text).width + 12;
+      }
+      lineY += subLH;
     }
     ctx.textBaseline = "alphabetic";
   });
@@ -230,13 +286,13 @@ function loadCover(url: string | null): Promise<HTMLImageElement | null> {
   if (!url) return Promise.resolve(null);
   return new Promise((resolve) => {
     const img = new Image();
-    // Without this the canvas is tainted and cannot leave as a file. A host
-    // that refuses is drawn without its photo rather than not at all.
-    img.crossOrigin = "anonymous";
+    // A photo from another site must be asked for this way or the canvas
+    // cannot leave as a file. Roam's own /api/trips/<id>/cover needs no asking.
+    if (/^https?:/i.test(url)) img.crossOrigin = "anonymous";
     const done = (v: HTMLImageElement | null) => resolve(v);
     img.onload = () => done(img);
     img.onerror = () => done(null);
-    setTimeout(() => done(null), 8000);
+    setTimeout(() => done(null), 12000);
     img.src = url;
   });
 }
@@ -250,9 +306,11 @@ interface Props {
   /** The trip link, sent with the picture. */
   link: string | null;
   onClose: () => void;
+  /** Mock only: try the words higher up on a short trip. */
+  anchor?: PictureAnchor;
 }
 
-export default function TripPicture({ model, coverUrl, link, onClose }: Props) {
+export default function TripPicture({ model, coverUrl, link, onClose, anchor = "bottom" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -269,21 +327,21 @@ export default function TripPicture({ model, coverUrl, link, onClose }: Props) {
       ]);
       const canvas = canvasRef.current;
       if (off || !canvas) return;
-      drawTripPicture(canvas, model, cover);
+      drawTripPicture(canvas, model, cover, anchor);
       try {
         canvas.toBlob((blob) => {
           if (!off && blob) setFile(new File([blob], fileName(model.title), { type: "image/jpeg" }));
         }, "image/jpeg", 0.92);
       } catch {
         // A cover that slipped through without permission: draw it plain.
-        drawTripPicture(canvas, model, null);
+        drawTripPicture(canvas, model, null, anchor);
         canvas.toBlob((blob) => {
           if (!off && blob) setFile(new File([blob], fileName(model.title), { type: "image/jpeg" }));
         }, "image/jpeg", 0.92);
       }
     })();
     return () => { off = true; };
-  }, [model, coverUrl]);
+  }, [model, coverUrl, anchor]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
@@ -311,7 +369,11 @@ export default function TripPicture({ model, coverUrl, link, onClose }: Props) {
   }, [file, link]);
 
   const btn = "absolute top-3 w-11 h-11 rounded-full flex items-center justify-center text-white";
-  return (
+  // On the body, not inside Settings: on the phone Settings is a sheet that
+  // slides (a transform), and a "fixed" box inside it is pinned to the sheet,
+  // not the screen. The picture opened pushed down with its last day cut off
+  // (Brennan's Tuscany, 7 Dec 2026).
+  return createPortal(
     <div {...NESTED_SHEET_ATTR}>
       <div className="fixed inset-0 z-[90] bg-black overflow-y-auto" role="dialog" aria-modal="true" aria-label="Picture of the trip" data-testid="trip-picture">
         <div className="min-h-full flex items-center justify-center">
@@ -319,7 +381,7 @@ export default function TripPicture({ model, coverUrl, link, onClose }: Props) {
             <canvas
               ref={canvasRef}
               data-testid="trip-picture-canvas"
-              style={{ width: "100%", maxWidth: `calc(100dvh * ${model.width} / ${model.height})`, height: "auto", aspectRatio: `${model.width} / ${model.height}`, display: "block" }}
+              style={{ width: "100%", maxWidth: `calc(100dvh * ${model.width} / ${model.height})`, height: "auto", display: "block" }}
             />
           ) : (
             <p className="text-[13px] text-white/60">Making the picture…</p>
@@ -335,6 +397,7 @@ export default function TripPicture({ model, coverUrl, link, onClose }: Props) {
           <p className="fixed bottom-5 left-1/2 -translate-x-1/2 px-3.5 py-2 rounded-full text-[13px] text-white" style={{ background: "rgba(0,0,0,0.6)" }} role="status">{note}</p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

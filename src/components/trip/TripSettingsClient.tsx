@@ -959,7 +959,7 @@ export default function TripSettingsClient({
 
       </div>{/* end scrollable */}
 
-      {picture && <TripPicture model={picture.model} coverUrl={trip.cover_image_url} link={absoluteShareUrl()} onClose={() => setPicture(null)} />}
+      {picture && <TripPicture model={picture.model} coverUrl={trip.cover_image_url ? `/api/trips/${trip.id}/cover` : null} link={absoluteShareUrl()} onClose={() => setPicture(null)} />}
       {copying && <CopyJourneySheet trip={trip} onClose={() => setCopying(false)} onCopied={variant === "overlay" ? onDismiss : undefined} />}
 
       {/* ── Delete confirmation sheet ── */}
