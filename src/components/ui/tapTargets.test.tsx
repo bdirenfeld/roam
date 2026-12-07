@@ -101,7 +101,9 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     expect(src("src/components/trip/EstimateClient.tsx")).toMatch(/data-testid="include-target" className="absolute -inset-3"/);
     const day = src("src/components/day/DayViewClient.tsx");
     expect(day).toMatch(/data-testid="date-target"/);
-    expect(day).toMatch(/data-testid="weather-target"/);
+    // The weather line moved to its own file (7 Dec 2026); the phone header still hands it the target.
+    expect(src("src/components/day/WeatherSubtitle.tsx")).toMatch(/data-testid="weather-target"/);
+    expect(day).toMatch(/target="absolute -inset-x-2 -top-px -bottom-2"/);
     const week = src("src/components/plan/WeekBoard.tsx");
     expect(week).toMatch(/data-testid="week-prev-target" className="absolute -inset-y-3 -left-\[5px\] -right-px"/);
     expect(week).toMatch(/data-testid="week-next-target" className="absolute -inset-y-3 -left-px -right-\[5px\]"/);

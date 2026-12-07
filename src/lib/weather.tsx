@@ -1,4 +1,5 @@
 import { forecastWindow } from "./weatherWindow";
+import { sunsetClock } from "./weather/conditionText";
 // ── Shared trip weather: Open-Meteo fetch, per-trip cache, icons ──────────
 // Extracted from DayViewClient so the Plan board can show per-day forecasts
 // too. Client-side only (fetch + module cache).
@@ -13,6 +14,8 @@ export interface DayWeather {
   hourly_precip: number[];
   hourly_temp: number[];
   hourly_condition_codes: number[];
+  /** Local clock time the sun sets, "19:57"; "00:00" where it does not set or rise that day. */
+  sunset?: string | null;
 }
 
 export type WeatherCategory = "sunny" | "partly-cloudy" | "cloudy" | "rain" | "snow" | "fog";
@@ -118,7 +121,7 @@ export async function fetchWeatherForTrip(
   const params = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lng),
-    daily: "temperature_2m_max,temperature_2m_min,weathercode,precipitation_probability_max,wind_speed_10m_max,snowfall_sum",
+    daily: "temperature_2m_max,temperature_2m_min,weathercode,precipitation_probability_max,wind_speed_10m_max,snowfall_sum,sunset",
     hourly: "precipitation_probability,temperature_2m,weathercode",
     start_date: win.start,
     end_date: win.end,
@@ -138,6 +141,7 @@ export async function fetchWeatherForTrip(
       precipitation_probability_max: number[];
       wind_speed_10m_max: number[];
       snowfall_sum: number[];
+      sunset?: string[];
     };
     hourly: {
       precipitation_probability: number[];
@@ -160,6 +164,7 @@ export async function fetchWeatherForTrip(
       hourly_precip: hourly.precipitation_probability.slice(s, s + 24),
       hourly_temp: hourly.temperature_2m.slice(s, s + 24),
       hourly_condition_codes: hourly.weathercode.slice(s, s + 24),
+      sunset: sunsetClock(daily.sunset?.[i]),
     };
   }
   return result;

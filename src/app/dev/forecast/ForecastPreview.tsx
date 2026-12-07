@@ -2,6 +2,7 @@
 
 import DayStrip from "@/components/day/DayStrip";
 import PhoneForecast from "@/components/day/PhoneForecast";
+import WeatherSubtitle from "@/components/day/WeatherSubtitle";
 import type { DayWeather } from "@/lib/weather";
 import type { Day } from "@/types/database";
 
@@ -14,6 +15,7 @@ function weather(high: number, low: number, code: number, wet: boolean): DayWeat
     hourly_temp: temps,
     hourly_precip: wet ? fill(5, { 14: 70, 15: 80, 16: 85, 17: 60, 18: 35 }) : fill(0),
     hourly_condition_codes: wet ? fill(0, { 12: 2, 13: 2, 14: 61, 15: 63, 16: 63, 17: 61, 18: 3, 19: 3 }) : fill(code),
+    sunset: "19:57",
   };
 }
 
@@ -22,7 +24,51 @@ const DAYS: Day[] = Array.from({ length: 9 }, (_, i) => ({
   day_name: null, narrative_position: null, theme: null, created_at: "",
 }));
 
+// Every note the weather line can carry, longest included, each in the phone
+// header's real middle (375 px wide, 96 px in from each side) so the line's
+// width can be measured: /dev/forecast?case=line
+const NOTES: Partial<DayWeather>[] = [
+  {},
+  { precip_probability_max: 80, hourly_precip: fill(0, { 15: 70 }) },
+  { precip_probability_max: 80, hourly_precip: fill(60) },
+  { precip_probability_max: 80, hourly_precip: fill(0, { 11: 70 }) },
+  { precip_probability_max: 80, hourly_precip: fill(0, { 7: 70 }) },
+  { snow: true },
+  { high_c: 31, hourly_temp: fill(24, { 13: 31 }) },
+  { low_c: 3, hourly_temp: fill(12, { 6: 3 }) },
+  { low_c: 4, hourly_temp: fill(12, { 22: 4 }) },
+  { high_c: 27, low_c: 14, hourly_temp: fill(16, { 15: 27 }) },
+  { high_c: 27, low_c: 14, hourly_temp: fill(16, { 11: 27 }) },
+  { wind_speed_max: 40 },
+  { high_c: -12, low_c: -18, snow: true, hourly_temp: fill(-15) },
+  { high_c: -2, low_c: -11, hourly_temp: fill(-6) },
+];
+
+function LineCases() {
+  return (
+    <div className="bg-white" style={{ width: 375 }}>
+      {NOTES.map((over, i) => (
+        <div key={i} data-testid="line-case" className="relative h-[58px] border-b border-slate-200">
+          <div className="absolute inset-y-0 left-0 w-[92px] bg-slate-100" />
+          <div className="absolute inset-y-0 right-0 w-[92px] bg-slate-100" />
+          <div className="absolute inset-y-0 inset-x-[96px] flex flex-col items-center justify-center gap-[2px]">
+            <span className="font-display text-[16px] text-gray-900">August</span>
+            <WeatherSubtitle
+              weather={{ high_c: 22, low_c: 14, condition_code: 0, precip_probability_max: 0, wind_speed_max: 10, snow: false, hourly_precip: fill(0), hourly_temp: fill(18), hourly_condition_codes: fill(0), sunset: "19:57", ...over }}
+              expanded={false}
+              onToggle={() => {}}
+              controlsId="x"
+              target="absolute -inset-x-2 -top-px -bottom-2"
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function ForecastPreview({ which, closed }: { which: string; closed: boolean }) {
+  if (which === "line") return <LineCases />;
   const wet = which !== "steady";
   const byDate: Record<string, DayWeather> = {};
   DAYS.forEach((d, i) => { byDate[d.date] = weather(33 - (i % 3), 24 - (i % 2), [0, 2, 61, 0, 3, 95, 0, 1, 2][i], false); });

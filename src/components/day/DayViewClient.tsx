@@ -83,55 +83,7 @@ import {
   WeatherIcon,
   HourlyStrip,
 } from "@/lib/weather";
-
-// ── Condition advisory text ────────────────────────────────────────────────
-function getConditionText(w: DayWeather): string | null {
-  const { high_c, low_c, precip_probability_max, wind_speed_max, snow, hourly_precip, hourly_temp } = w;
-
-  // Precipitation and snow have highest priority
-  if (snow || precip_probability_max > 30) {
-    const morningPrecip = hourly_precip.slice(6, 10).some(p => p > 30);
-    const middayPrecip  = hourly_precip.slice(10, 14).some(p => p > 30);
-    const pmPrecip      = hourly_precip.slice(14, 20).some(p => p > 30);
-
-    if (snow) {
-      if (morningPrecip && pmPrecip) return "snow all day";
-      if (morningPrecip || middayPrecip) return "snow AM";
-      if (pmPrecip) return "snow PM";
-      return "snow all day";
-    }
-
-    if (morningPrecip && pmPrecip) return "rain all day";
-    if (middayPrecip && !morningPrecip && !pmPrecip) return "showers midday";
-    if (morningPrecip || (middayPrecip && !pmPrecip)) return "light rain AM";
-    if (pmPrecip) return "rain PM";
-    return "light rain AM";
-  }
-
-  // Temp extremes — hot midday
-  const middayTemps = hourly_temp.slice(10, 15);
-  if (middayTemps.length > 0 && Math.max(...middayTemps) >= 30) return "hot midday";
-
-  // Cold morning (low before 9am)
-  const morningTemps = hourly_temp.slice(0, 9);
-  if (morningTemps.length > 0 && Math.min(...morningTemps) <= 5) return "cold morning";
-
-  // Chilly evening (low ≤ 5°C overall)
-  if (low_c <= 5) return "chilly evening";
-
-  // Big swing — announce when the chill kicks in
-  if (high_c - low_c >= 12 && hourly_temp.length > 0) {
-    const peakIdx = hourly_temp.indexOf(Math.max(...hourly_temp));
-    const hour12 = peakIdx % 12 || 12;
-    const ampm = peakIdx < 12 ? "AM" : "PM";
-    return `cool after ${hour12} ${ampm}`;
-  }
-
-  // Wind
-  if (wind_speed_max > 30) return "windy all day";
-
-  return null;
-}
+import WeatherSubtitle from "@/components/day/WeatherSubtitle";
 
 // ── Weather expansion (hourly + 7-day) ────────────────────────────────────
 function WeatherExpansion({
@@ -215,65 +167,6 @@ function DayViewIcon() {
       <rect x="7" y="11.5" width="10" height="3" rx="1" fill="currentColor" stroke="none" opacity=".55" />
       <rect x="7" y="16" width="6" height="2.2" rx="1" fill="currentColor" stroke="none" opacity=".55" />
     </svg>
-  );
-}
-
-// ── Weather subtitle row ──────────────────────────────────────────────────
-function WeatherSubtitle({
-  weather,
-  expanded,
-  onToggle,
-  controlsId,
-  target,
-}: {
-  weather: DayWeather | null;
-  expanded: boolean;
-  onToggle: () => void;
-  controlsId: string;
-  /** Classes for an invisible, larger tap area (the phone header's). */
-  target?: string;
-}) {
-  if (!weather) {
-    // Reserve height so the header never resizes on data arrival
-    return <div className="h-[13px]" />;
-  }
-
-  const category = getWeatherCategory(weather.condition_code);
-  const conditionText = getConditionText(weather);
-
-  return (
-    <button
-      onClick={onToggle}
-      aria-expanded={expanded}
-      aria-controls={controlsId}
-      aria-label="Toggle weather forecast"
-      className="relative pointer-events-auto flex items-center gap-1 rounded-[4px] transition-colors"
-      style={{
-        padding: "2px 6px",
-        background: expanded ? "rgba(196,98,45,0.08)" : "transparent",
-      }}
-    >
-      {target && <span aria-hidden="true" data-testid="weather-target" className={target} />}
-      <WeatherIcon category={category} />
-      <span className="text-[11px] font-medium leading-none text-activity/50 tabular-nums">
-        {weather.high_c}° / {weather.low_c}°
-      </span>
-      {conditionText && (
-        <>
-          <div className="w-[2px] h-[2px] rounded-full bg-activity/30 flex-shrink-0" />
-          <span className="text-[11px] font-medium leading-none text-activity/50 truncate max-w-[110px]">
-            {conditionText}
-          </span>
-        </>
-      )}
-      <span
-        aria-hidden
-        className="text-[8px] text-activity/40 ml-px transition-transform duration-200"
-        style={{ transform: expanded ? "rotate(180deg)" : "none" }}
-      >
-        ▾
-      </span>
-    </button>
   );
 }
 
