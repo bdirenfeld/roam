@@ -15,6 +15,8 @@ import { partyFrom, agesFrom, partySize as sizeOf } from "@/lib/party";
 import EntrySection from "./EntrySection";
 import BookingsSection from "./BookingsSection";
 import CopyJourneySheet from "./CopyJourneySheet";
+import TripPicture from "./TripPicture";
+import { tripPicture, type TripPictureModel } from "@/lib/share/tripPicture";
 import { createShareLink, revokeShareLink, removeGuest, loadShareState } from "@/lib/share-actions";
 
 /** A guest on a shared journey, as the Settings page loads it server-side. */
@@ -26,7 +28,7 @@ export interface ShareGuest {
 import { NESTED_SHEET_ATTR } from "@/components/ui/Overlay";
 import { TRAVELLERS_ENABLED } from "@/lib/featureFlags";
 import { revokeWarning, revokeToast } from "@/lib/shareCopy";
-import type { Trip, Day } from "@/types/database";
+import type { Trip, Day, Card, DayWithCards } from "@/types/database";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
@@ -461,6 +463,23 @@ export default function TripSettingsClient({
       setLinkBusy(false);
     }
   };
+  // The trip as one picture to send (6 Dec 2026). The link goes with it, so
+  // one is made now if there is none: by the time he taps send it is ready.
+  const [picture, setPicture] = useState<{ model: TripPictureModel | null } | null>(null);
+  const openPicture = async () => {
+    setPicture({ model: null });
+    if (!shareToken) void createLink();
+    const { data } = await createClient()
+      .from("cards")
+      .select("id, day_id, start_time, end_time, position, status, details, place_id, place:places ( id, title, type, sub_type )")
+      .eq("trip_id", trip.id)
+      .eq("status", "in_itinerary")
+      .not("archived", "is", true)
+      .order("position");
+    const cards = (data ?? []) as unknown as Card[];
+    const withCards: DayWithCards[] = days.map((d) => ({ ...d, cards: cards.filter((c) => c.day_id === d.id) }));
+    setPicture((p) => (p ? { model: tripPicture(trip, withCards) } : p));
+  };
   const copyLink = async () => {
     const url = absoluteShareUrl();
     if (!url) return;
@@ -830,6 +849,9 @@ export default function TripSettingsClient({
                     {linkBusy ? "Making a link…" : "Make a link"}
                   </button>
                 )}
+                {/* One picture of the whole trip, to send to someone. */}
+                <span aria-hidden="true">·</span>
+                <button type="button" onClick={openPicture} className="text-[#1A1A2E]" data-testid="share-picture">Picture</button>
                 {/* Who joined stays visible after the link is revoked: they keep
                     access (membership, not the link, lets them in), so this is
                     the only place left to see them or take them off. */}
@@ -937,6 +959,7 @@ export default function TripSettingsClient({
 
       </div>{/* end scrollable */}
 
+      {picture && <TripPicture model={picture.model} coverUrl={trip.cover_image_url} link={absoluteShareUrl()} onClose={() => setPicture(null)} />}
       {copying && <CopyJourneySheet trip={trip} onClose={() => setCopying(false)} onCopied={variant === "overlay" ? onDismiss : undefined} />}
 
       {/* ── Delete confirmation sheet ── */}

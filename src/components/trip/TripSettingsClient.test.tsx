@@ -99,3 +99,13 @@ describe("Settings cover is a picture, not a control (6 Oct 2026)", () => {
     expect(screen.queryByText(/Change cover/i)).toBeNull();
   });
 });
+
+describe("the Share row", () => {
+  // 6 Dec 2026: the picture of the whole trip is made from here, beside the link.
+  it("offers Picture on the link line", async () => {
+    open({ shareAvailable: true, initialShareToken: "tok" });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    const picture = screen.getByRole("button", { name: "Picture" });
+    expect(picture.parentElement?.textContent).toMatch(/Make a link|Copy link/);
+  });
+});
