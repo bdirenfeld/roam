@@ -237,7 +237,7 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
                 Delete &ldquo;{trip.title}&rdquo;?
               </h2>
               <p className="text-[14px] text-gray-500 leading-relaxed">
-                {"Every day, place and note in it goes too. There’s no undo. Archive puts it away instead."}
+                This can’t be undone.
               </p>
             </div>
             <div className="flex-shrink-0 px-5 pt-4 pb-10 space-y-2.5">
@@ -246,15 +246,15 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
                 disabled={deleting}
                 className="w-full py-3.5 rounded-full bg-[#1A1A2E] text-white text-[15px] font-semibold disabled:opacity-50 active:scale-[0.99] transition-all"
               >
-                {deleting ? "Deleting…" : "Delete permanently"}
+                {deleting ? "Deleting…" : "Delete"}
               </button>
               <button
                 onClick={() => setConfirmDelete(false)}
                 disabled={deleting}
-                className="w-full py-3.5 rounded-xl text-[15px] font-medium text-gray-500 active:scale-[0.99] transition-all disabled:opacity-40"
+                className="w-full py-3.5 rounded-full text-[15px] font-medium text-gray-500 active:scale-[0.99] transition-all disabled:opacity-40"
                 style={{ background: "white", border: "0.5px solid rgba(0,0,0,0.10)" }}
               >
-                Keep this journey
+                Cancel
               </button>
             </div>
           </div>
