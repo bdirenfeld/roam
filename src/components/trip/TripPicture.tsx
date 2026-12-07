@@ -84,9 +84,6 @@ function spaced(ctx: Ctx, text: string, x: number, y: number, gap: number) {
   }
 }
 
-/** Where the words sit when a short trip leaves room: all at the bottom, name on top, or all on top. */
-export type PictureAnchor = "bottom" | "split" | "top";
-
 interface SubPiece { path: string | null; text: string }
 
 /**
@@ -120,7 +117,7 @@ function subLines(ctx: Ctx, row: PictureRow, subSize: number): SubPiece[][] {
   return lines;
 }
 
-export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureModel, cover: HTMLImageElement | null, anchor: PictureAnchor = "bottom") {
+export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureModel, cover: HTMLImageElement | null) {
   const W = model.width;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -142,6 +139,14 @@ export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureMod
   const listH = total();
   const H = Math.max(model.height, 30 + headH + listH + BOTTOM_PAD);
 
+  // The words start at the top (Brennan, 7 Dec 2026: on a short trip "move
+  // everything up, not just the title"). A full trip fills the picture either way.
+  const TOP_Y = 66;
+  const bottomTop = H - BOTTOM_PAD - listH;
+  const ruleY = Math.min(bottomTop - 22, TOP_Y + headH - 22);
+  const listTop = ruleY + 22;
+  const short = H - (listTop + listH) > 120;
+
   canvas.width = W * SCALE;
   canvas.height = H * SCALE;
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
@@ -155,19 +160,15 @@ export function drawTripPicture(canvas: HTMLCanvasElement, model: TripPictureMod
     const h = cover.naturalHeight * s;
     ctx.drawImage(cover, (W - w) / 2, (H - h) / 2, w, h);
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, anchor === "bottom" ? "rgba(14,16,24,0.30)" : "rgba(14,16,24,0.50)");
-    g.addColorStop(0.35, "rgba(14,16,24,0.40)");
-    g.addColorStop(1, "rgba(14,16,24,0.68)");
+    // A short trip's words sit over the top of the photo, so the dark goes there.
+    g.addColorStop(0, short ? "rgba(14,16,24,0.55)" : "rgba(14,16,24,0.30)");
+    g.addColorStop(0.35, short ? "rgba(14,16,24,0.50)" : "rgba(14,16,24,0.40)");
+    g.addColorStop(1, short ? "rgba(14,16,24,0.40)" : "rgba(14,16,24,0.68)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
 
   // Title block: rule, dates above it, name above those.
-  const bottomTop = H - BOTTOM_PAD - listH;
-  const TOP_Y = 66;
-  const ruleY = anchor === "bottom" ? bottomTop - 22 : Math.min(bottomTop - 22, TOP_Y + headH - 22);
-  const listTop = anchor === "top" ? ruleY + 22 : bottomTop;
-
   ctx.textBaseline = "alphabetic";
   shadow(ctx, false);
   ctx.fillStyle = "rgba(255,255,255,0.9)";
@@ -306,11 +307,9 @@ interface Props {
   /** The trip link, sent with the picture. */
   link: string | null;
   onClose: () => void;
-  /** Mock only: try the words higher up on a short trip. */
-  anchor?: PictureAnchor;
 }
 
-export default function TripPicture({ model, coverUrl, link, onClose, anchor = "bottom" }: Props) {
+export default function TripPicture({ model, coverUrl, link, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -327,21 +326,21 @@ export default function TripPicture({ model, coverUrl, link, onClose, anchor = "
       ]);
       const canvas = canvasRef.current;
       if (off || !canvas) return;
-      drawTripPicture(canvas, model, cover, anchor);
+      drawTripPicture(canvas, model, cover);
       try {
         canvas.toBlob((blob) => {
           if (!off && blob) setFile(new File([blob], fileName(model.title), { type: "image/jpeg" }));
         }, "image/jpeg", 0.92);
       } catch {
         // A cover that slipped through without permission: draw it plain.
-        drawTripPicture(canvas, model, null, anchor);
+        drawTripPicture(canvas, model, null);
         canvas.toBlob((blob) => {
           if (!off && blob) setFile(new File([blob], fileName(model.title), { type: "image/jpeg" }));
         }, "image/jpeg", 0.92);
       }
     })();
     return () => { off = true; };
-  }, [model, coverUrl, anchor]);
+  }, [model, coverUrl]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
