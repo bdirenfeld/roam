@@ -32,7 +32,6 @@ const GRANDFATHERED = new Set([
   "api/guard.ts",
   "attachmentCount.ts",
   "auth-actions.ts",
-  "autoDayTitle.ts",
   "budget/load.ts",
   "companion/prompt.ts",
   "companion/skeleton.ts",

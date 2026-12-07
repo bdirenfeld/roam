@@ -1,4 +1,5 @@
 import type { Card, DayWithCards } from "@/types/database";
+import { isTravelLeg } from "@/lib/travel/leg";
 
 /**
  * What a day would call itself.
@@ -7,6 +8,12 @@ import type { Card, DayWithCards } from "@/types/database";
  * itself instantly when a card moves — no model call, no stored answer.
  *
  *   • a flight on the FIRST day is an arrival, on the LAST day a departure.
+ *     A first day with nothing on it but the flight (and the rides to and
+ *     from it) is a "Travel day": you are in the air, and the day you reach
+ *     the hotel is the arrival. Tuscany said "Arrival" two days running
+ *     (Brennan, 7 Dec 2026: "flight and hotel should both not say arrival").
+ *     Not decided from the clock: Japan leaves at 1 PM and lands the next
+ *     afternoon, so a flight's times cannot say whether it is overnight.
  *     Direction cannot come from sub_type: both ends of a trip are stored as
  *     "flight_arrival" (see the trip-import notes), so the day's position in
  *     the journey is the only honest signal;
@@ -30,7 +37,11 @@ export function autoDayTitle(day: DayWithCards, isFirst: boolean, isLast: boolea
 
   const isFlight = (c: Card) =>
     c.place?.sub_type === "flight_arrival" || c.place?.sub_type === "flight_departure";
-  if (isFirst && cards.some(isFlight)) return "Arrival";
+  if (isFirst && cards.some(isFlight)) {
+    // Notes and maybes are not plans; a stay, a meal or a sight is.
+    const planned = cards.filter((c) => c.place && c.status !== "interested");
+    return planned.every((c) => isFlight(c) || isTravelLeg(c)) ? "Travel day" : "Arrival";
+  }
   if (isLast && cards.some(isFlight)) return "Departure";
 
   const minutes = (c: Card) => {

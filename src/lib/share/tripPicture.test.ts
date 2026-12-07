@@ -35,7 +35,7 @@ describe("the picture of every journey", () => {
     const p = pic("Tuscany");
     expect(p.range).toBe("24 Aug – 5 Sep 2027");
     expect(p.rows.map(line)).toEqual([
-      "Tue 24 | plane | Arrival | ✈ 7:00 PM",
+      "Tue 24 | plane | Travel day | ✈ 7:00 PM",
       "Wed 25 | dot | Arrival | 🛏 Villa Zambaldi",
       "Thu 26 | dot | Lucca",
       "Fri 27 | dot | My Tuscan Kitchen",
