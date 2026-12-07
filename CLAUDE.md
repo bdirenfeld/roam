@@ -2940,5 +2940,6 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
 - Time and temperature always. Sky icons only on a day whose sky changes; a rain chance only under hours at 20% or more. On today, the current two hours are tinted and labelled "Now".
 - The coming days are not in the panel. While it is open, each date in `DayStrip` carries its own icon and high/low (`outlook` prop). Closed, the strip is exactly as before: nothing under the dates.
 - Tried and rejected by Brennan, do not bring back: a temperature curve ("too sleek, hard to know when the temperatures are"), plans pinned on the row (the weather stands on its own so a day can be planned around it), and any version that drops the coming days.
+- It stays open from day to day: once opened it is open on every day of that journey until he closes it or opens the calendar (`src/lib/weather/forecastOpen.ts`; a day change remounts the screen, so the fact cannot live in its state). A fresh load starts closed.
 - Desktop keeps the old popover (`WeatherExpansion` + `HourlyStrip`), which the Plan board also uses.
 - To look at it: `/dev/forecast?case=steady|changing|today` (add `&closed=1`) in `next dev`. The phone viewer blocks Open-Meteo, so `/dev/phone/day` never shows weather.

@@ -23,6 +23,7 @@ import Link from "next/link";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import DayStrip from "@/components/day/DayStrip";
 import PhoneForecast from "@/components/day/PhoneForecast";
+import { keepForecastOpen, forecastStaysOpen } from "@/lib/weather/forecastOpen";
 import EntryLine from "./EntryLine";
 import TimeSheet from "./TimeSheet";
 import DayPicker from "@/components/day/DayPicker";
@@ -605,7 +606,9 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
 
   // ── Weather ────────────────────────────────────────────────────────────
   const [weatherByDate, setWeatherByDate] = useState<Record<string, DayWeather> | null>(null);
-  const [weatherExpanded, setWeatherExpanded] = useState(false);
+  // Open already when he opened it on another day of this journey (phone only:
+  // lib/weather/forecastOpen). Always false on the server and on a fresh load.
+  const [weatherExpanded, setWeatherExpanded] = useState(() => forecastStaysOpen(trip.id));
 
   // Only this day's forecast renders here, so only this day's stop-anchor is
   // passed — if its stops are in a different city than the trip destination,
@@ -649,9 +652,9 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
 
   useEffect(() => {
     const t = setTimeout(() => setContentVisible(true), 16);
-    setWeatherExpanded(false);
+    setWeatherExpanded(forecastStaysOpen(trip.id));
     return () => clearTimeout(t);
-  }, [dayWithCards.id]);
+  }, [dayWithCards.id, trip.id]);
 
   const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
   // The card whose time chip was tapped: the quick time sheet is open for it.
@@ -1063,6 +1066,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
             type="button"
             onClick={(e) => {
               const bar = (e.currentTarget.closest("[data-day-header]") as HTMLElement | null)?.getBoundingClientRect();
+              keepForecastOpen(null);
               setWeatherExpanded(false);
               setPhoneCal((open) => (open === null ? Math.round(bar?.bottom ?? 58) : null));
             }}
@@ -1095,7 +1099,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
             <WeatherSubtitle
               weather={dayWeather}
               expanded={weatherExpanded}
-              onToggle={() => { setPhoneCal(null); setWeatherExpanded((v) => !v); }}
+              onToggle={() => { setPhoneCal(null); keepForecastOpen(weatherExpanded ? null : trip.id); setWeatherExpanded(!weatherExpanded); }}
               controlsId="weather-expansion"
               target="absolute -inset-x-2 -top-px -bottom-2"
             />
