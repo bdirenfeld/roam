@@ -17,7 +17,7 @@ export default function FxPreview({ kind, t }: { kind: string; t?: string }) {
   const at = t !== undefined && t !== "" && Number.isFinite(Number(t)) ? Number(t) : undefined;
   const tap = () => {
     setRun((n) => n + 1);
-    if (app) offerDailyFx({ tripId: "dev-preview", weather: "snow" });
+    if (app) offerDailyFx({ tripId: "dev-preview", today: { condition_code: 71, wind_speed_max: 0, snow: true, hourly_condition_codes: [] } });
   };
   return (
     <div className="min-h-[100dvh] bg-white px-4 pt-10" onClick={tap}>

@@ -2926,7 +2926,19 @@ On a phone, the first open of the day plays one short full-screen animation, the
 
 - `src/lib/dailyFx/pick.ts`: WHICH one. Holiday (25 Dec, 1 Jan, 14 Feb, Lunar New Year from a date list that ends in 2035) beats a traveller's birthday beats the weather; plain cloud plays nothing. Halloween and Canada Day were mocked and dropped by Brennan: a holiday has to be one "everyone celebrates".
 - `src/components/fx/engine.js`: the drawing. One canvas, a 375-wide space scaled to the screen, every position a pure function of time, so any frame can be drawn alone. Plain JS on purpose (it came from the approved mock).
-- `src/components/fx/DailyFx.tsx`: WHEN. Mounted once in `(app)/layout.tsx`. A holiday plays on any screen; a birthday and the weather need a journey, so `DayViewClient` calls `offerDailyFx({ tripId, weather })`, with the weather only when the day on screen is today. Once per journey per day (6 Dec 2026, Brennan: only the first of three test journeys played): localStorage `roam:dailyFx:played` holds `{date, done: [trip ids or "app"]}` (pick.ts readPlayed / markScope); a holiday plays once for the whole app and then nothing else that day. It starts 1 s after the screen opens (START_DELAY_MS) and skips if you moved to another journey in that second.
+- `src/components/fx/DailyFx.tsx`: WHEN. Mounted once in `(app)/layout.tsx`. A holiday plays on any screen; a birthday and the weather need a journey, so `DayViewClient` calls `offerDailyFx({ tripId, weather })`, with today's forecast only when the day on screen is today; DailyFx reads it at the hour it plays. Once per KIND, per journey, per day (6 Dec 2026, Brennan: "what happens if the weather changes over the course of the day?"): morning sun does not stop the 3pm storm, but each kind plays once. localStorage `roam:dailyFx:played` holds `{date, done: ["tripId:kind" or "app"]}` (pick.ts playScope / readPlayed / markScope); a holiday plays once for the whole app and then nothing else that day. It starts 1 s after the screen opens (START_DELAY_MS) and skips if you moved to another journey in that second.
 - The canvas is `pointer-events: none`. A touch fades it early and still lands on what is underneath. Never give it a click handler.
 - Phone only, and nothing at all under `prefers-reduced-motion`.
+- There is no heat animation. Four versions were mocked and none read as "hot" (6 Dec 2026), so a hot clear day plays Sunny. Do not add one back without a mock he likes.
+- Opening the forecast does NOT replay the animation: it would cover the forecast he just opened.
 - To look at one: `?dailyfx=<kind>` on any app address plays it now on any device without marking the day; `/dev/fx?kind=<kind>&t=<seconds>` freezes a frame in `next dev`, and `/dev/fx?kind=app` exercises the once-a-day rule. Headless Chrome will not go narrower than about 500px, so check frames in the browser pane at the mobile preset, not with `--window-size=375`.
+
+## The phone's forecast (6 Dec 2026)
+
+Tapping the weather line on the phone day screen opens one row, not a panel: `PhoneForecast` (eight two-hour columns, 8a to 10p, all on screen, no sideways scroll). The rules are `src/lib/weather/forecastRow.ts`:
+
+- Time and temperature always. Sky icons only on a day whose sky changes; a rain chance only under hours at 20% or more. On today, the current two hours are tinted and labelled "Now".
+- The coming days are not in the panel. While it is open, each date in `DayStrip` carries its own icon and high/low (`outlook` prop). Closed, the strip is exactly as before: nothing under the dates.
+- Tried and rejected by Brennan, do not bring back: a temperature curve ("too sleek, hard to know when the temperatures are"), plans pinned on the row (the weather stands on its own so a day can be planned around it), and any version that drops the coming days.
+- Desktop keeps the old popover (`WeatherExpansion` + `HourlyStrip`), which the Plan board also uses.
+- To look at it: `/dev/forecast?case=steady|changing|today` (add `&closed=1`) in `next dev`. The phone viewer blocks Open-Meteo, so `/dev/phone/day` never shows weather.

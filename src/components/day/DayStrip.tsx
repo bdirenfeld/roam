@@ -2,6 +2,7 @@
 
 import { useRef, useEffect, useState } from "react";
 import type { Day } from "@/types/database";
+import { getWeatherCategory, WeatherIcon, type DayWeather } from "@/lib/weather";
 
 interface Props {
   days: Day[];
@@ -10,6 +11,10 @@ interface Props {
   onDaySelect: (day: Day) => void;
   /** Hold a day for its actions (rename, give times, rearrange). */
   onDayLongPress?: (day: Day) => void;
+  /** Forecasts by date, given only while the forecast is open: each day then
+   *  carries its own sky and high/low under its date (6 Dec 2026; this replaced
+   *  the "Outlook" row, which repeated these same dates a few lines lower). */
+  outlook?: Record<string, DayWeather> | null;
 }
 
 /**
@@ -20,7 +25,7 @@ interface Props {
  * agenda read as a tool. It is dates now, the current one underlined. The
  * "Day N" line went with it: you know it's the first day because it's first.
  */
-export default function DayStrip({ days, activeDayId, onDaySelect, onDayLongPress }: Props) {
+export default function DayStrip({ days, activeDayId, onDaySelect, onDayLongPress, outlook }: Props) {
   const activeRef = useRef<HTMLButtonElement>(null);
   // Long-press (500ms, no drift) fires the day's actions; the click that
   // follows a long-press is swallowed.
@@ -74,6 +79,7 @@ export default function DayStrip({ days, activeDayId, onDaySelect, onDayLongPres
             const dt     = new Date(day.date + "T00:00:00");
             const dow    = dt.toLocaleDateString("en-GB", { weekday: "short" });
             const dayNum = dt.getDate();
+            const w      = outlook?.[day.date];
 
             return (
               <button
@@ -114,6 +120,14 @@ export default function DayStrip({ days, activeDayId, onDaySelect, onDayLongPres
                 >
                   {today ? "Today" : dow}
                 </span>
+                {w && (
+                  <span data-testid="strip-outlook" className="flex flex-col items-center mt-[6px]" style={{ opacity: isActive ? 1 : 0.6 }}>
+                    <WeatherIcon category={getWeatherCategory(w.condition_code)} size={13} />
+                    <span className="block text-[10px] leading-none mt-[4px] whitespace-nowrap" style={{ color: "#1A1A2E" }}>
+                      {Math.round(w.high_c)}°/{Math.round(w.low_c)}°
+                    </span>
+                  </span>
+                )}
               </button>
             );
           })}

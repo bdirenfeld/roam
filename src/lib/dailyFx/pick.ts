@@ -4,7 +4,8 @@
 // holiday. Mocked first (thirteen kinds plus a birthday), then built.
 //
 // The rules he agreed:
-//   - once a day, on the first open; every later open that day is quiet;
+//   - once per kind of weather, per journey, per day (see "What has played
+//     today" below): the same sky never plays twice, a new one does;
 //   - a holiday beats a birthday, a birthday beats the weather;
 //   - weather only plays on a journey day, from that day's own forecast
 //     (lib/weather.tsx), so it is the weather where the journey is;
@@ -13,12 +14,12 @@
 // Pure, so every rule here is tested without a canvas (pick.test.ts). The
 // drawing is components/fx/engine.js; the wiring is components/fx/DailyFx.tsx.
 
-export type WeatherFx = "rain" | "storm" | "snow" | "sun" | "heat" | "fog" | "wind" | "night" | "rainbow";
+export type WeatherFx = "rain" | "storm" | "snow" | "sun" | "fog" | "wind" | "night" | "rainbow";
 export type HolidayFx = "xmas" | "newyear" | "lunar" | "valentine";
 export type DailyFxKind = WeatherFx | HolidayFx | "birthday";
 
 export const DAILY_FX_KINDS: DailyFxKind[] = [
-  "rain", "storm", "snow", "sun", "heat", "fog", "wind", "night", "rainbow",
+  "rain", "storm", "snow", "sun", "fog", "wind", "night", "rainbow",
   "xmas", "newyear", "lunar", "valentine", "birthday",
 ];
 
@@ -60,15 +61,15 @@ const isClearCode = (c: number) => c === 0 || c === 1;
 
 /** The slice of lib/weather's DayWeather this needs. */
 export interface FxWeather {
-  high_c: number;
   condition_code: number;
   wind_speed_max: number;
   snow: boolean;
   hourly_condition_codes: number[];
 }
 
-/** Hot enough to call it heat (°C), and windy enough to call it wind (km/h). */
-export const HEAT_C = 32;
+/** Windy enough to call it wind (km/h). There is no heat animation: Brennan
+ *  dropped it on 6 Dec 2026 (four versions, none read as "hot"), so a hot
+ *  clear day is simply sunny. */
 export const WIND_KMH = 40;
 
 /**
@@ -90,7 +91,7 @@ export function weatherFx(w: FxWeather, hour: number): WeatherFx | null {
   if (w.wind_speed_max >= WIND_KMH) return "wind";
   const dark = hour >= 21 || hour < 5;
   if (dark) return isClearCode(now) ? "night" : null;
-  if (isClearCode(day) || isClearCode(now)) return w.high_c >= HEAT_C ? "heat" : "sun";
+  if (isClearCode(day) || isClearCode(now)) return "sun";
   return null;
 }
 
@@ -115,7 +116,7 @@ export function localDateKey(d: Date): string {
 // A holiday is not about a journey, so it plays once a day for the whole app,
 // and on a holiday nothing else plays.
 
-/** What localStorage keeps: the day, and the scopes ("app" or a trip id) that played on it. */
+/** What localStorage keeps: the day, and the scopes ("app" or "tripId:kind") that played on it. */
 export interface PlayedToday { date: string; done: string[] }
 
 /** Read what was kept. Anything else (an older format, junk, another day) starts the day fresh. */
@@ -127,10 +128,15 @@ export function readPlayed(raw: string | null, today: string): PlayedToday {
   return { date: today, done: [] };
 }
 
-/** Who a play belongs to: the whole app on a holiday, otherwise the journey. */
-export function playScope(today: string, tripId: string | null): string | null {
+/**
+ * Who a play belongs to: the whole app on a holiday, otherwise the journey and
+ * the kind that played. Per kind since 6 Dec 2026 (Brennan: "what happens if
+ * the weather changes over the course of the day?"): morning sun does not stop
+ * the 3pm storm from playing, but the storm then plays once, not on every open.
+ */
+export function playScope(today: string, tripId: string | null, kind: DailyFxKind): string | null {
   if (holidayFor(today)) return "app";
-  return tripId;
+  return tripId ? `${tripId}:${kind}` : null;
 }
 
 /** True when nothing may play: this scope played today, or a holiday already played. */

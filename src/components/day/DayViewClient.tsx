@@ -18,10 +18,11 @@ import { useTripFlights } from "@/components/cards/FlightPass";
 import { dayArea } from "@/lib/places/dayArea";
 import { useRouter } from "next/navigation";
 import { offerDailyFx } from "@/components/fx/DailyFx";
-import { weatherFx, localDateKey } from "@/lib/dailyFx/pick";
+import { localDateKey } from "@/lib/dailyFx/pick";
 import Link from "next/link";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import DayStrip from "@/components/day/DayStrip";
+import PhoneForecast from "@/components/day/PhoneForecast";
 import EntryLine from "./EntryLine";
 import TimeSheet from "./TimeSheet";
 import DayPicker from "@/components/day/DayPicker";
@@ -637,7 +638,9 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     const now = new Date();
     const today = weatherByDate?.[dayWithCards.date];
     const isToday = dayWithCards.date === localDateKey(now);
-    offerDailyFx({ tripId: trip.id, weather: isToday && today ? weatherFx(today, now.getHours()) : null });
+    // The forecast itself, not a kind: DailyFx reads it at the hour it plays, so
+    // an afternoon storm still plays after the morning's sun.
+    offerDailyFx({ tripId: trip.id, today: isToday && today ? today : null });
   }, [trip.id, dayWithCards.date, weatherByDate]);
 
   // ── Day cross-fade ─────────────────────────────────────────────────────
@@ -1132,6 +1135,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
         tripId={trip.id}
         onDaySelect={handleDaySelect}
         onDayLongPress={readOnly ? undefined : (d) => { setPhoneRenaming(false); setDayMenu(d); }}
+        outlook={weatherExpanded ? weatherByDate : null}
       />
       {phoneCal !== null && (
         <PhoneDayCalendar
@@ -1175,14 +1179,11 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
 
       {/* Mobile-only weather expansion */}
       <div className="md:hidden">
-        <WeatherExpansion
+        <PhoneForecast
           id="weather-expansion"
           expanded={weatherExpanded}
           weather={dayWeather}
-          weatherByDate={weatherByDate}
-          days={days}
-          activeDayId={dayWithCards.id}
-          onDaySelect={handleDaySelect}
+          nowHour={dayWithCards.date === localDateKey(new Date()) ? new Date().getHours() : null}
         />
       </div>
 

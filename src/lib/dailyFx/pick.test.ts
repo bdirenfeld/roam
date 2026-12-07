@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { holidayFor, isBirthday, weatherFx, pickDailyFx, localDateKey, HEAT_C, WIND_KMH, readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS, type FxWeather } from "./pick";
+import { DAILY_FX_KINDS, holidayFor, isBirthday, weatherFx, pickDailyFx, localDateKey, WIND_KMH, readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS, type FxWeather } from "./pick";
 
 /** A day that is `code` all day long unless hours are given. */
 function day(code: number, over: Partial<FxWeather> = {}): FxWeather {
-  return { high_c: 22, condition_code: code, wind_speed_max: 10, snow: false, hourly_condition_codes: Array(24).fill(code), ...over };
+  return { condition_code: code, wind_speed_max: 10, snow: false, hourly_condition_codes: Array(24).fill(code), ...over };
 }
 
 describe("holidayFor", () => {
@@ -62,10 +62,10 @@ describe("weatherFx", () => {
   it("fog", () => {
     expect(weatherFx(day(45), 8)).toBe("fog");
   });
-  it("a clear day is sunny, and heat once it is hot", () => {
+  it("a clear day is sunny, however hot (the heat animation was dropped)", () => {
     expect(weatherFx(day(0), 12)).toBe("sun");
-    expect(weatherFx(day(0, { high_c: HEAT_C }), 12)).toBe("heat");
-    expect(weatherFx(day(0, { high_c: HEAT_C - 1 }), 12)).toBe("sun");
+    expect(weatherFx({ ...day(0), high_c: 41 } as FxWeather, 12)).toBe("sun");
+    expect(DAILY_FX_KINDS).not.toContain("heat");
   });
   it("a windy dry day is wind", () => {
     expect(weatherFx(day(2, { wind_speed_max: WIND_KMH }), 12)).toBe("wind");
@@ -74,7 +74,6 @@ describe("weatherFx", () => {
   it("a clear sky after dark is the night, not the sun", () => {
     expect(weatherFx(day(0), 22)).toBe("night");
     expect(weatherFx(day(0), 2)).toBe("night");
-    expect(weatherFx(day(0, { high_c: 35 }), 23)).toBe("night");
   });
   it("plain cloud plays nothing, day or night", () => {
     expect(weatherFx(day(3), 12)).toBeNull();
@@ -114,11 +113,20 @@ describe("once per trip per day (6 Dec 2026)", () => {
     expect(alreadyPlayed(readPlayed(kept, "2026-12-07"), "trip-a")).toBe(false);
   });
   it("on a holiday it plays once for the whole app, then nothing else", () => {
-    expect(playScope("2026-12-25", "trip-a")).toBe("app");
-    expect(playScope(today, "trip-a")).toBe("trip-a");
-    expect(playScope(today, null)).toBeNull();
+    expect(playScope("2026-12-25", "trip-a", "xmas")).toBe("app");
+    expect(playScope(today, "trip-a", "sun")).toBe("trip-a:sun");
+    expect(playScope(today, null, "sun")).toBeNull();
     const p = markScope(readPlayed(null, "2026-12-25"), "app");
     expect(alreadyPlayed(p, "trip-b")).toBe(true);
+  });
+  it("plays once per kind of weather: the same sky is quiet, a new one plays", () => {
+    const sun = playScope(today, "trip-a", "sun")!;
+    const storm = playScope(today, "trip-a", "storm")!;
+    const p = markScope(readPlayed(null, today), sun);
+    expect(alreadyPlayed(p, sun)).toBe(true);     // sunny again at noon: quiet
+    expect(alreadyPlayed(p, storm)).toBe(false);  // the 3pm storm still plays
+    expect(alreadyPlayed(p, playScope(today, "trip-b", "sun")!)).toBe(false); // another journey's sun
+    expect(alreadyPlayed(markScope(p, storm), storm)).toBe(true);
   });
   it("starts a fresh day from the old single-date format or junk", () => {
     expect(readPlayed("2026-12-06", today)).toEqual({ date: today, done: [] });

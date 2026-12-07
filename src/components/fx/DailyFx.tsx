@@ -9,9 +9,12 @@
 // - A birthday and the weather need a journey, so the day view offers them
 //   (offerDailyFx below): a traveller's birthday on any day of that journey,
 //   the weather only when the day on screen is today.
-// - Once per journey per day (6 Dec 2026, Brennan): each journey plays its
-//   own weather or birthday the first time it is opened that day; a holiday
-//   plays once for the whole app. What played is kept in localStorage
+// - Once per kind, per journey, per day (6 Dec 2026, Brennan): a journey plays
+//   its weather the first time it is opened that day, and again only if the
+//   weather has become a different kind since (sun, then the 3pm storm). The
+//   weather is read at the hour it plays, from the forecast the day view
+//   offers. A holiday plays once for the whole app. Opening the forecast does
+//   NOT replay it: it would cover the forecast he just opened. What played is kept in localStorage
 //   (lib/dailyFx/pick readPlayed / markScope). Nothing applied = nothing kept.
 // - It starts a beat after the screen opens (START_DELAY_MS), not mid-draw.
 // - The canvas never takes a tap. Touching the screen fades it out early and
@@ -28,7 +31,7 @@ import { createFx } from "./engine";
 import {
   DAILY_FX_KINDS, holidayFor, isBirthday, localDateKey, pickDailyFx,
   readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS,
-  type DailyFxKind, type WeatherFx,
+  weatherFx, type DailyFxKind, type FxWeather,
 } from "@/lib/dailyFx/pick";
 
 const PLAYED_KEY = "roam:dailyFx:played";
@@ -36,8 +39,8 @@ const OFFER_EVENT = "roam:dailyfx-offer";
 
 export interface DailyFxOffer {
   tripId: string;
-  /** Today's weather for this journey, when the day on screen is today. */
-  weather: WeatherFx | null;
+  /** Today's forecast for this journey, when the day on screen is today. */
+  today: FxWeather | null;
 }
 
 // The day view can load before this has finished its own checks, so the last
@@ -102,12 +105,12 @@ export default function DailyFx() {
     let gone = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     // A beat after the screen opens, and only if it is still that screen.
-    const start = (k: DailyFxKind, today: string, scope: string) => {
+    const start = (k: DailyFxKind, today: string, scope: string, tripId: string | null) => {
       if (gone || busy.current || timer || played(today, scope)) return;
       timer = setTimeout(() => {
         timer = null;
         if (gone || busy.current || document.visibilityState !== "visible" || played(today, scope)) return;
-        if (scope !== "app" && lastOffer?.tripId !== scope) return; // moved to another journey meanwhile
+        if (scope !== "app" && lastOffer?.tripId !== tripId) return; // moved to another journey meanwhile
         busy.current = true;
         markPlayed(today, scope);
         setKind(k);
@@ -117,13 +120,14 @@ export default function DailyFx() {
       if (busy.current || document.visibilityState !== "visible") return;
       const today = localDateKey(new Date());
       const holiday = holidayFor(today);
-      if (holiday) return start(holiday, today, "app");
+      if (holiday) return start(holiday, today, "app", null);
       const offer = lastOffer;
-      const scope = playScope(today, offer?.tripId ?? null);
-      if (!offer || !scope || played(today, scope)) return;
+      if (!offer) return;
       const birthday = await tripHasBirthday(offer.tripId, today);
-      const pick = pickDailyFx({ date: today, birthday, weather: offer.weather });
-      if (pick) start(pick, today, scope);
+      const weather = offer.today ? weatherFx(offer.today, new Date().getHours()) : null;
+      const pick = pickDailyFx({ date: today, birthday, weather });
+      const scope = pick ? playScope(today, offer.tripId, pick) : null;
+      if (pick && scope) start(pick, today, scope, offer.tripId);
     };
 
     void consider();

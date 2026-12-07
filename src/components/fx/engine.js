@@ -190,22 +190,6 @@ export function createFx(cv, size) {
     }
   }
 
-  // Heat: a warm glow rising from below, with ripples of hot air.
-  function heat(t) {
-    var g = ctx.createLinearGradient(0, H, 0, H * 0.3);
-    g.addColorStop(0, 'rgba(255,105,30,0.42)'); g.addColorStop(0.5, 'rgba(255,150,60,0.16)'); g.addColorStop(1, 'rgba(255,170,80,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(255,175,90,0.10)'; ctx.fillRect(0, 0, W, H);
-    // Faint rising ripples of hot air.
-    for (var i = 0; i < 7; i++) {
-      var span = H * 0.75, yy = H - ((R(i, 51) * span + 95 * t) % span), a = 0.16 * clamp((yy - H * 0.25) / 200);
-      ctx.strokeStyle = 'rgba(255,235,200,' + a + ')'; ctx.lineWidth = 5;
-      ctx.beginPath();
-      for (var x = -10; x <= W + 10; x += 12) { var wy = yy + Math.sin(x * 0.045 + t * 3 + i * 2) * 5; if (x === -10) ctx.moveTo(x, wy); else ctx.lineTo(x, wy); }
-      ctx.stroke();
-    }
-  }
-
   // Fog: banks roll in from both sides, thicken, then thin out to show the day.
   function fog(t) {
     var thick = ease(t / 1.3) * (1 - 0.55 * ease((t - 2.3) / 1.2));
@@ -737,7 +721,7 @@ export function createFx(cv, size) {
     }
   }
 
-  var DRAW = { rain: rain, storm: storm, snow: snow, sun: sun, heat: heat, fog: fog, wind: wind, night: night, rainbow: rainbow,
+  var DRAW = { rain: rain, storm: storm, snow: snow, sun: sun, fog: fog, wind: wind, night: night, rainbow: rainbow,
     xmas: xmas2, newyear: newyear2, lunar: lunar, valentine: valentine, birthday: birthday };
 
   function clear() { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); }
