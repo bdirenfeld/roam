@@ -335,6 +335,30 @@ describe("CardBottomSheet — the designer-audit surface (6 Oct 2026)", () => {
     expect(within(menu).queryByText("Move to day")).toBeNull();
   });
 
+  it("a grocery store has no Booked: only what applies is in the ⋯ (6 Dec 2026)", async () => {
+    asDesktop();
+    const shop = buca();
+    shop.place = { ...shop.place!, title: "Esselunga", type: "logistics", sub_type: "grocery" } as Card["place"];
+    await open(shop);
+    await userEvent.click(screen.getByLabelText("More options"));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).queryByRole("menuitemcheckbox", { name: "Booked" })).toBeNull();
+    expect(within(menu).getByText("Move to day")).toBeTruthy();
+  });
+
+  it("a tour moves and comes off a day but does not repeat (6 Dec 2026)", async () => {
+    asDesktop();
+    const tour = buca();
+    tour.place = { ...tour.place!, title: "Castle walk", type: "activity", sub_type: "guided" } as Card["place"];
+    await open(tour, { onCardDelete: vi.fn() });
+    await userEvent.click(screen.getByLabelText("More options"));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitemcheckbox", { name: "Booked" })).toBeTruthy();
+    expect(within(menu).getByText("Move to day")).toBeTruthy();
+    expect(within(menu).getByText("Take off this day")).toBeTruthy();
+    expect(within(menu).queryByText("Repeat on other days")).toBeNull();
+  });
+
   it("a guest sees no ⋯ and no Booked", async () => {
     await open(buca(), { readOnly: true });
     expect(screen.queryByLabelText("More options")).toBeNull();

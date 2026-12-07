@@ -121,6 +121,7 @@ describe("the boarding-pass flight card (19 Nov 2026)", () => {
     expect(screen.queryByText("Delete card")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "More options" }));
     expect(screen.getByRole("menuitem", { name: "Delete card" })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: "Change type" })).toBeNull(); // 6 Dec 2026: a flight is always a flight
     fireEvent.click(screen.getByRole("menuitem", { name: "Add a connecting flight" }));
     const form = screen.getByTestId("connecting-form");
     expect(form.textContent).toContain("After AC 876 lands in Frankfurt · Wed 25 Aug, 8:35 AM");

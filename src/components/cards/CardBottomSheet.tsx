@@ -50,6 +50,7 @@ import { zoneCity, airportCode } from "@/lib/flights/airportZones";
 import { HomeLegRows, useHome, measureHomeDrive } from "./HomeLeg";
 import { homeRole, homePlan, savedDrive } from "@/lib/flights/homeLegs";
 import { isRentalCar, rentalVoucher } from "@/lib/cars/voucher";
+import { canMarkBooked, dayActions } from "@/lib/cards/menu";
 import RestaurantDetail from "./detail/RestaurantDetail";
 import SelfDirectedDetail from "./detail/SelfDirectedDetail";
 import GuidedDetail from "./detail/GuidedDetail";
@@ -1412,10 +1413,19 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   // old switch — cards.confirmed through saveTopLevel — so the row's Booked
   // badge, the Estimate and Re-plan (which leaves booked cards alone) read it
   // exactly as before.
-  const canBook = !readOnly && ((place?.type === "activity" && place.sub_type === "guided") ||
-    place?.type === "logistics" ||
-    (place?.type === "food" && place.sub_type === "restaurant"));
+  // What the ⋯ offers per card (6 Dec 2026, mock approved): lib/cards/menu.
+  const menuCard = {
+    placeType: place?.type, subType: place?.sub_type, leg: legCard, legMode: readMode(localCard.details),
+    flight: flightish, car: carOn, cruise: !!cruiseAs,
+    stay: place?.sub_type === "hotel" || !!(localCard.details as { check_out?: unknown } | null)?.check_out,
+  };
+  const canBook = !readOnly && canMarkBooked(menuCard);
   const canMove = !readOnly && localCard.status === "in_itinerary" && !!days && days.length > 0;
+  const dayAct = dayActions(menuCard);
+  const showMove = desktop && canMove && dayAct.move && !!days && days.length > 1;
+  const showRepeat = desktop && canMove && dayAct.repeat && !!days && days.length > 1;
+  const showTakeOff = desktop && canMove && dayAct.takeOff && !!onCardDelete;
+  const anyDayAct = showMove || showRepeat || showTakeOff;
 
   // A note has no place to love and nobody recommended it — both signals are
   // place-linked cards only. A guest sees the heart only once it is set.
@@ -1780,7 +1790,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                   Move and Take-off as header buttons (Sep 2026) and found the
                   row cluttered, so the header keeps its glyphs and the verbs
                   live here. The sheet still closes itself after a move. */}
-              {(canBook || (!legCard && navApp && place?.address && directionsUrl(otherApp(navApp), navTarget)) || (desktop && canMove) || (legCard && !readOnly) || ((passOn || carOn) && !readOnly)) && (
+              {(canBook || (!legCard && navApp && place?.address && directionsUrl(otherApp(navApp), navTarget)) || anyDayAct || (legCard && !readOnly) || (passOn && !readOnly)) && (
                 <div className={place && !noPhoto ? "relative" : "relative mr-10" /* a note card has the ✕ in this corner: keep the ⋯ clear of it (Brennan, 25 Sep 2026) */}>
                   <button
                     onClick={() => setShowCardMenu((v) => !v)}
@@ -1802,7 +1812,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                         role="menu"
                         className="absolute right-0 top-9 z-50 w-44 bg-white rounded-xl border border-gray-200 shadow-lg overflow-hidden"
                       >
-                        {desktop && canMove && !cruiseAs && days && days.length > 1 && (
+                        {showMove && (
                           <button
                             role="menuitem"
                             onClick={() => { setShowCardMenu(false); setShowMovePicker(true); }}
@@ -1811,7 +1821,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             Move to day
                           </button>
                         )}
-                        {desktop && canMove && !cruiseAs && days && days.length > 1 && (
+                        {showRepeat && (
                           <button
                             role="menuitem"
                             disabled={isCopying}
@@ -1821,7 +1831,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             {isCopying ? "Copying…" : "Repeat on other days"}
                           </button>
                         )}
-                        {desktop && canMove && !cruiseAs && onCardDelete && (
+                        {showTakeOff && (
                           <button
                             role="menuitem"
                             disabled={isDeleting}
@@ -1839,7 +1849,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             role="menuitemcheckbox"
                             aria-checked={!!localCard.confirmed}
                             onClick={() => saveTopLevel("confirmed", !localCard.confirmed)}
-                            className={`w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors${desktop && canMove && !cruiseAs ? " border-t border-gray-100" : ""}`}
+                            className={`w-full flex items-center justify-between px-3.5 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors${anyDayAct ? " border-t border-gray-100" : ""}`}
                           >
                             Booked
                             <span aria-hidden style={{
@@ -1864,7 +1874,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             <button
                               role="menuitem"
                               onClick={() => { setShowCardMenu(false); setRenaming(true); }}
-                              className={`w-full text-left px-3.5 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors${(desktop && canMove) || canBook ? " border-t border-gray-100" : ""}`}
+                              className={`w-full text-left px-3.5 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors${anyDayAct || canBook ? " border-t border-gray-100" : ""}`}
                             >
                               Rename
                             </button>
@@ -1890,16 +1900,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                             Add a connecting flight
                           </button>
                         )}
-                        {/* A boarding-pass flight has no type pill (19 Nov 2026): Change type is here, on the phone too. */}
-                        {(passOn || carOn) && !readOnly && (
-                          <button
-                            role="menuitem"
-                            onClick={() => { setShowCardMenu(false); setShowSubTypePicker(true); }}
-                            className="w-full text-left px-3.5 py-2.5 text-[13px] font-medium text-gray-700 hover:bg-gray-50 transition-colors border-t border-gray-100"
-                          >
-                            Change type
-                          </button>
-                        )}
+                        {/* No Change type on a flight or rental car (6 Dec 2026): a flight is always a flight. */}
                         {/* Which app the address opens (16 Nov 2026): was a line under
                             the address on every card; switching is rare, so it lives here. */}
                         {/* The cruise cards keep only Booked (6 Dec 2026, Brennan: "does that card really need all those
