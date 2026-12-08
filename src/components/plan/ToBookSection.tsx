@@ -38,6 +38,7 @@ import {
 } from "@/lib/booking/checklist";
 import { bookLabel, runSteps, searchSteps, whereToStayHref, type Step } from "@/lib/booking/search";
 import { toursRow } from "@/lib/booking/viator";
+import { CARD_COLUMNS, DAY_COLUMNS, HOME_COLUMNS, PEOPLE_COLUMNS, TRIP_COLUMNS } from "@/lib/booking/load";
 import { filesFor, openable, otherFiles, rowLine, rowTap, type BookingFile } from "@/lib/booking/files";
 import { asking, readOpened, sessionStore, withOpened, withoutOpened, writeOpened } from "@/lib/booking/didYouBook";
 
@@ -177,17 +178,18 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
     (async () => {
       const [{ data: session }, trip, days, cards, people] = await Promise.all([
         supabase.auth.getSession(),
-        supabase.from("trips").select("id, user_id, destination, start_date, end_date, party_size, party_ages, booking_checklist, cruise").eq("id", tripId).maybeSingle(),
-        supabase.from("days").select("id, date").eq("trip_id", tripId),
-        supabase.from("cards").select("id, day_id, place_id, status, confirmed, start_time, end_time, details, place:places(sub_type, title, address)").eq("trip_id", tripId).not("day_id", "is", null),
-        supabase.from("people").select("birthdate").eq("trip_id", tripId),
+        // The same columns the connector's get_booking_links reads (lib/booking/load).
+        supabase.from("trips").select(TRIP_COLUMNS).eq("id", tripId).maybeSingle(),
+        supabase.from("days").select(DAY_COLUMNS).eq("trip_id", tripId),
+        supabase.from("cards").select(CARD_COLUMNS).eq("trip_id", tripId).not("day_id", "is", null),
+        supabase.from("people").select(PEOPLE_COLUMNS).eq("trip_id", tripId),
       ]);
       const uid = session?.session?.user?.id ?? null;
       const t = trip.data as (Loaded["trip"] & { user_id: string }) | null;
       if (cancelled) return;
       // Owner only: guests (and cohosts) never see the checklist.
       if (!t || !uid || t.user_id !== uid) { onOwner?.(false); return; }
-      const { data: me } = await supabase.from("users").select("home_airport, home_country, passport_country").eq("id", uid).maybeSingle();
+      const { data: me } = await supabase.from("users").select(HOME_COLUMNS).eq("id", uid).maybeSingle();
       if (cancelled) return;
       const homeCountry = (me?.home_country as string | null) ?? null;
       const passport = (me?.passport_country as string | null) ?? null;

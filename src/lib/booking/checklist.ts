@@ -19,7 +19,7 @@ import { cardTimes } from "@/lib/cardTime";
 import { isToBook } from "@/lib/trips/copyJourney";
 import { flightsInAir } from "@/lib/week/flightTime";
 import { SYMBOL } from "@/lib/budget/currency";
-import { airportCity, carsUrl, englishTown, flightsUrl, isIata, kayakBase, kayakParty, kayakPlace, staysUrl, travellers, twoCars, type KayakParty } from "./kayak";
+import { airportCity, englishTown, isIata, kayakBase, kayakParty, kayakPlace, searchUrl, travellers, twoCars, type KayakParty, type SearchCriteria } from "./kayak";
 
 export type RowKey = "flights" | "stays" | "car";
 /** "open" (6 Oct 2026): "Not booked yet" — overrides an automatic tick back to ○. */
@@ -85,7 +85,16 @@ export interface CheckRow {
   name: string | null;
   /** Each booking in the row, one line apiece (17 Nov 2026): a row with several unfolds to these. */
   items: { label: string; dayId: string | null }[];
+  /**
+   * The Kayak search this row opens when it is open, worked out whatever the row's state (8 Dec 2026,
+   * the connector's get_booking_links). `url` above is exactly `search.url` on an open row and null
+   * otherwise, so the Bookings screen and the connector can never point at different searches.
+   */
+  search: Search;
 }
+
+/** What a row's Kayak search asks for; `url` is always `searchUrl(criteria, site)` (lib/booking/kayak). */
+export interface Search { url: string; site: string; criteria: SearchCriteria }
 
 const TITLES: Record<RowKey, string> = { flights: "Flights", stays: "Stays", car: "Car" };
 const FLIGHT = new Set(["flight_arrival", "flight_departure"]);
@@ -257,14 +266,24 @@ export function checklistRows(input: CheckInput): CheckRow[] {
   const asked = (input.airports ?? []).filter(isIata);
   const airports = (own.length ? own : asked.filter((c) => c !== homeAirport)).slice(0, 3);
 
+  // Every flight's span on the journey clock (minutes from the earliest day): Stays skips the nights
+  // in the air, Car picks up on the day the flight lands.
+  const firstDate = input.days.reduce<string | null>((min, d) => (min === null || d.date < min ? d.date : min), null);
+  const airCards = mine.map((c) => ({ ...c, start_time: c.start_time ?? null, end_time: c.end_time ?? null }));
+  const spans = firstDate ? flightsInAir(input.days, airCards) : [];
+
   const rows: CheckRow[] = [];
   // The mark says booked / to book / not needed, so the line never does: it
   // says where and how many (6 Oct 2026 redesign).
   // handLine: what a row ticked by hand says when its cards are on the days ("24 Aug and 5 Sep"), not "Marked booked" (28 Nov 2026).
-  const row = (key: RowKey, auto: { state: "booked" | "skip"; line: string } | null, open: { line: string; url: string }, at: { dayId: string | null; name: string | null }, items: CheckRow["items"] = [], handLine: string | null = null): CheckRow => {
+  // The one way a row's link is made: criteria in, the URL out of searchUrl, so the row's url and
+  // its search (the connector's get_booking_links) are the same string by construction.
+  const search = (criteria: SearchCriteria): Search => ({ url: searchUrl(criteria, base), site: base, criteria });
+  const row = (key: RowKey, auto: { state: "booked" | "skip"; line: string } | null, openIn: { line: string; search: Search }, at: { dayId: string | null; name: string | null }, items: CheckRow["items"] = [], handLine: string | null = null): CheckRow => {
     const m = manual[key] ?? null;
     const cost = m === "booked" ? costs[key] ?? null : null;
-    const base = { key, title: TITLES[key], dayId: at.dayId, name: at.name, items, auto: auto?.state ?? null };
+    const open = { line: openIn.line, url: openIn.search.url };
+    const base = { key, title: TITLES[key], dayId: at.dayId, name: at.name, items, auto: auto?.state ?? null, search: openIn.search };
     if (m === "open") return { ...base, line: open.line, state: "open", manual: m, url: open.url, cost: null };
     if (m) return { ...base, line: m === "booked" ? (cost ? `Paid ${costLabel(cost)}` : handLine ?? "Marked booked") : "Not needed", state: m, manual: m, url: null, cost };
     if (auto) return { ...base, line: auto.line, state: auto.state, manual: null, url: null, cost: null };
@@ -284,17 +303,20 @@ export function checklistRows(input: CheckInput): CheckRow[] {
       ? { state: "booked" as const, line: airline && !many ? `${airline} · ${when}` : when }
       // Every airport Kayak could fly to is home: a journey from the doorstep.
       : !own.length && asked.length > 0 && !airports.length ? { state: "skip" as const, line: "Not needed" } : null;
-    const out = overnightOutbound(home.country, destCountry) ? addDays(trip.start_date, -1) : trip.start_date;
+    // Flights already on the days say when they leave (8 Dec 2026): Tuscany's 7 PM flight is on 24 Aug,
+    // and the night-before guess sent Kayak to the 23rd. The guess is only for a journey with no flights.
+    // Only a flight at the start counts as the way there: a journey with just its flight home still guesses.
+    const outbound = dates.find((d) => d <= addDays(trip.start_date, 1));
+    const out = outbound ?? (overnightOutbound(home.country, destCountry) ? addDays(trip.start_date, -1) : trip.start_date);
     // City names, not the airport list: the codes stay in the Kayak link.
     const from = airportCity(homeAirport) ?? homeAirport;
     const to = airportCity(airports[0]) ?? airports[0] ?? destName;
     const planned = unbooked.length ? `Planned for ${unbooked.length > 2 ? range(unbooked[0], unbooked[unbooked.length - 1]) : unbooked.map(short).join(" and ")} · not booked` : null;
-    const open = !homeAirport
-      ? { line: planned ?? "Add your home airport in Profile", url: `${base}/flights` }
-      : {
-          line: planned ?? `${from} → ${to} · ${peopleLine(people)}`,
-          url: flightsUrl({ from: homeAirport, to: airports, out, back: trip.end_date, party, base }),
-        };
+    // No home airport: flightsUrl's plain flights page, the same as before.
+    const open = {
+      line: planned ?? (homeAirport ? `${from} → ${to} · ${peopleLine(people)}` : "Add your home airport in Profile"),
+      search: search({ kind: "flights", from: homeAirport, to: airports, out, back: trip.end_date, party }),
+    };
     const flightItems = flights.map(({ c, date }) => {
       const num = str(c.details?.flight_number);
       const what = num ?? str(c.details?.title) ?? str(c.place?.title) ?? "Flight";
@@ -308,10 +330,8 @@ export function checklistRows(input: CheckInput): CheckRow[] {
     // A night in the air needs no bed (28 Nov 2026): Tuscany's 7 PM flight lands at Pisa the next morning.
     const inAir = new Set<string>();
     // flightsInAir counts minutes from the journey's earliest day.
-    const firstDate = input.days.reduce<string | null>((min, d) => (min === null || d.date < min ? d.date : min), null);
-    const airCards = mine.map((c) => ({ ...c, start_time: c.start_time ?? null, end_time: c.end_time ?? null }));
     if (firstDate) {
-      for (const f of flightsInAir(input.days, airCards)) {
+      for (const f of spans) {
         for (let n = Math.floor(f.start / 1440); n < Math.floor(f.end / 1440); n++) inAir.add(addDays(firstDate, n));
       }
     }
@@ -325,7 +345,11 @@ export function checklistRows(input: CheckInput): CheckRow[] {
     const plannedRun = runs.find((r) => !bookedRun(r));
     const open = nights.filter((n) => !covered.has(n));
     let auto: { state: "booked" | "skip"; line: string } | null = null;
-    let openRow = { line: "", url: `${base}/stays` };
+    // Every night covered (or none to cover): the search a "Not booked yet" row opens is the whole
+    // journey, in the booked stay's town, else the destination (8 Dec 2026; it was Kayak's bare stays page).
+    const firstRunAt = runs[0] ? mine.find((c) => c.place_id === runs[0].placeId)?.place?.address ?? null : null;
+    const wholeTown = englishTown(townOf([firstRunAt])?.town ?? destName);
+    let openRow = { line: `${wholeTown} · ${plural(Math.max(1, nights.length), "night")}`, search: search({ kind: "stays", place: kayakPlace(wholeTown), checkIn: trip.start_date, checkOut: trip.end_date, party }) };
     if (!nights.length) auto = { state: "skip", line: "Not needed" };
     else if (!open.length) { const rs = runs.filter(bookedRun); auto = { state: "booked", line: `${rs.length === 1 ? rs[0].title : `${rs.length} hotels`} · ${plural(nights.length, "night")}` }; }
     else {
@@ -348,18 +372,18 @@ export function checklistRows(input: CheckInput): CheckRow[] {
       // on Kayak, "Florence" and "Lisbon" the city (tested live 6 Oct 2026). A region ("Tuscany") is
       // not a Kayak place and falls back to the stays page with dates and guests kept.
       void country;
-      const url = staysUrl({ place: kayakPlace(englishTown(town)), checkIn, checkOut, party, base });
+      const s = search({ kind: "stays", place: kayakPlace(englishTown(town)), checkIn, checkOut, party });
       // Last time's hotel, copied as a placeholder, names the gap: "11 Howard ·
       // 22–25 Jul · book again" (7 Oct 2026, mock t07).
       const lastTime = stayRuns(input.days.map((d) => ({ date: d.date, cards: again.filter((c) => c.day_id === d.id) })), trip.end_date)
         .find((r) => r.checkIn <= checkIn && checkIn < r.checkOut);
       openRow = lastTime
-        ? { line: `${lastTime.title} · ${range(lastTime.checkIn, lastTime.checkOut)} · book again`, url }
+        ? { line: `${lastTime.title} · ${range(lastTime.checkIn, lastTime.checkOut)} · book again`, search: s }
         : plannedRun && !covered.size
-        ? { line: `${plannedRun.title} planned · not booked`, url }
+        ? { line: `${plannedRun.title} planned · not booked`, search: s }
         : covered.size
-        ? { line: `${covered.size} of ${nights.length} nights booked`, url }
-        : { line: `${town} · ${plural(nights.length, "night")}`, url };
+        ? { line: `${covered.size} of ${nights.length} nights booked`, search: s }
+        : { line: `${town} · ${plural(nights.length, "night")}`, search: s };
     }
     const first = runs[0] ? mine.find((c) => c.id === runs[0].cardId) ?? null : null;
     const stayItems = runs.map((r) => ({ label: `${r.title} · ${short(r.checkIn)} → ${short(r.checkOut)} · ${plural(r.nights, "night")}`, dayId: mine.find((c) => c.id === r.cardId)?.day_id ?? null }));
@@ -381,9 +405,15 @@ export function checklistRows(input: CheckInput): CheckRow[] {
     // Picked up where the journey lands: two hours after a known landing, else 2 pm.
     const landing = flights.find(({ c }) => c.place?.sub_type === "flight_arrival" && codeOf(c.details?.arriving_at) !== homeAirport);
     const landAt = landing ? cardTimes({ start_time: landing.c.start_time ?? null, end_time: landing.c.end_time ?? null, details: landing.c.details ?? null, place: { sub_type: landing.c.place?.sub_type ?? null } }).start : null;
-    const hm = landAt?.match(/^(\d{1,2}):(\d{2})/);
+    // The day and time it LANDS (8 Dec 2026): Tuscany's 7 PM red-eye sits on 24 Aug and lands at Pisa
+    // at 11:30 on the 25th, and the car was searched from 9 PM on the 24th. The flight's span on the
+    // journey clock (lib/week/flightTime, the same one Stays reads) says both.
+    const span = landing && firstDate ? spans.find((f) => f.card.id === landing.c.id || f.landing?.id === landing.c.id) : null;
+    const landsOn = span && firstDate ? addDays(firstDate, Math.floor(span.end / 1440)) : null;
+    const spanHm = span ? `${Math.floor((span.end % 1440) / 60)}:${String(span.end % 60).padStart(2, "0")}` : null;
+    const hm = (spanHm ?? landAt)?.match(/^(\d{1,2}):(\d{2})/);
     const pickUpHour = hm ? Math.min(22, Number(hm[1]) + 2 + (Number(hm[2]) > 0 ? 1 : 0)) : 14;
-    const pickUp = landing?.date ?? trip.start_date;
+    const pickUp = (landsOn && landing && landsOn > landing.date ? landsOn : landing?.date) ?? trip.start_date;
     const code = (landing ? codeOf(landing.c.details?.arriving_at) : null) ?? airports[0] ?? null;
     // No airport yet: the town the first day's plans are in ("Toronto & the GTA" is no place to Kayak).
     const firstDay = input.days.find((d) => d.date === pickUp)?.id;
@@ -395,7 +425,7 @@ export function checklistRows(input: CheckInput): CheckRow[] {
       line: car && !carBooked
         ? `Planned for ${range(dateOf.get(car.day_id!)!, str(lastCar.details?.drop_off) ?? trip.end_date)} · not booked`
         : `${code ? `${airportCity(code) ?? code} airport` : englishTown(town)} · ${plural(people, "seat")}${twoCars(people) ? ", two cars" : ""}`,
-      url: carsUrl({ at, pickUp, pickUpHour, dropOff: trip.end_date, dropOffHour: 10, people, base }),
+      search: search({ kind: "car", at, pickUp, pickUpHour, dropOff: trip.end_date, dropOffHour: 10, people }),
     }, { dayId: car?.day_id ?? null, name: carName }, carItems(cars), carLine));
   }
   return rows;

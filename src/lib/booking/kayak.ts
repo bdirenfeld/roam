@@ -148,6 +148,23 @@ export function carsUrl(o: { at: string; pickUp: string; pickUpHour: number; dro
 }
 
 /**
+ * What a To book row searches for, as data (8 Dec 2026): the Bookings screen opens `searchUrl` of it
+ * and the connector's get_booking_links returns the same criteria and URL, so the two never drift.
+ * Stays' `place` and the car's `at` are already in Kayak's form (kayakPlace, or an IATA code).
+ */
+export type SearchCriteria =
+  | { kind: "flights"; from: string | null; to: string[]; out: string; back: string; party: KayakParty }
+  | { kind: "stays"; place: string; checkIn: string; checkOut: string; party: KayakParty }
+  | { kind: "car"; at: string; pickUp: string; pickUpHour: number; dropOff: string; dropOffHour: number; people: number };
+
+/** The one way a To book row's Kayak link is made. */
+export function searchUrl(c: SearchCriteria, base: string = KAYAK): string {
+  if (c.kind === "flights") return flightsUrl({ from: c.from, to: c.to, out: c.out, back: c.back, party: c.party, base });
+  if (c.kind === "stays") return staysUrl({ place: c.place, checkIn: c.checkIn, checkOut: c.checkOut, party: c.party, base });
+  return carsUrl({ at: c.at, pickUp: c.pickUp, pickUpHour: c.pickUpHour, dropOff: c.dropOff, dropOffHour: c.dropOffHour, people: c.people, base });
+}
+
+/**
  * The city an airport serves, for the Bookings row's one line (6 Oct 2026):
  * "Toronto → Pisa", not "YYZ → PSA, FLR". The codes stay in the Kayak link.
  * The airports his journeys use and the big ones around them; anything else

@@ -31,6 +31,10 @@ import { withPassengerList } from "@/lib/flights/travellers";
 import { FROM_DEFAULT, inviteMail, looksLikeEmail, newShareToken, recordInvite, sendInviteMail } from "@/lib/invites/send";
 import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
+import { checklistRows } from "@/lib/booking/checklist";
+import { toursRow } from "@/lib/booking/viator";
+import { loadCheckInput } from "@/lib/booking/load";
+import { bookingLinks, LinkInputError, type LinkOverrides } from "@/lib/booking/links";
 import { addDays, dayOut, pickTrip, type DayWeather, type TodayCard, type TodayDay } from "./today";
 import { fetchDestinationPhoto } from "@/lib/unsplash";
 import { fetchCommonsPhoto, fetchShipPhoto } from "@/lib/cruise/shipPhoto";
@@ -649,6 +653,33 @@ export const TOOLS: Tool[] = [
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       try { return await searchTours(t, a, process.env); } catch (e) { if (e instanceof FlightSearchError) throw new ToolError(e.message); throw e; }
+    },
+  },
+  {
+    name: "get_booking_links",
+    description: "The real booking searches the Roam app's Bookings area opens for a trip: a Kayak flights search, a Kayak car rental search, a Kayak hotels search, and Viator tours. Each comes with its full url (open it, or hand it to the traveller unchanged), the criteria encoded in it (airports, dates, travellers with children's ages, pick-up and drop-off, seats), provider, mode ('production' is the live public site; 'sandbox' would be test data) and status (booked, open or skip, as the app's To book list shows it). Links only, no prices: for prices the traveller opens the link. The trip fills in everything you leave out exactly as the app does (home airport, the airports its flights use, its dates, its party and children's ages, where the car is picked up and how many seats); the overrides change only that part of the search.",
+    inputSchema: S({
+      trip_id: T,
+      from: { type: "string", description: "Flights: IATA code; default the traveller's home airport" },
+      to: { type: "string", description: "Flights: IATA code, or up to three comma-separated (e.g. 'PSA,FLR'); default the airports the trip flies into" },
+      depart_date: { type: "string", description: "Flights: YYYY-MM-DD; default the trip's outbound flight day" },
+      return_date: { type: "string", description: "Flights: YYYY-MM-DD; default the trip's last day" },
+      pickup: { type: "string", description: "Car: airport code (e.g. PSA) or a town; default where the trip's flights land" },
+      pickup_date: { type: "string", description: "Car: YYYY-MM-DD; default the day the flight lands" },
+      dropoff_date: { type: "string", description: "Car: YYYY-MM-DD; default the trip's last day" },
+      min_seats: { type: "integer", description: "Car: seats needed; default everyone on the trip" },
+    }, ["trip_id"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      const loaded = await loadCheckInput(c.db, t.id, c.userId);
+      if (!loaded) throw new ToolError("No trip of yours has that id. Use list_trips.");
+      const overrides: LinkOverrides = {};
+      for (const k of ["from", "to", "depart_date", "return_date", "pickup", "pickup_date", "dropoff_date"] as const) { const v = str(a, k); if (v) overrides[k] = v; }
+      if (a.min_seats !== undefined && a.min_seats !== null) overrides.min_seats = Number(a.min_seats);
+      try {
+        const links = bookingLinks(checklistRows(loaded.input), toursRow(loaded.input), overrides);
+        return { trip_id: t.id, title: t.title, ...links, note: "Real searches on the providers' public sites, the same ones the Roam app opens. No prices here: open a url to see live prices and book." };
+      } catch (e) { if (e instanceof LinkInputError) throw new ToolError(e.message); throw e; }
     },
   },
   {

@@ -533,3 +533,32 @@ describe("guides through the connector (6 Dec 2026)", () => {
     } finally { delete process.env.ANTHROPIC_API_KEY; }
   });
 });
+
+describe("get_booking_links (8 Dec 2026): the app's real Kayak searches, links only", () => {
+  it("is offered whether or not the KAYAK sandbox search is on, and takes trip_id plus the overrides", () => {
+    const tool = toolList().find((t) => t.name === "get_booking_links")!;
+    expect(tool).toBeTruthy();
+    expect((tool.inputSchema as { required: string[] }).required).toEqual(["trip_id"]);
+    expect(Object.keys((tool.inputSchema as { properties: object }).properties)).toEqual(["trip_id", "from", "to", "depart_date", "return_date", "pickup", "pickup_date", "dropoff_date", "min_seats"]);
+  });
+  it("gives your own trip's flights, cars, hotels and tours as production links with their criteria", async () => {
+    const r = await call("get_booking_links", { trip_id: "tus" });
+    expect(r.isError).toBe(false);
+    for (const k of ["flights", "cars", "hotels"]) expect(r.json[k]).toMatchObject({ provider: "kayak", mode: "production" });
+    expect(r.json.tours).toMatchObject({ provider: "viator", mode: "production" });
+    expect(r.json.flights.criteria).toMatchObject({ depart_date: expect.any(String), travellers: 5 });
+    expect(r.text).not.toMatch(/sandbox-clickout/);
+  });
+  it("refuses another person's trip, and bad overrides by name", async () => {
+    const theirs = await call("get_booking_links", { trip_id: "theirs" });
+    expect(theirs.isError).toBe(true);
+    expect(theirs.text).toContain("No trip of yours");
+    const bad = await call("get_booking_links", { trip_id: "tus", from: "Toronto" });
+    expect(bad).toMatchObject({ isError: true });
+    expect(bad.text).toContain("from must be a three-letter IATA");
+  });
+  it("applies an override to the link", async () => {
+    const r = await call("get_booking_links", { trip_id: "tus", from: "YHM", to: "FLR", depart_date: "2027-08-26" });
+    expect(r.json.flights.url).toMatch(/\/flights\/YHM-FLR\/2027-08-26\/2027-08-29\//);
+  });
+});
