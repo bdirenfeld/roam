@@ -71,6 +71,26 @@ describe("the card docked beside the sideways week", () => {
     expect(screen.queryByText(/19016/)).toBeNull();
   });
 
+  it("scrolls as one, photo and header included, with the close kept in reach (9 Dec 2026: couldn't reach the bottom)", async () => {
+    await open(true);
+    const sheet = document.querySelector("[class*=\"pointer-events-auto\"]") as HTMLElement;
+    expect(sheet.className).toContain("overflow-y-auto");
+    const close = screen.getByRole("button", { name: "Close" });
+    expect(close.parentElement!.className).toContain("sticky");
+  });
+
+  it("shows the kind as its icon alone, so the word never runs under the round buttons", async () => {
+    await open(true);
+    const word = screen.getByText("Restaurant");
+    expect(word.className).toContain("sr-only");
+  });
+
+  it("says Booked once, beside the time", async () => {
+    let el: HTMLElement | null = null;
+    await act(async () => { el = render(<CardBottomSheet card={{ ...card, confirmed: true, details: { supplier: "AMNH" } } as unknown as Card} side readOnly onClose={() => {}} days={days} />).container; });
+    expect((el! as HTMLElement).textContent!.match(/Booked/g)?.length ?? 0).toBe(1);
+  });
+
   it("upright it is unchanged: backdrop, grab bar, both addresses", async () => {
     await open(false);
     expect(document.querySelector("[class*=\"bg-black/30\"]")).not.toBeNull();

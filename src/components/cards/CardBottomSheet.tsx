@@ -724,7 +724,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   const noPhoto = legCard || passOn || carOn || !!cruiseAs;
   // The whole sheet scrolls as one, like the flight pass (5 Dec 2026, Brennan: on a phone the cruise card
   // filled the fixed top and left the scrolling part "you could barely see"; at 660 px it was gone).
-  const wholeScroll = passOn || !!cruiseAs;
+  const wholeScroll = passOn || !!cruiseAs || side; // docked: the photo and header scroll away too (9 Dec 2026)
   // Getting to the airport / getting home (19 Nov 2026, approved mock; components/cards/HomeLeg):
   // only on a flight from or to your home airport, only for you.
   const home = useHome(passOn && !readOnly);
@@ -1541,7 +1541,8 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         {/* Close. On the sheet rather than in the header row, so it sits over
             the photograph and costs no line — white on the cover's gradient,
             ink on a note card, which has no photo to sit on. */}
-        <button
+        {side && <div className="sticky top-0 h-0 z-30" aria-hidden={false}><button onClick={onClose} aria-label="Close" className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full bg-white/90 shadow-sm" style={{ color: "rgba(26,26,46,0.7)" }}><span aria-hidden="true" className="absolute -inset-1.5" /><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg></button></div>}
+        {!side && <button
           onClick={onClose}
           aria-label="Close"
           className="absolute top-2 right-2 w-9 h-9 flex items-center justify-center rounded-full opacity-60 hover:opacity-100 transition-opacity"
@@ -1555,7 +1556,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
             <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
           </svg>
-        </button>
+        </button>}
         <div className="flex-shrink-0">
         {/* Cover photo hero — swipeable gallery (only when card is linked to a
             place). It stays pinned at the top: it is how you recognise the card
@@ -1625,7 +1626,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                     // eslint-disable-next-line react/no-danger
                     dangerouslySetInnerHTML={{ __html: place ? getMaterialIconHTML(place.sub_type ?? null, 14) : getGlyphHTML(noteKind?.glyph ?? "edit_note", 14) }}
                   />
-                  <span className={`text-[11px] font-semibold ${accent.text}`}>{typeLabel}</span>
+                  {side ? <span className="sr-only">{typeLabel}</span> : <span className={`text-[11px] font-semibold ${accent.text}`}>{typeLabel}</span>}
                   {!readOnly && (
                     <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" className={accent.text}>
                       <polyline points="6 9 12 15 18 9" />
@@ -1686,7 +1687,7 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                   />
                 )}
               </div>
-              {badge && (
+              {badge && !(side && localCard.confirmed) && (
                 <span className={`text-[11px] font-semibold px-2 py-1 rounded-lg border ${badge.classes}`}>
                   {badge.label}
                 </span>

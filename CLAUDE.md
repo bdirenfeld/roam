@@ -3012,3 +3012,6 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
   card is on today; other days' cards update the week's own copy.
 - The week's card query includes `photo_t0:photo_cache->t0` so the cover is the cached photo (no
   Google cost). Turning upright with a card open still opens it full-size.
+- Condensed (9 Dec 2026, his phone: "can't really scroll to the bottom… too tall"): in `side` the
+  whole card scrolls as one (wholeScroll), the ✕ is sticky in a white circle, the kind pill is its
+  icon alone (the word ran under the round buttons at 300px), and a booked card says Booked once.
