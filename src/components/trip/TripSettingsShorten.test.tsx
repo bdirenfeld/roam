@@ -53,7 +53,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 async function shortenTo3rd() {
   render(<TripSettingsClient trip={trip} days={DAYS as unknown as Day[]} initialPeople={[]} initialShareToken={null} initialGuests={[]} shareAvailable={false} variant="overlay" />);
-  fireEvent.click(screen.getByText("Dates"));
+  fireEvent.click(screen.getByLabelText(/^Dates/));
   fireEvent.click(screen.getByRole("button", { name: "1" }));
   fireEvent.click(screen.getByRole("button", { name: "3" }));
   fireEvent.click(screen.getByRole("button", { name: "Done" }));

@@ -32,7 +32,7 @@ describe("revoke copy says what really happens", () => {
     // New York is shared with 3 people — the real case.
     expect(revokeWarning(3)).toBe("New people can't use the link. The 3 people who joined keep access.");
     expect(revokeWarning(1)).toBe("New people can't use the link. The 1 person who joined keeps access.");
-    expect(revokeToast(1)).toBe("Link turned off. The 1 person who joined still has it — remove them below.");
+    expect(revokeToast(1)).toBe("Link turned off. The 1 person who joined still has it. Tap a name to remove them.");
   });
 });
 
@@ -66,6 +66,9 @@ describe("Settings keeps the guest list after a revoke", () => {
   });
 
   it("shows who joined even when there is no link", () => {
-    expect(src).toMatch(/\(sharePath \|\| guests\.length > 0\)/);
+    // 9 Dec 2026: the people list stands on its own above the link row, never gated on a link.
+    const at = src.indexOf("sharePeople.map((p)");
+    expect(at).toBeGreaterThan(-1);
+    expect(src.slice(at - 400, at)).not.toMatch(/sharePath\s*&&/);
   });
 });

@@ -17,7 +17,7 @@ export function revokeWarning(joined: number): string {
 /** The toast after a revoke succeeds. */
 export function revokeToast(joined: number): string {
   if (joined <= 0) return "Link turned off.";
-  return `Link turned off. ${people(joined)} still ${joined === 1 ? "has" : "have"} it — remove them below.`;
+  return `Link turned off. ${people(joined)} still ${joined === 1 ? "has" : "have"} it. Tap a name to remove them.`;
 }
 
 /** "Mar 4–12" / "Apr 30 – May 3" — the dates people check first. */

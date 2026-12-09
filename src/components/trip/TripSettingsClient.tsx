@@ -15,8 +15,8 @@ import { partyFrom, agesFrom, partySize as sizeOf } from "@/lib/party";
 import EntrySection from "./EntrySection";
 import BookingsSection from "./BookingsSection";
 import CopyJourneySheet from "./CopyJourneySheet";
-import TripPicture from "./TripPicture";
-import { tripPicture, type TripPictureModel } from "@/lib/share/tripPicture";
+import SettingsGlyph, { Face } from "./SettingsGlyph";
+import { sharePeople as listPeople, peopleSummary, faceColour, faceLetter, FOLD_AT } from "@/lib/share/people";
 import { createShareLink, revokeShareLink, removeGuest, loadShareState } from "@/lib/share-actions";
 
 /** A guest on a shared journey, as the Settings page loads it server-side. */
@@ -28,10 +28,9 @@ export interface ShareGuest {
 import { NESTED_SHEET_ATTR } from "@/components/ui/Overlay";
 import { TRAVELLERS_ENABLED } from "@/lib/featureFlags";
 import { revokeWarning, revokeToast } from "@/lib/shareCopy";
-import type { Trip, Day, Card, DayWithCards } from "@/types/database";
+import type { Trip, Day } from "@/types/database";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 
-const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
 interface Props {
   trip: Trip;
@@ -56,6 +55,8 @@ interface Props {
   onLeft?: () => void;
   /** Section to bring into view on open — the Plan menu's #share deep link. */
   scrollTo?: "share" | "notes" | "entry" | null;
+  /** Who has been emailed, before the share state loads (the phone preview passes it). */
+  initialInvites?: { email: string; sentAt: string; acceptedAt: string | null }[];
 }
 
 function fmtDate(dateStr: string): string {
@@ -71,6 +72,9 @@ function countDays(start: string, end: string): number {
   return Math.max(1, Math.round((e.getTime() - s.getTime()) / 86400000) + 1);
 }
 
+
+// A Settings group: a thin outlined box, rows divided inside it (9 Dec 2026).
+const GROUP = "rounded-2xl border border-[rgba(26,26,46,0.11)] divide-y divide-[rgba(26,26,46,0.07)] overflow-hidden";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -89,6 +93,7 @@ export default function TripSettingsClient({
   onSaved,
   onLeft,
   scrollTo = null,
+  initialInvites,
 }: Props) {
   const router = useRouter();
   // Copy to new dates is the owner's alone (7 Oct 2026); a cohost reaches
@@ -150,8 +155,12 @@ export default function TripSettingsClient({
   // Who has been emailed a link, joined or not. Sending the same address twice
   // touches one row, so this is the answer to "have I already sent this to
   // them?" — the question Brennan kept having to guess at (19 Sep 2026).
-  const [invites, setInvites] = useState<{ email: string; sentAt: string; acceptedAt: string | null }[]>([]);
+  const [invites, setInvites] = useState<{ email: string; sentAt: string; acceptedAt: string | null }[]>(initialInvites ?? []);
   const [linkBusy, setLinkBusy] = useState(false);
+  // Joined guests by name, then anyone emailed who hasn't joined: each person once (lib/share/people).
+  const sharePeople = listPeople(guests, invites);
+  // Three or more fold into one row of faces that opens in place (9 Dec 2026).
+  const [peopleOpen, setPeopleOpen] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   // What renders must not depend on `window`: the server has none, so a
@@ -180,10 +189,10 @@ export default function TripSettingsClient({
   const [endDate, setEndDate] = useState(trip.end_date);
   // Adults, kids with ages, seniors (lib/party), saved as party_size + party_ages.
   const [party, setParty] = useState(() => partyFrom(trip.party_size, trip.party_ages));
-  const [cruise, setCruise] = useState(trip.cruise === true);
+  // Set when the journey is made; Settings no longer switches it (9 Dec 2026, Brennan:
+  // "not necessary"). Still saved as-is with the other fields.
+  const cruise = trip.cruise === true;
 
-  // Cover image — a broken URL falls back to the destination map.
-  const [coverError, setCoverError] = useState(false);
 
   // UI state
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -210,13 +219,6 @@ export default function TripSettingsClient({
   const nightCount = Math.max(0, countDays(startDate, endDate) - 1);
   const dateRangeDisplay = `${fmtDate(startDate)} → ${fmtDate(endDate)}`;
 
-  // Cover source — the journey's own cover, else the destination map.
-  const coverSrc =
-    trip.cover_image_url && !coverError
-      ? trip.cover_image_url
-      : MAPBOX_TOKEN && trip.destination_lat != null && trip.destination_lng != null
-      ? `https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/static/${trip.destination_lng},${trip.destination_lat},12,0/800x200@2x?access_token=${MAPBOX_TOKEN}`
-      : null;
 
   // ── Handlers ───────────────────────────────────────────────────────────────
 
@@ -463,23 +465,6 @@ export default function TripSettingsClient({
       setLinkBusy(false);
     }
   };
-  // The trip as one picture to send (6 Dec 2026). The link goes with it, so
-  // one is made now if there is none: by the time he taps send it is ready.
-  const [picture, setPicture] = useState<{ model: TripPictureModel | null } | null>(null);
-  const openPicture = async () => {
-    setPicture({ model: null });
-    if (!shareToken) void createLink();
-    const { data } = await createClient()
-      .from("cards")
-      .select("id, day_id, start_time, end_time, position, status, details, place_id, place:places ( id, title, type, sub_type )")
-      .eq("trip_id", trip.id)
-      .eq("status", "in_itinerary")
-      .not("archived", "is", true)
-      .order("position");
-    const cards = (data ?? []) as unknown as Card[];
-    const withCards: DayWithCards[] = days.map((d) => ({ ...d, cards: cards.filter((c) => c.day_id === d.id) }));
-    setPicture((p) => (p ? { model: tripPicture(trip, withCards) } : p));
-  };
   const copyLink = async () => {
     const url = absoluteShareUrl();
     if (!url) return;
@@ -652,26 +637,13 @@ export default function TripSettingsClient({
         }
       >
 
-        {/* ── Cover hero ── a picture, not a control.
-            (6 Oct 2026, Brennan: changing the cover isn't needed; covers are
-            picked from the destination). 16 of 20 journeys use the automatic
-            photo and nobody had ever uploaded one. */}
-        <div
-          className="relative w-full h-[100px] block overflow-hidden flex-shrink-0"
-          data-testid="settings-cover"
-        >
-          {coverSrc ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={coverSrc}
-              alt="Cover"
-              className="absolute inset-0 w-full h-full object-cover"
-              onError={() => setCoverError(true)}
-            />
-          ) : (
-            <div className="absolute inset-0" style={{ background: "#E8E3DA" }} />
-          )}
-        </div>
+        {/* ── Settings, rebuilt 9 Dec 2026 to Roam's own rules (mock settings2, prototype
+            reviewed on his phone). The name IS the heading and the place sits under it,
+            both typed in place: no grey caps label introducing a line. Every other row
+            is named by a small icon. Groups are thin outlined boxes on white: hairlines
+            alone floated, grey fills read as bubbles. Every change happens on its row;
+            nothing opens a sheet that holds a field. The cover photo went: it was not a
+            control and it took the top of the screen. ── */}
 
         {/* ── Alerts ── */}
         {warning && (
@@ -694,272 +666,189 @@ export default function TripSettingsClient({
           </div>
         )}
 
-        {/* ── Inline fields ── */}
-        <div className="mt-2">
-
-          {/* Name */}
-          <div className="flex items-center px-5 py-[14px] border-b border-black/5">
-            <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0">
-              Name
-            </span>
+        <div className="px-5 pb-6">
+          {/* The name and the place, typed straight into the heading. */}
+          <div className="pt-6 pb-4">
             <input
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="flex-1 text-[14px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-gray-300"
+              aria-label="Journey name"
               placeholder="Journey name"
+              className="w-full text-[26px] font-display leading-tight text-[#1A1A2E] bg-transparent outline-none placeholder:text-gray-300"
             />
-          </div>
-
-          {/* Destination */}
-          <div className="flex items-center px-5 py-[14px] border-b border-black/5">
-            <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0">
-              Destination
-            </span>
             <input
               type="text"
               value={destination}
               onChange={(e) => setDestination(e.target.value)}
-              className="flex-1 text-[14px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-gray-300"
+              aria-label="Destination"
               placeholder="City, Country"
+              className="w-full text-[15px] mt-1 bg-transparent outline-none placeholder:text-gray-300"
+              style={{ color: "rgba(26,26,46,0.5)" }}
             />
           </div>
 
-          {/* Dates */}
-          <button
-            onClick={openDatePicker}
-            className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left"
-          >
-            <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0">
-              Dates
-            </span>
-            <span className="flex-1 text-[14px] text-[#1A1A2E]">{dateRangeDisplay}</span>
-            <span className="text-[11px] text-gray-400 flex-shrink-0">
-              {nightCount} night{nightCount !== 1 ? "s" : ""}
-            </span>
-          </button>
+          {/* The journey: when, and who. */}
+          <div className={GROUP} data-testid="settings-group">
+            <button onClick={openDatePicker} aria-label={`Dates: ${dateRangeDisplay}`} className="w-full flex items-center px-4 min-h-[52px] py-2 text-left">
+              <SettingsGlyph name="calendar" />
+              <span className="flex-1 min-w-0 flex items-center justify-between gap-2 text-[15px] text-[#1A1A2E]">
+                <span>{dateRangeDisplay}</span>
+                <span style={{ color: "rgba(26,26,46,0.5)" }}>{nightCount} night{nightCount !== 1 ? "s" : ""}</span>
+              </span>
+              <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
+            </button>
+            <PartyPicker party={party} onChange={setParty} labelClass="text-gray-400" glyph={<SettingsGlyph name="people" />} />
+          </div>
 
-          <PartyPicker party={party} onChange={setParty} labelClass="text-gray-400" />
+          {TRAVELLERS_ENABLED && (
+            <TravellersSection tripId={trip.id} initialPeople={initialPeople} />
+          )}
 
-          {/* Cruise (27 Sep 2026): the ship is the hotel and most meals, so the
-              Budget prices a fare instead, and Where to stay goes away.
-              The switch sits right after the word and says yes or no on its own
-              (6 Oct 2026, Brennan). */}
-          <button
-            type="button"
-            onClick={() => setCruise((v) => !v)}
-            aria-pressed={cruise}
-            aria-label="Cruise"
-            className="w-full flex items-center px-5 py-[14px] text-left"
-          >
-            <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0">Cruise</span>
-            <span className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${cruise ? "bg-activity" : "bg-gray-200"}`}>
-              <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${cruise ? "left-[18px]" : "left-0.5"}`} />
-            </span>
-          </button>
+          {/* Its plans: what's booked, and what the passports need. The cruise switch
+              went (9 Dec 2026): a journey is a cruise from the day it is made. */}
+          <div className={`${GROUP} mt-3.5`}>
+            <BookingsSection tripId={trip.id} days={days} endDate={trip.end_date} glyph={<SettingsGlyph name="flight" />} />
+            <EntrySection
+              tripId={trip.id}
+              destination={trip.destination}
+              startDate={trip.start_date}
+              defaultOpen={scrollTo === "entry"}
+              glyph={<SettingsGlyph name="badge" />}
+            />
+          </div>
 
-        </div>
+          {/* Its people, one block: who has it, Invite by email on its own row, the link.
+              id anchors the Plan menu's "Share itinerary" deep link (#share). */}
+          {shareAvailable && (
+            <div id="share" className={`${GROUP} mt-3.5`} style={{ scrollMarginTop: 24 }}>
+              {sharePeople.length >= FOLD_AT && (() => {
+                const sum = peopleSummary(sharePeople);
+                return (
+                  <button type="button" onClick={() => setPeopleOpen((v) => !v)} aria-expanded={peopleOpen}
+                    className="w-full flex items-center px-4 min-h-[52px] py-2 text-left" data-testid="people-fold">
+                    <span className="flex mr-3 flex-shrink-0">
+                      {sharePeople.slice(0, 4).map((p, i) => (
+                        <span key={p.key} style={{ marginLeft: i ? -8 : 0 }}><Face letter={faceLetter(p.label)} colour={faceColour(p.key)} size={26} /></span>
+                      ))}
+                    </span>
+                    <span className="flex-1 min-w-0 flex items-center justify-between gap-2 text-[15px] text-[#1A1A2E]">
+                      <span className="truncate">{sum.label}</span>
+                      {sum.waiting && <span className="text-[13px] flex-shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>{sum.waiting}</span>}
+                    </span>
+                    <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: "rgba(26,26,46,0.5)", display: "inline-block", transform: peopleOpen ? "rotate(90deg)" : "none" }}>›</span>
+                  </button>
+                );
+              })()}
+              {(sharePeople.length < FOLD_AT || peopleOpen) && (
+                <>
+                  {isOwner && (
+                    <div className="flex items-center px-4 min-h-[52px] py-2">
+                      <span className="w-6 mr-3.5 flex justify-center"><Face letter="Y" colour="#3B5B7A" /></span>
+                      <span className="flex-1 text-[15px] text-[#1A1A2E]">You</span>
+                      <span className="text-[13px]" style={{ color: "rgba(26,26,46,0.5)" }}>Owner</span>
+                    </div>
+                  )}
+                  {/* Tapping a joined name offers to take them off; they stay listed after the
+                      link is revoked, since membership, not the link, lets them in. */}
+                  {sharePeople.map((p) => (
+                    <div key={p.key} className="flex items-center px-4 min-h-[52px] py-2 gap-2">
+                      <span className="w-6 mr-1.5 flex justify-center flex-shrink-0"><Face letter={faceLetter(p.label)} colour={faceColour(p.key)} /></span>
+                      {p.userId && confirmRemove === p.userId ? (
+                        <>
+                          <span className="flex-1 min-w-0 truncate text-[15px] text-[#1A1A2E]">{p.label}</span>
+                          <button type="button" onClick={() => dropGuest(p.userId!)} className="h-11 px-2 text-[14px]" style={{ color: "#A8372B" }}>Remove</button>
+                          <button type="button" onClick={() => setConfirmRemove(null)} className="h-11 px-1 text-[14px]" style={{ color: "rgba(26,26,46,0.62)" }}>Keep</button>
+                        </>
+                      ) : p.userId ? (
+                        <button type="button" onClick={() => setConfirmRemove(p.userId!)} title={p.email ?? undefined} aria-label={`Remove ${p.label}`}
+                          className="flex-1 min-w-0 min-h-[44px] flex items-center justify-between gap-2 text-left">
+                          <span className="truncate text-[15px] text-[#1A1A2E]">{p.label}</span>
+                          <span className="text-[13px] flex-shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>{p.state}</span>
+                        </button>
+                      ) : (
+                        <span className="flex-1 min-w-0 flex items-center justify-between gap-2">
+                          <span className="truncate text-[15px]" style={{ color: "rgba(26,26,46,0.72)" }}>{p.label}</span>
+                          <span className="text-[13px] flex-shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>{p.state}</span>
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </>
+              )}
 
-        {/* ── Travellers — who's on this journey ── */}
-        {TRAVELLERS_ENABLED && (
-          <TravellersSection tripId={trip.id} initialPeople={initialPeople} />
-        )}
-
-        {/* ── Bookings — flights, hotels, a car; or Upload (1 Oct 2026). ── */}
-        <BookingsSection tripId={trip.id} days={days} endDate={trip.end_date} />
-
-        {/* ── Entry requirements — what the passports need to get in. One row
-            under the people it applies to; opens in place. Arriving from the
-            Agenda line opens it. ── */}
-        <EntrySection
-          tripId={trip.id}
-          destination={trip.destination}
-          startDate={trip.start_date}
-          defaultOpen={scrollTo === "entry"}
-        />
-
-        {/* ── Notes — the journey facts that belong to no single day. This is
-            the always-available home; the Day and Plan ··· menus open the same
-            notes in a sheet. ── */}
-        {/* Notes used to live here. They're journey CONTENT — the gate code,
-            what to pack — not configuration, so they moved to the note glyph
-            beside the journey's tabs, reachable from any screen without
-            leaving it. */}
-
-        {/* ── Share this journey — guest sharing ── */}
-        {/* id anchors the Plan menu's "Share itinerary" deep link (#share) */}
-        {/* One sharing flow: this row opens the same sheet as the menu and the
-            faces. The full section it replaced was the third copy of the
-            invite, with its own words (simplification audit). */}
-        {shareAvailable && (
-          <div id="share" className="flex px-5 py-[14px] border-b border-black/5" style={{ scrollMarginTop: 24 }}>
-            {/* One row for one idea: the label once, then a short stack —
-                email, caption, link, who has it. Four separate rows read as
-                three sections (Brennan, Sep 2026). */}
-            <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0 pt-[3px]">
-              Share
-            </span>
-            <div className="flex-1 min-w-0">
-              <form onSubmit={sendShare} className="flex items-center">
+              {/* Inviting is adding to the list: a dotted + and the words, so the email box
+                  reads as sharing (Brennan, 9 Dec 2026: "no one will understand" a bare box). */}
+              <form onSubmit={sendShare} className="flex items-center px-4 min-h-[52px] py-1">
+                <span aria-hidden="true" className="w-6 h-6 mr-3.5 flex-shrink-0 rounded-full flex items-center justify-center text-[16px] leading-none"
+                  style={{ border: "1.5px dashed rgba(26,26,46,0.35)", color: "rgba(26,26,46,0.55)" }}>+</span>
                 <input
                   type="email"
                   inputMode="email"
                   autoComplete="email"
                   value={shareEmail}
                   onChange={(e) => setShareEmail(e.target.value)}
-                  placeholder="Their email address"
-                  aria-label="Their email address"
-                  className="flex-1 min-w-0 text-[14px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-gray-300"
+                  placeholder="Invite by email"
+                  aria-label="Invite by email"
+                  className="flex-1 min-w-0 text-[16px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-gray-400"
                 />
-                <button
-                  type="submit"
-                  disabled={shareSending || !shareEmail.trim()}
-                  className="text-[13px] flex-shrink-0 ml-3 disabled:opacity-30"
-                  style={{ color: "#1A1A2E" }}
-                >
+                <button type="submit" disabled={shareSending || !shareEmail.trim()}
+                  className="h-11 px-1 ml-2 text-[15px] font-semibold flex-shrink-0 disabled:opacity-30" style={{ color: "#1A1A2E" }}>
                   {shareSending ? "Sending…" : "Send"}
                 </button>
               </form>
               {shareSentTo && (
-                <p className="text-[11.5px] mt-1" style={{ color: "rgba(26,26,46,0.62)" }}>
+                <p className="text-[12.5px] pl-[54px] pr-4 pb-2.5 -mt-1" style={{ color: "rgba(26,26,46,0.62)" }}>
                   Sent. They’ll see each change as you make it.
                 </p>
               )}
 
-              {/* The link line: the action, who has it, the way out. One line;
-                  the address itself said nothing once truncated. */}
-              <div className="mt-2.5 text-[13px] flex flex-wrap items-center gap-x-1.5 gap-y-1" style={{ color: "rgba(26,26,46,0.62)" }}>
-                {sharePath ? (
-                  <>
-                    <button type="button" onClick={copyLink} className="text-[#1A1A2E]">Copy link</button>
-                    <span aria-hidden="true">·</span>
-                    {/* Without this the only way to see the guest page is an
-                        incognito window, which in practice means never. */}
-                    <a
-                      href={`${sharePath}?preview=1`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#1A1A2E]"
-                    >
-                      Preview
-                    </a>
-                  </>
-                ) : (
-                  <button type="button" onClick={createLink} disabled={linkBusy} className="text-[#1A1A2E] disabled:opacity-40">
+              {/* The link: Copy link and the way out. Preview and Picture went (9 Dec 2026):
+                  the copied link shows the guest page, and the sideways map is the whole trip. */}
+              <div className="flex items-center px-4 min-h-[52px] py-1">
+                <SettingsGlyph name="link" />
+                {!sharePath ? (
+                  <button type="button" onClick={createLink} disabled={linkBusy} className="h-11 text-[15px] text-[#1A1A2E] disabled:opacity-40">
                     {linkBusy ? "Making a link…" : "Make a link"}
                   </button>
-                )}
-                {/* One picture of the whole trip, to send to someone. */}
-                <span aria-hidden="true">·</span>
-                <button type="button" onClick={openPicture} className="text-[#1A1A2E]" data-testid="share-picture">Picture</button>
-                {/* Who joined stays visible after the link is revoked: they keep
-                    access (membership, not the link, lets them in), so this is
-                    the only place left to see them or take them off. */}
-                {(sharePath || guests.length > 0) && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    {guests.length === 0 ? (
-                      <span>No one has joined yet</span>
-                    ) : (
-                      guests.map((g, i) => (
-                        <span key={g.userId} className="inline-flex items-center gap-1">
-                          {confirmRemove === g.userId ? (
-                            <>
-                              <span className="text-[#1A1A2E]">{g.name ?? g.email}</span>
-                              <button type="button" onClick={() => dropGuest(g.userId)} style={{ color: "#A8372B" }}>remove</button>
-                              <button type="button" onClick={() => setConfirmRemove(null)}>keep</button>
-                            </>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmRemove(g.userId)}
-                              title={g.email ?? undefined}
-                              aria-label={`Remove ${g.name ?? g.email ?? "this guest"}`}
-                              className="text-[#1A1A2E]"
-                            >
-                              {g.name ?? g.email}
-                            </button>
-                          )}
-                          {i < guests.length - 1 && <span aria-hidden="true">,</span>}
-                        </span>
-                      ))
-                    )}
-                    {sharePath && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        {confirmRevoke ? (
-                          <>
-                            {/* Say what really happens: revoking stops the link,
-                                it does not remove anyone who already joined. */}
-                            <span>{revokeWarning(guests.length)}</span>
-                            <button type="button" onClick={revokeLink} disabled={linkBusy} style={{ color: "#A8372B" }}>Revoke</button>
-                            <button type="button" onClick={() => setConfirmRevoke(false)}>Keep</button>
-                          </>
-                        ) : (
-                          <button type="button" onClick={() => setConfirmRevoke(true)} className="underline underline-offset-2">Revoke</button>
-                        )}
-                      </>
-                    )}
-                  </>
+                ) : confirmRevoke ? (
+                  <span className="flex-1 min-w-0 flex items-center justify-between gap-2 text-[13px]">
+                    {/* Say what really happens: revoking stops the link, it does not remove anyone who joined. */}
+                    <span style={{ color: "rgba(26,26,46,0.62)" }}>{revokeWarning(guests.length)}</span>
+                    <span className="flex-shrink-0 flex">
+                      <button type="button" onClick={revokeLink} disabled={linkBusy} className="h-11 px-2" style={{ color: "#A8372B" }}>Revoke</button>
+                      <button type="button" onClick={() => setConfirmRevoke(false)} className="h-11 px-1" style={{ color: "rgba(26,26,46,0.62)" }}>Keep</button>
+                    </span>
+                  </span>
+                ) : (
+                  <span className="flex-1 flex items-center justify-between">
+                    <button type="button" onClick={copyLink} className="h-11 text-[15px] text-[#1A1A2E]">Copy link</button>
+                    <button type="button" onClick={() => setConfirmRevoke(true)} className="h-11 px-1 text-[13px]" style={{ color: "rgba(26,26,46,0.5)" }}>Revoke</button>
+                  </span>
                 )}
               </div>
-
-              {/* Everyone emailed from here, joined or not. The line above says
-                  who is in; this says who was asked. Without it there was no
-                  way to tell the two apart and the same people got the link
-                  twice. Only sends from inside Roam appear — a link copied and
-                  pasted somewhere else is invisible, by choice. */}
-              {invites.length > 0 && (
-                <ul className="mt-2.5 flex flex-col gap-1">
-                  {invites.map((inv) => (
-                    <li key={inv.email} className="flex items-baseline justify-between gap-3 text-[12.5px]">
-                      <span className="truncate" style={{ color: "rgba(26,26,46,0.72)" }}>{inv.email}</span>
-                      <span className="shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>
-                        {inv.acceptedAt
-                          ? "Joined"
-                          : `Sent ${new Date(inv.sentAt).toLocaleDateString("en-CA", { day: "numeric", month: "short" })}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
             </div>
-          </div>
-        )}
-
-        {/* ── Manage journey — quiet text links. An archived journey offers
-            Restore in place of Archive; both write through setTripArchived. ── */}
-        <div className="py-8 flex flex-wrap items-center justify-center gap-x-3">
-          {isOwner && (
-            <>
-              <button
-                onClick={() => setCopying(true)}
-                className="text-[12px] text-gray-500 cursor-pointer active:opacity-60 transition-opacity px-3 py-3"
-              >
-                Copy to new dates
-              </button>
-              <span className="text-gray-300 text-[12px]">·</span>
-            </>
           )}
-          <button
-            onClick={trip.archived ? handleRestore : handleArchive}
-            className="text-[12px] text-gray-400 italic cursor-pointer active:opacity-60 transition-opacity px-3 py-3"
-            style={{ fontFamily: "inherit" }}
-          >
-            {trip.archived ? "Restore this journey" : "Archive this journey"}
-          </button>
-          <span className="text-gray-300 text-[12px]">·</span>
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            className="text-[12px] text-red-300 cursor-pointer active:opacity-60 transition-opacity px-3 py-3"
-          >
-            Delete permanently
-          </button>
+
+          {/* Housekeeping, as plain rows; Delete last and red. Archived journeys offer Restore. */}
+          <div className={`${GROUP} mt-3.5`}>
+            {isOwner && (
+              <button onClick={() => setCopying(true)} className="w-full flex items-center justify-between px-4 min-h-[52px] text-left text-[15px] text-[#1A1A2E]">
+                Copy to new dates
+                <span aria-hidden="true" className="text-[14px]" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
+              </button>
+            )}
+            <button onClick={trip.archived ? handleRestore : handleArchive} className="w-full flex items-center px-4 min-h-[52px] text-left text-[15px] text-[#1A1A2E]">
+              {trip.archived ? "Restore this journey" : "Archive this journey"}
+            </button>
+            <button onClick={() => setShowDeleteConfirm(true)} className="w-full flex items-center px-4 min-h-[52px] text-left text-[15px]" style={{ color: "#A8372B" }}>
+              Delete journey
+            </button>
+          </div>
         </div>
 
       </div>{/* end scrollable */}
 
-      {picture && <TripPicture model={picture.model} coverUrl={trip.cover_image_url ? `/api/trips/${trip.id}/cover` : null} link={absoluteShareUrl()} onClose={() => setPicture(null)} />}
       {copying && <CopyJourneySheet trip={trip} onClose={() => setCopying(false)} onCopied={variant === "overlay" ? onDismiss : undefined} />}
 
       {/* ── Delete confirmation sheet ── */}

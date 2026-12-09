@@ -82,30 +82,58 @@ describe("Settings saves as you go", () => {
   });
 });
 
-describe("Settings cover is a picture, not a control (6 Oct 2026)", () => {
-  it("has no Change cover control and still shows the cover", () => {
+// 9 Dec 2026: Settings rebuilt to Roam's own rules (prototype reviewed on his phone).
+describe("the rebuilt Settings", () => {
+  it("has no cover photo: the name is the heading, typed in place", () => {
     open({ trip: { ...trip, cover_image_url: "https://example.com/c.jpg" } });
-    expect(screen.queryByText(/Change cover/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /cover/i })).toBeNull();
-    const img = screen.getByAltText("Cover");
-    expect(img.getAttribute("src")).toBe("https://example.com/c.jpg");
-    expect(img.closest("button")).toBeNull();
+    expect(screen.queryByAltText("Cover")).toBeNull();
+    expect((screen.getByLabelText("Journey name") as HTMLInputElement).value).toBe("Tuscany");
+    expect((screen.getByLabelText("Destination") as HTMLInputElement).value).toBe("Tuscany, Italy");
   });
 
-  it("a broken cover still falls back without becoming a button", () => {
-    open({ trip: { ...trip, cover_image_url: "https://example.com/broken.jpg" } });
-    fireEvent.error(screen.getByAltText("Cover"));
-    expect(screen.queryByAltText("Cover")?.getAttribute("src") ?? null).not.toBe("https://example.com/broken.jpg");
-    expect(screen.queryByText(/Change cover/i)).toBeNull();
+  it("has no grey caps labels and no cruise switch", () => {
+    open({ trip: { ...trip, cruise: true } });
+    for (const word of ["Name", "Dates", "Travellers", "Cruise", "Share"]) expect(screen.queryByText(word, { exact: true })).toBeNull();
+    expect(screen.queryByLabelText("Cruise")).toBeNull();
+  });
+
+  it("calls deleting what it is: Delete journey", () => {
+    open();
+    expect(screen.getByRole("button", { name: "Delete journey" })).toBeTruthy();
   });
 });
 
-describe("the Share row", () => {
-  // 6 Dec 2026: the picture of the whole trip is made from here, beside the link.
-  it("offers Picture on the link line", async () => {
+describe("the people block", () => {
+  const flush = async () => { await act(async () => { await Promise.resolve(); await Promise.resolve(); }); };
+
+  it("reads as sharing: Invite by email, and the link is Copy link alone (no Preview, no Picture)", async () => {
     open({ shareAvailable: true, initialShareToken: "tok" });
-    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    const picture = screen.getByRole("button", { name: "Picture" });
-    expect(picture.parentElement?.textContent).toMatch(/Make a link|Copy link/);
+    await flush();
+    expect(screen.getByLabelText("Invite by email")).toBeTruthy();
+    expect(screen.queryByLabelText("Their email address")).toBeNull();
+    expect(screen.getByRole("button", { name: /^(Copy link|Make a link)$/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Picture" })).toBeNull();
+    expect(screen.queryByText("Preview")).toBeNull();
+  });
+
+  it("lists two guests as rows", async () => {
+    const invites = [{ email: "mom@example.com", sentAt: "2026-12-03T12:00:00Z", acceptedAt: null }];
+    open({ shareAvailable: true, initialGuests: [{ userId: "u1", name: "Isha S", email: "i@x.co" }], initialInvites: invites });
+    expect(screen.getByText("Isha S")).toBeTruthy();
+    expect(screen.getByText("mom@example.com")).toBeTruthy();
+    expect(screen.queryByTestId("people-fold")).toBeNull();
+  });
+
+  it("folds fifteen into one row that opens in place", async () => {
+    const guests = Array.from({ length: 10 }, (_, i) => ({ userId: `u${i}`, name: `Guest ${i}`, email: null }));
+    const invites = Array.from({ length: 5 }, (_, i) => ({ email: `p${i}@x.co`, sentAt: "2026-12-03T12:00:00Z", acceptedAt: null }));
+    open({ shareAvailable: true, initialGuests: guests, initialInvites: invites });
+    const fold = screen.getByTestId("people-fold");
+    expect(fold.textContent).toContain("16 people");
+    expect(fold.textContent).toContain("5 waiting");
+    expect(screen.queryByText("Guest 3")).toBeNull();
+    fireEvent.click(fold);
+    expect(screen.getByText("Guest 3")).toBeTruthy();
+    expect(screen.getByText("p4@x.co")).toBeTruthy();
   });
 });

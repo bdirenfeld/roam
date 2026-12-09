@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { partySize, partyLine, type Party } from "@/lib/party";
 import Pieces from "@/components/ui/Pieces";
 
@@ -50,7 +50,8 @@ function Stepper({ label, value, min, onChange, first = false }: { label: string
   );
 }
 
-export default function PartyPicker({ party, onChange, labelClass }: { party: Party; onChange: (p: Party) => void; labelClass: string }) {
+/** glyph: Settings' look (9 Dec 2026) — an icon in place of the label, a chevron in place of Change, no row rule. */
+export default function PartyPicker({ party, onChange, labelClass, glyph }: { party: Party; onChange: (p: Party) => void; labelClass: string; glyph?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const total = partySize(party);
   // Never fewer than one traveller: a group can go to 0 while someone else is
@@ -58,20 +59,22 @@ export default function PartyPicker({ party, onChange, labelClass }: { party: Pa
   // nobody else locked the minus at 4 (Don's feedback, Nov 2026).
   const min = (n: number) => (total - n >= 1 ? 0 : 1);
   return (
-    <div className="border-b border-black/5">
+    <div className={glyph ? "" : "border-b border-black/5"}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-walk="travellers-change"
-        className="w-full flex items-center px-5 py-[14px] text-left"
+        className={`w-full flex items-center text-left ${glyph ? "px-4 min-h-[52px] py-2" : "px-5 py-[14px]"}`}
       >
-        <span className={`text-[10px] uppercase tracking-widest w-20 flex-shrink-0 ${labelClass}`}>Travellers</span>
-        <span className="flex-1 text-[14px] text-[#1A1A2E]"><Pieces text={partyLine(party)} /></span>
-        <span className="text-[12px] text-gray-400 flex-shrink-0">{open ? "Done" : "Change"}</span>
+        {glyph ?? <span className={`text-[10px] uppercase tracking-widest w-20 flex-shrink-0 ${labelClass}`}>Travellers</span>}
+        <span className={`flex-1 ${glyph ? "text-[15px]" : "text-[14px]"} text-[#1A1A2E]`}><Pieces text={partyLine(party)} /></span>
+        {glyph
+          ? <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: "rgba(26,26,46,0.5)", display: "inline-block", transform: open ? "rotate(90deg)" : "none" }}>›</span>
+          : <span className="text-[12px] text-gray-400 flex-shrink-0">{open ? "Done" : "Change"}</span>}
       </button>
       {open && (
-      <div className="flex flex-col gap-2.5 pl-[100px] pr-5 pb-[14px]">
+      <div className={`flex flex-col gap-2.5 ${glyph ? "pl-[54px] pr-4" : "pl-[100px] pr-5"} pb-[14px]`}>
         <Stepper first label="Adults" value={party.adults} min={min(party.adults)} onChange={(n) => onChange({ ...party, adults: n })} />
         <Stepper
           label="Kids"

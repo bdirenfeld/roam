@@ -57,7 +57,7 @@ export default function LessonPointer({ screen, lesson, step, onNext, onSkip, pr
           if (!anchor) { anchor = button('Attachments'); text = 'Scroll down to Add details to reveal the extra fields.'; }
         }
       } else {
-        const email = find('input[aria-label="Their email address"]');
+        const email = find('input[aria-label="Invite by email"]');
         anchor = step === 0 ? email : step === 1 ? button('Send') ?? email : button('Copy link') ?? email;
         text = ['Enter a traveller’s email so they can follow the plan.', 'Tap Send to give them the journey link.', 'You can also copy the link and share it yourself. They’ll see the plan as it changes.'][step];
         if (preview && step === 1) text += ' No email is sent in this preview.';

@@ -680,16 +680,16 @@ export default function JourneyNotes({
         )}
       </div>
 
-      <p
-        className="mt-2.5 text-[11px] leading-[1.6] flex-shrink-0"
-        style={{ color: "rgba(26,26,46,0.4)" }}
-      >
-        {readOnly
-          ? "Notes from the traveller who shared this journey."
-          // Only people who sign in see Journey notes; the shared link never
-          // shows them (it can be forwarded). Was "Guests can see these." (2 Oct 2026).
-          : "People who sign in can see these. The shared link doesn't show them."}
-      </p>
+      {/* The owner's line ("People who sign in can see these…") went on 9 Dec 2026
+          (Brennan: remove it). A guest still sees whose notes these are. */}
+      {readOnly && (
+        <p
+          className="mt-2.5 text-[11px] leading-[1.6] flex-shrink-0"
+          style={{ color: "rgba(26,26,46,0.4)" }}
+        >
+          Notes from the traveller who shared this journey.
+        </p>
+      )}
     </div>
   );
 }

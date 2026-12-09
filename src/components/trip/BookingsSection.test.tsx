@@ -31,10 +31,9 @@ describe("the Bookings row", () => {
       { id: "f2", day_id: "d11", place_id: "a", status: "in_itinerary", start_time: null, details: { arriving_at: "Toronto Pearson (YYZ)" }, place: { sub_type: "flight_departure", title: "Pisa Airport", address: null } },
     ];
     render(<BookingsSection tripId="t" days={days} endDate="2027-09-04" />);
-    await waitFor(() => expect(screen.getByTestId("bookings-row").textContent).toContain("Villa Zambaldi"));
-    const text = screen.getByTestId("bookings-row").textContent!;
-    expect(text).toContain("Flights · Tue 24 Aug to Pisa · Sat 4 Sep to Toronto Pearson");
-    expect(text).toContain("Hotel · Villa Zambaldi, 24 Aug – 4 Sep");
+    // One line of counts (9 Dec 2026); the names and dates are in Bookings, a tap away.
+    await waitFor(() => expect(screen.getByTestId("bookings-row").textContent).toContain("2 flights · 1 hotel"));
+    expect(screen.getByTestId("bookings-row").textContent).not.toContain("Villa Zambaldi");
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     expect(screen.getByTestId("bookings-row").getAttribute("role")).toBe("button");
   });

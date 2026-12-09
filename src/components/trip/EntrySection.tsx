@@ -8,7 +8,7 @@
 // passports list and the ticks. Reads its own row, so the settings page and
 // overlay need no new plumbing.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { suggestCountries, isKnownPassport } from "@/lib/countries";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
@@ -28,7 +28,8 @@ function fmtDay(iso: string): string {
   return new Date(iso + "T12:00:00").toLocaleDateString("en-CA", { month: "short", day: "numeric" });
 }
 
-export default function EntrySection({ tripId, destination, startDate, defaultOpen = false }: { tripId: string; destination: string; startDate: string; defaultOpen?: boolean }) {
+/** glyph: Settings' look (9 Dec 2026) — an icon where the grey caps label was, the state as plain coloured words, no row rules. */
+export default function EntrySection({ tripId, destination, startDate, defaultOpen = false, glyph }: { tripId: string; destination: string; startDate: string; defaultOpen?: boolean; glyph?: ReactNode }) {
   const supabase = createClient();
   const { toast } = useToast();
   const [entry, setEntry] = useState<TripEntry | null | undefined>(undefined);
@@ -127,23 +128,25 @@ export default function EntrySection({ tripId, destination, startDate, defaultOp
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-walk="entry-row"
-        className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left"
+        className={`w-full flex items-center text-left ${glyph ? "px-4 min-h-[52px] py-2" : "px-5 py-[14px] border-b border-black/5"}`}
       >
+        {glyph ?? (
         <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0">
           Entry
         </span>
+        )}
         {/* Label and pill are two pieces: on a narrow phone the pill drops to its own line whole (6 Oct 2026). */}
         <span className="flex-1 min-w-0 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mr-2">
-          <span className="text-[14px] whitespace-nowrap" style={{ color: INK }}>Travel requirements</span>
+          <span className={`${glyph ? "text-[15px]" : "text-[14px]"} whitespace-nowrap`} style={{ color: INK }}>Visas &amp; entry</span>
           {pill && (
-            <span data-testid="entry-status" className="text-[12px] font-semibold rounded-full px-2.5 py-[3px] flex-shrink-0 whitespace-nowrap" style={{ color: pill.fg, background: pill.bg }}>{pill.text}</span>
+            <span data-testid="entry-status" className={`flex-shrink-0 whitespace-nowrap ${glyph ? "text-[13px]" : "text-[12px] font-semibold rounded-full px-2.5 py-[3px]"}`} style={{ color: pill.fg, background: glyph ? undefined : pill.bg }}>{pill.text}</span>
           )}
         </span>
         <span aria-hidden="true" className="text-[14px] flex-shrink-0" style={{ color: FAINT, display: "inline-block", transform: open ? "rotate(90deg)" : "none" }}>›</span>
       </button>
       {open && (
-      <div className="border-b border-black/5">
-        <div className="px-5 pt-3 pb-3.5">
+      <div className={glyph ? "" : "border-b border-black/5"}>
+        <div className={glyph ? "pl-[54px] pr-4 pt-1 pb-3.5" : "px-5 pt-3 pb-3.5"}>
           {/* Who, and the state in one word */}
           <div className="flex items-center justify-between gap-3 mb-1">
             {editingPassports ? (

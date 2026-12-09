@@ -11,10 +11,10 @@
 // its own cards, so the page needs no new plumbing.
 
 import { useCallback, useEffect, useState } from "react";
-import Pieces from "@/components/ui/Pieces";
 import type { Day } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
-import { bookingLines, type BookingCard, type BookingLine } from "@/lib/bookings/summary";
+import { bookingCounts, bookingLines, type BookingCard, type BookingLine } from "@/lib/bookings/summary";
+import type { ReactNode } from "react";
 import DocumentsSheet from "@/components/plan/DocumentsSheet";
 import { useBookingUpload } from "./useBookingUpload";
 
@@ -22,7 +22,8 @@ const INK = "#1A1A2E";
 const CAPTION = "rgba(26,26,46,0.62)";
 const FAINT = "rgba(26,26,46,0.5)";
 
-export default function BookingsSection({ tripId, days, endDate }: { tripId: string; days: Day[]; endDate: string }) {
+/** glyph: Settings' look (9 Dec 2026) — an icon where the grey caps label was, no row rule of its own. */
+export default function BookingsSection({ tripId, days, endDate, glyph }: { tripId: string; days: Day[]; endDate: string; glyph?: ReactNode }) {
   const [lines, setLines] = useState<BookingLine[] | null>(null);
   const [showDocs, setShowDocs] = useState(false);
 
@@ -46,10 +47,10 @@ export default function BookingsSection({ tripId, days, endDate }: { tripId: str
         tabIndex={empty ? undefined : 0}
         onClick={empty ? undefined : () => setShowDocs(true)}
         onKeyDown={empty ? undefined : (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowDocs(true); } }}
-        className={`w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left ${empty ? "" : "cursor-pointer"}`}
+        className={`w-full flex items-center text-left ${glyph ? "px-4 min-h-[52px] py-2" : "px-5 py-[14px] border-b border-black/5"} ${empty ? "" : "cursor-pointer"}`}
         data-testid="bookings-row"
       >
-        <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0 self-start mt-[3px]">Bookings</span>
+        {glyph ?? <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0 self-start mt-[3px]">Bookings</span>}
         <span className="flex-1 min-w-0">
           {lines === null ? <span className="text-[14px]" style={{ color: FAINT }}> </span>
             : empty ? (
@@ -57,11 +58,12 @@ export default function BookingsSection({ tripId, days, endDate }: { tripId: str
                 <span className="block text-[14px]" style={{ color: INK }}>No flight or hotel yet</span>
                 <span className="block text-[12.5px] mt-0.5" style={{ color: CAPTION }}>Upload a confirmation and Roam puts them on your days.</span>
               </>
-            ) : lines.map((l) => (
-              <span key={l.kind} className="block text-[14px] leading-snug" style={{ color: INK }}>
-                <Pieces text={`${l.kind} · ${l.text}`} />
+            ) : (
+              // One line of counts (9 Dec 2026, lib/bookings/summary bookingCounts).
+              <span className={`block ${glyph ? "text-[15px]" : "text-[14px]"} leading-snug truncate`} style={{ color: INK }}>
+                {bookingCounts(lines)}
               </span>
-            ))}
+            )}
         </span>
         {empty ? (
           <button type="button" onClick={upload.pick} disabled={upload.reading}

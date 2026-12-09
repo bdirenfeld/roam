@@ -3017,3 +3017,11 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
   icon alone (the word ran under the round buttons at 300px), and a booked card says Booked once.
 
 - **Sideways map (9 Dec 2026).** A phone turned sideways is ~690px wide, still under md, so `.mobile-container` kept it in the 390px column. `globals.css` unfolds the column to 100% only for `[data-screen="map"]` under `(orientation: landscape) and (max-height: 500px)`; `mapLandscape.test.ts` guards both halves.
+
+## Settings rebuilt (9 Dec 2026)
+Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt from a phone prototype he reviewed. Its rules:
+- The name IS the heading (26px input, `aria-label="Journey name"`), the place under it; no grey caps labels anywhere. Rows are named by `SettingsGlyph` icons. PartyPicker, BookingsSection and EntrySection take a `glyph` prop for this look; without it they keep the old label look (NewJourneyForm, CopyJourneySheet still use that).
+- Groups are thin outlined boxes on white (`GROUP` in TripSettingsClient). He rejected hairlines alone ("floating") and grey fills ("weird bubbles").
+- No cover photo, no Cruise switch (cruise is set on the new-journey form only), Bookings is one line of counts (`bookingCounts`).
+- People block: You, each guest once, then a dotted + "Invite by email" row (a bare email box didn't read as sharing), then Copy link + Revoke. From 3 guests up it folds into one row of faces, "16 people · 5 waiting" (`lib/share/people`, FOLD_AT).
+- Preview and the trip Picture were REMOVED (TripPicture, lib/share/tripPicture deleted): the sideways map is the whole-trip view now. Don't bring them back.

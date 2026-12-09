@@ -17,7 +17,7 @@ export interface BookingCard extends StayCard {
   details?: Record<string, unknown> | null;
   place?: { sub_type?: string | null; title?: string | null; address?: string | null } | null;
 }
-export interface BookingLine { kind: string; text: string }
+export interface BookingLine { kind: string; text: string; n: number }
 
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -53,6 +53,15 @@ export function isRentalCar(c: { details?: Record<string, unknown> | null }): bo
   return !!str(c.details?.drop_off) || /^pick up rental car/i.test(str(c.details?.title) ?? "");
 }
 
+/**
+ * The Settings row (9 Dec 2026): one line of counts, "4 flights · 1 hotel". The names
+ * and dates live in Bookings a tap away; a long hotel name wrapped the row on a phone.
+ * Each line's kind is already singular or plural to match its count.
+ */
+export function bookingCounts(lines: BookingLine[]): string {
+  return lines.map((l) => `${l.n} ${l.kind.toLowerCase()}`).join(" · ");
+}
+
 export function bookingLines(days: { id: string; date: string }[], cards: BookingCard[], tripEnd: string): BookingLine[] {
   const dateOf = new Map(days.map((d) => [d.id, d.date]));
   const mine = cards.filter(booked).filter((c) => dateOf.has(c.day_id!));
@@ -63,19 +72,19 @@ export function bookingLines(days: { id: string; date: string }[], cards: Bookin
     // By day; the day's own order is lib/agendaOrder's, and two legs on one day keep it.
     .sort((a, b) => a.date.localeCompare(b.date));
   if (legs.length === 1 || legs.length === 2) {
-    lines.push({ kind: legs.length === 1 ? "Flight" : "Flights", text: legs.map(({ c, date }) => { const to = flightTo(c); return `${dayWith(date)}${to ? ` to ${to}` : ""}`; }).join(" · ") });
+    lines.push({ n: legs.length, kind: legs.length === 1 ? "Flight" : "Flights", text: legs.map(({ c, date }) => { const to = flightTo(c); return `${dayWith(date)}${to ? ` to ${to}` : ""}`; }).join(" · ") });
   } else if (legs.length > 2) {
-    lines.push({ kind: "Flights", text: `${legs.length}, ${range(legs[0].date, legs[legs.length - 1].date)}` });
+    lines.push({ n: legs.length, kind: "Flights", text: `${legs.length}, ${range(legs[0].date, legs[legs.length - 1].date)}` });
   }
 
   // Hotels, as stays (lib/stays/stayRuns): Sandra's four nightly cards are one hotel.
   const runs = stayRuns(days.map((d) => ({ date: d.date, cards: mine.filter((c) => c.day_id === d.id) })), tripEnd);
   const addressOf = new Map(mine.filter((c) => c.place_id).map((c) => [c.place_id!, c.place?.address ?? null]));
   if (runs.length === 1 || runs.length === 2) {
-    lines.push({ kind: runs.length === 1 ? "Hotel" : "Hotels", text: runs.map((r) => `${r.title}, ${range(r.checkIn, r.checkOut)}`).join(" · ") });
+    lines.push({ n: runs.length, kind: runs.length === 1 ? "Hotel" : "Hotels", text: runs.map((r) => `${r.title}, ${range(r.checkIn, r.checkOut)}`).join(" · ") });
   } else if (runs.length > 2) {
     const towns = runs.map((r) => townFromAddress(addressOf.get(r.placeId) ?? null) ?? r.title);
-    lines.push({ kind: "Hotels", text: `${runs.length}: ${towns.join(", ")}` });
+    lines.push({ n: runs.length, kind: "Hotels", text: `${runs.length}: ${towns.join(", ")}` });
   }
 
   // A rental car: its pick-up card carries the drop-off day (lib/confirmations/toCards).
@@ -83,7 +92,7 @@ export function bookingLines(days: { id: string; date: string }[], cards: Bookin
   if (cars.length) {
     const c = cars[0], from = dateOf.get(c.day_id!)!, to = str(c.details?.drop_off);
     const name = (str(c.details?.title) ?? c.place?.title ?? "Rental car").replace(/^pick up rental car\s*·\s*/i, "");
-    lines.push({ kind: cars.length > 1 ? "Cars" : "Car", text: cars.length > 1 ? `${cars.length}` : `${name}${to ? `, ${range(from, to)}` : ""}` });
+    lines.push({ n: cars.length, kind: cars.length > 1 ? "Cars" : "Car", text: cars.length > 1 ? `${cars.length}` : `${name}${to ? `, ${range(from, to)}` : ""}` });
   }
   return lines;
 }

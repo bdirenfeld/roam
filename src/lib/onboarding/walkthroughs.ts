@@ -176,8 +176,8 @@ export const TOURS: Record<TourId, Tour> = {
     steps: [
       // Settings' real rows (14 Oct 2026 walk): the party is a "Change" row, entry a folded row.
       { anchors: [{ selector: '[data-walk="travellers-change"]', text: "Change who’s coming here. The budget and Where to stay count everyone." }] },
-      { anchors: [{ selector: '[data-walk="entry-row"]', text: "Travel requirements checks the visas and entry rules for everyone’s passports." }] },
-      { anchors: [{ selector: 'input[aria-label="Their email address"]', text: "Invite someone by email to plan with you, or make a link to share the plan." }] },
+      { anchors: [{ selector: '[data-walk="entry-row"]', text: "Visas & entry checks the visa and entry rules for everyone’s passports." }] },
+      { anchors: [{ selector: 'input[aria-label="Invite by email"]', text: "Invite someone by email to plan with you, or make a link to share the plan." }] },
     ],
   },
   notes: {
