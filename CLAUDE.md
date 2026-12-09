@@ -3015,3 +3015,5 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
 - Condensed (9 Dec 2026, his phone: "can't really scroll to the bottom… too tall"): in `side` the
   whole card scrolls as one (wholeScroll), the ✕ is sticky in a white circle, the kind pill is its
   icon alone (the word ran under the round buttons at 300px), and a booked card says Booked once.
+
+- **Sideways map (9 Dec 2026).** A phone turned sideways is ~690px wide, still under md, so `.mobile-container` kept it in the 390px column. `globals.css` unfolds the column to 100% only for `[data-screen="map"]` under `(orientation: landscape) and (max-height: 500px)`; `mapLandscape.test.ts` guards both halves.

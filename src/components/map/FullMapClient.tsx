@@ -931,7 +931,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
   }, []);
 
   return (
-    <div className="flex w-full overflow-hidden h-dvh md:h-[calc(100dvh-64px)]">
+    <div data-screen="map" className="flex w-full overflow-hidden h-dvh md:h-[calc(100dvh-64px)]">
 
       {/* Desktop sidebar retired (5 Oct 2026, Brennan: "why is the old legend
           there?"). The Filter below is the one control on every screen, as on

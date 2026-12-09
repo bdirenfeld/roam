@@ -231,3 +231,11 @@ body {
 .stays-open .mapboxgl-ctrl-bottom-right { bottom: 48dvh; }
 /* Find's half sheet (50dvh) on a phone: the same, so zoom and locate stay in reach (2 Oct 2026). */
 .find-open .mapboxgl-ctrl-bottom-right { bottom: 50dvh; }
+
+/* A phone turned sideways is still under md (his Samsung is about 690px wide), so the map sat in
+   the 390px column with grey either side (9 Dec 2026). The map alone takes the whole screen then. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .mobile-container:has([data-screen="map"]) {
+    max-width: 100%;
+  }
+}
