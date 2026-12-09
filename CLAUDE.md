@@ -2974,3 +2974,14 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
   on the right half, and the long block's words keep to the left half.
 - Preview: a throwaway `/dev/glance` page rendering `<WeekGlance forceOpen cards=… />` at 844×390,
   or the built-in browser pane resized to 844×390 on `/dev/phone/map-tus28`. Do not commit either.
+
+### Sideways week, round 2 (9 Dec 2026, his phone screenshots)
+- One strip of every day of the journey, scrolled freely both ways (no ‹ › pages); 3.5 days on
+  screen (the half day says "more this way"; four left side-by-side stops at 90 px); hours never
+  squeeze below 40 px each, the week scrolls up and down instead. Opens on the day you were on.
+- Looks like the phone day view (DayGrid) with Outlook's touches: filled blocks, 4 px corners
+  (both screens; "the corners seem a bit too rounded"), a bar on every block (booked firm, not
+  booked faint), "10 AM" rail, weekday small + date large, the trip's today in a dark circle, and a
+  red now-line on today's column.
+- A tap shows a details panel on the right (name, when, address, Directions) over the week; the
+  full card sheet looked wrong sideways. Turning upright with a card picked opens it in full.

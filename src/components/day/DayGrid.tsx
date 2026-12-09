@@ -273,7 +273,8 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
               if (to) onMove!(card, to.start, to.end);
             } : undefined}
             onPointerCancel={movable ? () => { endPress(); lifted.current = false; swallowClick.current = false; setDrag(null); } : undefined}
-            className={`absolute text-left overflow-hidden rounded-[7px] flex ${two ? "flex-col gap-px pt-1 pb-1" : "items-center"} pl-2 pr-2 active:brightness-95`}
+            // 4 px corners, was 7 (9 Dec 2026, Brennan: "the corners seem a bit too rounded").
+            className={`absolute text-left overflow-hidden rounded-[4px] flex ${two ? "flex-col gap-px pt-1 pb-1" : "items-center"} pl-2 pr-2 active:brightness-95`}
             style={{
               top: y + 1, height: height - 2, ...place(col, of),
               background: booked ? "#E7E5DE" : "#F3F2EE",
