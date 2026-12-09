@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import data from "./fixtures/glance.json";
 import type { Card, Day } from "@/types/database";
-import { glanceDays, glanceHours, glanceWindow, stackStops, GLANCE_DAYS, type GlanceDay } from "./glance";
+import { cardTimes } from "@/lib/cardTime";
+import { brief, glanceDays, glanceHours, glanceWindow, stackStops, GLANCE_DAYS, type GlanceDay } from "./glance";
 
 // Tuscany and Dad's Silversea cruise as they are in the live database on 8 Dec 2026 (notes stripped).
 type T = { title: string; end_date: string; days: Day[]; cards: Card[] };
@@ -28,7 +29,7 @@ describe("the sideways week on Tuscany (8 Dec 2026, mock E)", () => {
   });
 
   it("a long drive or train says where to and how long", () => {
-    expect(on(week, "2027-08-29").legs[0].label).toBe("→ Montepulciano (P7 car park) · 2h 15m");
+    expect(on(week, "2027-08-29").legs[0].label).toBe("→ Montepulciano · 2h 15m");
     const sat = on(week, "2027-08-28");
     expect(sat.legs.map((l) => l.icon)).toEqual(["leg_drive", "leg_train", "leg_train", "leg_drive"]);
     expect(sat.legs[2].label).toBe("→ Lucca · 1h 20m");
@@ -65,8 +66,12 @@ describe("the sideways week on the cruise (mock F)", () => {
   });
 
   it("time on the ship is blue, labelled with when it sails; a sea day says At sea", () => {
-    expect(on(week, "2027-01-06").ship.map((b) => b.label)).toEqual([null, "Sails 6pm"]);
-    expect(on(week, "2027-01-10").ship.at(-1)!.label).toBe("Sails 10pm");
+    // As the computer week says it: "On board" on the blue, opening the port the ship left; "Docked in".
+    const fdf = on(week, "2027-01-06");
+    expect(fdf.ship.map((x) => x.label)).toEqual(["On board", "On board"]);
+    expect(fdf.ship.every((x) => x.card)).toBe(true);
+    expect(fdf.docks.map((d) => d.label)).toEqual(["Docked in Fort-de-France · 8am"]);
+    expect(on(week, "2027-01-10").ship.at(-1)!.label).toBe("On board");
     expect(on(week, "2027-01-08")).toMatchObject({ subtitle: "At sea", subtitleKind: "sea", stops: [] });
   });
 
@@ -100,7 +105,7 @@ describe("geometry", () => {
       const week = g(t);
       const { from } = glanceHours(week);
       for (const d of week) {
-        for (const p of stackStops(d.stops, 24, from)) {
+        for (const p of stackStops(d.stops, 24, from).filter((q) => !q.stop.inset)) {
           const trueTop = (p.stop.start / 60 - from) * 24;
           expect(p.top - trueTop).toBeLessThan(12); // under half an hour at 24 px an hour
         }
@@ -108,10 +113,56 @@ describe("geometry", () => {
     }
   });
 
+  it("a stop inside a longer one nests below its name, readable and inside the longer block", () => {
+    const week = g(tuscany);
+    const { from } = glanceHours(week);
+    const cinque = week.find((d) => d.stops.some((s) => s.name === "Vernazza"))!;
+    const placed = stackStops(cinque.stops, 30, from, { line: 13, charsPerLine: 22 });
+    const vern = placed.find((p) => p.stop.name === "Vernazza")!;
+    const kids = placed.filter((p) => p.stop.inset && p.stop.start >= vern.stop.start && p.stop.start < vern.stop.end);
+    expect(kids.map((k) => k.stop.name)).toEqual(["Il Pirata delle 5 Terre", "Castello di Vernazza"]);
+    expect(vern.kids).toBe(true);
+    expect(vern.showTime).toBe(false);
+    kids.forEach((k, i) => {
+      expect(k.top).toBeGreaterThanOrEqual(vern.top + 15); // below Vernazza's own line
+      expect(k.top + k.height).toBeLessThanOrEqual(vern.top + vern.height); // inside its block
+      if (i) expect(k.top).toBeGreaterThan(kids[i - 1].top + kids[i - 1].height); // never on each other
+    });
+    // Every stop in the flow still clears the one before, the grown Vernazza included.
+    const flow = placed.filter((p) => !p.stop.inset);
+    flow.forEach((p, i) => { if (i) expect(p.top).toBeGreaterThan(flow[i - 1].top + flow[i - 1].height); });
+  });
+
   it("the grid covers 8 am to 10 pm, stretched for an earlier start or a later finish", () => {
     expect(glanceHours(g(tuscany))).toEqual({ from: 8, to: 23 }); // home from the Bravio at 10:15 pm
     expect(glanceHours(g(cruise))).toEqual({ from: 7, to: 22 }); // disembark at 7 am
     expect(glanceHours([])).toEqual({ from: 8, to: 22 });
+  });
+});
+
+const cardTimesStart = (c: Parameters<typeof cardTimes>[0]) => cardTimes(c).start;
+
+describe("the all-day row", () => {
+  it("names where you sleep, the port or the sea, then the untimed cards", () => {
+    const tus = g(tuscany);
+    const villaNight = tus.find((d) => d.day.date === "2027-08-31")!;
+    expect(villaNight.allDay[0]).toMatchObject({ kind: "stay", label: "Villa Zambaldi" });
+    expect(villaNight.allDay[0].card).not.toBeNull(); // a tap opens the stay
+    const ship = g(cruise);
+    const castries = ship.find((d) => d.allDay.some((a) => a.kind === "port" && a.label === "Castries"));
+    expect(castries).toBeTruthy();
+    expect(ship.some((d) => d.allDay[0]?.kind === "sea")).toBe(true);
+    for (const d of [...tus, ...ship]) {
+      for (const a of d.allDay.filter((x) => x.kind === "untimed")) expect(a.card && !cardTimesStart(a.card)).toBe(true);
+    }
+  });
+});
+
+describe("brief", () => {
+  it("drops a bracketed aside, never the whole name", () => {
+    expect(brief("Cantina De' Pucci (Restaurant & Wine Window)")).toBe("Cantina De' Pucci");
+    expect(brief("Florence (Santa Maria Novella)")).toBe("Florence");
+    expect(brief("(Untitled)")).toBe("(Untitled)");
   });
 });
 

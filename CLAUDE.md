@@ -2985,3 +2985,17 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
   red now-line on today's column.
 - A tap shows a details panel on the right (name, when, address, Directions) over the week; the
   full card sheet looked wrong sideways. Turning upright with a card picked opens it in full.
+
+### Sideways week, round 3 (9 Dec 2026, approved from mocks)
+- Mock first, every round: a dev preview page on the glance fixture at his phone's sideways size
+  (770×355), screenshots to him, push only on his yes. Never commit the preview page.
+- The look is B of three directions drawn after Google Calendar, Apple Calendar and Outlook: pale
+  fill, a bar and text in the kind's colour, no icons, 2 px corners, hours as plain numbers, 4.5 days
+  across. Travel is a hairline that says where to ("→ Florence · 1h 20m", C's labels). Header is just
+  "Wed 1"; day names were removed at his request.
+- A stop inside a longer one nests below its name (Apple's way), not side by side: half a column
+  made "Vernazza" unreadable. lib/week/glance stackStops; a test breaks if the nesting goes.
+- Names drop bracketed asides (brief()). A time shows only when all of it fits.
+- All-day row: one bar per stay across its nights, the port / "At sea" per cruise day, untimed cards.
+- The cruise says what the computer week says: "On board", "At sea", "Docked in X · 8am".
+- Booked gets a ✓; no stripes for "not booked" (1 of Tuscany's 83 cards is booked).
