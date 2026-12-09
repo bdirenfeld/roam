@@ -30,6 +30,30 @@ import { useCallback, useRef } from "react";
  * never closing.
  */
 const DISMISS_PX = 120;
+
+/**
+ * One swipe moves one sheet: the one under the finger (9 Dec 2026).
+ *
+ * A sheet opened from Settings (Bookings, Copy to new dates) sits inside the
+ * Settings overlay, so its touches bubble up to the overlay's own drag too.
+ * Pulling Bookings down closed Settings with it, and he lost his way back
+ * ("you need a way back to the settings screen"). The innermost sheet handles
+ * the touch first and claims it; every sheet further out sees the claim and
+ * stays put.
+ */
+function claimed(e: React.TouchEvent): boolean {
+  const n = e.nativeEvent as TouchEvent & { roamSheetClaimed?: boolean };
+  if (n.roamSheetClaimed) return true;
+  n.roamSheetClaimed = true;
+  return false;
+}
+
+/** The touch began inside a sheet opened on top of this one (marked with
+ *  NESTED_SHEET_ATTR): its backdrop, or a sheet with no drag of its own. */
+function insideInnerSheet(e: React.TouchEvent, sheet: HTMLElement | null): boolean {
+  const nested = (e.target as Element | null)?.closest?.('[data-overlay-nested="true"]');
+  return !!(nested && sheet && nested !== sheet && sheet.contains(nested));
+}
 const AXIS_LOCK_PX = 8;
 
 /** The nearest element between `from` and `stopAt` that actually scrolls vertically. */
@@ -69,6 +93,11 @@ export function useSheetDrag(
   const mobileOnly = opts?.mobileOnly === true;
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
+    if (claimed(e) || insideInnerSheet(e, sheetRef.current)) {
+      startedAtTop.current = false;
+      dragging.current = false;
+      return;
+    }
     if (mobileOnly && typeof window !== "undefined" && window.innerWidth >= 768) {
       startedAtTop.current = false;
       return;
@@ -86,6 +115,7 @@ export function useSheetDrag(
   }, [scrollRef, mobileOnly]);
 
   const onTouchMove = useCallback((e: React.TouchEvent) => {
+    if (claimed(e)) return;
     if (!sheetRef.current || !startedAtTop.current) return;
     const dx = e.touches[0].clientX - startX.current;
     const dy = e.touches[0].clientY - startY.current;
@@ -119,6 +149,7 @@ export function useSheetDrag(
   }, [onClose]);
 
   const onTouchEnd = useCallback((e: React.TouchEvent) => {
+    if (claimed(e)) return;
     const wasVertical = axis.current === "vertical" && dragging.current;
     axis.current = "pending";
     dragging.current = false;

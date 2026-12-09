@@ -15,6 +15,7 @@ import { partyFrom, agesFrom, partySize as sizeOf } from "@/lib/party";
 import EntrySection from "./EntrySection";
 import BookingsSection from "./BookingsSection";
 import CopyJourneySheet from "./CopyJourneySheet";
+import { useSheetDrag } from "@/hooks/useSheetDrag";
 import SettingsGlyph, { Face } from "./SettingsGlyph";
 import { sharePeople as listPeople, peopleSummary, faceColour, faceLetter, FOLD_AT } from "@/lib/share/people";
 import { createShareLink, revokeShareLink, removeGuest, loadShareState } from "@/lib/share-actions";
@@ -197,6 +198,9 @@ export default function TripSettingsClient({
   // UI state
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // Their grab handles pull, and a pull closes only them, never Settings (9 Dec 2026).
+  const dateDrag = useSheetDrag(() => setShowDatePicker(false));
+  const deleteDrag = useSheetDrag(() => setShowDeleteConfirm(false));
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
@@ -859,6 +863,11 @@ export default function TripSettingsClient({
             onClick={() => setShowDeleteConfirm(false)}
           />
           <div
+            ref={deleteDrag.sheetRef}
+            onTouchStart={deleteDrag.onTouchStart}
+            onTouchMove={deleteDrag.onTouchMove}
+            onTouchEnd={deleteDrag.onTouchEnd}
+            onTouchCancel={deleteDrag.onTouchCancel}
             className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-[90] max-w-mobile mx-auto flex flex-col"
             style={{ maxHeight: "85%" }}
           >
@@ -901,6 +910,11 @@ export default function TripSettingsClient({
             onClick={() => setShowDatePicker(false)}
           />
           <div
+            ref={dateDrag.sheetRef}
+            onTouchStart={dateDrag.onTouchStart}
+            onTouchMove={dateDrag.onTouchMove}
+            onTouchEnd={dateDrag.onTouchEnd}
+            onTouchCancel={dateDrag.onTouchCancel}
             className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-[90] max-w-mobile mx-auto flex flex-col"
             style={{ maxHeight: "90%" }}
           >

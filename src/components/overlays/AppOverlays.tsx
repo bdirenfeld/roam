@@ -574,6 +574,7 @@ function TripSettingsBody({
       initialPeople={people}
       initialShareToken={share.shareToken}
       initialGuests={share.guests}
+      initialInvites={share.invites}
       shareAvailable={share.shareAvailable}
       variant="overlay"
       onDismiss={onClose}

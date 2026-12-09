@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { NESTED_SHEET_ATTR } from "@/components/ui/Overlay";
 import type { Document } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { isOffline, openFileStore, readIndex, savedFileUrl } from "@/lib/offline/fileCache";
@@ -200,6 +201,7 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
 
   return (
     <div
+      {...NESTED_SHEET_ATTR}
       className="fixed inset-0 z-[70] flex items-end"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
