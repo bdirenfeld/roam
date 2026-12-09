@@ -43,6 +43,7 @@ import { welcomeHomeLine, welcomeHomeOpen, type WelcomeCard } from "@/lib/trips/
 import WelcomeHomeCard from "@/components/day/WelcomeHomeCard";
 import { startSteps, type StartCard } from "@/lib/plan/startHere";
 import CardBottomSheet from "@/components/cards/CardBottomSheet";
+import WeekGlance from "@/components/week/WeekGlance";
 import AppMenu from "@/components/ui/AppMenu";
 import { useToast } from "@/components/ui/Toast";
 import { useMemberJoinedToast } from "@/hooks/useMemberJoinedToast";
@@ -1312,6 +1313,20 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
           onClose={() => setShowNotes(false)}
         />
       )}
+
+      {/* The week at a glance when the phone turns sideways (8 Dec 2026). A tap opens the card here, or on its own day. */}
+      <WeekGlance
+        enabled={phone && !example}
+        tripId={trip.id}
+        tripEnd={trip.end_date}
+        days={days}
+        dayId={dayWithCards.id}
+        dayCards={localCards}
+        onOpenCard={(c) => {
+          if (c.day_id === dayWithCards.id) { const own = localCards.find((x) => x.id === c.id); if (own) handleCardTap(own); return; }
+          if (c.day_id) router.push(`/trips/${trip.id}/days/${c.day_id}?card=${c.id}`);
+        }}
+      />
 
       {/* Card detail bottom sheet */}
       {selectedCard && (

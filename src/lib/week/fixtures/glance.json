@@ -1,0 +1,2846 @@
+{
+ "trips": [
+  {
+   "title": "Tuscany",
+   "end_date": "2027-09-05",
+   "days": [
+    {
+     "id": "5eb35319-7b78-455f-9401-977ce504510c",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-24",
+     "day_number": 1,
+     "day_name": null,
+     "theme": null
+    },
+    {
+     "id": "32669afe-caaa-46ce-abd1-d79bcb6d1e85",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-25",
+     "day_number": 2,
+     "day_name": null,
+     "theme": "Arrival"
+    },
+    {
+     "id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-26",
+     "day_number": 3,
+     "day_name": null,
+     "theme": "Lucca"
+    },
+    {
+     "id": "1a35b025-7efe-4706-becc-38457d790396",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-27",
+     "day_number": 4,
+     "day_name": null,
+     "theme": "My Tuscan Kitchen"
+    },
+    {
+     "id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-28",
+     "day_number": 5,
+     "day_name": null,
+     "theme": "Florence (David)"
+    },
+    {
+     "id": "ae8feac5-8758-4d40-9b57-ca1d2649a257",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-29",
+     "day_number": 6,
+     "day_name": null,
+     "theme": "Bravio delle Botti"
+    },
+    {
+     "id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-30",
+     "day_number": 7,
+     "day_name": null,
+     "theme": "Free Day - Pisa in the morning"
+    },
+    {
+     "id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-08-31",
+     "day_number": 8,
+     "day_name": null,
+     "theme": "Bodhi's Birthday"
+    },
+    {
+     "id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-09-01",
+     "day_number": 9,
+     "day_name": null,
+     "theme": "Cinque Terre — villages by train and the beach"
+    },
+    {
+     "id": "be91e6ad-5969-411b-93ed-7eef8fb3e9d9",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-09-02",
+     "day_number": 10,
+     "day_name": null,
+     "theme": "Truffle Hunt"
+    },
+    {
+     "id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-09-03",
+     "day_number": 11,
+     "day_name": null,
+     "theme": "Florence - Davinci Museum"
+    },
+    {
+     "id": "069ff8e9-7097-40ec-827a-2326c5078cc6",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-09-04",
+     "day_number": 12,
+     "day_name": null,
+     "theme": "San Gimignano - last day"
+    },
+    {
+     "id": "5b499133-e044-4df7-b44f-d47e44a6b04b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "date": "2027-09-05",
+     "day_number": 13,
+     "day_name": null,
+     "theme": "Departure"
+    }
+   ],
+   "cards": [
+    {
+     "id": "d1621fa6-c2fc-4099-badc-ec3f665eebca",
+     "day_id": "069ff8e9-7097-40ec-827a-2326c5078cc6",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:30:00",
+     "end_time": "11:05:00",
+     "position": 5,
+     "place_id": "26431853-8fe6-42ac-a4c7-5418738fc493",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "address": "Via Fonda, 403, 55100 Lucca LU, Italy",
+       "google_place_id": "ChIJGbWoR7eE1RIR5W85rUUZCYE"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "San Gimignano",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "f9cc7f29-949f-48b6-be13-24ad85c2b81b",
+     "day_id": "069ff8e9-7097-40ec-827a-2326c5078cc6",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "11:15:00",
+     "end_time": "12:15:00",
+     "position": 7,
+     "place_id": "88ae3e54-be73-4254-8075-57e48b41fe43",
+     "confirmed": false,
+     "details": {
+      "budget": {
+       "per": "person",
+       "basis": "adult combined ticket, Palazzo Comunale + Pinacoteca + Torre Grossa",
+       "amount": 10,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:38.542Z",
+       "url": "https://san-gimignano.ue.is/en/torre-grossa-san-gimignano-guide/",
+       "kind": "found",
+       "note": "adult combined ticket, Palazzo Comunale + Pinacoteca + Torre Grossa"
+      },
+      "cost_per_person": 10
+     },
+     "place": {
+      "title": "Palazzo Comunale, Pinacoteca, Torre Grossa - San Gimignano Musei",
+      "type": "activity",
+      "sub_type": "museum"
+     }
+    },
+    {
+     "id": "1e053057-8c49-447e-9736-d6c2f29d5549",
+     "day_id": "069ff8e9-7097-40ec-827a-2326c5078cc6",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:15:00",
+     "end_time": "13:00:00",
+     "position": 8,
+     "place_id": "cfdf0a9e-84e4-4d74-b09e-59012f2674d4",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Gelateria Dondoli",
+      "type": "food",
+      "sub_type": "dessert"
+     }
+    },
+    {
+     "id": "bac2003a-df01-40fa-84bb-287b55962946",
+     "day_id": "069ff8e9-7097-40ec-827a-2326c5078cc6",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "15:35:00",
+     "position": 6,
+     "place_id": "7503f695-c228-4780-87eb-2575ae0c8817",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.4672085,
+       "lng": 11.0434187,
+       "title": "San Gimignano",
+       "address": "53037 San Gimignano, Province of Siena, Italy",
+       "google_place_id": "ChIJb2tEMTg8KhMRkUT1UlT1Tkw"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "Villa Zambaldi",
+      "type": "logistics",
+      "sub_type": "hotel"
+     }
+    },
+    {
+     "id": "ad0e8f0c-e662-4432-aaef-f6672531b583",
+     "day_id": "069ff8e9-7097-40ec-827a-2326c5078cc6",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "15:45:00",
+     "end_time": "18:30:00",
+     "position": 1,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "named": true,
+      "title": "Last pool afternoon at the villa"
+     },
+     "place": null
+    },
+    {
+     "id": "110271ce-3208-49fc-b265-0c46ec3ad64e",
+     "day_id": "069ff8e9-7097-40ec-827a-2326c5078cc6",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "19:30:00",
+     "end_time": "21:00:00",
+     "position": 2,
+     "place_id": "9aafd7ad-06f5-49d2-921b-e404ef02857e",
+     "confirmed": false,
+     "details": {
+      "tips": "Book well ahead for 7. Closed Mondays. Ask about smaller plates for the kids.",
+      "recommended_by": "TikTok"
+     },
+     "place": {
+      "title": "Buca di Sant'Antonio",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "a949ae6d-36f9-4c4e-81d8-3e37179a0502",
+     "day_id": "1a35b025-7efe-4706-becc-38457d790396",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:40:00",
+     "end_time": "10:45:00",
+     "position": 1,
+     "place_id": "3a17d451-4705-4c0f-ae67-f0e0495cdc21",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → My Tuscan Kitchen",
+      "budget": {
+       "per": "party",
+       "amount": 0,
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:18.579Z",
+       "url": "https://www.ariannandfriends.com/cooking-classes/pasta-pizza-making-tuscany/",
+       "kind": "found",
+       "note": "adult shared group class, quoted €110 on operator's site"
+      },
+      "cost_per_person": 110
+     },
+     "place": {
+      "title": "My Tuscan Kitchen",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "b30bb741-d2df-4fa4-b647-ac94348ac577",
+     "day_id": "1a35b025-7efe-4706-becc-38457d790396",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "11:00:00",
+     "end_time": "13:30:00",
+     "position": 2,
+     "place_id": "3a17d451-4705-4c0f-ae67-f0e0495cdc21",
+     "confirmed": false,
+     "details": {
+      "plan": {
+       "day": "be91e6ad-5969-411b-93ed-7eef8fb3e9d9",
+       "start": "10:45:00"
+      },
+      "budget": {
+       "per": "person",
+       "basis": "adult ticket, 2026 rate; 2027 rate not yet published",
+       "amount": 110,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-10-10T19:37:48.803Z",
+       "url": "https://www.ariannandfriends.com/cooking-classes/my-tuscan-kitchen/",
+       "kind": "found",
+       "note": "adult ticket, 2026 rate; 2027 rate not yet published"
+      },
+      "cost_per_person": 110
+     },
+     "place": {
+      "title": "My Tuscan Kitchen",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "4806ed08-9958-4298-b762-457dfebe93e9",
+     "day_id": "1a35b025-7efe-4706-becc-38457d790396",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:30:00",
+     "end_time": "14:30:00",
+     "position": 3,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.5777756,
+       "lng": 10.7555578,
+       "title": "My Tuscan Kitchen (Montefoscoli)",
+       "place_id": "7be1dc73-b46e-41a3-aba3-d81fd93dea0b"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "My Tuscan Kitchen → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "671fa60c-ef90-475a-9690-3cf42c474251",
+     "day_id": "1a35b025-7efe-4706-becc-38457d790396",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:30:00",
+     "end_time": "19:45:00",
+     "position": 4,
+     "place_id": "876d99da-af7c-4f40-9988-d46b7434c7c3",
+     "confirmed": false,
+     "details": {
+      "plan": {
+       "day": "9bf3ce0f-3e66-4856-baec-231fc594b244",
+       "start": "19:30:00"
+      }
+     },
+     "place": {
+      "title": "Ciacco",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "d2229fda-cff4-44f8-b178-6722b94aba6c",
+     "day_id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:30:00",
+     "end_time": "10:00:00",
+     "position": 1,
+     "place_id": "5d2e3746-08f0-46fa-bd23-785896bb8e1d",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Parco di Pinocchio (Collodi)"
+     },
+     "place": {
+      "title": "Parco Di Pinocchio",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "5122cf97-8c6b-4f9a-848a-d42fa70eaf0d",
+     "day_id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "10:00:00",
+     "end_time": "12:15:00",
+     "position": 2,
+     "place_id": "bf0692a2-c574-441d-84fa-41ba7dea06cc",
+     "confirmed": false,
+     "details": {
+      "tips": "Get the combined ticket with the Garzoni Garden and Butterfly House. Public car park beside the entrance. Check 2027 hours at pinocchio.it.",
+      "budget": {
+       "per": "person",
+       "basis": "adult full-access ticket, high season, includes garden & butterfly house",
+       "amount": 26,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:22.672Z",
+       "url": "https://www.pinocchio.it/assets/it/prezzi-biglietto-parco-di-pinocchio-collodi.pdf",
+       "kind": "found",
+       "note": "adult full-access ticket, high season, includes garden & butterfly house"
+      },
+      "cost_per_person": 26
+     },
+     "place": {
+      "title": "Parco di Pinocchio",
+      "type": "activity",
+      "sub_type": "theme_park"
+     }
+    },
+    {
+     "id": "c323a092-016c-43e2-b842-08d240c2600b",
+     "day_id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:15:00",
+     "end_time": "13:00:00",
+     "position": 7,
+     "place_id": "50c57e33-c812-4e56-be84-d78de108b1a4",
+     "confirmed": false,
+     "details": {
+      "budget": {
+       "per": "person",
+       "basis": "covered by Parco di Pinocchio (same €26 combo ticket)",
+       "amount": 0,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:18.150Z",
+       "url": "https://www.pinocchio.it/en/biglietti",
+       "kind": "found",
+       "note": "covered by Parco di Pinocchio (same €26 combo ticket)"
+      },
+      "cost_per_person": 0
+     },
+     "place": {
+      "title": "Collodi Butterfly House Pinocchio",
+      "type": "activity",
+      "sub_type": "museum"
+     }
+    },
+    {
+     "id": "80869ed8-0ab9-4e13-9ccc-301d570958d4",
+     "day_id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:00:00",
+     "end_time": "14:00:00",
+     "position": 3,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "title": "Birthday picnic lunch"
+     },
+     "place": null
+    },
+    {
+     "id": "9c0ed818-a0ff-480c-9390-10822a55ca5c",
+     "day_id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "14:15:00",
+     "end_time": "14:45:00",
+     "position": 4,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8993046,
+       "lng": 10.651773,
+       "title": "Parco di Pinocchio (Collodi)",
+       "place_id": "5d2e3746-08f0-46fa-bd23-785896bb8e1d"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Collodi → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "20ad960a-f8c5-4085-927e-64746589ae17",
+     "day_id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "15:00:00",
+     "end_time": "18:00:00",
+     "position": 5,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "title": "Pool and birthday presents at the villa"
+     },
+     "place": null
+    },
+    {
+     "id": "4609d059-9ce2-48d1-9ee6-d34e43f080ed",
+     "day_id": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:00:00",
+     "end_time": "20:00:00",
+     "position": 6,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "kind": "food",
+      "prep": "Order a cake from a Lucca pasticceria closer to the date.",
+      "named": true,
+      "title": "Pizza-oven birthday dinner and cake at the villa",
+      "kind_sub": "restaurant",
+      "kind_type": "food"
+     },
+     "place": null
+    },
+    {
+     "id": "84abd8e7-3aef-4d5c-b55f-ec371667f1bc",
+     "day_id": "32669afe-caaa-46ce-abd1-d79bcb6d1e85",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:30:00",
+     "end_time": null,
+     "position": 15,
+     "place_id": "7e50bf92-eed0-4fb2-8ea7-3dcaa6b004fe",
+     "confirmed": false,
+     "details": {
+      "title": "Pick up rental van",
+      "drop_off": "2027-09-05",
+      "car_class": "Van for 5 + luggage",
+      "drop_off_location": "Pisa Airport"
+     },
+     "place": {
+      "title": "Pisa Airport car rental",
+      "type": "logistics",
+      "sub_type": "car_rental"
+     }
+    },
+    {
+     "id": "25d609e7-6544-4e00-8703-2a8783f0e945",
+     "day_id": "32669afe-caaa-46ce-abd1-d79bcb6d1e85",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:30:00",
+     "end_time": "14:30:00",
+     "position": 3,
+     "place_id": "5930127d-e983-4637-84e1-b0430dd3d4bf",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.6869635,
+       "lng": 10.3942843,
+       "title": "Pisa International Airport",
+       "address": "Piazzale Corradino D'Ascanio, 1, 56121 Pisa PI, Italy",
+       "google_place_id": "ChIJ0bLwyYCR1RIRFzAOy-ElDHk"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Pisa International Airport → Villa Zambaldi",
+      "to_google_place_id": "ChIJGbWoR7eE1RIR5W85rUUZCYE"
+     },
+     "place": {
+      "title": "Villa Zambaldi",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "199c4b2e-7b25-43b3-aaa0-8ba12074a6ec",
+     "day_id": "32669afe-caaa-46ce-abd1-d79bcb6d1e85",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "15:00:00",
+     "end_time": null,
+     "position": 2,
+     "place_id": "7503f695-c228-4780-87eb-2575ae0c8817",
+     "confirmed": true,
+     "details": {
+      "check_out": "2027-09-05"
+     },
+     "place": {
+      "title": "Villa Zambaldi",
+      "type": "logistics",
+      "sub_type": "hotel"
+     }
+    },
+    {
+     "id": "db5801dd-b40a-4df2-830d-2c9c74bde0af",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "08:45:00",
+     "end_time": "09:00:00",
+     "position": 1,
+     "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Lucca station"
+     },
+     "place": {
+      "title": "Lucca",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "4123d774-0080-46ef-baf4-696e6b121c22",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:10:00",
+     "end_time": "10:30:00",
+     "position": 2,
+     "place_id": "1288769f-a501-444c-bb25-06da752649f3",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8374125,
+       "lng": 10.5061477,
+       "title": "Lucca station",
+       "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed"
+      },
+      "mode": "train",
+      "named": true,
+      "title": "Lucca → Florence (Santa Maria Novella)"
+     },
+     "place": {
+      "title": "Firenze Santa Maria Novella",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "3c990659-3db9-4475-ba6c-45039a76e971",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "11:00:00",
+     "end_time": "12:30:00",
+     "position": 3,
+     "place_id": "78e4265f-1058-4b8d-ac04-f8abee49dac7",
+     "confirmed": false,
+     "details": {
+      "plan": {
+       "day": "2bb4794b-606f-421b-8db6-afefbbdaad0b",
+       "start": "14:00:00"
+      },
+      "budget": {
+       "per": "person",
+       "basis": "adult ticket €10; guided tour €80 flat fee for groups",
+       "amount": 10,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-10-10T19:37:53.927Z",
+       "url": "https://www.museoleonardodavincifirenze.com/en/museo-leonardo-da-vinci-firenze-biglietti.php",
+       "kind": "found",
+       "note": "adult ticket €10; guided tour €80 flat fee for groups"
+      },
+      "cost_per_person": 10
+     },
+     "place": {
+      "title": "Museo Leonardo Da Vinci",
+      "type": "activity",
+      "sub_type": "museum"
+     }
+    },
+    {
+     "id": "8c1de9df-3f06-42f8-a53e-a143e1e35556",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:00:00",
+     "end_time": "14:00:00",
+     "position": 4,
+     "place_id": "a556d1cf-7fb7-486c-963e-65c664c91f1e",
+     "confirmed": false,
+     "details": {
+      "budget": {
+       "per": "person",
+       "basis": "covered by I' Girone De' Ghiotti (priced)",
+       "amount": 0,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:43.411Z",
+       "url": "https://florencedine.com/restaurant/i-girone-de-ghiotti",
+       "kind": "found",
+       "note": "covered by I' Girone De' Ghiotti (priced)"
+      },
+      "recommended_by": "TikTok",
+      "cost_per_person": 0
+     },
+     "place": {
+      "title": "I' Girone De' Ghiotti",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "8d3889eb-3623-42d1-88e9-70cecd8764bb",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "14:15:00",
+     "position": 5,
+     "place_id": "bd5187d7-3722-458c-8278-01468a9323bf",
+     "confirmed": false,
+     "details": {
+      "budget": {
+       "per": "person",
+       "basis": "per-ride ticket, antique carousel in Piazza della Repubblica",
+       "amount": 2,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:38.717Z",
+       "url": "https://www.thetripverdict.com/piazza-della-repubblica-florence",
+       "kind": "found",
+       "note": "per-ride ticket, antique carousel in Piazza della Repubblica"
+      },
+      "recommended_by": "TikTok",
+      "cost_per_person": 2
+     },
+     "place": {
+      "title": "Antica Giostra Toscana",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "a6ffd46c-d9f3-4206-9767-6cf67fb39fb1",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "14:30:00",
+     "end_time": "15:00:00",
+     "position": 6,
+     "place_id": "02074b4f-3859-479a-ab1e-b00adcddc73a",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Panetteria e Stuzzicheria De Neri",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "ab2c137b-8ac9-4604-b45a-e846da7de2d3",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "15:00:00",
+     "end_time": "16:15:00",
+     "position": 7,
+     "place_id": "4dda7fcd-0f4f-41c8-a097-abd91efdf6bd",
+     "confirmed": false,
+     "details": {
+      "tips": "Taxi or bus 12 back down to Santa Maria Novella for the 16:50 train.",
+      "budget": {
+       "per": "person",
+       "basis": "public hilltop terrace, free entry, open 24 hours",
+       "amount": 0,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:35.060Z",
+       "url": "https://thebettervacation.com/florence/piazzale-michelangelo/",
+       "kind": "found",
+       "note": "public hilltop terrace, free entry, open 24 hours"
+      },
+      "cost_per_person": 0
+     },
+     "place": {
+      "title": "Piazzale Michelangelo",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "4e4fbf62-4fc5-40bd-b42b-1d09b88a305e",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "16:50:00",
+     "end_time": "18:10:00",
+     "position": 8,
+     "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.7766715,
+       "lng": 11.2479159,
+       "title": "Florence (Santa Maria Novella)",
+       "place_id": "1288769f-a501-444c-bb25-06da752649f3"
+      },
+      "mode": "train",
+      "named": true,
+      "title": "Florence (Santa Maria Novella) → Lucca"
+     },
+     "place": {
+      "title": "Lucca",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "03eda4a0-1a7e-4e35-b58d-194aacdaa7ae",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:15:00",
+     "end_time": "18:30:00",
+     "position": 9,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8374125,
+       "lng": 10.5061477,
+       "title": "Lucca station",
+       "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Lucca station → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "9289841a-e3c3-4183-970f-f451a0497a9b",
+     "day_id": "3d7262b7-a030-4e88-8fe8-d420fa3e9957",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:45:00",
+     "end_time": null,
+     "position": 10,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "title": "Dinner at the villa"
+     },
+     "place": null
+    },
+    {
+     "id": "cb6e1e6a-e4ab-4601-b06e-8ab1f2d09546",
+     "day_id": "5b499133-e044-4df7-b44f-d47e44a6b04b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:30:00",
+     "end_time": "10:00:00",
+     "position": 1,
+     "place_id": "7503f695-c228-4780-87eb-2575ae0c8817",
+     "confirmed": false,
+     "details": {
+      "title": "Check out of the villa"
+     },
+     "place": {
+      "title": "Villa Zambaldi",
+      "type": "logistics",
+      "sub_type": "hotel"
+     }
+    },
+    {
+     "id": "f6a36b1e-be0b-4afd-9e74-6e88f655a568",
+     "day_id": "5b499133-e044-4df7-b44f-d47e44a6b04b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "10:00:00",
+     "end_time": "10:45:00",
+     "position": 2,
+     "place_id": "e5402bc5-d1d9-4712-8061-81ab5436c679",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Pisa Airport"
+     },
+     "place": {
+      "title": "Pisa International Airport",
+      "type": "logistics",
+      "sub_type": "flight_arrival"
+     }
+    },
+    {
+     "id": "2edfd63d-a0df-49ef-8955-53a1ab127c40",
+     "day_id": "5b499133-e044-4df7-b44f-d47e44a6b04b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "10:45:00",
+     "end_time": null,
+     "position": 6,
+     "place_id": "7e50bf92-eed0-4fb2-8ea7-3dcaa6b004fe",
+     "confirmed": false,
+     "details": {
+      "title": "Return the rental van",
+      "drop_off": "2027-09-05",
+      "car_class": "Van for 5 + luggage",
+      "drop_off_location": "Pisa Airport"
+     },
+     "place": {
+      "title": "Pisa Airport car rental",
+      "type": "logistics",
+      "sub_type": "car_rental"
+     }
+    },
+    {
+     "id": "1ddcf053-c32b-44e6-a866-1db6b175e0cb",
+     "day_id": "5b499133-e044-4df7-b44f-d47e44a6b04b",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:45:00",
+     "end_time": "21:30:00",
+     "position": 5,
+     "place_id": "e5402bc5-d1d9-4712-8061-81ab5436c679",
+     "confirmed": false,
+     "details": {
+      "title": "Fly home to Toronto",
+      "home_drive": {
+       "from": "43.769,-79.459",
+       "mins": 29,
+       "traffic": true
+      },
+      "arriving_at": "YYZ",
+      "origin_airport": "PSA"
+     },
+     "place": {
+      "title": "Pisa International Airport",
+      "type": "logistics",
+      "sub_type": "flight_arrival"
+     }
+    },
+    {
+     "id": "551cc2da-2b65-4fac-9678-04cd2637431f",
+     "day_id": "5eb35319-7b78-455f-9401-977ce504510c",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "19:00:00",
+     "end_time": "11:30:00",
+     "position": 1,
+     "place_id": "511c3e89-d110-4662-97f7-c292c6d3b2f6",
+     "confirmed": false,
+     "details": {
+      "home_drive": {
+       "from": "43.769,-79.459",
+       "mins": 29,
+       "traffic": true
+      },
+      "arriving_at": "PSA",
+      "origin_airport": "YYZ",
+      "airport_early_min": 180
+     },
+     "place": {
+      "title": "YYZ Terminal 1",
+      "type": "logistics",
+      "sub_type": "flight_arrival"
+     }
+    },
+    {
+     "id": "34f9ab2c-2211-4006-a979-a321799befa7",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "08:45:00",
+     "end_time": "08:55:00",
+     "position": 1,
+     "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Lucca (station car park)"
+     },
+     "place": {
+      "title": "Lucca",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "8a0660a0-1af2-4f96-a7a7-db48cf150447",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:30:00",
+     "end_time": "12:45:00",
+     "position": 2,
+     "place_id": "92be5364-5468-47fa-a457-f5e4c98d18f3",
+     "confirmed": false,
+     "details": {
+      "named": true,
+      "title": "Lucca by bike — walls loop, San Michele, Anfiteatro, Torre Guinigi",
+      "budget": {
+       "per": "person",
+       "basis": "surrey €20/hr ÷ 4 people; walls access free",
+       "amount": 5,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:29.062Z",
+       "url": "https://www.cicciobike.it/our-bikes.html",
+       "kind": "found",
+       "note": "surrey €20/hr ÷ 4 people; walls access free"
+      },
+      "cost_per_person": 5
+     },
+     "place": {
+      "title": "Piazza San Michele",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "8ae64236-67fe-4bf2-8376-fa29659fcc80",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:30:00",
+     "end_time": "13:15:00",
+     "position": 3,
+     "place_id": "904426a7-2da4-4ea8-9031-e1bde3766b3b",
+     "confirmed": false,
+     "details": {
+      "plan": {
+       "day": "9120e343-3662-4a0d-b224-79fad38d190a",
+       "start": "12:30:00"
+      }
+     },
+     "place": {
+      "title": "Forno a Vapore Amedeo Giusti",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "6fad333a-de17-4156-9b35-30ada45f771b",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:30:00",
+     "end_time": "13:45:00",
+     "position": 4,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8374125,
+       "lng": 10.5061477,
+       "title": "Lucca station",
+       "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Lucca → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "1915d58b-8a38-4746-8ea0-c3a48e1956db",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "17:30:00",
+     "position": 15,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "title": "Pool and siesta at the villa"
+     },
+     "place": null
+    },
+    {
+     "id": "25ced8d2-cf83-4e53-bf89-2f29a5ca93af",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:15:00",
+     "end_time": "18:25:00",
+     "position": 16,
+     "place_id": "12b4a780-e255-4e3f-908f-06ce27add0fd",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "address": "Via Fonda, 403, 55100 Lucca LU, Italy",
+       "google_place_id": "ChIJGbWoR7eE1RIR5W85rUUZCYE"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "Lucca",
+      "type": "food",
+      "sub_type": "bar"
+     }
+    },
+    {
+     "id": "5b2d3e94-4aa6-4a3a-ae02-ffdcc6017bf9",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "19:00:00",
+     "end_time": "20:30:00",
+     "position": 18,
+     "place_id": "01bd6fee-fabe-4253-85b3-34407204f112",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Ristorante Giglio",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "b7def9cc-dc66-460a-9aed-c044a97c368a",
+     "day_id": "9120e343-3662-4a0d-b224-79fad38d190a",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "20:45:00",
+     "end_time": "20:55:00",
+     "position": 17,
+     "place_id": "7503f695-c228-4780-87eb-2575ae0c8817",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.8430391,
+       "lng": 10.5156532,
+       "title": "Lucca",
+       "address": "55100 Lucca, Province of Lucca, Italy",
+       "google_place_id": "ChIJ7wjtUJqD1RIR4dlNZZImKnk"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "Villa Zambaldi",
+      "type": "logistics",
+      "sub_type": "hotel"
+     }
+    },
+    {
+     "id": "5be9d7c6-0b1d-4efb-9637-aa731d8667d4",
+     "day_id": "ae8feac5-8758-4d40-9b57-ca1d2649a257",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:30:00",
+     "end_time": "14:45:00",
+     "position": 1,
+     "place_id": "e38938d9-dc46-4669-a4be-851a5c1ccf42",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Montepulciano (P7 car park)"
+     },
+     "place": {
+      "title": "Parcheggio 7 - P7",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "f65e134e-479f-48f7-ae89-619adda1d4d2",
+     "day_id": "ae8feac5-8758-4d40-9b57-ca1d2649a257",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "15:00:00",
+     "end_time": "19:45:00",
+     "position": 3,
+     "place_id": "400e57d4-e57f-49e6-8622-10c22b5712b9",
+     "confirmed": false,
+     "details": {
+      "tips": "Date projected from the rule (last Sunday of August). Confirm the date and times when the 2027 programme publishes on braviodellebotti.com.",
+      "budget": {
+       "per": "person",
+       "basis": "historic centre entry ticket; €4 held 2025–2026",
+       "amount": 4,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:22.545Z",
+       "url": "https://www.braviodellebotti.com/en/bravio-delle-botti-2025-the-full-program/",
+       "kind": "found",
+       "note": "historic centre entry ticket; €4 held 2025–2026"
+      },
+      "cost_per_person": 4
+     },
+     "place": {
+      "title": "Bravio delle Botti",
+      "type": "activity",
+      "sub_type": "event"
+     }
+    },
+    {
+     "id": "7fd83f8c-21ac-4b10-af9e-140971a39321",
+     "day_id": "ae8feac5-8758-4d40-9b57-ca1d2649a257",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "17:00:00",
+     "end_time": "17:45:00",
+     "position": 4,
+     "place_id": "f245113b-a68f-4bd1-a923-315da862e294",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "La Schiaccia dell'Opio",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "adecac33-1801-4016-a853-d125e5ace222",
+     "day_id": "ae8feac5-8758-4d40-9b57-ca1d2649a257",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "20:00:00",
+     "end_time": "22:15:00",
+     "position": 5,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.0914985,
+       "lng": 11.7823742,
+       "title": "Montepulciano (P7 car park)",
+       "place_id": "e38938d9-dc46-4669-a4be-851a5c1ccf42"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Montepulciano → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "04253d8b-a6f1-4f75-ac49-6199daafb1f1",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "08:10:00",
+     "position": 1,
+     "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Lucca station"
+     },
+     "place": {
+      "title": "Lucca",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "7fee50d2-e222-4e3a-bf08-2b8fff79014e",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "08:25:00",
+     "end_time": "09:25:00",
+     "position": 2,
+     "place_id": "1288769f-a501-444c-bb25-06da752649f3",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8374125,
+       "lng": 10.5061477,
+       "title": "Lucca station",
+       "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed"
+      },
+      "mode": "train",
+      "named": true,
+      "title": "Lucca → Florence (Santa Maria Novella)"
+     },
+     "place": {
+      "title": "Firenze Santa Maria Novella",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "be21e2c7-545a-4201-912f-112842bfe6ec",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "10:00:00",
+     "end_time": "11:15:00",
+     "position": 3,
+     "place_id": "3f7a38b1-0b5d-4d4e-811c-6617d8d93f2b",
+     "confirmed": false,
+     "details": {
+      "plan": {
+       "day": "ae8feac5-8758-4d40-9b57-ca1d2649a257",
+       "start": "11:30:00"
+      },
+      "tips": "Book the 10:00 timed entry. Accademia is a 15-min walk from Santa Maria Novella.",
+      "budget": {
+       "per": "person",
+       "basis": "adult ticket €16 + €4 mandatory advance booking fee",
+       "amount": 20,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-10-10T19:37:49.075Z",
+       "url": "https://www.galleriaaccademiafirenze.it/en/tickets/",
+       "kind": "found",
+       "note": "adult ticket €16 + €4 mandatory advance booking fee"
+      },
+      "cost_per_person": 20
+     },
+     "place": {
+      "title": "David",
+      "type": "activity",
+      "sub_type": "museum"
+     }
+    },
+    {
+     "id": "9cab56b4-c9c0-4db7-aa33-ecf6dfe2578f",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "11:30:00",
+     "end_time": "12:45:00",
+     "position": 4,
+     "place_id": "416679af-fc1b-4198-9994-e4fa039a2aee",
+     "confirmed": false,
+     "details": {
+      "plan": {
+       "day": "1a35b025-7efe-4706-becc-38457d790396",
+       "start": null
+      },
+      "budget": {
+       "per": "person",
+       "basis": "adult Brunelleschi Pass, includes dome climb, quoted EUR",
+       "amount": 30,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-10-10T19:37:33.484Z",
+       "url": "https://www.visittuscany.com/en/ideas/pass-for-the-santa-maria-del-fiore-complex/",
+       "kind": "found",
+       "note": "adult Brunelleschi Pass, includes dome climb, quoted EUR"
+      },
+      "cost_per_person": 30
+     },
+     "place": {
+      "title": "Cathedral of Santa Maria del Fiore",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "d01e840d-38fd-43fb-89e7-70067da93e93",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:45:00",
+     "end_time": "13:00:00",
+     "position": 5,
+     "place_id": "adc3120e-10fb-4cd0-b5b4-6a6d30004ca4",
+     "confirmed": false,
+     "details": {
+      "recommended_by": "TikTok"
+     },
+     "place": {
+      "title": "Cantina De' Pucci (Restaurant & Wine Window / Buchetta del Vino)",
+      "type": "food",
+      "sub_type": "bar"
+     }
+    },
+    {
+     "id": "2d20e128-2ec9-47a8-abad-7bac5080c90c",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:00:00",
+     "end_time": "14:00:00",
+     "position": 6,
+     "place_id": "daa67cee-6904-4c85-ab4e-f42e442ce763",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Pino's Sandwiches - Salumeria Verdi",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "b33244cf-4359-4a9d-b7e9-3c1e80da3357",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "14:30:00",
+     "position": 7,
+     "place_id": "a7ddf330-f7e3-4f9d-b39d-45e14970015f",
+     "confirmed": false,
+     "details": {
+      "tips": "Closed Mondays. Expect a queue. ~20 min walk to Santa Maria Novella for the 15:00 train.",
+      "recommended_by": "TikTok"
+     },
+     "place": {
+      "title": "Vivoli",
+      "type": "food",
+      "sub_type": "dessert"
+     }
+    },
+    {
+     "id": "5e862bda-36dd-49e6-a27f-0a7e0826aeaa",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "15:00:00",
+     "end_time": "16:20:00",
+     "position": 8,
+     "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.7766715,
+       "lng": 11.2479159,
+       "title": "Florence (Santa Maria Novella)",
+       "place_id": "1288769f-a501-444c-bb25-06da752649f3"
+      },
+      "mode": "train",
+      "named": true,
+      "title": "Florence (Santa Maria Novella) → Lucca"
+     },
+     "place": {
+      "title": "Lucca",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "44ca9ac6-413d-42f2-a931-39defc566b78",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "16:25:00",
+     "end_time": "16:40:00",
+     "position": 9,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8374125,
+       "lng": 10.5061477,
+       "title": "Lucca station",
+       "place_id": "25ab98f8-e046-4814-9b56-f1e4163505ed"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Lucca station → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "e0636ecd-ee63-493e-bca0-acab2ebe2ae8",
+     "day_id": "bc5dcd46-a244-4703-84a9-8735375cf17e",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:00:00",
+     "end_time": "19:00:00",
+     "position": 10,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "kind": "food",
+      "title": "Dinner at the villa"
+     },
+     "place": null
+    },
+    {
+     "id": "4f6acb12-49ed-400d-8920-cc9927d4e813",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:30:00",
+     "end_time": "10:00:00",
+     "position": 7,
+     "place_id": "ca905a57-866a-4fd5-a118-e85d028b008b",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "address": "Via Fonda, 403, 55100 Lucca LU, Italy",
+       "google_place_id": "ChIJGbWoR7eE1RIR5W85rUUZCYE"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "Piazza del Duomo",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "4203b0c3-78fb-4b75-bb2c-4669847ba25f",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "10:30:00",
+     "end_time": "11:15:00",
+     "position": 10,
+     "place_id": "520ebfe8-1c2c-42bc-9116-f81ea3ebc848",
+     "confirmed": false,
+     "details": {
+      "budget": {
+       "per": "person",
+       "basis": "€20 adult/child (8+) climb ticket, opapisa.it; 3 climbers",
+       "amount": 20,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:21.733Z",
+       "url": "https://opapisa.it",
+       "kind": "found",
+       "note": "€20 adult/child (8+) climb ticket, opapisa.it; 3 climbers"
+      },
+      "cost_per_person": 20
+     },
+     "place": {
+      "title": "Tower of Pisa",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "d6bc3938-fe73-4e2a-a12c-830e2df81051",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "11:15:00",
+     "end_time": "12:30:00",
+     "position": 11,
+     "place_id": "c097feba-755d-4b13-b987-660873aba583",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Battistero di San Giovanni",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "e5114972-4384-4fe3-b1aa-5d36e042ad42",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:30:00",
+     "end_time": "12:55:00",
+     "position": 8,
+     "place_id": "7503f695-c228-4780-87eb-2575ae0c8817",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.72283849999999,
+       "lng": 10.4017581,
+       "title": "Pisa",
+       "address": "Pisa, Province of Pisa, Italy",
+       "google_place_id": "ChIJj1n28JqR1RIRyHiEp7UPuKo"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "Villa Zambaldi",
+      "type": "logistics",
+      "sub_type": "hotel"
+     }
+    },
+    {
+     "id": "cdb6d0ca-ffe4-4b35-a254-b6217492be90",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:30:00",
+     "end_time": null,
+     "position": 1,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "named": true,
+      "title": "Villa rest day — pool afternoon"
+     },
+     "place": null
+    },
+    {
+     "id": "f300dde4-03e3-4811-870c-2422bf63f4e6",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:30:00",
+     "end_time": "18:40:00",
+     "position": 5,
+     "place_id": "12b4a780-e255-4e3f-908f-06ce27add0fd",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "address": "Via Fonda, 403, 55100 Lucca LU, Italy",
+       "google_place_id": "ChIJGbWoR7eE1RIR5W85rUUZCYE"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "Lucca",
+      "type": "food",
+      "sub_type": "bar"
+     }
+    },
+    {
+     "id": "8e35bbe8-3edc-4437-ab45-634fce2034aa",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "19:00:00",
+     "end_time": "21:00:00",
+     "position": 4,
+     "place_id": "21fca90c-28c9-4ac3-b951-f1454109e6fa",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Osteria da Pasquale",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "44948a15-bd07-496e-90d7-0d59548d088f",
+     "day_id": "bcfa8428-2695-47f6-b9b6-18079e418426",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "21:15:00",
+     "end_time": "21:25:00",
+     "position": 6,
+     "place_id": "7503f695-c228-4780-87eb-2575ae0c8817",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.8430391,
+       "lng": 10.5156532,
+       "title": "Lucca",
+       "address": "55100 Lucca, Province of Lucca, Italy",
+       "google_place_id": "ChIJ7wjtUJqD1RIR4dlNZZImKnk"
+      },
+      "mode": "drive"
+     },
+     "place": {
+      "title": "Villa Zambaldi",
+      "type": "logistics",
+      "sub_type": "hotel"
+     }
+    },
+    {
+     "id": "74608932-0aa0-4bd2-be43-f53aa2099329",
+     "day_id": "be91e6ad-5969-411b-93ed-7eef8fb3e9d9",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "08:50:00",
+     "position": 1,
+     "place_id": "263708c3-84d0-4c5f-b9d4-3cdfe0d9bb8d",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Savini Tartufi (Montanelli)"
+     },
+     "place": {
+      "title": "Piazza Corradino D'ascanio",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "c5617a95-84cf-44e6-805a-fc5d402d7421",
+     "day_id": "be91e6ad-5969-411b-93ed-7eef8fb3e9d9",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "12:00:00",
+     "position": 2,
+     "place_id": "64f4e7b8-cd26-4aa2-af18-2a1b6fe08b03",
+     "confirmed": false,
+     "details": {
+      "budget": {
+       "per": "person",
+       "basis": "adult ticket, black truffle season; August availability unconfirmed",
+       "amount": 70,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-10-10T19:37:56.119Z",
+       "url": "https://avvenice.com/en/exclusive-experiences/3661-savini-tartufi-truffle-discovery-truffle-experience-guided-tour-truffle-hunt-and-tasting-daily.html",
+       "kind": "found",
+       "note": "adult ticket, black truffle season; August availability unconfirmed"
+      },
+      "cost_per_person": 70
+     },
+     "place": {
+      "title": "Savini Tartufi truffle hunt",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "3dd23932-46d7-4219-a66c-c845fb2da7e9",
+     "day_id": "be91e6ad-5969-411b-93ed-7eef8fb3e9d9",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:15:00",
+     "end_time": "13:05:00",
+     "position": 3,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 43.5911652,
+       "lng": 10.7182157,
+       "title": "Savini Tartufi (Montanelli)",
+       "place_id": "263708c3-84d0-4c5f-b9d4-3cdfe0d9bb8d"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Savini Tartufi → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "17ce079d-0b75-449b-ab3e-aa2779e2d33d",
+     "day_id": "be91e6ad-5969-411b-93ed-7eef8fb3e9d9",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:15:00",
+     "end_time": null,
+     "position": 4,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "kind": "food",
+      "title": "Lunch at the villa"
+     },
+     "place": null
+    },
+    {
+     "id": "dcedc2c3-d21e-4e22-8254-1440e4dc4228",
+     "day_id": "be91e6ad-5969-411b-93ed-7eef8fb3e9d9",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "19:00:00",
+     "end_time": "20:30:00",
+     "position": 5,
+     "place_id": "7cee6e0b-3dfc-4162-9fb9-a221381ff1a4",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Antica Locanda di Sesto",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "20e5a91d-04b9-4f4e-bbd4-baf0c3aad932",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "09:15:00",
+     "position": 1,
+     "place_id": "ad20a000-d275-450e-999f-e195b135fbe1",
+     "confirmed": false,
+     "details": {
+      "way": "drive",
+      "from": {
+       "lat": 43.8298808,
+       "lng": 10.4497198,
+       "title": "Villa Zambaldi",
+       "place_id": "7503f695-c228-4780-87eb-2575ae0c8817"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Villa Zambaldi → Levanto"
+     },
+     "place": {
+      "title": "Monterosso al Mare",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "e570d93b-f1f6-41a1-bb9f-82b3292de1ec",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:20:00",
+     "end_time": "09:40:00",
+     "position": 16,
+     "place_id": "ad20a000-d275-450e-999f-e195b135fbe1",
+     "confirmed": false,
+     "details": {
+      "way": "transit",
+      "from": {
+       "lat": 44.1740824,
+       "lng": 9.6158222,
+       "title": "Levanto",
+       "address": "19015 Levanto SP, Italy",
+       "google_place_id": "ChIJJYXev8jt1BIRx3U_s5uMCXk"
+      },
+      "mode": "train",
+      "named": true,
+      "title": "Levanto → Vernazza"
+     },
+     "place": {
+      "title": "Monterosso al Mare",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "c3b6ddfe-1823-4441-af23-ef5fb3e788e8",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:45:00",
+     "end_time": "10:15:00",
+     "position": 0,
+     "place_id": "5e484f36-1522-4784-94c7-43c685a7b06f",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Il Pirata delle 5 Terre",
+      "type": "food",
+      "sub_type": "dessert"
+     }
+    },
+    {
+     "id": "fa41f944-4f1d-4324-a90e-05b0fe6db495",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "09:45:00",
+     "end_time": "11:45:00",
+     "position": 15,
+     "place_id": "8a606415-ab90-4d95-abc0-75f73b6763f4",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Vernazza",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "b5191d62-4c39-453f-907a-7e4c9d4d916b",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "10:45:00",
+     "end_time": "11:30:00",
+     "position": 21,
+     "place_id": "d39f4f9e-582a-4a7e-9098-b0a7502b3d10",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Castello di Vernazza",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "5649b68e-6aa2-4de5-ab47-11aa81181e35",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "11:50:00",
+     "end_time": "11:55:00",
+     "position": 17,
+     "place_id": "ad20a000-d275-450e-999f-e195b135fbe1",
+     "confirmed": false,
+     "details": {
+      "way": "transit",
+      "from": {
+       "lat": 44.1353502,
+       "lng": 9.6827957,
+       "title": "Vernazza",
+       "address": "Vernazza, SP, Italy",
+       "google_place_id": "ChIJXxTd5Svw1BIRKnsb9PP_XHc"
+      },
+      "mode": "train"
+     },
+     "place": {
+      "title": "Monterosso al Mare",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "0144e773-eab0-4f06-8dae-a3a62582d42d",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:00:00",
+     "end_time": "13:00:00",
+     "position": 14,
+     "place_id": "913e2e55-87ec-48b8-a6c0-ce12c31ec8f1",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "City of Monterosso Al Mare",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "2a2ee45d-ee41-4459-ae79-42035d695a85",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "12:10:00",
+     "end_time": "12:30:00",
+     "position": 22,
+     "place_id": "f7229b0d-30e5-44ee-a61d-13e6804d25eb",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "\"da Nonna Tecla\" Panificio Testaferri di M. & Co dal 1911",
+      "type": "food",
+      "sub_type": "bakery"
+     }
+    },
+    {
+     "id": "5c2e4f27-b086-4d15-8d42-26e329c51d21",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "13:15:00",
+     "end_time": "14:30:00",
+     "position": 13,
+     "place_id": "a6a74ed5-eb33-434f-9141-920c514c6d07",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Ristorante Miky",
+      "type": "food",
+      "sub_type": "restaurant"
+     }
+    },
+    {
+     "id": "15dbd86a-290f-4cc3-a6f1-d3a9f12b0859",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "14:45:00",
+     "end_time": "18:00:00",
+     "position": 7,
+     "place_id": "3976ed37-c20c-48cb-b6d0-a800900d2be9",
+     "confirmed": false,
+     "details": {
+      "tips": "Rent loungers and an umbrella at one of the lidos if the free part is packed.",
+      "named": true,
+      "title": "Monterosso beach club (Fegina)",
+      "budget": {
+       "per": "person",
+       "basis": "lounger share ~€22, light lunch ~€15, bar spend ~€8, August peak",
+       "amount": 45,
+       "currency": "EUR",
+       "confidence": "estimated"
+      },
+      "cost_source": {
+       "at": "2026-12-01T23:52:44.444Z",
+       "url": "https://herpassportlife.com/monterosso-beach-guide/",
+       "kind": "guess",
+       "note": "lounger share ~€22, light lunch ~€15, bar spend ~€8, August peak"
+      },
+      "cost_per_person": 45
+     },
+     "place": {
+      "title": "Monterosso public beach (Fegina)",
+      "type": "activity",
+      "sub_type": "beach"
+     }
+    },
+    {
+     "id": "8b6317ef-87ec-4b5e-b644-239aa428cfc4",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:00:00",
+     "end_time": "18:10:00",
+     "position": 19,
+     "place_id": "428a245b-45a4-46ae-ab31-f58dac03bc9b",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Gelateria Giuliana",
+      "type": "food",
+      "sub_type": "dessert"
+     }
+    },
+    {
+     "id": "8733ea3e-96d6-4a47-8f1e-1ef191e2bb66",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:15:00",
+     "end_time": "18:25:00",
+     "position": 9,
+     "place_id": "0600935b-121c-4424-afdb-75065dcfdd43",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 44.1457395,
+       "lng": 9.649021,
+       "title": "Monterosso station",
+       "place_id": "b13b57e1-9fb5-45ee-88c3-97ce70e17ec7"
+      },
+      "mode": "train",
+      "named": true,
+      "title": "Monterosso → Levanto"
+     },
+     "place": {
+      "title": "Levanto",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "b7e64abf-76a7-4d74-b523-9cf6b0319ce5",
+     "day_id": "c6d2cba9-05ea-49e0-88dc-70d9c8cf27bc",
+     "trip_id": "fa33c1cc-e939-4935-af66-b88b3cbb1b74",
+     "status": "in_itinerary",
+     "start_time": "18:30:00",
+     "end_time": "20:00:00",
+     "position": 10,
+     "place_id": "86729540-cf60-4087-9e30-7337bf6edff4",
+     "confirmed": false,
+     "details": {
+      "from": {
+       "lat": 44.1740824,
+       "lng": 9.6158222,
+       "title": "Levanto station",
+       "place_id": "0600935b-121c-4424-afdb-75065dcfdd43"
+      },
+      "mode": "drive",
+      "named": true,
+      "title": "Levanto → Villa Zambaldi"
+     },
+     "place": {
+      "title": "Casello Autostradale di Lucca Ovest",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    }
+   ]
+  },
+  {
+   "title": "Silversea Caribbean Cruise — Silver Spirit",
+   "end_date": "2027-01-15",
+   "days": [
+    {
+     "id": "aca58f26-3652-4cbb-9a97-b1fc78093b53",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-04",
+     "day_number": 1,
+     "day_name": null,
+     "theme": "Board Silver Spirit — Bridgetown"
+    },
+    {
+     "id": "9d841c0c-e521-44ff-8b05-009f1abf5fc2",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-05",
+     "day_number": 2,
+     "day_name": null,
+     "theme": "Castries, St. Lucia"
+    },
+    {
+     "id": "83ae348d-a7d9-40d2-bede-842019d7184a",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-06",
+     "day_number": 3,
+     "day_name": null,
+     "theme": "Fort-de-France, Martinique"
+    },
+    {
+     "id": "efadf3e1-9121-43a5-ad9a-40cb63aa2fcd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-07",
+     "day_number": 4,
+     "day_name": null,
+     "theme": "St. John's, Antigua"
+    },
+    {
+     "id": "4e7e9271-ba22-4414-ba24-705acd4812c0",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-08",
+     "day_number": 5,
+     "day_name": null,
+     "theme": "Day at sea"
+    },
+    {
+     "id": "21b12bfc-09b0-4062-99b4-1b4af763baca",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-09",
+     "day_number": 6,
+     "day_name": null,
+     "theme": "Oranjestad, Aruba"
+    },
+    {
+     "id": "6fb7b442-e7ba-4329-8f14-24a4aa42decd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-10",
+     "day_number": 7,
+     "day_name": null,
+     "theme": "Willemstad, Curaçao"
+    },
+    {
+     "id": "405b8878-e491-4948-85d1-9476a06e5a38",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-11",
+     "day_number": 8,
+     "day_name": null,
+     "theme": "Kralendijk, Bonaire"
+    },
+    {
+     "id": "00e9c365-f0ba-463c-86fa-122dfc8e33e1",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-12",
+     "day_number": 9,
+     "day_name": null,
+     "theme": "Day at sea"
+    },
+    {
+     "id": "0ad3a35a-fb47-4a57-a267-391aabce2bc3",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-13",
+     "day_number": 10,
+     "day_name": null,
+     "theme": "Canouan, Grenadines"
+    },
+    {
+     "id": "0b1745a1-9993-4f0c-868b-9d0fde950c09",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-14",
+     "day_number": 11,
+     "day_name": null,
+     "theme": "Bequia, Grenadines"
+    },
+    {
+     "id": "7d9403c2-d41d-4ecf-bf22-62ef8612d075",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "date": "2027-01-15",
+     "day_number": 12,
+     "day_name": null,
+     "theme": "Bridgetown — disembark"
+    }
+   ],
+   "cards": [
+    {
+     "id": "6c1de639-26c7-4f4f-ab9f-6ec7d0477f80",
+     "day_id": "0ad3a35a-fb47-4a57-a267-391aabce2bc3",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "18:00:00",
+     "position": 7,
+     "place_id": "bc733600-4248-4ddb-9675-c2f3a02c1abb",
+     "confirmed": true,
+     "details": {
+      "title": "Canouan"
+     },
+     "place": {
+      "title": "Canouan",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "eeb41b66-815b-48da-905c-d4c97acb9c63",
+     "day_id": "0ad3a35a-fb47-4a57-a267-391aabce2bc3",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "12:00:00",
+     "position": 8,
+     "place_id": "5c01f75b-8025-4918-a5c5-c39c6077b23e",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Tobago Cays, Swim & Snorkel Exploration",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "8900b372-9613-483f-96a8-0df254827642",
+     "day_id": "0b1745a1-9993-4f0c-868b-9d0fde950c09",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "18:00:00",
+     "position": 7,
+     "place_id": "864a25d6-38ec-47f3-8a66-59542a5ab0bb",
+     "confirmed": true,
+     "details": {
+      "title": "Port Elizabeth"
+     },
+     "place": {
+      "title": "Port Elizabeth",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "621f9db4-cdeb-4f7a-8de4-898d385e2a42",
+     "day_id": "0b1745a1-9993-4f0c-868b-9d0fde950c09",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "12:00:00",
+     "position": 8,
+     "place_id": "c9cd999f-0e89-43bc-a5c8-a731ec2443eb",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Bequia Heritage Tour",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "cac4fa70-4e38-491f-a198-526a3057d37d",
+     "day_id": "0b1745a1-9993-4f0c-868b-9d0fde950c09",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "15:30:00",
+     "position": 4,
+     "place_id": "cd771ed6-eb13-4d42-8dbe-2824eda56142",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Admiralty Bay",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "97cf80f2-f719-4311-9bdf-785ffabcc6ae",
+     "day_id": "21b12bfc-09b0-4062-99b4-1b4af763baca",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "19:00:00",
+     "position": 7,
+     "place_id": "4b115255-0162-41bf-8564-177cad3db4c6",
+     "confirmed": true,
+     "details": {
+      "title": "Oranjestad"
+     },
+     "place": {
+      "title": "Oranjestad",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "a62d865c-f6aa-42e8-b34b-d0d5f150b7ea",
+     "day_id": "21b12bfc-09b0-4062-99b4-1b4af763baca",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "13:00:00",
+     "position": 8,
+     "place_id": "72faf609-976f-455d-ab31-e158dea8e86c",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "See & Sea Island Tour",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "3feed35f-5692-4694-89dc-7e1316d1f500",
+     "day_id": "21b12bfc-09b0-4062-99b4-1b4af763baca",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "16:30:00",
+     "position": 4,
+     "place_id": "2081fe52-497a-4bfc-a338-ac7a8352d8bb",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Eagle Beach",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "1321250d-4066-4366-955c-aae202c30ddf",
+     "day_id": "405b8878-e491-4948-85d1-9476a06e5a38",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "18:00:00",
+     "position": 7,
+     "place_id": "647e4231-4d65-435b-9f36-88c8ef57f2b9",
+     "confirmed": true,
+     "details": {
+      "title": "Kralendijk"
+     },
+     "place": {
+      "title": "Kralendijk",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "f86735e1-f1b8-4595-b841-32736a81ac09",
+     "day_id": "405b8878-e491-4948-85d1-9476a06e5a38",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "12:00:00",
+     "position": 8,
+     "place_id": "ecd66db8-a98a-43d2-a8d6-3d3ed5af4b45",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Bonaire Coastal and Cultural Discovery",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "b2b33715-c561-4065-89f5-3595d74182d2",
+     "day_id": "405b8878-e491-4948-85d1-9476a06e5a38",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "15:30:00",
+     "position": 4,
+     "place_id": "e7ed7ac8-405f-4caa-bdec-f232fb183830",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Kralendijk waterfront",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "53227720-26ac-4acb-832f-a969e496642f",
+     "day_id": "6fb7b442-e7ba-4329-8f14-24a4aa42decd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "22:00:00",
+     "position": 7,
+     "place_id": "dd9adb31-577b-4da2-ad3b-9b2df9bcc48b",
+     "confirmed": true,
+     "details": {
+      "title": "Willemstad"
+     },
+     "place": {
+      "title": "Willemstad",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "14ea5805-b277-49e7-8570-af4ad3c7f058",
+     "day_id": "6fb7b442-e7ba-4329-8f14-24a4aa42decd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "12:30:00",
+     "position": 8,
+     "place_id": "d1d811f2-f0d5-4ebc-97f4-2e428f3a4756",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Discover Curaçao",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "0bb0631d-bf0b-4c67-85ce-826694a70004",
+     "day_id": "6fb7b442-e7ba-4329-8f14-24a4aa42decd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "14:00:00",
+     "end_time": "17:00:00",
+     "position": 4,
+     "place_id": "d01b5405-7f02-4f3f-a60f-a1064399c4b7",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Queen Emma Bridge",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "5f99abd9-83cf-468a-9015-b067ba019b19",
+     "day_id": "6fb7b442-e7ba-4329-8f14-24a4aa42decd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "18:00:00",
+     "end_time": "20:00:00",
+     "position": 5,
+     "place_id": null,
+     "confirmed": false,
+     "details": {
+      "title": "Dinner ashore in Willemstad + evening stroll"
+     },
+     "place": null
+    },
+    {
+     "id": "7154bbf7-bf2d-4622-aa16-2cfb72329e04",
+     "day_id": "7d9403c2-d41d-4ecf-bf22-62ef8612d075",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "07:00:00",
+     "end_time": null,
+     "position": 6,
+     "place_id": "76880685-7908-44a4-8d08-0efa4de51c8b",
+     "confirmed": true,
+     "details": {
+      "title": "Disembark Silver Spirit"
+     },
+     "place": {
+      "title": "Bridgetown cruise terminal",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "445d7d02-7bc8-4a28-b550-b2a0d7ff4586",
+     "day_id": "7d9403c2-d41d-4ecf-bf22-62ef8612d075",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:30:00",
+     "end_time": "12:30:00",
+     "position": 7,
+     "place_id": "dd53722a-53f0-4737-bf3a-ed369a1476b7",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Farewell Barbados (Tour & Airport Transfer)",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "eca4031b-c2b0-44d1-8e88-458bbfeb879c",
+     "day_id": "7d9403c2-d41d-4ecf-bf22-62ef8612d075",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "16:05:00",
+     "end_time": "21:00:00",
+     "position": 2,
+     "place_id": "6bc0ad7f-f1c5-40c9-b3b1-a430554caad9",
+     "confirmed": true,
+     "details": {
+      "seat": "18G",
+      "named": true,
+      "title": "Fly to Toronto Pearson International Airport",
+      "airline": "Air Canada",
+      "passenger": "Ira Gary Direnfeld",
+      "home_drive": {
+       "from": "44.310,-79.438",
+       "mins": 72,
+       "traffic": true
+      },
+      "travellers": [
+       {
+        "name": "Ira Gary Direnfeld"
+       },
+       {
+        "name": "Arlene Direnfeld",
+        "seat": "18F",
+        "notes": "BOOKED — Air Canada AC1467, nonstop Bridgetown (BGI) to Toronto Pearson (YYZ) Terminal 1, Fri Jan 15, 2027, 16:05-21:00. Airbus A330-300, Economy Standard Reward, Cabin K, 5h55, Wi-Fi, Air Canada Bistro ($). Booking ref AGXL4Z, issued Sep 18, 2026. Seats: Ira Gary Direnfeld 18G, Arlene Direnfeld 18F (Preferred Seats, $88.20 each). Ship arrives 07:00, same-day return.",
+        "confirmation": "AGXL4Z"
+       }
+      ],
+      "arriving_at": "YYZ",
+      "arrival_time": "21:00",
+      "confirmation": "AGXL4Z",
+      "flight_number": "AC1467",
+      "departure_time": "16:05",
+      "origin_airport": "BGI"
+     },
+     "place": {
+      "title": "Toronto Pearson International Airport",
+      "type": "logistics",
+      "sub_type": "flight_arrival"
+     }
+    },
+    {
+     "id": "528491ef-5c49-4bde-b680-8e4e072b9d7a",
+     "day_id": "83ae348d-a7d9-40d2-bede-842019d7184a",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "18:00:00",
+     "position": 8,
+     "place_id": "eae9b40e-2021-4219-950b-f1ae454416aa",
+     "confirmed": true,
+     "details": {
+      "title": "Fort-de-France"
+     },
+     "place": {
+      "title": "Fort-de-France",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "0bea6d67-74d9-4c7b-9a75-564e21a99284",
+     "day_id": "83ae348d-a7d9-40d2-bede-842019d7184a",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "13:00:00",
+     "position": 9,
+     "place_id": "0f2e7638-da88-454d-a825-e4d607156de0",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "The Best of St Pierre",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "6f30a789-f005-488f-8584-eb537b8818f6",
+     "day_id": "83ae348d-a7d9-40d2-bede-842019d7184a",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "13:30:00",
+     "end_time": "15:30:00",
+     "position": 5,
+     "place_id": "4bd09979-20f5-40d4-b29a-c815cdad0e76",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Bibliothèque Schœlcher",
+      "type": "activity",
+      "sub_type": "self_directed"
+     }
+    },
+    {
+     "id": "5b68093d-dc93-4cdb-8d24-94a8c46f336a",
+     "day_id": "9d841c0c-e521-44ff-8b05-009f1abf5fc2",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "19:00:00",
+     "position": 7,
+     "place_id": "aeb7387b-60f5-44f0-94e7-4bd34f05a4d0",
+     "confirmed": true,
+     "details": {
+      "title": "Castries"
+     },
+     "place": {
+      "title": "Castries",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "0887b6b3-96e6-4250-ac4f-00892696480a",
+     "day_id": "9d841c0c-e521-44ff-8b05-009f1abf5fc2",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:30:00",
+     "end_time": "15:00:00",
+     "position": 8,
+     "place_id": "f7ad6539-ce68-416d-952a-cf271ea48a10",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "St Lucia Highlights",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "88259be1-f55f-4e9d-99f7-0c6ab098cfc7",
+     "day_id": "9d841c0c-e521-44ff-8b05-009f1abf5fc2",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "15:30:00",
+     "end_time": "17:00:00",
+     "position": 4,
+     "place_id": "805b0e63-e4c0-47cf-8395-15074eda6cee",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Castries Market",
+      "type": "activity",
+      "sub_type": "shopping"
+     }
+    },
+    {
+     "id": "0eb8d4cf-824d-42c2-bdcd-7f69514713f6",
+     "day_id": "aca58f26-3652-4cbb-9a97-b1fc78093b53",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:15:00",
+     "end_time": "14:25:00",
+     "position": 3,
+     "place_id": "319a4ad3-b646-4d9b-8642-1fbc8d9ce3b7",
+     "confirmed": true,
+     "details": {
+      "seat": "19A",
+      "named": true,
+      "title": "Fly to Grantley Adams International Airport",
+      "airline": "Air Canada",
+      "passenger": "Ira Gary Direnfeld",
+      "home_drive": {
+       "from": "44.310,-79.438",
+       "mins": 66,
+       "traffic": true
+      },
+      "travellers": [
+       {
+        "name": "Ira Gary Direnfeld"
+       },
+       {
+        "name": "Arlene Direnfeld",
+        "seat": "19C",
+        "notes": "BOOKED — Air Canada AC1466, nonstop Toronto Pearson (YYZ) Terminal 1 to Bridgetown (BGI), Mon Jan 4, 2027, 08:15-14:25. Airbus A330-300, Economy Standard Reward, Cabin T, 5h10, Wi-Fi, Air Canada Bistro ($). Booking ref AGXL4Z, issued Sep 18, 2026. Seats: Ira Gary Direnfeld 19A, Arlene Direnfeld 19C (Preferred Seats, $88.20 each). Arrives 14:25, ship departs 23:00.",
+        "confirmation": "AGXL4Z"
+       }
+      ],
+      "arriving_at": "BGI",
+      "arrival_time": "14:25",
+      "confirmation": "AGXL4Z",
+      "flight_number": "AC1466",
+      "departure_time": "08:15",
+      "origin_airport": "YYZ"
+     },
+     "place": {
+      "title": "Grantley Adams International Airport",
+      "type": "logistics",
+      "sub_type": "flight_arrival"
+     }
+    },
+    {
+     "id": "ada6f431-ab0e-4e5b-aff1-8668f4ad86fa",
+     "day_id": "aca58f26-3652-4cbb-9a97-b1fc78093b53",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "18:30:00",
+     "end_time": null,
+     "position": 7,
+     "place_id": "76880685-7908-44a4-8d08-0efa4de51c8b",
+     "confirmed": true,
+     "details": {
+      "title": "Board Silver Spirit",
+      "sails_at": "23:00",
+      "ship_photo": {
+       "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/NO18_6-22_MS_Silver_Spirit_%28IMG_0061_2880x1920_oTmC_20-80%29.jpg/1280px-NO18_6-22_MS_Silver_Spirit_%28IMG_0061_2880x1920_oTmC_20-80%29.jpg",
+       "page": "https://commons.wikimedia.org/wiki/File:NO18_6-22_MS_Silver_Spirit_(IMG_0061_2880x1920_oTmC_20-80).jpg",
+       "credit": "Mark König · CC BY-SA 4.0"
+      },
+      "cruise_line": "Silversea",
+      "confirmation": "703929-26"
+     },
+     "place": {
+      "title": "Bridgetown cruise terminal",
+      "type": "logistics",
+      "sub_type": "transit"
+     }
+    },
+    {
+     "id": "63caacd7-7e56-49af-acc6-8da30ee20fde",
+     "day_id": "efadf3e1-9121-43a5-ad9a-40cb63aa2fcd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "08:00:00",
+     "end_time": "18:00:00",
+     "position": 7,
+     "place_id": "493b4e20-8799-4eb1-9243-23a0df82a499",
+     "confirmed": true,
+     "details": {
+      "title": "Saint John's"
+     },
+     "place": {
+      "title": "Saint John's",
+      "type": "logistics",
+      "sub_type": "port"
+     }
+    },
+    {
+     "id": "ae42561d-93a8-4d7a-8f7c-d27c6e3f385b",
+     "day_id": "efadf3e1-9121-43a5-ad9a-40cb63aa2fcd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "09:00:00",
+     "end_time": "12:00:00",
+     "position": 8,
+     "place_id": "64c2061d-4331-44e5-993f-cd1a82eb16fe",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Antigua Heritage and Panoramic Island Tour",
+      "type": "activity",
+      "sub_type": "guided"
+     }
+    },
+    {
+     "id": "7b9e55b1-984e-4c15-8230-a418f20a6d7f",
+     "day_id": "efadf3e1-9121-43a5-ad9a-40cb63aa2fcd",
+     "trip_id": "e5ecd66f-2fdf-4d29-8956-f97b25a7c963",
+     "status": "in_itinerary",
+     "start_time": "15:00:00",
+     "end_time": "16:00:00",
+     "position": 4,
+     "place_id": "91a21bd3-8b36-4732-bc3d-e25acef4066c",
+     "confirmed": false,
+     "details": {},
+     "place": {
+      "title": "Heritage Quay Complex",
+      "type": "activity",
+      "sub_type": "shopping"
+     }
+    }
+   ]
+  }
+ ]
+}

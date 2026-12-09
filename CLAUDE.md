@@ -2955,3 +2955,22 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
 - Both read the same columns (lib/booking/load `TRIP_COLUMNS` … `HOME_COLUMNS`; ToBookSection selects them too). The connector takes arrival airports from `find_cache` only — never a Claude call for a link.
 - `search_flights` / `search_hotels` / `search_cars` are the KAYAK sandbox (made-up prices, sandbox-clickout links); `get_booking_links` is the real public search, no prices. `linkMode` reads production/sandbox off the host.
 - Same day: the Flights link departs on the journey's own outbound flight day when one is on the days (the night-before guess only without flights), and the Car link picks up on the day and time the flight LANDS (its `flightsInAir` span), so Tuscany's 7 PM red-eye gives PSA 25 Aug 14h, not 24 Aug 21h.
+
+## The week sideways on a phone (8 Dec 2026, mocks D–F approved)
+- Turn the phone on its side on the Day view and `components/week/WeekGlance` covers the screen:
+  days across, 8 am–10 pm down (stretched for earlier/later cards in the shown week), no scroll.
+  Trigger is `(orientation: landscape) and (max-height: 520px)`, only when `phone && !example`.
+  It fetches the journey's `in_itinerary` cards the first time it opens (the Day view loads
+  only today's); today's edited `localCards` win. Portal to body at z-[95].
+- View only. A tap opens the card: same day → `handleCardTap`; other day →
+  `/trips/{id}/days/{dayId}?card={id}`. Opening hides the week until the phone is turned upright.
+- Rules are `lib/week/glance` (tested on real Tuscany + Dad's cruise, `lib/week/fixtures/glance.json`):
+  ports name the day and are not blocks, ship time pale blue with "Sails 6pm", flights a grey band,
+  legs a dotted line labelled only when 45 min+ ("→ Florence · 1h") or ending at the stay
+  ("→ Villa Zambaldi"), subtitle = port / "At sea" / typed theme / autoDayTitle.
+- Geometry (`stackStops`): every stop gets one readable line; a long name gets a second line ONLY if
+  the next stop leaves room. Always giving two lines pushed Florence's Vivoli an hour late. A stop
+  inside a longer one (same start counts: Cinque Terre's lunch at the start of Vernazza) is inset
+  on the right half, and the long block's words keep to the left half.
+- Preview: a throwaway `/dev/glance` page rendering `<WeekGlance forceOpen cards=… />` at 844×390,
+  or the built-in browser pane resized to 844×390 on `/dev/phone/map-tus28`. Do not commit either.
