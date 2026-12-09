@@ -1314,7 +1314,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
         />
       )}
 
-      {/* The week at a glance when the phone turns sideways (8 Dec 2026). A tap opens the card here, or on its own day. */}
+      {/* The week at a glance when the phone turns sideways (8 Dec 2026). A tap opens the card beside it (9 Dec 2026). */}
       <WeekGlance
         enabled={phone && !example}
         tripId={trip.id}
@@ -1326,6 +1326,11 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
           if (c.day_id === dayWithCards.id) { const own = localCards.find((x) => x.id === c.id); if (own) handleCardTap(own); return; }
           if (c.day_id) router.push(`/trips/${trip.id}/days/${c.day_id}?card=${c.id}`);
         }}
+        onDayCardUpdate={handleCardUpdate}
+        onDayCardDelete={handleCardDelete}
+        tripDestination={trip.destination}
+        partySize={trip.party_size}
+        readOnly={readOnly}
       />
 
       {/* Card detail bottom sheet */}

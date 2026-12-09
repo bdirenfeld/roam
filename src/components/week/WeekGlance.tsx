@@ -15,7 +15,8 @@ import { createClient } from "@/lib/supabase/client";
 import { glanceDays, glanceHours, stackStops, type GlanceDay } from "@/lib/week/glance";
 import { cardTimes } from "@/lib/cardTime";
 import { cardTitle } from "@/lib/cardTitle";
-import { PIN_COLORS, getMaterialIconHTML, getGlyphHTML } from "@/lib/mapPins";
+import { getMaterialIconHTML, getGlyphHTML } from "@/lib/mapPins";
+import CardBottomSheet from "@/components/cards/CardBottomSheet";
 import { fmt12, toMin } from "@/lib/week/layout";
 
 // The computer week's colours (WeekBoard): ship blue and its ink, the flight grey and its ink.
@@ -25,6 +26,8 @@ const AIR_GREY = "#F5F5F7";
 const AIR_INK = "#5E6070";
 const INK = "#1A1A2E";
 const HEAD_H = 22;
+/** The card beside the week (CardBottomSheet side): its width, and the room left to scroll the last days clear of it. */
+const SIDE_W = 300;
 /** The all-day row under the dates: one line. */
 const ALLDAY_H = 18;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -66,7 +69,7 @@ function useViewport(on: boolean): { w: number; h: number } {
   return vp;
 }
 
-const CARD_SELECT = `*, place:places ( id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at )`;
+const CARD_SELECT = `*, place:places ( id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_t0:photo_cache->t0 )`;
 
 export interface WeekGlanceProps {
   tripId: string;
@@ -75,8 +78,14 @@ export interface WeekGlanceProps {
   dayId: string;
   /** This day's cards as edited on the screen underneath; they win over what was fetched. */
   dayCards: Card[];
-  /** Open a card: the screen underneath opens it, or goes to its day. */
+  /** Open a card upright: the screen underneath opens it, or goes to its day. */
   onOpenCard: (card: Card) => void;
+  /** The card beside the week is the Day view's own card sheet; what it changes on this day goes back to the Day view. */
+  onDayCardUpdate?: (card: Card) => void;
+  onDayCardDelete?: (cardId: string) => void;
+  tripDestination?: string;
+  partySize?: number | null;
+  readOnly?: boolean;
   /** The phone's Day view only. */
   enabled: boolean;
   /** Preview and tests: the journey's cards, and shown without turning anything. */
@@ -89,14 +98,15 @@ export interface WeekGlanceProps {
 // no icons, hours as plain numbers, travel a hairline that says where to.
 const SOFT: Record<string, string> = { activity: "#0D9488", food: "#7C3AED", logistics: "#475569", note: "#A16207" };
 
-export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onOpenCard, enabled, cards: given, forceOpen = false }: WeekGlanceProps) {
+export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onOpenCard, onDayCardUpdate, onDayCardDelete, tripDestination, partySize = null, readOnly = false, enabled, cards: given, forceOpen = false }: WeekGlanceProps) {
   const sideways = useSideways(enabled && !forceOpen);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const open = forceOpen || (enabled && sideways);
 
-  // A tap shows the card's details beside the week (9 Dec 2026, Brennan: the full card sheet
-  // "looks super weird in horizontal view"). Turning upright with one showing opens it in full.
+  // A tap opens the card beside the week: the same card as upright, docked on the right and narrower
+  // (9 Dec 2026, Brennan: "Why aren't you just using the same format that's an existing card and just
+  // putting it on the right side of the screen?"). Turning upright with one open opens it in full.
   const [picked, setPicked] = useState<{ card: Card; label: string; date: string; start: number | null; end: number | null } | null>(null);
   const pickedRef = useRef(picked);
   pickedRef.current = picked;
@@ -126,11 +136,23 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
       .then(({ data }) => setFetched((data as Card[] | null) ?? []));
   }, [open, given, tripId]);
 
+  const [edits, setEdits] = useState<Record<string, Card | null>>({});
   const all = useMemo(() => {
     const base = given ?? fetched;
     if (!base) return null;
-    return [...base.filter((c) => c.day_id !== dayId), ...dayCards.filter((c) => c.status !== "cut")];
-  }, [given, fetched, dayCards, dayId]);
+    const merged = [...base.filter((c) => c.day_id !== dayId), ...dayCards.filter((c) => c.status !== "cut")];
+    return merged.map((c) => (c.id in edits && c.day_id !== dayId ? edits[c.id] : c)).filter((c): c is Card => !!c);
+  }, [given, fetched, dayCards, dayId, edits]);
+  const cardUpdated = (c: Card, wasOn: string | null) => {
+    setEdits((e) => ({ ...e, [c.id]: c }));
+    setPicked((p) => (p && p.card.id === c.id ? { ...p, card: c } : p));
+    if (onDayCardUpdate && (wasOn === dayId || c.day_id === dayId)) onDayCardUpdate(c);
+  };
+  const cardDeleted = (id: string, wasOn: string | null) => {
+    setEdits((e) => ({ ...e, [id]: null }));
+    setPicked(null);
+    if (onDayCardDelete && wasOn === dayId) onDayCardDelete(id);
+  };
 
   const vp = useViewport(open);
   const glance = useMemo(() => (all ? glanceDays(days, all, tripEnd) : null), [all, days, tripEnd]);
@@ -154,6 +176,16 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
     const i = glance.findIndex((g) => g.day.id === dayId);
     scroller.current.scrollLeft = Math.max(0, i) * colW;
   }, [open, mounted, glance, dayId, colW]);
+
+  useEffect(() => {
+    const sc = scroller.current;
+    if (!picked || !sc) return;
+    const el = sc.querySelector(`[data-glance-card="${picked.card.id}"]`) as HTMLElement | null;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const room = window.innerWidth - Math.min(SIDE_W, window.innerWidth * 0.4) - 8;
+    if (r.right > room || r.left < GUTTER_W) sc.scrollLeft += r.left - GUTTER_W - 4;
+  }, [picked]);
 
   if (!open || !mounted) return null;
 
@@ -181,7 +213,7 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
       style={{ color: INK, paddingLeft: "env(safe-area-inset-left)", paddingRight: "env(safe-area-inset-right)" }}
     >
       <div ref={scroller} data-glance-scroll="1" className="absolute inset-0 overflow-auto overscroll-contain" style={{ WebkitOverflowScrolling: "touch" }}>
-        <div className="relative" style={{ width: GUTTER_W + (glance?.length ?? days.length) * colW, minHeight: "100%" }}>
+        <div className="relative" style={{ width: GUTTER_W + (glance?.length ?? days.length) * colW + (picked ? SIDE_W : 0), minHeight: "100%" }}>
           {/* Day headers stick to the top: date, then the port, "At sea" or the day's name. */}
           <div className="sticky top-0 z-[4] flex bg-white border-b" style={{ height: HEAD_H, borderColor: "rgba(26,26,46,0.10)" }}>
             <div className="sticky left-0 z-[5] flex-none bg-white" style={{ width: GUTTER_W }} />
@@ -230,7 +262,21 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
         </div>
       </div>
 
-      {picked && <Details p={picked} onClose={() => setPicked(null)} />}
+      {picked && (
+        <CardBottomSheet
+          key={picked.card.id}
+          side
+          card={picked.card}
+          days={days}
+          readOnly={readOnly}
+          tripDestination={tripDestination}
+          partySize={partySize}
+          onClose={() => setPicked(null)}
+          onCardUpdate={(c) => cardUpdated(c, picked.card.day_id)}
+          onCardDelete={(id) => cardDeleted(id, picked.card.day_id)}
+          onOpenCard={(c) => setPicked((p) => (p ? { ...p, card: c } : p))}
+        />
+      )}
     </div>,
     document.body,
   );
@@ -284,39 +330,6 @@ function AllDayRow({ glance, colW, onOpen }: { glance: GlanceDay[]; colW: number
     </div>
   );
 }
-
-/** The card beside the week: what it is, when, where, and the way there. Full editing is upright. */
-function Details({ p, onClose }: { p: { card: Card; label: string; date: string; start: number | null; end: number | null }; onClose: () => void }) {
-  const c = p.card;
-  const kind = c.place?.type;
-  const color = kind === "activity" || kind === "food" || kind === "logistics" ? PIN_COLORS[kind] : "rgba(26,26,46,0.4)";
-  const date = new Date(p.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const when = p.start === null ? null : p.end !== null && p.end > p.start ? `${fmt12(p.start)} – ${fmt12(p.end)}` : fmt12(p.start);
-  const notes = typeof (c.details as { notes?: unknown } | null)?.notes === "string" ? ((c.details as { notes: string }).notes) : null;
-  const lat = c.place?.lat, lng = c.place?.lng;
-  const directions = lat != null && lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}` : null;
-  return (
-    <div data-testid="glance-details" className="absolute top-0 bottom-0 right-0 z-[6] bg-white flex flex-col" style={{ width: "min(340px, 46%)", boxShadow: "-8px 0 24px rgba(26,26,46,0.12)", paddingRight: "env(safe-area-inset-right)" }}>
-      <div className="flex items-start gap-2 px-4 pt-3 pb-2" style={{ borderLeft: `4px solid ${color}` }}>
-        <div className="flex-1 min-w-0">
-          <div className="text-[15px] font-semibold leading-[19px]">{p.label}</div>
-          <div className="text-[12px] mt-1" style={{ color: "#6B6B7B" }}>{date}{when ? ` · ${when}` : ""}</div>
-        </div>
-        <button type="button" aria-label="Close" onClick={onClose} className="relative flex-none text-[18px] leading-none px-1" style={{ color: "#6B6B7B" }}>×<span className="absolute -inset-3" /></button>
-      </div>
-      <div className="flex-1 overflow-y-auto px-4 pb-3 text-[12.5px] leading-[17px]">
-        {c.place?.address && <div style={{ color: "#4A4A5A" }}>{c.place.address}</div>}
-        {notes && <div className="mt-2 whitespace-pre-line" style={{ color: "#4A4A5A" }}>{notes}</div>}
-        {directions && (
-          <a href={directions} target="_blank" rel="noreferrer" className="inline-flex items-center mt-3 h-9 px-3 rounded-full text-[12.5px] font-medium" style={{ background: "rgba(26,26,46,0.06)" }}>Directions</a>
-        )}
-      </div>
-      <div className="px-4 py-2 text-[11px] border-t" style={{ color: "#8A8A99", borderColor: "rgba(26,26,46,0.08)" }}>Turn your phone upright to open the full card.</div>
-    </div>
-  );
-}
-
-
 
 function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId }: { g: GlanceDay; pph: number; from: number; to: number; hours: number[]; y: (m: number) => number; cpl: number; onOpen: (c: Card | null) => void; pickedId: string | null }) {
   const placed = stackStops(g.stops, pph, from, { line: LINE, charsPerLine: cpl });
@@ -404,6 +417,7 @@ function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId }: { g: Glan
           <button
             type="button"
             key={s.card.id}
+            data-glance-card={s.card.id}
             onClick={() => onOpen(s.card)}
             className="absolute rounded-[2px] overflow-hidden text-left pl-[7px] pr-1 active:brightness-95"
             style={{

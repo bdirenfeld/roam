@@ -115,6 +115,8 @@ interface Props {
   /** Guest view — render every section read-only; no edit/add/delete/move
    *  controls, no editable fields, and the confirmation reference is hidden. */
   readOnly?: boolean;
+  /** Docked on the right of the sideways week (9 Dec 2026): the same card, beside the week instead of over it. */
+  side?: boolean;
   /** A hotel's check-out as the host worked it out (lib/stays/stayRuns), so
    *  the sheet says the same day the week's band does when none is written. */
   stayCheckOut?: string | null;
@@ -414,7 +416,7 @@ function TitleEditor({
  *  side — half the 6px gap — so no disc's target reaches its neighbour. */
 const DISC_TARGET = "absolute -inset-x-[3px] -inset-y-2";
 
-export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDelete, onCardCopied, days, tripDestination, partySize = null, readOnly = false, stayCheckOut = null, otherStayNights = {}, otherPortDays = {}, addToDay, onOpenCard, askKind = false, run, onRunJoined }: Props) {
+export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDelete, onCardCopied, days, tripDestination, partySize = null, readOnly = false, side = false, stayCheckOut = null, otherStayNights = {}, otherPortDays = {}, addToDay, onOpenCard, askKind = false, run, onRunJoined }: Props) {
   // Every field save reverts on refusal; it also says so now (UX audit,
   // Sep 2026, finding 1). Before, eight sites logged to the console only.
   const { toast } = useToast();
@@ -446,11 +448,12 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   // up — where the same 150px is a much larger share of what is left.
   const [photoHeight, setPhotoHeight] = useState(150);
   useEffect(() => {
-    const measure = () => setPhotoHeight(window.innerHeight < 700 ? 110 : 150);
+    // Docked beside the sideways week the screen is a third as tall: half the photo (9 Dec 2026).
+    const measure = () => setPhotoHeight(side ? 72 : window.innerHeight < 700 ? 110 : 150);
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
-  }, []);
+  }, [side]);
   const [isCopying,         setIsCopying]         = useState(false);
   const [showLinkSheet,     setShowLinkSheet]     = useState(false);
   const [showAttachments,   setShowAttachments]   = useState(false);
@@ -1397,8 +1400,8 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   const shortAddress = streetAndTown(place?.address) ?? fullAddress;
   const addressLine = (
     <>
-      <span data-testid="address-short" className="md:hidden min-w-0 truncate">{shortAddress}</span>
-      <span className="hidden md:inline">{fullAddress}</span>
+      <span data-testid="address-short" className={side ? "min-w-0 truncate" : "md:hidden min-w-0 truncate"}>{shortAddress}</span>
+      {!side && <span className="hidden md:inline">{fullAddress}</span>}
       {ratingOnAddress && (
         <span data-testid="address-rating" className="md:hidden shrink-0 whitespace-nowrap" style={{ color: "#B45309", fontWeight: 500 }}>
           {"\u00a0· "}{showRating ? `★ ${rating!.toFixed(1)}` : ""}{showRating && badgePriceLabel ? " · " : ""}{badgePriceLabel ?? ""}
@@ -1515,11 +1518,11 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
   return (
     <>
     <div
-      className="fixed inset-0 z-60 flex items-end"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      className={side ? "fixed inset-0 z-[97] flex justify-end pointer-events-none" : "fixed inset-0 z-60 flex items-end"}
+      onClick={(e) => !side && e.target === e.currentTarget && onClose()}
     >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/30 animate-in fade-in duration-200" onClick={onClose} />
+      {/* Backdrop; none beside the sideways week, which stays usable. */}
+      {!side && <div className="absolute inset-0 bg-black/30 animate-in fade-in duration-200" onClick={onClose} />}
 
       {/* Sheet */}
       <div
@@ -1528,12 +1531,12 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         // Swipe-to-dismiss is bound to the whole sheet, not just the handle —
         // you shouldn't have to find a 40px strip to close a card. The body
         // still scrolls: the drag is only claimed when it's already at the top.
-        onTouchStart={drag.onTouchStart}
-        onTouchMove={drag.onTouchMove}
-        onTouchEnd={drag.onTouchEnd}
-        onTouchCancel={drag.onTouchCancel}
-        className={`relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet h-[95dvh] max-h-[95dvh] flex flex-col ${wholeScroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} animate-in slide-in-from-bottom duration-300 ease-spring`}
-        style={{ willChange: "transform" }}
+        onTouchStart={side ? undefined : drag.onTouchStart}
+        onTouchMove={side ? undefined : drag.onTouchMove}
+        onTouchEnd={side ? undefined : drag.onTouchEnd}
+        onTouchCancel={side ? undefined : drag.onTouchCancel}
+        className={side ? `relative pointer-events-auto h-full bg-white flex flex-col ${wholeScroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} animate-in slide-in-from-right duration-200` : `relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet h-[95dvh] max-h-[95dvh] flex flex-col ${wholeScroll ? "overflow-y-auto overscroll-contain" : "overflow-hidden"} animate-in slide-in-from-bottom duration-300 ease-spring`}
+        style={side ? { width: "min(300px, 40vw)", boxShadow: "-6px 0 18px rgba(26,26,46,0.12)", paddingRight: "env(safe-area-inset-right)" } : { willChange: "transform" }}
       >
         {/* Close. On the sheet rather than in the header row, so it sits over
             the photograph and costs no line — white on the cover's gradient,
@@ -1573,11 +1576,15 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
             />
             {/* Gradient overlay so drag handle is visible */}
             <div className="absolute inset-0 bg-gradient-to-b from-black/20 to-transparent pointer-events-none" style={{ zIndex: 20 }} />
-            {/* Drag handle on top of photo */}
-            <div className="absolute top-2.5 left-0 right-0 flex justify-center cursor-grab" style={{ zIndex: 21 }}>
-              <div className="w-9 h-[3px] rounded-full bg-white/60" />
-            </div>
+            {/* Drag handle on top of photo; none when docked, which can't be pulled away. */}
+            {!side && (
+              <div className="absolute top-2.5 left-0 right-0 flex justify-center cursor-grab" style={{ zIndex: 21 }}>
+                <div className="w-9 h-[3px] rounded-full bg-white/60" />
+              </div>
+            )}
           </div>
+        ) : side ? (
+          <div className="pt-2.5" />
         ) : (
           <div className="relative w-full pt-2.5 flex justify-center cursor-grab">
             <div className="w-9 h-[3px] rounded-full bg-gray-200" />

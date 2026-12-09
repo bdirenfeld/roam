@@ -2999,3 +2999,16 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
 - All-day row: one bar per stay across its nights, the port / "At sea" per cruise day, untimed cards.
 - The cruise says what the computer week says: "On board", "At sea", "Docked in X · 8am".
 - Booked gets a ✓; no stripes for "not booked" (1 of Tuscany's 83 cards is booked).
+
+### Sideways week, round 4: the card beside it (9 Dec 2026)
+- A tap opens the real card sheet docked on the right: `<CardBottomSheet side …/>`, 300px / 40vw,
+  no backdrop, the week still scrolls and the tapped card scrolls clear of it. Brennan rejected a
+  purpose-built panel after three rounds ("Why aren't you just using the same format that's an
+  existing card and just putting it on the right side of the screen?"). Do not build a second card
+  for this view; change the sheet's `side` mode instead.
+- `side` mode only: photo 72px (screen is a third as tall), the phone's short address even past md,
+  no grab bar (it can't be pulled away). Tested in CardBottomSheet.side.test.tsx.
+- Edits in the docked card go back to the Day view via onDayCardUpdate / onDayCardDelete when the
+  card is on today; other days' cards update the week's own copy.
+- The week's card query includes `photo_t0:photo_cache->t0` so the cover is the cached photo (no
+  Google cost). Turning upright with a card open still opens it full-size.
