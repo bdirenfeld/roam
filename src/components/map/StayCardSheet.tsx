@@ -245,9 +245,6 @@ export default function StayCardSheet({ inPanel = false, backLabel = "Back", can
             {!fitLine && c.total != null && partyN && (
               <Row icon="🛏" k={`Fits your ${partyN}`}>
                 Priced for all {partyN}
-                <span className="block font-normal" style={{ color: CAPTION }}>
-                  Hotels list room types rather than bedrooms.
-                </span>
               </Row>
             )}
             {fitLine && (

@@ -49,11 +49,11 @@ describe("the flight card's passes", () => {
     expect(screen.getAllByTestId("add-boarding-pass")[1].textContent).toBe("+ Add Isha's boarding pass");
   });
 
-  it("a boarding pass shows as Tap to enlarge, and opens that person's", async () => {
+  it("a boarding pass opens that person's, with no Tap to enlarge line (9 Dec 2026)", async () => {
     const d = withBoardingPass(joinFlight(brennan, isha), 1, { path: "t/c/pass.png", name: "pass.png", type: "image/png" });
     const { onOpenPass } = show(d, 1);
     const bp = screen.getByTestId("boarding-pass");
-    expect(bp.textContent).toContain("Tap to enlarge");
+    expect(bp.textContent).toBe("Boarding pass");
     fireEvent.click(bp);
     expect(onOpenPass).toHaveBeenCalledWith(1);
   });

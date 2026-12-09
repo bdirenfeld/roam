@@ -1175,10 +1175,12 @@ export default function EstimateClient({
                           </tr>
                         </tbody>
                       </table>
-                      <p className="mt-1.5 text-[11px]" style={{ color: CAPTION, lineHeight: 1.45 }}>
-                        {items.some((x) => x.currency !== homeCurrency) ? `Converted at ${fx} ${perUnit}. ` : ""}
-                        Cost and people are per row and save to the card; the line follows unless you typed a figure on it. Blank cost means no cost yet; 0 means free. &ldquo;ticket&rdquo; was read from a document attached to the card, &ldquo;found&rdquo; from the venue&rsquo;s page (tap it), &ldquo;guess&rdquo; is the app&rsquo;s estimate; type over any of them to keep your own. &ldquo;est.&rdquo; clears when you mark the card Confirmed.
-                      </p>
+                      {/* The ticket / found / guess legend went on 9 Dec 2026 (Brennan): the tags read on their own. */}
+                      {items.some((x) => x.currency !== homeCurrency) && (
+                        <p className="mt-1.5 text-[11px]" style={{ color: CAPTION, lineHeight: 1.45 }}>
+                          Converted at {fx} {perUnit}.
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <div

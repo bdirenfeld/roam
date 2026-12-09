@@ -588,7 +588,7 @@ export default function JourneyNotes({
                     className="block w-full text-left font-display italic text-[17px] pb-1 active:opacity-70"
                     style={{ color: "rgba(26,26,46,0.5)" }}
                   >
-                    Nothing noted yet. Tap to start.
+                    Nothing noted yet.
                   </button>
                 )
               )}

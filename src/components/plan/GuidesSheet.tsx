@@ -166,7 +166,7 @@ export default function GuidesSheet({ tripId, owner, guides, onGuides, onClose }
           {view.at === "list" && (
             <>
               <p className="text-[13.5px] leading-snug mt-1 mb-3" style={{ color: CAPTION }}>
-                Tips from your cruise line or host: places to eat, things to do, services they offer. The AI you plan with reads them too.
+                Tips from your cruise line or host: places to eat, things to do, services they offer.
               </p>
               {owner && (reading ? (
                 <p className="py-3 text-center text-[14px]" style={{ color: INK }} data-testid="guides-reading">Reading it… a long booklet takes a minute.</p>

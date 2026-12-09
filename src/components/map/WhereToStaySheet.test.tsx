@@ -190,8 +190,8 @@ describe("a base that has not searched yet", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Find places around Osaka" }));
     expect(spy.mock.calls.length).toBe(1);
     expect(await screen.findByText(/Looking for places around Osaka/)).toBeInTheDocument();
-    // And not a white void: it says how long, too.
-    expect(screen.getByText(/take a few seconds/)).toBeInTheDocument();
+    // 9 Dec 2026: no "take a few seconds" line under it.
+    expect(screen.queryByText(/take a few seconds/)).toBeNull();
   });
 });
 

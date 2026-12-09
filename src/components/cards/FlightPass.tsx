@@ -209,7 +209,6 @@ export function BoardingPassRow({ bp, who, readOnly, onAdd, onOpen }: {
         : <span aria-hidden="true" className="w-11 h-11 rounded-md grid place-items-center text-[10px] font-extrabold flex-shrink-0" style={{ background: "#EEEFF2", color: INK }}>{isImageFile(bp) ? "" : "PDF"}</span>}
       <span className="min-w-0">
         <span className="block text-[13.5px] font-bold" style={{ color: INK }}>Boarding pass</span>
-        <span className="block text-[12px]" style={{ color: CAP }}>Tap to enlarge</span>
       </span>
     </button>
   );
@@ -332,7 +331,7 @@ export function BoardingPassViewer({ details, start, readOnly, onRemove, onClose
         onScroll={(e) => { const el = e.currentTarget; setAt(Math.round(el.scrollLeft / Math.max(1, el.clientWidth))); }}>
         {withPass.map(({ p, i }) => <PassPage key={i} bp={p.boarding_pass!} />)}
       </div>
-      {withPass.length > 1 && <p className="text-center text-[12px] pb-4 pt-2" style={{ color: CAP }}>Swipe for the next person · {Math.min(at, withPass.length - 1) + 1} of {withPass.length}</p>}
+      {withPass.length > 1 && <p className="text-center text-[12px] pb-4 pt-2" style={{ color: CAP }}>{Math.min(at, withPass.length - 1) + 1} of {withPass.length}</p>}
     </div>
   );
 }

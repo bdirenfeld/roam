@@ -110,7 +110,9 @@ describe("Bookings: three rows, one mark each", () => {
     expect(tours.getAttribute("href")).toBe("https://www.viator.com/searchResults/all?text=Tuscany&pid=P00335507&mcid=42383&medium=link");
     expect(tours.getAttribute("target")).toBe("_blank");
     expect(screen.getByTestId("to-book-tours").querySelector(".rounded-full")).toBeNull();
-    expect(screen.getByTestId("to-book-hint").textContent).toBe("Tap a circle to tick it");
+    // 9 Dec 2026: no "Tap a circle to tick it" line under the rows.
+    expect(screen.queryByTestId("to-book-hint")).toBeNull();
+    expect(screen.queryByText(/Tap a circle/)).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

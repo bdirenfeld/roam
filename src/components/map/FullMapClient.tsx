@@ -48,7 +48,7 @@ import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
 import { useWarmFind } from "@/hooks/useWarmFind";
 import { useFreshPush } from "@/hooks/useFreshPush";
-import { firstPlaceLine, PIN_TO_DAY } from "@/lib/map/firstPlace";
+import { firstPlaceLine } from "@/lib/map/firstPlace";
 import { onlyOnLine } from "@/lib/plan/eventDays";
 // Loaded when first opened, not with the map (29 Sep 2026).
 const PlanMyTripSheet = dynamic(reloadOnStale(() => import("@/components/plan/PlanMyTripSheet")), { ssr: false });
@@ -687,7 +687,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
     toast({
       message: onDay
         ? `Put on ${dayChip(onDay.date, spansMonths(days.map((d) => d.date)))}`
-        : first ?? `Saved to your map. ${PIN_TO_DAY}`,
+        : first ?? "Saved to your map.",
     });
   }
   registerNewCardRef.current = registerNewCard;
@@ -1293,7 +1293,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
             <p className="text-[14px] font-semibold text-gray-900">Nothing on the map yet</p>
             <p className="text-[13px] text-gray-500 leading-[1.55] mt-1">
               <span className="hidden md:inline">Tap Find places below, or search above.</span>
-              <span className="md:hidden">Search above.</span> Whatever you save lands here as a pin.
+              <span className="md:hidden">Search above.</span>
             </p>
           </div>
         )}

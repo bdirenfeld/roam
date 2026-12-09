@@ -354,12 +354,6 @@ function TravellerSheet({
               >
                 Monogram
               </span>
-              <p
-                className="font-display italic text-[13px] leading-[1.5] mt-1 max-w-[26ch]"
-                style={{ color: "rgba(26,26,46,0.5)" }}
-              >
-                We use the first letter of the name.
-              </p>
             </div>
           </div>
 

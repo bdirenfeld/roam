@@ -511,10 +511,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
         </div>
       </div>
       {extraRow}
-      {/* How the circle works, while something is still to book (28 Nov 2026, mock approved). */}
-      {rows.some((r) => r.state === "open") && (
-        <p data-testid="to-book-hint" className="pt-3 text-center text-[12.5px]" style={{ color: CAPTION }}>Tap a circle to tick it</p>
-      )}
+      {/* "Tap a circle to tick it" removed 9 Dec 2026 (Brennan): a circle explains itself. */}
       {queue.length > 0 ? (
         <button
           type="button"

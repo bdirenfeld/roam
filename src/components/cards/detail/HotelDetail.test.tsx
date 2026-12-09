@@ -84,7 +84,7 @@ describe("check-out day on the hotel's sheet", () => {
 
   it("says the note shows on the shared link, to the owner only (2 Oct 2026)", () => {
     render(<HotelDetail card={hotel({ notes: "Check in from 4pm. Wi-Fi: ZambaldiGuest" })} onSaveDetails={vi.fn()} />);
-    expect(screen.getByTestId("hotel-note-shared").textContent).toBe("Shows on the shared link. Keep door codes in Journey notes.");
+    expect(screen.getByTestId("hotel-note-shared").textContent).toBe("Guests can see this.");
     cleanup();
     render(<HotelDetail card={hotel({ notes: "Check in from 4pm." })} />);
     expect(screen.queryByTestId("hotel-note-shared")).toBeNull();

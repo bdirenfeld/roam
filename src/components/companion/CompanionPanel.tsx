@@ -275,15 +275,9 @@ export default function CompanionPanel({
           </p>
         ) : items.length === 0 ? (
           <div className="pt-2">
-            <p
-              className="font-display text-[19px] italic"
-              style={{ color: INK, letterSpacing: "-0.005em" }}
-            >
-              A thinking partner for this journey.
-            </p>
-            <p className="mt-2.5 max-w-[44ch] text-[13.5px] leading-[1.6]" style={{ color: CAPTION }}>
+            <p className="max-w-[44ch] text-[13.5px] leading-[1.6]" style={{ color: CAPTION }}>
               Think aloud — scope a day, weigh an idea, ask for places worth
-              considering. Nothing changes without your say-so.
+              considering.
             </p>
           </div>
         ) : (

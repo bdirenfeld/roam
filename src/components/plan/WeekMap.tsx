@@ -591,10 +591,10 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
           onClose={() => { clearTemp(); setPending(null); }}
           onCardCreated={(c) => {
             // An empty journey's first place is named as such (7 Oct 2026, delight audit).
-            const first = firstPlaceLine({ hadPlaces: hasPlacedCard(cards), destination: trip.destination, next: "Drag its pin onto the week." });
+            const first = firstPlaceLine({ hadPlaces: hasPlacedCard(cards), destination: trip.destination });
             clearTemp(); setPending(null); onCardCreated(c);
             const onDay = c.day_id ? days.find((d) => d.id === c.day_id) : null;
-            toast({ message: onDay ? `Put on ${dayChip(onDay.date, spansMonths(days.map((d) => d.date)))}` : first ?? "Saved to your map. Drag its pin onto the week." });
+            toast({ message: onDay ? `Put on ${dayChip(onDay.date, spansMonths(days.map((d) => d.date)))}` : first ?? "Saved to your map." });
           }}
         />
       )}

@@ -159,7 +159,7 @@ export default function HotelDetail({ card, onSaveDetails, showEmpty = false, st
               door code. Journey notes never reach that page. */}
           {onSaveDetails && card.day_id && (
             <p className="mt-1.5 text-[11.5px] leading-snug" style={{ color: "rgba(26,26,46,0.55)" }} data-testid="hotel-note-shared">
-              Shows on the shared link. Keep door codes in Journey notes.
+              Guests can see this.
             </p>
           )}
         </div>

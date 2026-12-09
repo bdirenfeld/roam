@@ -146,12 +146,7 @@ export function ProposalCard({
         className="flex items-center justify-between gap-3 px-4 py-3"
         style={{ borderTop: `1px solid ${RULE}`, background: "#F0EFEB" }}
       >
-        <span
-          className="font-display text-[12.5px] italic"
-          style={{ color: "rgba(26,26,46,0.62)" }}
-        >
-          Nothing changes until you approve.
-        </span>
+        <span />
         <div className="flex flex-shrink-0 items-center gap-4">
           <button
             type="button"
@@ -265,9 +260,6 @@ export function CutProposalCard({
             “{proposal.reason}”
           </p>
         )}
-        <p className="mt-1.5 text-[11px]" style={{ color: "rgba(26,26,46,0.40)" }}>
-          Always restorable — nothing is destroyed.
-        </p>
       </div>
 
       {/* Card rows — at reduced opacity, never struck through */}
@@ -309,12 +301,7 @@ export function CutProposalCard({
         className="flex items-center justify-between gap-3 px-4 py-3"
         style={{ borderTop: `1px solid ${RULE}`, background: "#F0EFEB" }}
       >
-        <span
-          className="font-display text-[12.5px] italic"
-          style={{ color: "rgba(26,26,46,0.62)" }}
-        >
-          Nothing changes until you approve.
-        </span>
+        <span />
         <div className="flex flex-shrink-0 items-center gap-4">
           <button
             type="button"
@@ -480,12 +467,7 @@ export function MoveProposalCard({
         className="flex items-center justify-between gap-3 px-4 py-3"
         style={{ borderTop: `1px solid ${RULE}`, background: "#F0EFEB" }}
       >
-        <span
-          className="font-display text-[12.5px] italic"
-          style={{ color: "rgba(26,26,46,0.62)" }}
-        >
-          Nothing changes until you approve.
-        </span>
+        <span />
         <div className="flex flex-shrink-0 items-center gap-4">
           <button
             type="button"
@@ -563,9 +545,6 @@ export function NewConversationGate({
           style={{ color: INK, letterSpacing: "-0.005em" }}
         >
           Start a new conversation?
-        </p>
-        <p className="mt-1.5 text-[12.5px] leading-[1.55]" style={{ color: "rgba(26,26,46,0.62)" }}>
-          This one stays saved — nothing is lost.
         </p>
       </div>
       <div

@@ -225,7 +225,7 @@ describe("Find sheet", { timeout: 20000 }, () => {
     expect(inserted[0]).toMatchObject({ trip_id: "t1", day_id: null, place_id: "p1", status: "interested", position: 0 });
     expect(onSaved).toHaveBeenCalledTimes(1);
     // An empty journey: this is its first place (7 Oct 2026, delight audit).
-    expect(toasts[0].message).toBe("Your first place for Rome. Tap its pin to put it on a day.");
+    expect(toasts[0].message).toBe("Your first place for Rome.");
     expect(screen.getByRole("button", { name: "Saved" })).toBeTruthy();
   });
 
@@ -240,7 +240,7 @@ describe("Find sheet", { timeout: 20000 }, () => {
     await act(async () => { render(<FindSheet trip={trip} days={[]} cards={[] as Card[]} onClose={vi.fn()} onSaved={vi.fn()} />); });
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]); });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save" })); });
-    expect(toasts.map((t) => t.message)).toEqual(["Your first place for Rome. Tap its pin to put it on a day.", "Saved Roscioli to your map"]);
+    expect(toasts.map((t) => t.message)).toEqual(["Your first place for Rome.", "Saved Roscioli to your map"]);
   });
 
   it("a journey that already has a place on its map gets the usual line (7 Oct 2026, delight audit)", async () => {

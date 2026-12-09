@@ -704,9 +704,6 @@ export default function WhereToStaySheet({ panel = false, trip, placesCount, foc
                     <p className="text-[13px]" style={{ color: CAPTION }}>
                       Looking for places {multi && bases[baseIdx] ? `around ${bases[baseIdx].label}` : "to stay"}…
                     </p>
-                    <p className="text-[12px] mt-1" style={{ color: "rgba(26,26,46,0.42)" }}>
-                      Prices and drive times take a few seconds.
-                    </p>
                   </div>
                 )}
 
@@ -995,9 +992,6 @@ export default function WhereToStaySheet({ panel = false, trip, placesCount, foc
                           ? `Forget what the search remembers and look again from nothing?`
                           : "Forget every search for this journey and look again from nothing?"}
                       </p>
-                      <p className="text-[12px] mt-1 leading-snug" style={{ color: CAPTION }}>
-                        Places you saved or chose stay on your map. Your must-haves and your nightly limit stay too.
-                      </p>
                       {/* Tokyo can be settled while Osaka is still being looked
                           at. Clearing Osaka should not cost him Tokyo
                           (Brennan, 11 Sept 2026). */}
@@ -1055,9 +1049,6 @@ export default function WhereToStaySheet({ panel = false, trip, placesCount, foc
                   </div>
                   {pasting && (
                     <div className="mt-3 rounded-lg p-3 space-y-2" style={{ background: "rgba(26,26,46,0.045)" }}>
-                      <p className="text-[12.5px] leading-snug" style={{ color: INK }}>
-                        Found one somewhere else? It joins the list, priced at what you saw.
-                      </p>
                       <input
                         id="paste-url"
                         type="url"

@@ -255,10 +255,10 @@ describe("the journey's first place (7 Oct 2026, delight audit)", () => {
     await act(async () => { render(<FullMapClient trip={irving} days={days} cards={[]} />); });
     await search("gr1");
     await act(async () => { (seen.add.onCardCreated as (c: Card) => void)(saved("r1", "Reservoir", 32.89, -96.94)); });
-    expect(toast.mock.calls.at(-1)![0].message).toBe("Your first place for Irving. Tap its pin to put it on a day.");
+    expect(toast.mock.calls.at(-1)![0].message).toBe("Your first place for Irving.");
     await search("gr2");
     await act(async () => { (seen.add.onCardCreated as (c: Card) => void)(saved("r2", "Toyota Music Factory", 32.88, -96.94)); });
-    expect(toast.mock.calls.at(-1)![0].message).toBe("Saved to your map. Tap its pin to put it on a day.");
+    expect(toast.mock.calls.at(-1)![0].message).toBe("Saved to your map.");
   });
 
   it("a journey that already has places gets the usual line on its next save", async () => {
@@ -266,7 +266,7 @@ describe("the journey's first place (7 Oct 2026, delight audit)", () => {
     await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
     await search("gnew");
     await act(async () => { (seen.add.onCardCreated as (c: Card) => void)(saved("n9", "Peles Castle", 45.36, 25.54)); });
-    expect(toast.mock.calls.at(-1)![0].message).toBe("Saved to your map. Tap its pin to put it on a day.");
+    expect(toast.mock.calls.at(-1)![0].message).toBe("Saved to your map.");
   });
 
   it("Find is told whether the map already has a place, so its first save matches", async () => {

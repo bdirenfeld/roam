@@ -1,21 +1,18 @@
 import { describe, it, expect } from "vitest";
-import { firstPlaceLine, hasPlacedCard, townOf, PIN_TO_DAY } from "./firstPlace";
+import { firstPlaceLine, hasPlacedCard, townOf } from "./firstPlace";
 
 /** The journey's first place gets its own line (7 Oct 2026, delight audit). */
 describe("firstPlaceLine", () => {
   it("names the town on the first save of an empty journey", () => {
-    expect(firstPlaceLine({ hadPlaces: false, destination: "Irving, Texas" })).toBe("Your first place for Irving. Tap its pin to put it on a day.");
-  });
-  it("keeps the door's own second sentence", () => {
-    expect(firstPlaceLine({ hadPlaces: false, destination: "Rome", next: "Drag its pin onto the week." })).toBe("Your first place for Rome. Drag its pin onto the week.");
+    expect(firstPlaceLine({ hadPlaces: false, destination: "Irving, Texas" })).toBe("Your first place for Irving.");
   });
   it("says nothing new once the journey has a place, or with no destination to name", () => {
     expect(firstPlaceLine({ hadPlaces: true, destination: "Rome, Italy" })).toBeNull();
     expect(firstPlaceLine({ hadPlaces: false, destination: "" })).toBeNull();
     expect(firstPlaceLine({ hadPlaces: false, destination: null })).toBeNull();
   });
-  it("the old line's tail is the default", () => {
-    expect(PIN_TO_DAY).toBe("Tap its pin to put it on a day.");
+  it("tells you nothing about what to tap next (9 Dec 2026)", () => {
+    expect(firstPlaceLine({ hadPlaces: false, destination: "Rome" })).not.toMatch(/tap|drag|pin/i);
   });
 });
 

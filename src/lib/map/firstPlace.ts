@@ -10,8 +10,6 @@
  * from the device: a card with a place that has a pin counts, saved or on a day.
  */
 
-/** The line every map-search save ends with: still what to do next. */
-export const PIN_TO_DAY = "Tap its pin to put it on a day.";
 
 type Placed = { place?: { lat?: number | null; lng?: number | null } | null };
 
@@ -30,9 +28,9 @@ export function townOf(destination: string | null | undefined): string | null {
  * The first save's line, or null when this is not the first (or the journey
  * has no destination to name): the door then says what it always said.
  */
-export function firstPlaceLine(opts: { hadPlaces: boolean; destination: string | null | undefined; next?: string }): string | null {
+export function firstPlaceLine(opts: { hadPlaces: boolean; destination: string | null | undefined }): string | null {
   if (opts.hadPlaces) return null;
   const town = townOf(opts.destination);
   if (!town) return null;
-  return `Your first place for ${town}. ${opts.next ?? PIN_TO_DAY}`;
+  return `Your first place for ${town}.`;
 }
