@@ -185,15 +185,29 @@ function codeOf(v: unknown): string | null {
   return m ? m[1] : null;
 }
 
-/** The people travelling: ages first, then birthdates at the start, then the head count. */
+/** Someone's age on a day, in whole years: a birthday on or before that day counts. */
+export function ageOn(birthdate: string, day: string): number {
+  const [by, bm, bd] = birthdate.slice(0, 10).split("-").map(Number);
+  const [y, m, d] = day.slice(0, 10).split("-").map(Number);
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+
+/**
+ * The people travelling, with their ages on the trip's first day (9 Dec 2026). Birthdates win when
+ * there is one for everyone on the trip, since they give the age on the travel dates exactly; then the
+ * trip's saved ages (often just the children's, the rest adults); then whatever birthdates there are;
+ * then the head count.
+ */
 export function partyOf(input: Pick<CheckInput, "trip" | "birthdates">): KayakParty {
-  const ages = input.trip.party_ages ?? [];
-  if (ages.length) return kayakParty(ages, input.trip.party_size);
-  const start = ms(input.trip.start_date);
+  const start = input.trip.start_date;
   const fromPeople = (input.birthdates ?? [])
     .filter((b): b is string => !!b && /^\d{4}-\d{2}-\d{2}/.test(b))
-    .map((b) => Math.floor((start - ms(b.slice(0, 10))) / (365.25 * DAY)));
-  return kayakParty(fromPeople.length ? fromPeople : null, input.trip.party_size);
+    .map((b) => ageOn(b, start));
+  const size = input.trip.party_size;
+  if (fromPeople.length && fromPeople.length >= (size ?? 0)) return kayakParty(fromPeople, size);
+  const ages = input.trip.party_ages ?? [];
+  if (ages.length) return kayakParty(ages, size);
+  return kayakParty(fromPeople.length ? fromPeople : null, size);
 }
 
 /** The last part of "Tuscany, Italy", or null when there is no comma to go on. */

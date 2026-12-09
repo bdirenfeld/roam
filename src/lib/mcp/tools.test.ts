@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fakeDb } from "@/testing/fakeDb";
-import { callTool, toolList, toTime, datesBetween } from "./tools";
+import { callTool, toolList, toTime, datesBetween, excursionRows } from "./tools";
 
 const cover = vi.hoisted(() => ({ calls: [] as string[] }));
 vi.mock("@/lib/unsplash", () => ({ fetchDestinationPhoto: async () => "https://images.example/tour.jpg", fetchAndStoreCover: async (_db: unknown, _id: string, dest: string) => { cover.calls.push(dest); return "https://images.example/rome.jpg"; } }));
@@ -183,6 +183,49 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
     expect(card).toMatchObject({ day_id: "d27", start_time: "15:00:00", confirmed: true, details: { check_out: "2027-08-29" } });
     expect(db.tables.places.find((p) => p.id === card.place_id)).toMatchObject({ type: "logistics", sub_type: "hotel" });
+  });
+
+  it("update_card shortens a stay by a night with check_out_date, no remove and re-add (9 Dec 2026, Kyoto)", async () => {
+    const r = await call("add_stay", { trip_id: "tus", query: "Villa Zambaldi Lucca", check_in_date: "2027-08-27", check_out_date: "2027-08-29" });
+    const u = await call("update_card", { card_id: r.json.card_id, check_out_date: "2027-08-28" });
+    expect(u.isError).toBe(false);
+    expect(u.json.stay).toEqual({ check_in: "2027-08-27", check_out: "2027-08-28", nights: 1 });
+    const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    expect(card).toMatchObject({ day_id: "d27", details: { check_out: "2027-08-28" } });
+    expect(db.tables.cards.filter((c) => c.trip_id === "tus" && !c.archived)).toHaveLength(2);
+    // Not before check-in, and not on a card that isn't a stay.
+    expect((await call("update_card", { card_id: r.json.card_id, check_out_date: "2027-08-27" })).text).toMatch(/after check-in \(2027-08-27\)/);
+    expect((await call("update_card", { card_id: "c-vivoli", check_out_date: "2027-08-29" })).text).toMatch(/is for a stay/);
+  });
+
+  it("an activity's cost with no currency is the destination's; get_trip shows cost: null until it has one (9 Dec 2026)", async () => {
+    const r = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi", date: "2027-08-28" }] });
+    const id = r.json.added[0].card_id;
+    let card = (await call("get_trip", { trip_id: "tus" })).json.days[1].cards.find((c: { card_id: string }) => c.card_id === id);
+    expect(card).toHaveProperty("cost", null);
+    await call("update_card", { card_id: id, cost: 29, cost_per: "person" });
+    expect(db.tables.cards.find((c) => c.id === id)!.details).toMatchObject({ budget: { amount: 29, per: "person", currency: "EUR" } });
+    card = (await call("get_trip", { trip_id: "tus" })).json.days[1].cards.find((c: { card_id: string }) => c.card_id === id);
+    expect(card).toMatchObject({ cost: 29, cost_per: "person", currency: "EUR" });
+    // A currency given wins; a non-activity (Vivoli, a gelato shop) never shows cost: null.
+    await call("update_card", { card_id: id, cost: 40, currency: "CAD" });
+    expect((db.tables.cards.find((c) => c.id === id)!.details as { budget: { currency: string } }).budget.currency).toBe("CAD");
+    expect((await call("get_trip", { trip_id: "tus" })).json.days[1].cards.find((c: { card_id: string }) => c.card_id === "c-vivoli")).not.toHaveProperty("cost");
+    // A booking's cost is left in the currency it was given in (none: home).
+    const stay = await call("add_stay", { trip_id: "tus", query: "Villa Zambaldi Lucca", check_in_date: "2027-08-27", check_out_date: "2027-08-29" });
+    await call("update_card", { card_id: stay.json.card_id, cost: 900 });
+    expect((db.tables.cards.find((c) => c.id === stay.json.card_id)!.details as { budget: Record<string, unknown> }).budget).not.toHaveProperty("currency");
+  });
+
+  it("get_budget's excursions list each activity with its cost, null for none (9 Dec 2026)", () => {
+    const rows = excursionRows([
+      { cardId: "a", title: "Tokyo DisneySea", amount: 10900, currency: "JPY", per: "person", people: 5, totalCad: 499.6 },
+      { cardId: "b", title: "Ghibli Museum", amount: null, currency: "", per: "person", people: 5, totalCad: 0 },
+    ], "CAD");
+    expect(rows).toEqual([
+      { card_id: "a", title: "Tokyo DisneySea", cost: 10900, cost_per: "person", currency: "JPY", people: 5, total_cad: 500 },
+      { card_id: "b", title: "Ghibli Museum", cost: null },
+    ]);
   });
 
   it("update_card moves a card to another day and time; remove_card archives it", async () => {

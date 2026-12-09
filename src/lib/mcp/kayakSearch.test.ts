@@ -69,10 +69,13 @@ describe("search_hotels and search_cars (1 Dec 2026, KAYAK)", () => {
     expect(out.options[0]).toMatchObject({
       price: { total: 713, per_night: 79, currency: "CAD" }, room: "Family Room - Free Wi-Fi", free_cancellation: true,
       book: { url: "https://affiliates.kayak.com/sandbox-clickout", seller: "Trip.com" },
-      add_stay: { check_in_date: "2027-08-27", check_out_date: "2027-09-05", cost: 713, cost_per: "party", currency: "CAD" },
+      sandbox: true,
+      add_stay: { check_in_date: "2027-08-27", check_out_date: "2027-09-05" },
     });
     expect(out.options[0].add_stay.query).toContain(out.options[0].name);
-    expect(out.note).toMatch(/^TEST DATA/);
+    expect(out.options[0].add_stay).not.toHaveProperty("cost");
+    expect(out.sandbox).toBe(true);
+    expect(out.note).toMatch(/^Sample prices from a test feed — not real/);
   });
 
   it("hotels: a trip with no map point is found by its name; min_stars filters", async () => {
@@ -97,7 +100,8 @@ describe("search_hotels and search_cars (1 Dec 2026, KAYAK)", () => {
     const out = JSON.parse(r.text);
     expect(out.search.seats_needed).toBe(5);
     for (const o of out.options) expect(o.seats).toBeGreaterThanOrEqual(5);
-    expect(out.options[0]).toMatchObject({ price: { currency: "USD" }, book: { url: "https://affiliates.kayak.com/sandbox-clickout" }, add_car_rental: { pickup_date: "2027-08-27", dropoff_date: "2027-09-05", cost_per: "party" } });
+    expect(out.options[0]).toMatchObject({ price: { currency: "USD" }, book: { url: "https://affiliates.kayak.com/sandbox-clickout" }, sandbox: true, add_car_rental: { pickup_date: "2027-08-27", dropoff_date: "2027-09-05" } });
+    expect(out.options[0].add_car_rental).not.toHaveProperty("cost");
     expect(out.options[0].price.per_day).toBe(Math.round(out.options[0].price.total / 4)); // KAYAK's own day count
   });
 

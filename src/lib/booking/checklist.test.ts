@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import journeys from "./fixtures/journeys.json";
 import { copyJourney } from "@/lib/trips/copyJourney";
-import { checklistRows, costCurrencies, costLabel, readCosts, storeChecklist, destinationCountry, needsAirports, overnightOutbound, ownAirports, partyOf, readChecklist, withChoice, type CheckInput, type CheckRow } from "./checklist";
+import { checklistRows, costCurrencies, costLabel, readCosts, storeChecklist, destinationCountry, needsAirports, overnightOutbound, ownAirports, partyOf, ageOn, readChecklist, withChoice, type CheckInput, type CheckRow } from "./checklist";
 
 // Real journeys, pulled from the live database on 6 Oct 2026 (cards on days,
 // plus saved hotels): Tuscany, Japan, both New Yorks, Last Week of Summer, Australia.
@@ -252,6 +252,22 @@ describe("the small rules", () => {
     const base = { destination: "Rome, Italy", start_date: "2026-04-22", end_date: "2026-04-28", party_size: 2, party_ages: null };
     expect(partyOf({ trip: base, birthdates: ["1984-04-03", "2017-07-14"] })).toEqual({ adults: 1, children: [8] });
     expect(partyOf({ trip: base, birthdates: [] })).toEqual({ adults: 2, children: [] });
+  });
+  it("Japan 2028: five with only the children's ages saved is 2 adults + 3 children (9 Dec 2026)", () => {
+    const japan = { destination: "Japan", start_date: "2028-04-01", end_date: "2028-04-15", party_size: 5, party_ages: [10, 8, 5] };
+    expect(partyOf({ trip: japan, birthdates: [] })).toEqual({ adults: 2, children: [10, 8, 5] });
+  });
+  it("birthdates for everyone win, as ages on the first day of the trip", () => {
+    const japan = { destination: "Japan", start_date: "2028-04-01", end_date: "2028-04-15", party_size: 5, party_ages: [9, 7, 4] };
+    const family = ["1984-04-03", "1986-12-01", "2017-07-14", "2019-08-07", "2022-08-31"];
+    expect(partyOf({ trip: japan, birthdates: family })).toEqual({ adults: 2, children: [10, 8, 5] });
+    // Only some birthdates: the trip's ages still decide.
+    expect(partyOf({ trip: japan, birthdates: ["2017-07-14"] })).toEqual({ adults: 2, children: [9, 7, 4] });
+  });
+  it("ageOn counts a birthday on the day itself, not the day before", () => {
+    expect(ageOn("2017-07-14", "2028-07-14")).toBe(11);
+    expect(ageOn("2017-07-14", "2028-07-13")).toBe(10);
+    expect(ageOn("2020-02-29", "2028-02-28")).toBe(7);
   });
   it("a one-day journey needs no stay", () => {
     const one = get("New York", { trip: { ...get("New York").trip, end_date: "2026-10-30" } });

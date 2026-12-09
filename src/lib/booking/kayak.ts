@@ -57,14 +57,17 @@ export const isIata = (s: unknown): s is string => typeof s === "string" && IATA
 /**
  * Ages to Kayak's party. 18 and over is an adult; under 18 a child with its
  * age; under 2 goes as 1 (a lap infant's age, never 0). With no ages at all,
- * everyone in the head count is an adult.
+ * everyone in the head count is an adult. Fewer ages than the head count
+ * (9 Dec 2026: Japan 2028 saved only the children's [10, 8, 5] for five, and
+ * the link searched for 1 adult): the people with no age are adults, the way
+ * lib/party partyFrom reads the same list.
  */
 export function kayakParty(ages: number[] | null | undefined, size: number | null | undefined): KayakParty {
   const known = (ages ?? []).filter((a) => typeof a === "number" && Number.isFinite(a) && a >= 0);
   if (!known.length) return { adults: Math.max(1, size ?? 1), children: [] };
   const adults = known.filter((a) => a >= 18).length;
   const children = known.filter((a) => a < 18).map((a) => Math.max(1, Math.floor(a)));
-  return { adults: Math.max(1, adults), children };
+  return { adults: Math.max(1, adults, (size ?? 0) - children.length), children };
 }
 
 export const travellers = (p: KayakParty) => p.adults + p.children.length;

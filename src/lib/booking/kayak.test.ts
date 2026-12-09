@@ -17,6 +17,10 @@ describe("kayakParty", () => {
     expect(kayakParty(null, 2)).toEqual({ adults: 2, children: [] });
     expect(kayakParty([], null)).toEqual({ adults: 1, children: [] });
   });
+  it("fewer ages than the head count: the rest are adults (Japan 2028, [10, 8, 5] for five)", () => {
+    expect(kayakParty([10, 8, 5], 5)).toEqual({ adults: 2, children: [10, 8, 5] });
+    expect(kayakParty([10], 1)).toEqual({ adults: 1, children: [10] });
+  });
   it("one room per four people", () => {
     expect(roomsFor(tuscany)).toBe(2);
     expect(roomsFor(kayakParty([40, 40], 2))).toBe(1);

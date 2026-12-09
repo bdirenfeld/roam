@@ -6,7 +6,7 @@
  * search_flights (lib/mcp/flightSearch); the reading of KAYAK's answers is in lib/kayak.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { FlightSearchError, kayak, kayakClient, code, passengers, wait, type Kayak, type Trip } from "./flightSearch";
+import { FlightSearchError, kayak, kayakClient, markSample, code, passengers, wait, type Trip } from "./flightSearch";
 import { hotelRooms, hotelOptions, pickHotels, cheapestRate, type KayakHotelList, type KayakHotelDetail } from "@/lib/kayak/hotels";
 import { carStart, carOptions, pickCars, underCapacity, type KayakCars, type CarOption } from "@/lib/kayak/cars";
 
@@ -14,7 +14,6 @@ type Env = Record<string, string | undefined>;
 type Args = Record<string, unknown>;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const nightsBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
-const testNote = (k: Kayak) => (k.sandbox ? "TEST DATA: KAYAK sandbox, prices and places are made up — don't show them to the traveller as real. " : "");
 function day(a: Args, n: string, dflt: string): string {
   const v = a[n];
   if (v == null) return dflt;
@@ -65,7 +64,7 @@ export async function searchHotels(db: SupabaseClient, t: Trip, a: Args, env: En
       return { rate: cheapestRate(d), currency: d.currencyCode ?? list.currencyCode ?? "USD" };
     } catch { return { rate: null, currency: list.currencyCode ?? "USD" }; }
   }));
-  return {
+  return markSample({
     search: { near: near ?? t.destination, check_in_date: checkIn, check_out_date: checkOut, nights, guests: { adults: who.adults, ...(who.kids.length ? { children: who.kids } : {}) }, rooms: rooms.split("|").length, ...(minStars ? { min_stars: minStars } : {}) },
     hotels_seen: all.length,
     options: picks.map((h, i) => {
@@ -79,10 +78,10 @@ export async function searchHotels(db: SupabaseClient, t: Trip, a: Args, env: En
         add_stay: { query: [h.name, h.address].filter(Boolean).join(", "), check_in_date: checkIn, check_out_date: checkOut, cost: total, cost_per: "party", currency: cur },
       };
     }),
-    note: testNote(k) + (picks.length
+    note: (picks.length
       ? "Prices from KAYAK for the whole stay and everyone in it. Nothing is booked: the traveller books the one they choose through its book.url (the price there can differ a little), then add it to the trip with add_stay."
       : "No hotels came back. Try other dates, fewer stars, or near another town."),
-  };
+  }, k.sandbox);
 }
 
 export async function searchCars(db: SupabaseClient, userId: string, t: Trip, a: Args, env: Env = process.env, client: { ip?: string | null } = {}, pollMs = 1500) {
@@ -136,7 +135,7 @@ export async function searchCars(db: SupabaseClient, userId: string, t: Trip, a:
     book: { url: c.bookingUrl, seller: c.seller },
   });
   const biggest = Math.max(0, ...all.map((c) => c.seats ?? 0));
-  return {
+  return markSample({
     search: { pickup: pickup.type === "airport" ? pickup.value : asked || t.destination, pickup_date: pickupDate, pickup_time: pickupTime, dropoff_date: dropoffDate, dropoff_time: dropoffTime, seats_needed: seats, ...(a.automatic_only === true ? { automatic_only: true } : {}) },
     cars_seen: all.length,
     options: picks.map((c) => ({
@@ -144,12 +143,12 @@ export async function searchCars(db: SupabaseClient, userId: string, t: Trip, a:
       add_car_rental: { query: [c.agency, c.pickupAt].filter(Boolean).join(", ") || `${pickup.value} car rental`, pickup_date: pickupDate, pickup_time: pickupTime, dropoff_date: dropoffDate, car_class: [c.type, c.car].filter(Boolean).join(": "), cost: Math.round(c.price), cost_per: "party", currency: c.currency },
     })),
     ...(short.length ? { under_capacity: short.map((c) => ({ ...carOut(c), under_capacity: true, seats_short: seats - (c.seats ?? 0) })) } : {}),
-    note: testNote(k) + (picks.length
+    note: (picks.length
       ? `Every option seats at least ${seats}. Prices from KAYAK for the whole rental. Nothing is booked: the traveller books the one they choose through its book.url, then add it to the trip with add_car_rental. Pick-up time defaults to noon: if the trip has a flight landing, search again with pickup_time an hour after it lands.`
       : !all.length
         ? "No cars came back. Try other dates or another pick-up place."
         : `No cars found that seat ${seats}: KAYAK returned ${all.length} car${all.length > 1 ? "s" : ""}${biggest ? `, the biggest seating ${biggest}` : ""}. Tell the traveller that plainly. `
           + (short.length ? "The cars under under_capacity do NOT fit the party; never present one as a recommendation. " : "")
           + "Ways forward: two cars, an airport pick-up (airports carry most minivans), other dates, or a seat count the traveller confirms."),
-  };
+  }, k.sandbox);
 }

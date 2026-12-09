@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fakeDb } from "@/testing/fakeDb";
-import { passengers, flightSearchOn } from "./flightSearch";
+import { passengers, flightSearchOn, markSample, SAMPLE_LINE } from "./flightSearch";
 import { callTool, toolList } from "./tools";
 import sample from "@/lib/flights/kayakSample.json";
 
@@ -38,6 +38,24 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
+describe("markSample (9 Dec 2026): sandbox prices are never passed off as real", () => {
+  const result = () => ({ options: [{ price: { total: 447 }, add_flight: [{ from_airport: "YYZ", cost: 447, currency: "USD" }, { from_airport: "FCO" }] }], note: "Prices from KAYAK." });
+  it("production results pass through untouched, price on the first way only", () => {
+    const r = markSample(result(), false);
+    expect(r).toEqual(result());
+    expect(r.options[0].add_flight).toEqual([{ from_airport: "YYZ", cost: 447, currency: "USD" }, { from_airport: "FCO" }]);
+  });
+  it("a sandbox result says so on the result, each option and the note, and drops the add_* price", () => {
+    const r = markSample({ ...result(), under_capacity: [{ price: { total: 9 }, add_car_rental: { cost: 9, cost_per: "party" } }] }, true);
+    expect(r.sandbox).toBe(true);
+    expect(r.options[0]).toMatchObject({ sandbox: true, price: { total: 447, sample: SAMPLE_LINE }, add_flight: [{ from_airport: "YYZ" }, { from_airport: "FCO" }] });
+    expect(r.options[0].add_flight[0]).not.toHaveProperty("cost");
+    expect(r.under_capacity![0]).toMatchObject({ sandbox: true, add_car_rental: {} });
+    expect(r.note).toBe(`${SAMPLE_LINE} Never show these prices to the traveller as real. Prices from KAYAK.`);
+    expect(SAMPLE_LINE).toMatch(/not real; use get_booking_links for real prices/);
+  });
+});
+
 describe("search_flights (1 Dec 2026, KAYAK)", () => {
   it("is off — not offered, not callable — unless switched on with a KAYAK key", async () => {
     expect(flightSearchOn({})).toBe(false);
@@ -72,10 +90,14 @@ describe("search_flights (1 Dec 2026, KAYAK)", () => {
     expect(out.options.length).toBeGreaterThan(1);
     const cheapest = out.options.find((o: { why: string }) => o.why.includes("cheapest"));
     expect(cheapest).toMatchObject({ price: { total: 447, per_person: 89, currency: "USD" }, book: { url: "https://affiliates.kayak.com/sandbox-clickout", seller: "Ovago" } });
-    // Only the first way carries the price, so add_flight twice doesn't count it twice in the budget.
-    expect(cheapest.add_flight[0]).toMatchObject({ from_airport: "YYZ", to_airport: "FCO", cost: 447 });
-    expect(cheapest.add_flight[1]).not.toHaveProperty("cost");
-    expect(out.note).toMatch(/^TEST DATA/);
+    // The sandbox's prices are samples (9 Dec 2026): flagged on the result and each option, said first in
+    // the note, and never carried into add_flight, so a made-up price can't land on a card.
+    expect(out.sandbox).toBe(true);
+    expect(cheapest.sandbox).toBe(true);
+    expect(cheapest.price.sample).toBe(SAMPLE_LINE);
+    expect(cheapest.add_flight[0]).toMatchObject({ from_airport: "YYZ", to_airport: "FCO" });
+    expect(cheapest.add_flight[0]).not.toHaveProperty("cost");
+    expect(out.note.startsWith(SAMPLE_LINE)).toBe(true);
     expect(out.note).toMatch(/Nothing is booked/);
   });
 

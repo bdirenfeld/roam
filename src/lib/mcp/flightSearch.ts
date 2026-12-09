@@ -31,6 +31,37 @@ export function flightSearchOn(env: Env = process.env): boolean {
 const IATA = /^[A-Z]{3}$/;
 export const code = (v: unknown) => (typeof v === "string" && IATA.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : null);
 
+/**
+ * KAYAK's sandbox answers with made-up prices (US market only), and production access is still pending
+ * (9 Dec 2026). Every result from it says so in words an AI cannot miss, carries sandbox: true on the
+ * result and on each option, and its add_* settings lose the price so a sample never lands on a card.
+ */
+export const SAMPLE_LINE = "Sample prices from a test feed — not real; use get_booking_links for real prices.";
+const ADD_KEYS = ["add_flight", "add_stay", "add_car_rental"] as const;
+function unpriced(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(unpriced);
+  if (!v || typeof v !== "object") return v;
+  const { cost: _c, currency: _k, cost_per: _p, ...rest } = v as Record<string, unknown>;
+  void _c; void _k; void _p;
+  return rest;
+}
+function sampleOption(o: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { sandbox: true, ...o };
+  for (const k of ADD_KEYS) if (k in out) out[k] = unpriced(out[k]);
+  if (out.price && typeof out.price === "object") out.price = { ...(out.price as object), sample: SAMPLE_LINE };
+  return out;
+}
+export function markSample<R extends { options: Record<string, unknown>[]; note: string; under_capacity?: Record<string, unknown>[] }>(r: R, sandbox: boolean): R & { sandbox?: true } {
+  if (!sandbox) return r;
+  return {
+    sandbox: true,
+    ...r,
+    options: r.options.map(sampleOption),
+    ...(r.under_capacity ? { under_capacity: r.under_capacity.map(sampleOption) } : {}),
+    note: `${SAMPLE_LINE} Never show these prices to the traveller as real. ${r.note}`,
+  };
+}
+
 export interface Kayak { host: string; key: string; ip: string; track: string; sandbox: boolean }
 
 /** A KAYAK caller for one search: the key, the host (sandbox unless KAYAK_API_HOST), the traveller's IP, a fresh userTrackId. */
@@ -109,7 +140,7 @@ export async function searchFlights(db: SupabaseClient, userId: string, t: Trip,
   const picks = shortlist(all, { kids, max: Number.isInteger(a.max_results) ? (a.max_results as number) : 5 });
   const people = pax.length;
   const sandbox = k.sandbox;
-  return {
+  return markSample({
     search: { from, to, depart_date: out, ...(back ? { return_date: back } : { one_way: true }), passengers: people, ...(kids ? { children: pax.filter((p) => p.age != null).map((p) => p.age) } : {}), cabin },
     offers_seen: all.length,
     options: picks.map((f) => ({
@@ -121,9 +152,8 @@ export async function searchFlights(db: SupabaseClient, userId: string, t: Trip,
       // What add_flight takes for each way, once the traveller has booked it.
       add_flight: f.ways.map((w, i) => ({ date: w.departDate, from_airport: w.from, to_airport: w.to, depart_time: w.departTime, arrive_time: w.arriveTime, flight_number: w.flights.join(" / "), airline: f.airline, ...(i === 0 ? { cost: Math.round(f.price), currency: f.currency } : {}) })),
     })),
-    note: (sandbox ? "TEST DATA: KAYAK sandbox, prices are made up — don't show them to the traveller as real. " : "")
-      + (picks.length
+    note: (picks.length
         ? "Prices from KAYAK, for the whole party. Nothing is booked: the traveller books the one they choose through its book.url (the price there can differ a little), then add it to the trip with add_flight."
         : "No flights came back for those dates. Try other dates, another nearby airport, or allow stops."),
-  };
+  }, sandbox);
 }

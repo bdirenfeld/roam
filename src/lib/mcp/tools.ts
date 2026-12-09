@@ -88,12 +88,15 @@ export function toTime(v: unknown, k = "time"): string | null {
  * showed a $0 budget because its prices were only in the notes). An activity's price goes in
  * details.budget; money actually paid for a booked flight, stay or car in details.paid_total.
  */
-export function costDetails(a: Args): Record<string, unknown> {
+export function costDetails(a: Args, local?: string | null): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const n = (k: string) => (typeof a[k] === "number" && Number.isFinite(a[k] as number) && (a[k] as number) >= 0 ? (a[k] as number) : null);
   const cur = typeof a.currency === "string" && /^[A-Za-z]{3}$/.test(a.currency) ? a.currency.toUpperCase() : undefined;
   if (a.cost === null) out.budget = undefined;
-  if (n("cost") != null) out.budget = { amount: n("cost"), per: a.cost_per === "person" ? "person" : "party", confidence: "estimated", ...(cur ? { currency: cur } : {}) };
+  // An activity's cost with no currency is in the destination's money (9 Dec 2026), as the tool says
+  // and as the app's own "Cost per person" reads it; without this ¥10,900 was counted as $10,900.
+  const costCur = cur ?? (local || undefined);
+  if (n("cost") != null) out.budget = { amount: n("cost"), per: a.cost_per === "person" ? "person" : "party", confidence: "estimated", ...(costCur ? { currency: costCur } : {}) };
   if (n("paid_total") != null) { out.paid_total = n("paid_total"); if (cur) out.paid_currency = cur; }
   return out;
 }
@@ -198,6 +201,14 @@ async function warningsFor(c: Ctx, a: { tripId: string; dayId: string | null; da
   return out;
 }
 
+/** A stay's dates read back after a change: check-in, check-out and the nights between. */
+async function stayNights(c: Ctx, dId: string | null, checkOut: string): Promise<{ check_in: string; check_out: string; nights: number } | null> {
+  if (!dId) return null;
+  const { data } = await c.db.from("days").select("date").eq("id", dId).maybeSingle();
+  const ci = (data as { date: string } | null)?.date;
+  return ci ? { check_in: ci, check_out: checkOut, nights: datesBetween(ci, checkOut).length - 1 } : null;
+}
+
 async function nextPosition(c: Ctx, dId: string | null, tripId: string): Promise<number> {
   const q = c.db.from("cards").select("position").eq("trip_id", tripId).order("position", { ascending: false }).limit(1);
   const { data } = dId ? await q.eq("day_id", dId) : await q.is("day_id", null);
@@ -267,6 +278,9 @@ function cardOut(r: Row) {
     ...(typeof d.check_out === "string" ? { check_out: d.check_out } : {}),
     // What the budget reads, so a caller can check its own writes (28 Nov 2026 feedback).
     ...((d.budget as { amount?: unknown } | undefined)?.amount != null ? { cost: (d.budget as { amount: number }).amount, cost_per: (d.budget as { per?: string }).per ?? "party", ...((d.budget as { currency?: string }).currency ? { currency: (d.budget as { currency: string }).currency } : {}) } : typeof d.cost_per_person === "number" ? { cost: d.cost_per_person, cost_per: "person" } : {}),
+    // An activity with no price says so (9 Dec 2026: Japan's DisneySea, USJ, Ghibli and PokéPark had none, and
+    // get_budget's Excursions read $0 with nothing in get_trip to show why).
+    ...(r.place?.type === "activity" && !leg && (d.budget as { amount?: unknown } | undefined)?.amount == null && typeof d.cost_per_person !== "number" ? { cost: null } : {}),
     ...(typeof d.paid_total === "number" ? { paid_total: d.paid_total, ...(typeof d.paid_currency === "string" ? { paid_currency: d.paid_currency } : {}) } : {}),
     ...(typeof d.confirmation === "string" && d.confirmation ? { confirmation: d.confirmation } : {}),
     ...(legs ? { travel: waysLabel(legs), legs: legs.map((l) => `${l.mode} to ${l.to.title} (${l.mins} min)`) } : from ? { travel: typeof d.mode === "string" ? d.mode : "travel" } : {}),
@@ -298,6 +312,15 @@ async function forecast(lat: number | null, lng: number | null, from: string, to
   } catch { return {}; }
 }
 
+/** get_budget's excursions: every activity on a day with its cost (null = none yet), largest first. */
+export function excursionRows(items: { cardId: string; title: string; amount: number | null; currency: string; per: "party" | "person"; people: number; totalCad: number }[], home: string) {
+  return items.map((x) => ({
+    card_id: x.cardId, title: x.title,
+    cost: x.amount,
+    ...(x.amount != null ? { cost_per: x.per, ...(x.currency && x.currency !== "local" ? { currency: x.currency } : {}), ...(x.per === "person" ? { people: x.people } : {}), [`total_${home.toLowerCase()}`]: Math.round(x.totalCad) } : {}),
+  }));
+}
+
 // ── The tools ───────────────────────────────────────────────────────────────
 const S = (props: Record<string, unknown>, required: string[] = []) => ({ type: "object", properties: props, required, additionalProperties: false });
 const T = { type: "string" };
@@ -314,7 +337,7 @@ const placeItem = S({
 });
 const MONEY = {
   cost: { type: ["number", "null"], description: "Estimated price; null clears it" }, cost_per: { type: "string", enum: ["person", "party"] },
-  paid_total: { type: "number", description: "What was actually paid, once booked" }, currency: { type: "string", description: "3-letter code" },
+  paid_total: { type: "number", description: "What was actually paid, once booked" }, currency: { type: "string", description: "3-letter code. Left out, an activity's cost is read in the destination's currency (JPY in Japan): give CAD if your figure is in dollars" },
 };
 
 /** Who is flying: one boarding pass each in the app, swiped left and right (5 Dec 2026). */
@@ -599,7 +622,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "search_flights", on: () => flightSearchOn(),
-    description: "Find live flights that suit a trip: 3 to 5 options (best all-round, cheapest, fastest, cheapest nonstop), each with why it's there, its times, stops, flight numbers and the price for the whole party. The trip fills in what you leave out: the traveller's home airport, the airport the trip flies into, its dates, and who's going (children by age). Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_flight (each option carries its add_flight settings). If the note says TEST DATA, the prices are made up: say so.",
+    description: "Find live flights that suit a trip: 3 to 5 options (best all-round, cheapest, fastest, cheapest nonstop), each with why it's there, its times, stops, flight numbers and the price for the whole party. The trip fills in what you leave out: the traveller's home airport, the airport the trip flies into, its dates, and who's going (children by age). Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_flight (each option carries its add_flight settings). While Roam's KAYAK access is on its test feed, every result carries sandbox: true and its prices are SAMPLE PRICES FROM A TEST FEED, NOT REAL: never present them as real prices or real availability, and use get_booking_links for the real searches.",
     inputSchema: S({
       trip_id: T, from: { type: "string", description: "IATA code; default the traveller's home airport" }, to: { type: "string", description: "IATA code; default the airport the trip flies into" },
       depart_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, return_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" },
@@ -614,7 +637,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "search_hotels", on: () => flightSearchOn(),
-    description: "Find hotels that suit a trip: 3 to 5 options (best all-round, cheapest, best rated), each with why it's there, stars, guest rating, the room and the price for the whole stay and party. The trip fills in what you leave out: where it is, its dates and who's going (children by age). Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_stay (each option carries its add_stay settings). If the note says TEST DATA, the prices and hotels are made up: say so.",
+    description: "Find hotels that suit a trip: 3 to 5 options (best all-round, cheapest, best rated), each with why it's there, stars, guest rating, the room and the price for the whole stay and party. The trip fills in what you leave out: where it is, its dates and who's going (children by age). Prices come from KAYAK. Nothing is booked: show the options, let the traveller book the one they want through its book.url, then put it on the trip with add_stay (each option carries its add_stay settings). While Roam's KAYAK access is on its test feed, every result carries sandbox: true and its prices are SAMPLE PRICES FROM A TEST FEED, NOT REAL: never present them as real prices or real availability, and use get_booking_links for the real searches.",
     inputSchema: S({
       trip_id: T, near: { type: "string", description: "A town or neighbourhood, e.g. 'Trastevere, Rome'; default the trip's destination" },
       check_in_date: { type: "string", description: "YYYY-MM-DD; default the trip's first day" }, check_out_date: { type: "string", description: "YYYY-MM-DD; default the trip's last day" },
@@ -708,7 +731,7 @@ export const TOOLS: Tool[] = [
           }
           const details: Record<string, unknown> = {};
           if (str(it, "notes")) details.notes = str(it, "notes");
-          Object.assign(details, costDetails(it));
+          Object.assign(details, costDetails(it, currencyForDestination(t.destination)));
           const { data: kind } = await c.db.from("places").select("type, sub_type").eq("id", p.place_id).maybeSingle();
           const k = kind as { type: string | null; sub_type: string | null } | null;
           const start = dId ? toTime(it.start_time, "start_time") : null;
@@ -870,7 +893,7 @@ export const TOOLS: Tool[] = [
       photo: { type: "string", description: "Image URL, e.g. search_tours' photo or the operator's page" },
       description: { type: "string", description: "2 to 4 sentences from the operator's page: what you do, how long, where it meets, what to bring. Look it up if you don't have it; never leave it bare" },
       operator: T, confirmation: T, notes: T, booked: { type: "boolean" },
-      cost: { type: "number" }, cost_per: { type: "string", enum: ["person", "party"] }, currency: T,
+      cost: { type: "number" }, cost_per: { type: "string", enum: ["person", "party"] }, currency: { type: "string", description: "3-letter code; default the destination's (JPY in Japan)" },
     }, ["trip_id", "title"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
@@ -903,7 +926,7 @@ export const TOOLS: Tool[] = [
       if (notes) details.notes = notes;
       if (str(a, "confirmation")) details.confirmation = str(a, "confirmation");
       if (url) details.booking_url = url;
-      Object.assign(details, costDetails(a));
+      Object.assign(details, costDetails(a, currencyForDestination(t.destination)));
       const placeId = (pl as { id: string }).id;
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: placeId, status: dId ? "in_itinerary" : "on_map", position: await nextPosition(c, dId, t.id),
@@ -917,7 +940,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "add_note", description: "Only when the user asks for a note in their own words (set user_asked: true); otherwise it is refused. A note has NO place: a reminder, a to-do, 'kids school drop-off'. Free time somewhere (explore the waterfront, the market, a beach) is a place: add_places. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. A meal out is a restaurant you recommend (add_places), never a 'lunch' note; getting to the airport or a station is add_travel. The time goes in time, never in the title; whether it is booked is not written in the note.",
+    name: "add_note", description: "Only when the user asks for a note in their own words (set user_asked: true); otherwise it is refused. A note has NO place: a reminder, a to-do, 'kids school drop-off'. Free time somewhere (explore the waterfront, the market, a beach) is a place: add_places. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. A meal out is a restaurant you recommend (add_places), never a 'lunch' note; getting to the airport or a station is add_travel. The time goes in time, never in the title; whether it is booked is not written in the note. Roam has no booking deadlines or reminders (by design): a book-by date (tickets on sale, a booking opening) goes in the user's own calendar, added by you if you can add events to it; otherwise tell the user the date.",
     inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T, end_time: T, user_asked: { type: "boolean", description: "true only when the user asked you for this note in their own words" } }, ["trip_id", "title", "user_asked"]),
     run: async (c, a) => {
       // No notes unless the user asked (5 Dec 2026, Brennan: "we can't have any notes being created by the ai
@@ -1006,6 +1029,10 @@ export const TOOLS: Tool[] = [
         lines: est.lines.map((l) => ({ line: l.label, amount: Math.round(l.amount), ...(e.basis[l.key] ? { why: e.basis[l.key] } : {}) })),
         subtotal: Math.round(est.subtotal), contingency: Math.round(est.contingency), total: Math.round(est.total), per_person: Math.round(est.perPerson),
         activities_with_no_cost: est.uncostedExcursions,
+        // The Excursions line's cards, as the Estimate's breakdown table lists them (9 Dec 2026).
+        excursions: excursionRows(e.excursionItems, e.homeCurrency),
+        ...(e.assumptions.excursionsTotal && e.excursionItems.some((x) => x.amount != null) && Math.round(e.assumptions.excursionsTotal) !== Math.round(e.excursionItems.reduce((n, x) => n + x.totalCad, 0)) ? { excursions_note: "The Budget page has a typed Excursions figure, which wins over the cards' costs." } : {}),
+        ...(est.uncostedExcursions ? { how_to_price: "An activity with cost: null adds nothing to Excursions. Give it its ticket price with update_card (cost, cost_per, currency), then read get_budget again." } : {}),
       };
     },
   },
@@ -1057,8 +1084,8 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; set a flight's passengers (everyone flying, name and seat: one boarding pass each); give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
-    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, passengers: PASSENGERS, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, ...MONEY }, ["card_id"]),
+    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change a stay's check-out (check_out_date: one night shorter or longer, no remove and re-add), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; set a flight's passengers (everyone flying, name and seat: one boarding pass each); give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
+    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map. On a stay, this is its check-in day" }, check_out_date: { type: "string", description: "A stay's check-out day, YYYY-MM-DD, after its check-in: one less night is check_out_date a day earlier. Stays only" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, passengers: PASSENGERS, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, ...MONEY }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
@@ -1073,8 +1100,24 @@ export const TOOLS: Tool[] = [
       if ("start_time" in a) patch.start_time = toTime(a.start_time, "start_time");
       if ("end_time" in a) patch.end_time = toTime(a.end_time, "end_time");
       if (typeof a.booked === "boolean") patch.confirmed = a.booked;
-      const money = costDetails(a);
+      const cd = card.details ?? {};
+      const booking = "check_out" in cd || "origin_airport" in cd || "drop_off" in cd || "from" in cd;
+      // An activity's cost with no currency is in the destination's money; a booking's is left as given.
+      const local = !booking && typeof a.cost === "number" && !str(a, "currency") ? currencyForDestination((await ownTrip(c, card.trip_id)).destination) : null;
+      const money = costDetails(a, local);
       const clearCost = "budget" in money && money.budget === undefined;
+      // A stay's check-out (9 Dec 2026: shortening Kyoto by a night took a remove and a re-add). A stay is one
+      // card on its check-in day holding details.check_out; the nights run from that day to check-out.
+      const checkOut = date(a, "check_out_date");
+      if (checkOut) {
+        if (typeof cd.check_out !== "string") throw new ToolError("check_out_date is for a stay (a hotel, villa or rental card). This card isn't one.");
+        const inDay = patch.day_id !== undefined ? patch.day_id as string | null : card.day_id;
+        const { data: dd } = inDay ? await c.db.from("days").select("date").eq("id", inDay).maybeSingle() : { data: null };
+        const checkIn = (dd as { date: string } | null)?.date ?? null;
+        if (!checkIn) throw new ToolError("This stay has no check-in day. Give it a date first.");
+        if (checkOut <= checkIn) throw new ToolError(`check_out_date must be after check-in (${checkIn}).`);
+        money.check_out = checkOut;
+      }
       if (str(a, "confirmation")) money.confirmation = str(a, "confirmation");
       const pax = Array.isArray(a.passengers) && a.passengers.length > 0;
       // A flight's times live twice (the card's and the pass's): change one, change both (5 Dec 2026: Dad's
@@ -1118,7 +1161,8 @@ export const TOOLS: Tool[] = [
         const { data: dd } = await c.db.from("days").select("date").eq("id", dayNow).maybeSingle();
         warn = await warningsFor(c, { tripId: card.trip_id, dayId: dayNow, date: (dd as { date: string } | null)?.date ?? null, start: (patch.start_time as string | null | undefined) ?? card.start_time, end: (patch.end_time as string | null | undefined) ?? card.end_time, placeId: (patch.place_id as string | undefined) ?? card.place_id, cardId: card.id });
       }
-      return { ok: true, ...(version != null ? { version } : {}), ...(newPlace ? { place: newPlace } : {}), ...(warn.length ? { warnings: warn } : {}) };
+      const stay = typeof (patch.details as Record<string, unknown> | undefined)?.check_out === "string" && (checkOut || patch.day_id !== undefined) ? await stayNights(c, dayNow, (patch.details as { check_out: string }).check_out) : null;
+      return { ok: true, ...(version != null ? { version } : {}), ...(newPlace ? { place: newPlace } : {}), ...(stay ? { stay } : {}), ...(warn.length ? { warnings: warn } : {}) };
     },
   },
   {
