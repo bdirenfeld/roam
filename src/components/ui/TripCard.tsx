@@ -35,6 +35,8 @@ interface Props {
   phone?: boolean;
   /** The ⋯ menu (Archive, Delete…). Off on the world map: a card there only opens the journey (10 Dec 2026). */
   menu?: boolean;
+  /** Smaller photo and name, for the world map's card on a pin (10 Dec 2026). */
+  compact?: boolean;
 }
 
 function tripNights(start: string, end: string): number {
@@ -57,7 +59,7 @@ function formatDateCompact(start: string, end: string): string {
   return `${sMonth} ${sDay} – ${eMonth} ${eDay} · ${nightsStr}`;
 }
 
-export default function TripCard({ trip, href, owner = false, marks, marksPhoneDayId, phone = false, menu = true }: Props) {
+export default function TripCard({ trip, href, owner = false, marks, marksPhoneDayId, phone = false, menu = true, compact = false }: Props) {
   const router = useRouter();
   const [menuOpen,      setMenuOpen]      = useState(false);
   const { open: openSettings } = useTripSettings();
@@ -127,7 +129,7 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
                 coverImageUrl={trip.cover_image_url ?? null}
                 lat={trip.destination_lat}
                 lng={trip.destination_lng}
-                className="w-full h-[168px] md:h-[260px]"
+                className={compact ? "w-full h-[132px]" : "w-full h-[168px] md:h-[260px]"}
               />
 
               {/* Scrim — the photographs vary, so the caption needs its own
@@ -153,7 +155,7 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
             on the marks (pointer-events). 1px in from the foot and sides for the
             article's border. */}
         <div className="pointer-events-none absolute inset-x-px bottom-px px-4 pb-3.5" data-testid="trip-caption">
-          <h3 className="text-[19px] md:text-xl font-normal text-white leading-snug">
+          <h3 className={`${compact ? "text-[16px]" : "text-[19px] md:text-xl"} font-normal text-white leading-snug`}>
             {isSample ? SAMPLE_NAME : trip.title}
           </h3>
           <p

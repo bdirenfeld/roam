@@ -11,7 +11,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import WorldFx from "./WorldFx";
 import { fitZoom } from "@/lib/world/globe";
-import WorldTripCard from "./WorldTripCard";
+import TripCard from "@/components/ui/TripCard";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { fetchClimate, compactAddress } from "@/lib/wishlist/climate";
@@ -448,9 +448,9 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
 
       {selTrip && anchor && (
         // On its pin, above it, with the pin's own point showing below.
-        <div className="fixed z-40 w-[min(300px,calc(100vw-24px))]"
+        <div className="fixed z-40 w-[210px] rounded-2xl overflow-hidden shadow-xl bg-white p-1.5" data-testid="world-trip-card"
           style={{ left: anchor.x, top: anchor.y, transform: "translate(-50%, calc(-100% - 28px))" }}>
-          <WorldTripCard trip={selTrip} href={hrefByTrip[selTrip.id]} onClose={() => setSelected(null)} />
+          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} phone={phone} menu={false} compact />
         </div>
       )}
 
