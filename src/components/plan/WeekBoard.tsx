@@ -420,7 +420,9 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
       const t = e.target as HTMLElement | null;
       const busy = overlayOpenRef.current
         || !!(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || t.closest?.(".mapboxgl-map")))
-        || !!document.querySelector('[role="dialog"], [aria-modal="true"]');
+        // A dialog on screen. The page always carries hidden ones (the phone's
+        // install banner, Featurebase's iframes), which must not count.
+        || Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [aria-modal="true"]')).some((d) => d.tagName !== "IFRAME" && d.getClientRects().length > 0);
       const step = arrowKeyPage({ key: e.key, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, busy });
       if (!step) return;
       e.preventDefault(); goWeek(step);

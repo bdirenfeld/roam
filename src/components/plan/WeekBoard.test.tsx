@@ -165,6 +165,21 @@ describe("the week's top rows", () => {
     expect(weekTitle()).toBe("Week 1 of 2");
     field.remove();
   });
+
+  it("hidden dialogs the page always carries don't block the keys; one on screen does (live, 10 Dec 2026)", () => {
+    render(<WeekBoard trip={trip} initialDays={days} initialSaved={[]} />);
+    // The phone's install banner (display:none on a computer) and Featurebase's iframe.
+    const banner = document.createElement("div"); banner.setAttribute("role", "dialog"); document.body.appendChild(banner);
+    const fb = document.createElement("iframe"); fb.setAttribute("role", "dialog");
+    Object.defineProperty(fb, "getClientRects", { value: () => [{}] }); document.body.appendChild(fb);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(weekTitle()).toBe("Week 2 of 2");
+    const open = document.createElement("div"); open.setAttribute("role", "dialog");
+    Object.defineProperty(open, "getClientRects", { value: () => [{}] }); document.body.appendChild(open);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(weekTitle()).toBe("Week 2 of 2");
+    banner.remove(); fb.remove(); open.remove();
+  });
 });
 describe("day names on the week (6 Oct 2026, designer audit)", () => {
   // Tuscany as stored: no day has a typed name (days.theme is null on all 12),
