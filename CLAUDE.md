@@ -3071,3 +3071,6 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 - `?worldfx=off` turns the one-time animations off, for screenshots.
 - Trip and week maps' Mapbox zoom (`.mapboxgl-ctrl-group` in globals.css) wears the world map's joined white pill.
 - A journey's card on the world map is the Journeys photo card made small: `TripCard compact menu={false}`, 210px wide, on its pin. He rejected a white place-style card (10 Dec 2026).
+
+## Hidden `role="dialog"` elements are always on the page (10 Dec 2026)
+Featurebase injects two `role="dialog"` iframes and the phone's install banner (`md:hidden`, role=dialog) is mounted on a computer too. Any "is a dialog open?" check must count only on-screen, non-iframe dialogs (`getClientRects().length > 0`); a bare `document.querySelector('[role="dialog"]')` is always truthy live (it silently disabled the week's arrow keys in jsdom-green code). Also: the build's tsc target rejects spreading a NodeList (`[...querySelectorAll()]`); use `Array.from`. `npx tsc` locally does not catch it on every file, the build does.
