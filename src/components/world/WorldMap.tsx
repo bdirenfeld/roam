@@ -450,7 +450,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         // On its pin, above it, with the pin's own point showing below.
         <div className="fixed z-40 w-[min(340px,calc(100vw-24px))] rounded-2xl overflow-hidden shadow-xl bg-white p-2" data-testid="world-trip-card"
           style={{ left: anchor.x, top: anchor.y, transform: "translate(-50%, calc(-100% - 30px))" }}>
-          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} phone={phone} />
+          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} phone={phone} menu={false} />
         </div>
       )}
 

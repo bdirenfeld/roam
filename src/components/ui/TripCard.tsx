@@ -33,6 +33,8 @@ interface Props {
   /** A phone: the marks lead to this day with Bookings open (null: no link). */
   marksPhoneDayId?: string | null;
   phone?: boolean;
+  /** The ⋯ menu (Archive, Delete…). Off on the world map: a card there only opens the journey (10 Dec 2026). */
+  menu?: boolean;
 }
 
 function tripNights(start: string, end: string): number {
@@ -55,7 +57,7 @@ function formatDateCompact(start: string, end: string): string {
   return `${sMonth} ${sDay} – ${eMonth} ${eDay} · ${nightsStr}`;
 }
 
-export default function TripCard({ trip, href, owner = false, marks, marksPhoneDayId, phone = false }: Props) {
+export default function TripCard({ trip, href, owner = false, marks, marksPhoneDayId, phone = false, menu = true }: Props) {
   const router = useRouter();
   const [menuOpen,      setMenuOpen]      = useState(false);
   const { open: openSettings } = useTripSettings();
@@ -181,7 +183,7 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
             over"); it was hover-reveal there, and with the booking marks at the
             top left the empty right corner read as lopsided. Delete stays
             behind its own confirmation. */}
-        <button
+        {menu && <button
           onClick={() => setMenuOpen((v) => !v)}
           className="absolute top-1 right-1 z-10 w-9 h-9 rounded-full flex items-center justify-center"
           aria-label={`Options for ${trip.title}`}
@@ -196,7 +198,7 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
               hit than the 28px disc it replaces. */}
           <span aria-hidden="true" data-testid="trip-options-target" className="absolute -inset-1" />
           <DotsThree size={22} weight="bold" color="#fff" style={{ filter: "drop-shadow(0 1px 3px rgba(0,0,0,0.55))" }} />
-        </button>
+        </button>}
 
         {menuOpen && (
           // No "Change cover" here (6 Oct 2026, Brennan: changing the cover
