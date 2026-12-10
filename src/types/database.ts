@@ -351,6 +351,21 @@ export interface WishlistDestination {
   created_at: string
   /** Its Google place (9 Dec 2026, world map): the pin card reads photo, website, rating and description from it. */
   place_id: string | null
+  /** Wikipedia's first sentence, when Google has no description (cities, regions, countries). */
+  about: string | null
+}
+
+/** A place he has been with no Roam journey (9 Dec 2026): the world map's "Been" pins from his
+ *  photo folders and email labels. */
+export interface BeenPlace {
+  id: string
+  user_id: string
+  name: string
+  lat: number
+  lng: number
+  year: number | null
+  source: string | null
+  created_at: string
 }
 
 export type AttachmentParseStatus = 'parsing' | 'parsed' | 'failed' | 'skipped'

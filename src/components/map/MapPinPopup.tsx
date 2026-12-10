@@ -32,6 +32,8 @@ import { googleReviewCount, googleSummary, googleTypeLabel, reviewCountLabel } f
 export interface WishlistMode {
   planSeed: NewJourneySeed;
   onRemove: () => void;
+  /** Wikipedia's first sentence, shown when Google has no description (a city, a region). */
+  about?: string | null;
 }
 
 /**
@@ -348,7 +350,8 @@ function CardBody({
   const notesRaw         = details?.notes;
   const notes            = typeof notesRaw === "string" && notesRaw.trim() ? notesRaw.trim() : null;
   const google           = wishlist ? ((place as { details?: unknown }).details as Record<string, unknown> | null) : null;
-  const summary          = googleSummary(google);
+  const googleText       = googleSummary(google);
+  const summary          = googleText ?? wishlist?.about ?? null;
   const reviewCount      = googleReviewCount(google);
   const subTypeLabel     = wishlist ? googleTypeLabel(google) : place.sub_type ? (SUB_TYPE_LABEL[place.sub_type] ?? place.sub_type) : null;
 
@@ -673,7 +676,13 @@ function CardBody({
           </div>
         </div>
 
-        {summary && <p data-testid="pin-google-summary" className="text-[12px] text-gray-700 mt-1.5 leading-snug">{summary}</p>}
+        {summary && (
+          <p data-testid="pin-google-summary" className="text-[12px] text-gray-700 mt-1.5 leading-snug">
+            {summary}
+            {/* Wikipedia's text is CC BY-SA: name the source. */}
+            {!googleText && <span className="text-gray-400"> Wikipedia</span>}
+          </p>
+        )}
 
         {/* The note and the recommender, folded. Closed: the first line of the
             note, then one grey line — "more · from TikTok · ★ recommended by".

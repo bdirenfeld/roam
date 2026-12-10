@@ -13,8 +13,11 @@ import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { fetchClimate, compactAddress } from "@/lib/wishlist/climate";
 import { fetchPredictions, predMain, predSecondary, type Prediction } from "@/lib/places/predictions";
-import { countByKind, worldPins, type PinKind, type WorldPin } from "@/lib/world/pins";
-import type { Card, Place, Trip, WishlistDestination } from "@/types/database";
+import { countByKind, shownPins, wishKindCounts, worldPins, type PinKind, type WorldPin } from "@/lib/world/pins";
+import { WISH_KINDS, googleSummary, type WishKind } from "@/lib/world/googleFacts";
+import { fetchAbout } from "@/lib/world/about";
+import { tapFilter } from "@/lib/map/tapFilter";
+import type { BeenPlace, Card, Place, Trip, WishlistDestination } from "@/types/database";
 
 const INK = "#1A1A2E";
 const COLOR: Record<PinKind, string> = { booked: INK, been: "#6E6E84", wish: "#7C83D6" };
@@ -22,7 +25,7 @@ const LABEL: Record<PinKind, string> = { booked: "Booked", been: "Been", wish: "
 const KINDS: PinKind[] = ["booked", "been", "wish"];
 const GROUND = "#F7F6F3";
 
-export type WishWithPlace = Pick<WishlistDestination, "id" | "name" | "location" | "lat" | "lng" | "why" | "place_id"> & { place: Place | null };
+export type WishWithPlace = Pick<WishlistDestination, "id" | "name" | "location" | "lat" | "lng" | "why" | "place_id" | "about"> & { place: Place | null };
 
 const ICON: Record<PinKind, string> = {
   booked: `<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="white"/>`,
@@ -59,6 +62,8 @@ interface Props {
   trips: Trip[];
   wishlist: WishWithPlace[];
   home: { lat: number | null; lng: number | null } | null;
+  /** Places he has been with no journey: more "Been" pins. */
+  been?: Pick<BeenPlace, "id" | "name" | "lat" | "lng">[];
   hrefByTrip: Record<string, string>;
   userId: string | null;
   phone: boolean;
@@ -66,10 +71,13 @@ interface Props {
   initialSelected?: string;
 }
 
-export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTrip, userId, phone, initialSelected }: Props) {
+export default function WorldMap({ trips, wishlist: initialWish, home, been = [], hrefByTrip, userId, phone, initialSelected }: Props) {
   const { toast } = useToast();
   const [wishlist, setWishlist] = useState<WishWithPlace[]>(initialWish);
-  const [hidden, setHidden] = useState<Set<PinKind>>(new Set());
+  // The legend, the trip map's Filter rule (lib/map/tapFilter): a tap narrows to that kind, again
+  // shows everything. Narrowed to the wishlist, its kinds (Cities, Nature, …) open beneath it.
+  const [kinds, setKinds] = useState<Set<PinKind>>(new Set(KINDS));
+  const [wishKinds, setWishKinds] = useState<Set<WishKind>>(new Set(WISH_KINDS));
   const [selected, setSelected] = useState<string | null>(initialSelected ?? null);
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -80,7 +88,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTri
   const mapRef = useRef<import("mapbox-gl").Map | null>(null);
   const [ready, setReady] = useState(false);
 
-  const pins = useMemo(() => worldPins(trips, wishlist, home), [trips, wishlist, home]);
+  const pins = useMemo(() => worldPins(trips, wishlist, home, been), [trips, wishlist, home, been]);
   const counts = countByKind(pins);
   const pinByKey = useMemo(() => new Map(pins.map((p) => [p.key, p])), [pins]);
   const sel = selected ? pinByKey.get(selected) ?? null : null;
@@ -145,14 +153,14 @@ export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTri
     const src = map.getSource("pins") as import("mapbox-gl").GeoJSONSource | undefined;
     src?.setData({
       type: "FeatureCollection",
-      features: pins.filter((p) => !hidden.has(p.kind)).map((p) => ({
+      features: shownPins(pins, kinds, wishKinds).map((p) => ({
         type: "Feature",
         properties: { key: p.key, kind: p.kind, label: p.kind === "booked" || p.key === selected ? p.name : "" },
         geometry: { type: "Point", coordinates: [p.lng, p.lat] },
       })),
     });
     map.setLayoutProperty("pins", "icon-size", selected ? ["case", ["==", ["get", "key"], selected], 1.5, 1] : 1);
-  }, [ready, pins, hidden, selected]);
+  }, [ready, pins, kinds, wishKinds, selected]);
 
   // A wishlist card sits above its pin: bring the pin into the lower part of the view, then anchor.
   const placeCard = useCallback((p: WorldPin) => {
@@ -172,6 +180,8 @@ export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTri
     setAnchor(null);
     if (ready && sel?.wishId) placeCard(sel);
     // A journey's card sits at the foot of the phone (top-left on a computer): turn the globe to its pin.
+    // A past place with no journey: its name shows on the pin; bring it to the middle.
+    else if (ready && sel?.beenId && mapRef.current) mapRef.current.easeTo({ center: [sel.lng, sel.lat], duration: 600 });
     else if (ready && sel?.tripId && mapRef.current && box.current) {
       mapRef.current.easeTo({ center: [sel.lng, sel.lat], offset: [0, phone ? -Math.round(box.current.clientHeight * 0.12) : 0], duration: 600 });
     }
@@ -207,11 +217,20 @@ export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTri
       const { data: row, error } = await supabase.from("wishlist_destinations").insert({
         user_id: userId, name, location: compactAddress(place.address ?? "", name), lat: place.lat, lng: place.lng,
         drive_hours: null, budget: null, best_time: null, why: null, source: "app", climate, place_id: placeId,
-      }).select("id, name, location, lat, lng, why, place_id").single();
+      }).select("id, name, location, lat, lng, why, place_id, about").single();
       if (error || !row) throw error ?? new Error("insert");
       const saved = { ...(row as Omit<WishWithPlace, "place">), place: place as Place };
       setWishlist((prev) => [...prev, saved]);
-      setHidden((h) => { const n = new Set(h); n.delete("wish"); return n; });
+      setKinds(new Set(KINDS));
+      setWishKinds(new Set(WISH_KINDS));
+      // No Google description (a city, a region): Wikipedia's first sentence, saved on the row.
+      if (!googleSummary((place as { details?: Record<string, unknown> }).details) && place.lat != null && place.lng != null) {
+        void fetchAbout(name, place.lat, place.lng).then(async (about) => {
+          if (!about) return;
+          setWishlist((cur) => cur.map((w) => (w.id === saved.id ? { ...w, about } : w)));
+          await supabase.from("wishlist_destinations").update({ about }).eq("id", saved.id);
+        });
+      }
       setQuery("");
       setSelected(`wish:${saved.id}`);
       toast({
@@ -249,7 +268,16 @@ export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTri
     })();
   };
 
-  const toggle = (k: PinKind) => setHidden((h) => { const n = new Set(h); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const wishRows = wishKindCounts(pins);
+  const wishOpen = kinds.size === 1 && kinds.has("wish") && wishRows.length > 1;
+  const tapKind = (k: PinKind) => { setKinds(tapFilter(kinds, KINDS, k)); setWishKinds(new Set(WISH_KINDS)); };
+  const tapWishKind = (wk: WishKind) => {
+    const present = wishRows.map((r) => r.kind);
+    const cur = new Set(present.filter((k) => wishKinds.has(k)));
+    const next = tapFilter(cur, present, wk);
+    setWishKinds(next.size >= present.length ? new Set(WISH_KINDS) : next);
+  };
+  const wishNarrowed = wishRows.some((r) => !wishKinds.has(r.kind));
 
   const card = selWish ? wishCard(selWish) : null;
 
@@ -312,10 +340,31 @@ export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTri
       {!selTrip && (
         <div className="absolute left-4 bottom-10 md:left-5 md:bottom-8 rounded-xl px-1 py-1 bg-white/90 shadow-sm text-[13px]" style={{ color: INK }} data-testid="world-legend">
           {KINDS.map((k) => (
-            <button key={k} type="button" onClick={() => toggle(k)} aria-pressed={!hidden.has(k)}
-              className="flex items-center gap-2 px-2 h-[30px] w-full text-left" style={{ opacity: hidden.has(k) ? 0.35 : 1 }}>
-              <span className="w-2.5 h-2.5 rounded-full" style={{ background: COLOR[k] }} />{LABEL[k]} {counts[k]}
-            </button>
+            <div key={k}>
+              <button type="button" onClick={() => tapKind(k)} aria-pressed={kinds.has(k)} data-testid={`legend-${k}`}
+                className="flex items-center gap-2 px-2 h-[30px] w-full text-left" style={{ opacity: kinds.has(k) ? 1 : 0.35 }}>
+                <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: COLOR[k] }} />
+                <span>{LABEL[k]} {counts[k]}</span>
+                {k === "wish" && wishRows.length > 1 && (
+                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+                    className="ml-auto transition-transform duration-200" style={{ transform: wishOpen ? "rotate(180deg)" : "none", opacity: 0.5 }}><path d="M6 9l6 6 6-6" /></svg>
+                )}
+              </button>
+              {k === "wish" && wishOpen && (
+                <div className="pb-1" data-testid="legend-wish-kinds">
+                  {wishRows.map((r) => {
+                    const on = wishKinds.has(r.kind);
+                    return (
+                      <button key={r.kind} type="button" onClick={() => tapWishKind(r.kind)} aria-pressed={on}
+                        className="flex items-center gap-2 pl-[26px] pr-2 h-[26px] w-full text-left text-[12.5px]"
+                        style={{ opacity: on ? 1 : 0.35, fontWeight: on && wishNarrowed ? 600 : 400 }}>
+                        {r.kind} <span style={{ opacity: 0.55 }}>{r.n}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}
@@ -333,6 +382,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, hrefByTri
           wishlist={{
             planSeed: { destDisplay: planDisplay(selWish), destLat: selWish.lat ?? undefined, destLng: selWish.lng ?? undefined },
             onRemove: () => removeWish(selWish),
+            about: selWish.about,
           }}
         />
       )}

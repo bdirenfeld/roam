@@ -42,6 +42,25 @@ export function googleTypeLabel(details: Details): string | null {
   return null;
 }
 
+/** The world map legend's kinds of wishlist place, in the order the legend lists them. */
+export const WISH_KINDS = ["Cities", "Regions", "Countries", "Nature", "Sights", "Hotels", "Food", "Other"] as const;
+export type WishKind = (typeof WISH_KINDS)[number];
+
+const KIND_OF: Record<string, WishKind> = {
+  City: "Cities", Town: "Cities", Neighbourhood: "Cities", Area: "Cities",
+  Region: "Regions", Country: "Countries",
+  Nature: "Nature", Park: "Nature", Campground: "Nature",
+  Hotel: "Hotels",
+  Restaurant: "Food", "Café": "Food", Bar: "Food", Bakery: "Food",
+};
+
+/** Which legend kind a wishlist place falls under; a place Google never matched is "Other". */
+export function wishKind(details: Details): WishKind {
+  const label = googleTypeLabel(details);
+  if (!label) return "Other";
+  return KIND_OF[label] ?? "Sights";
+}
+
 export function googleSummary(details: Details): string | null {
   const s = details?.editorial_summary as { overview?: unknown } | undefined;
   return typeof s?.overview === "string" && s.overview.trim() ? s.overview.trim() : null;

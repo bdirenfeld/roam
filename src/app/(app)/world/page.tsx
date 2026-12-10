@@ -4,7 +4,7 @@ import { getAuthUser } from "@/lib/supabase/authUser";
 import { isPhone } from "@/lib/device";
 import { tripHref } from "@/lib/tripHref";
 import WorldMap, { type WishWithPlace } from "@/components/world/WorldMap";
-import type { Trip } from "@/types/database";
+import type { BeenPlace, Trip } from "@/types/database";
 
 /**
  * /world — where you've been, where you're booked, and where you'd like to go (9 Dec 2026).
@@ -15,14 +15,15 @@ export default async function WorldPage() {
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
 
-  const [{ data: trips }, { data: me }, { data: wish }] = await Promise.all([
+  const [{ data: trips }, { data: me }, { data: wish }, { data: been }] = await Promise.all([
     supabase.from("trips").select("*").order("start_date", { ascending: true }),
     supabase.from("users").select("home_lat, home_lng").eq("id", user?.id ?? "").maybeSingle(),
     supabase
       .from("wishlist_destinations")
-      .select("id, name, location, lat, lng, why, place_id, place:places(*)")
+      .select("id, name, location, lat, lng, why, place_id, about, place:places(*)")
       .eq("user_id", user?.id ?? "")
       .order("name"),
+    supabase.from("been_places").select("id, name, lat, lng").eq("user_id", user?.id ?? ""),
   ]);
 
   const h = await headers();
@@ -35,6 +36,7 @@ export default async function WorldPage() {
       trips={(trips ?? []) as Trip[]}
       wishlist={(wish ?? []) as unknown as WishWithPlace[]}
       home={me ? { lat: me.home_lat ?? null, lng: me.home_lng ?? null } : null}
+      been={(been ?? []) as Pick<BeenPlace, "id" | "name" | "lat" | "lng">[]}
       hrefByTrip={hrefByTrip}
       userId={user?.id ?? null}
       phone={phone}

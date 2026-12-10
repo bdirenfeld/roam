@@ -28,6 +28,7 @@
  */
 export const SCHEMA: Record<string, string[]> = {
   api_usage: ["user_id", "route", "day", "count"],
+  been_places: ["id", "user_id", "name", "lat", "lng", "year", "source", "created_at"],
   card_attachments: ["id", "card_id", "trip_id", "file_name", "file_type", "file_url", "file_size", "parsed_data", "parse_status", "created_at", "file_path"],
   cards: ["id", "day_id", "trip_id", "start_time", "end_time", "position", "status", "source_url", "details", "ai_generated", "created_at", "confirmed", "place_id", "archived", "archived_at", "list_id", "version"],
   client_errors: ["id", "user_id", "at", "kind", "message", "path", "stack", "user_agent"],
@@ -59,7 +60,7 @@ export const SCHEMA: Record<string, string[]> = {
   trip_members: ["id", "trip_id", "user_id", "role", "created_at"],
   trips: ["id", "user_id", "title", "destination", "destination_lat", "destination_lng", "start_date", "end_date", "trip_purpose", "trip_type", "party_size", "party_ages", "accommodation_name", "accommodation_address", "status", "created_at", "archived", "archived_at", "cover_image_url", "share_token", "notes", "stay_nights", "cruise", "booking_checklist"],
   users: ["id", "name", "email", "home_airport", "home_country", "passport_country", "avatar_url", "created_at", "has_paid", "videos_seen", "home_address", "home_lat", "home_lng", "trip_credits", "pass_until"],
-  wishlist_destinations: ["id", "user_id", "name", "location", "lat", "lng", "drive_hours", "budget", "best_time", "why", "source", "created_at", "climate", "place_id"],
+  wishlist_destinations: ["id", "user_id", "name", "location", "lat", "lng", "drive_hours", "budget", "best_time", "why", "source", "created_at", "climate", "place_id", "about"],
 };
 
 /**

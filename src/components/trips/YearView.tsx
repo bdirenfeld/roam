@@ -39,6 +39,7 @@ import { fetchClimate, compactAddress, seedClimateCache } from "@/lib/wishlist/c
 import type { MonthClimate } from "@/lib/wishlist/climate";
 import { fetchPredictions, fetchPlaceDetails, predMain, predSecondary } from "@/lib/places/predictions";
 import type { Prediction, ResolvedPlace } from "@/lib/places/predictions";
+import { fetchAbout } from "@/lib/world/about";
 
 // Brennan's own "ideal times to travel", stored per-user in Supabase
 // (public.travel_windows, RLS own-row). Row shape also lives in
@@ -537,6 +538,14 @@ export default function YearView({ trips, familyDates }: Props) {
       return;
     }
     const saved = data as WishlistDest;
+    // The world map's card description when Google has none (9 Dec 2026): Wikipedia, saved on the row.
+    // A query builder runs only once something awaits it (houseRules.test): .then, not void.
+    fetchAbout(name, place.lat, place.lng).then((about) => {
+      if (!about) return;
+      supabase.from("wishlist_destinations").update({ about }).eq("id", saved.id).then(({ error: aboutErr }) => {
+        if (aboutErr) console.error("Failed to save the description:", aboutErr);
+      });
+    });
     setWishlist((prev) =>
       [...prev, saved].sort((a, b) => a.name.localeCompare(b.name))
     );

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { countByKind, kmBetween, tripPinName, worldPins } from "./pins";
+import { countByKind, kmBetween, shownPins, tripPinName, wishKindCounts, worldPins } from "./pins";
 
 afterEach(() => vi.useRealTimers());
 
@@ -53,5 +53,50 @@ describe("helpers", () => {
   it("measures distance on the globe", () => {
     expect(Math.round(kmBetween(43.7615, -79.4111, 40.7128, -74.006))).toBeGreaterThan(540);
     expect(Math.round(kmBetween(43.7615, -79.4111, 40.7128, -74.006))).toBeLessThan(560);
+  });
+});
+
+// The legend's second level: his wishlist's Google types as the live DB holds them (9 Dec 2026).
+const G = (...types: string[]) => ({ details: { types } });
+const WISH_TYPED = [
+  { id: "a", name: "Ashford Castle", lat: 53.53, lng: -9.28, place: G("establishment", "lodging", "point_of_interest") },
+  { id: "b", name: "Bran Castle", lat: 45.51, lng: 25.37, place: G("establishment", "museum", "point_of_interest", "tourist_attraction") },
+  { id: "c", name: "Budapest", lat: 47.5, lng: 19.04, place: G("locality", "political") },
+  { id: "d", name: "Porto", lat: 41.15, lng: -8.61, place: G("locality", "political") },
+  { id: "e", name: "Hoh Rainforest", lat: 47.86, lng: -123.93, place: G("establishment", "park", "point_of_interest", "tourist_attraction", "travel_agency") },
+  { id: "f", name: "Koh Samui", lat: 9.51, lng: 100.01, place: G("establishment", "natural_feature") },
+  { id: "g", name: "Tuscany", lat: 43.77, lng: 11.25, place: G("administrative_area_level_1", "political") },
+  { id: "h", name: "Vietnam", lat: 14.06, lng: 108.28, place: G("country", "political") },
+  { id: "i", name: "Sandwich Harbour", lat: -23.37, lng: 14.5, place: null },
+];
+
+describe("wishlist kinds", () => {
+  const pins = worldPins([], WISH_TYPED, null);
+  it("groups his wishlist into the legend's kinds, in legend order", () => {
+    expect(wishKindCounts(pins)).toEqual([
+      { kind: "Cities", n: 2 }, { kind: "Regions", n: 1 }, { kind: "Countries", n: 1 },
+      { kind: "Nature", n: 2 }, { kind: "Sights", n: 1 }, { kind: "Hotels", n: 1 }, { kind: "Other", n: 1 },
+    ]);
+  });
+  it("shows only the chosen kind and sub-kind", () => {
+    const shown = shownPins(pins, new Set(["wish"] as const), new Set(["Nature"] as const));
+    expect(shown.map((p) => p.name)).toEqual(["Hoh Rainforest", "Koh Samui"]);
+  });
+  it("a hidden top-level kind hides its pins whatever the sub-kinds", () => {
+    expect(shownPins(pins, new Set(["booked"] as const), new Set(["Cities"] as const))).toEqual([]);
+  });
+});
+
+describe("been places with no journey", () => {
+  const BEEN = [
+    { id: "is", name: "Iceland", lat: 64.1466, lng: -21.9426 },
+    { id: "rome2", name: "Rome", lat: 41.89, lng: 12.5 }, // the Rome journey's pin is already there
+    { id: "otta", name: "Ottawa", lat: 45.4215, lng: -75.6972 },
+    { id: "grim", name: "Grimsby", lat: 43.19, lng: -79.56 }, // 65 km from home
+  ];
+  it("adds a been pin per place, not beside a journey's pin or near home", () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-09T12:00:00"));
+    const pins = worldPins(TRIPS, [], HOME, BEEN).filter((p) => p.beenId);
+    expect(pins.map((p) => [p.name, p.kind])).toEqual([["Iceland", "been"], ["Ottawa", "been"]]);
   });
 });
