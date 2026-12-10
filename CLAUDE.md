@@ -3049,3 +3049,15 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 - 9 Dec, second round: the legend IS the trip map's Filter, shared (components/map/FilterPills: FilterToggle, CategoryPill, SubPill; FullMapClient uses the same pieces). His ruling: "don't try to recreate things that we've already built". Booked / Been / Wishlist pills; with one kind chosen its sub-pills open above it (Been: Journeys / Places; Wishlist: its kinds). `subCounts` / `shownPins` in lib/world/pins.
 - Colours: Booked navy, Been green #1D9E75, Wishlist periwinkle (grey Been was too close). Hollow pin = no journey behind it (a been_places row), the trip map's hollow/filled rule. Wishlist pins stay filled.
 - been_places has place_id + about (migration 035). Every past place opens MapPinPopup in wishlist mode with removeLabel "Remove from map" (Undo re-inserts the row). The page loads `places(*, photo_t0:photo_cache->t0)` like the trip pages, so the card's photo comes straight from storage, not /api/places/photo. Cover photos for all 52 world-map places were stored 9 Dec (one per place, through the photo store). Sandwich Harbour is linked to the attraction ChIJueq5lG7OdhwR2BtGQexGaA0, not the booking office.
+
+## World map one-time animations (9 Dec 2026)
+- 17 scenes, each the first time something happens on /world. Drawing: `components/world/worldFxEngine.js`
+  (pure function of `t`, like `fx/engine.js`); when: `lib/world/milestones.ts`; placing on the globe:
+  `components/world/WorldFx.tsx`. Played state: localStorage `roam:worldFx:<userId>`; the first open plays
+  the opening and counts everything already true as played. `?worldfx=<kind>` forces one.
+- The engine draws in 375 units across the SHORT side, so a sideways phone keeps sizes. Scenes take real
+  screen points from `map.project` (pin tip = the point); the globe radius is `globeRadius(zoom)`.
+- Never name a file `worldFx.*` beside `WorldFx.tsx`: Windows is case-blind and tsc fails (TS1149).
+- Sideways phone: `fitZoom` (lib/world/globe) sizes the globe to the short side, and the world screen must
+  not take `md:top-16` when `phone` (812 wide crosses `md`, which leaves a blank masthead band).
+- The phone viewer takes `--land`, `--q=worldfx=<kind>` and `--at=<ms,...>` (timed shots) for checking these.

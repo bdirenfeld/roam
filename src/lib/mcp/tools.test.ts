@@ -605,3 +605,61 @@ describe("get_booking_links (8 Dec 2026): the app's real Kayak searches, links o
     expect(r.json.flights.url).toMatch(/\/flights\/YHM-FLR\/2027-08-26\/2027-08-29\//);
   });
 });
+
+describe("the world map through the connector (9 Dec 2026)", () => {
+  const world = () => {
+    db.tables.users[0] = { ...db.tables.users[0], home_lat: 43.7, home_lng: -79.4 };
+    db.tables.trips.push({ id: "pc", user_id: "brennan", title: "Punta Cana", destination: "Punta Cana, Dominican Republic", destination_lat: 18.6, destination_lng: -68.4, start_date: "2024-03-01", end_date: "2024-03-08", party_size: 5 });
+    db.tables.been_places = [
+      { id: "b-lis", user_id: "brennan", name: "Lisbon", lat: 38.7, lng: -9.1, year: 2016 },
+      { id: "b-theirs", user_id: "stranger", name: "Secret", lat: 1, lng: 1, year: 2020 },
+    ];
+    db.tables.wishlist_destinations = [
+      { id: "w-kyo", user_id: "brennan", name: "Kyoto", location: "Japan", lat: 35, lng: 135.7, why: "Temples", place_id: null },
+      { id: "w-theirs", user_id: "stranger", name: "Hidden", location: null, lat: 2, lng: 2, why: null, place_id: null },
+    ];
+  };
+
+  it("get_world_map reads booked, been and wishlist pins, only the user's own", async () => {
+    world();
+    const m = (await call("get_world_map", {})).json;
+    expect(m.counts).toEqual({ booked: 1, been: 2, wishlist: 1 });
+    expect(m.booked[0]).toMatchObject({ trip_id: "tus", name: "Tuscany" });
+    expect(m.been).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: "journey", trip_id: "pc", name: "Punta Cana", year: 2024 }),
+      expect.objectContaining({ kind: "place", been_id: "b-lis", name: "Lisbon", year: 2016 }),
+    ]));
+    expect(m.wishlist).toEqual([expect.objectContaining({ wishlist_id: "w-kyo", name: "Kyoto", why: "Temples" })]);
+    expect(JSON.stringify(m)).not.toMatch(/Secret|Hidden/);
+    expect(m.map_url).toMatch(/\/world$/);
+  });
+
+  it("add_to_wishlist saves a Google place once; a second ask points at the first", async () => {
+    world();
+    const r = (await call("add_to_wishlist", { query: "Uffizi", why: "Botticelli" })).json;
+    expect(r.ok).toBe(true);
+    const row = db.tables.wishlist_destinations.find((w) => w.id === r.wishlist_id)!;
+    expect(row).toMatchObject({ user_id: "brennan", why: "Botticelli", source: "connector" });
+    expect(row.lat).not.toBeNull();
+    const again = (await call("add_to_wishlist", { query: "Uffizi" })).json;
+    expect(again.already).toBeTruthy();
+    expect(db.tables.wishlist_destinations.filter((w) => w.user_id === "brennan")).toHaveLength(2);
+  });
+
+  it("remove_from_wishlist removes only the user's own", async () => {
+    world();
+    expect((await call("remove_from_wishlist", { wishlist_id: "w-theirs" })).isError).toBe(true);
+    expect((await call("remove_from_wishlist", { wishlist_id: "w-kyo" })).json.removed).toBe("Kyoto");
+    expect(db.tables.wishlist_destinations.map((w) => w.id)).toEqual(["w-theirs"]);
+  });
+
+  it("add_been_place and set_been_year: a Been pin with its year; a bad year or someone else's place is refused", async () => {
+    world();
+    const r = (await call("add_been_place", { query: "Uffizi", year: 2015 })).json;
+    expect(db.tables.been_places.find((b) => b.id === r.been_id)).toMatchObject({ user_id: "brennan", year: 2015, source: "connector" });
+    expect((await call("add_been_place", { query: "Uffizi", year: 3000 })).isError).toBe(true);
+    expect((await call("set_been_year", { been_id: "b-lis", year: 2017 })).json.year).toBe(2017);
+    expect((await call("set_been_year", { been_id: "b-theirs", year: 2017 })).isError).toBe(true);
+    expect(db.tables.been_places.find((b) => b.id === "b-theirs")!.year).toBe(2020);
+  });
+});

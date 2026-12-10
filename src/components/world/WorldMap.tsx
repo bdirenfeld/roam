@@ -9,6 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
+import WorldFx from "./WorldFx";
+import { fitZoom } from "@/lib/world/globe";
 import TripCard from "@/components/ui/TripCard";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
@@ -115,12 +117,19 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
       if (gone || !box.current) return;
       const mapboxgl = m.default;
       mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
-      const narrow = box.current.clientWidth < 768;
+      let fit = fitZoom(box.current.clientWidth, box.current.clientHeight);
       map = new mapboxgl.Map({
         container: box.current, style: "mapbox://styles/mapbox/streets-v12", projection: "globe",
-        center: [home?.lng ?? -35, 30], zoom: narrow ? 1.1 : 1.9, attributionControl: false, fadeDuration: 0,
+        center: [home?.lng ?? -35, 30], zoom: fit, attributionControl: false, fadeDuration: 0,
       });
       mapRef.current = map;
+      // Turned sideways (or back): refit the globe, unless he has zoomed in himself.
+      map.on("resize", () => {
+        if (!map || !box.current) return;
+        const next = fitZoom(box.current.clientWidth, box.current.clientHeight);
+        if (Math.abs(map.getZoom() - fit) < 0.05 && Math.abs(next - fit) > 0.01) map.setZoom(next);
+        fit = next;
+      });
       map.on("style.load", async () => {
         if (!map) return;
         // A plain ground around the globe instead of space and stars; the fog starts far past the
@@ -326,8 +335,9 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
 
   // ── Screen ───────────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 md:top-16 z-30" style={{ background: GROUND }} data-testid="world-map">
+    <div className={`fixed inset-0 z-30 ${phone ? "" : "md:top-16"}`} style={{ background: GROUND }} data-testid="world-map">
       <div ref={box} className="absolute inset-0" />
+      <WorldFx map={mapRef.current} ready={ready} trips={trips} wishlist={wishlist} been={been} home={home} userId={userId} />
 
       <div className="absolute top-3 inset-x-4 md:top-4 md:left-5 md:right-auto md:w-[380px]">
         <div className="flex items-center gap-2">

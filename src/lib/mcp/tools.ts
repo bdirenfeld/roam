@@ -44,6 +44,8 @@ import { guideAddCall, guideCountLabel, guideSummary, type GuideContent } from "
 import { readGuide, GuideReadError } from "@/lib/guides/read";
 import { overBudget, addSpend } from "@/lib/api/spend";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fetchClimate, compactAddress } from "@/lib/wishlist/climate";
+import { worldMapOut, sameWish, validYear, type WorldBeen, type WorldTrip, type WorldWish } from "./world";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -356,6 +358,87 @@ export const TOOLS: Tool[] = [
     run: async (c) => {
       const { data } = await c.db.from("trips").select("id, title, destination, start_date, end_date, party_size, status").eq("user_id", c.userId).order("start_date", { ascending: false });
       return { trips: ((data ?? []) as { id: string }[]).map((t) => ({ ...t, app_url: appUrl(c, t.id) })) };
+    },
+  },
+  {
+    name: "get_world_map", description: "The user's world map, as the Roam app's globe shows it: journeys booked (coming up), places they have been (past journeys, and places with no journey, each with the year when known), and their wishlist (places they would like to go, with why and a kind like Cities or Nature). Use it to suggest where to go next, spot wishlist places near a booked trip, or say how far each is from home. map_url opens the map in the app.",
+    inputSchema: S({}),
+    run: async (c) => {
+      const [{ data: trips }, { data: wish }, { data: been }, { data: me }] = await Promise.all([
+        c.db.from("trips").select("id, title, destination, destination_lat, destination_lng, start_date, end_date, archived").eq("user_id", c.userId),
+        c.db.from("wishlist_destinations").select("id, name, location, lat, lng, why, place:places(details)").eq("user_id", c.userId),
+        c.db.from("been_places").select("id, name, lat, lng, year").eq("user_id", c.userId),
+        c.db.from("users").select("home_lat, home_lng").eq("id", c.userId).maybeSingle(),
+      ]);
+      const home = me as { home_lat: number | null; home_lng: number | null } | null;
+      const o = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : SITE;
+      return worldMapOut((trips ?? []) as WorldTrip[], (wish ?? []) as WorldWish[], (been ?? []) as WorldBeen[], home ? { lat: home.home_lat, lng: home.home_lng } : null, `${o}/world`);
+    },
+  },
+  {
+    name: "add_to_wishlist", description: "Put a place on the user's wishlist (a pin on their world map, the same list as the app's search box): a city, region, country or sight, looked up on Google. Only for a place the user asked to save. why: their reason in their own words, if they gave one. A place already on the wishlist is not added twice.",
+    inputSchema: S({ query: { type: "string", description: "e.g. 'Kyoto, Japan' or 'Dolomites'" }, google_place_id: { type: "string", description: "Instead of query, an id from find_places" }, why: T }),
+    run: async (c, a) => {
+      if (!str(a, "query") && !str(a, "google_place_id")) throw new ToolError("query is required");
+      const p = await place(c, a, null, null);
+      const { data: row } = await c.db.from("places").select("title, address, lat, lng").eq("id", p.place_id).maybeSingle();
+      const pl = row as { title: string | null; address: string | null; lat: number | null; lng: number | null } | null;
+      if (pl?.lat == null || pl.lng == null) throw new ToolError("Google has no location for that place.");
+      const { data: have } = await c.db.from("wishlist_destinations").select("id, name, lat, lng, place_id").eq("user_id", c.userId);
+      const dup = sameWish((have ?? []) as (WorldWish & { place_id: string | null })[], p.place_id, pl.lat, pl.lng);
+      if (dup) return { ok: true, already: `${(dup as unknown as { name: string }).name} is already on the wishlist`, wishlist_id: dup.id };
+      const name = pl.title || p.title;
+      const climate = await fetchClimate(pl.lat, pl.lng).catch(() => null);
+      const { data, error } = await c.db.from("wishlist_destinations").insert({
+        user_id: c.userId, name, location: compactAddress(pl.address ?? "", name), lat: pl.lat, lng: pl.lng,
+        drive_hours: null, budget: null, best_time: null, why: str(a, "why"), source: "connector", climate, place_id: p.place_id,
+      }).select("id").single();
+      if (error) throw new ToolError(error.message);
+      return { ok: true, wishlist_id: (data as { id: string }).id, name };
+    },
+  },
+  {
+    name: "remove_from_wishlist", description: "Take a place off the user's wishlist (get_world_map gives wishlist_id). Only when the user asks.",
+    inputSchema: S({ wishlist_id: T }, ["wishlist_id"]),
+    run: async (c, a) => {
+      const id = str(a, "wishlist_id", true)!;
+      const { data } = await c.db.from("wishlist_destinations").select("id, name").eq("id", id).eq("user_id", c.userId).maybeSingle();
+      if (!data) throw new ToolError("No wishlist place of yours has that id.");
+      const { error } = await c.db.from("wishlist_destinations").delete().eq("id", id).eq("user_id", c.userId);
+      if (error) throw new ToolError(error.message);
+      return { ok: true, removed: (data as { name: string }).name };
+    },
+  },
+  {
+    name: "add_been_place", description: "Mark a place the user has been without a Roam journey (a past trip from before Roam): a Been pin on their world map, looked up on Google. Give year if they said when. A trip they planned in Roam is already on the map; don't add it again.",
+    inputSchema: S({ query: { type: "string", description: "e.g. 'Lisbon, Portugal'" }, google_place_id: T, year: { type: "integer", description: "The year they went, e.g. 2016" } }),
+    run: async (c, a) => {
+      if (!str(a, "query") && !str(a, "google_place_id")) throw new ToolError("query is required");
+      if (a.year != null && validYear(a.year) == null) throw new ToolError("year must be a year up to this one, e.g. 2016");
+      const p = await place(c, a, null, null);
+      const { data: row } = await c.db.from("places").select("title, lat, lng").eq("id", p.place_id).maybeSingle();
+      const pl = row as { title: string | null; lat: number | null; lng: number | null } | null;
+      if (pl?.lat == null || pl.lng == null) throw new ToolError("Google has no location for that place.");
+      const { data: have } = await c.db.from("been_places").select("id, name, place_id").eq("user_id", c.userId).eq("place_id", p.place_id).limit(1);
+      const dup = (have as { id: string; name: string }[] | null)?.[0];
+      if (dup) return { ok: true, already: `${dup.name} is already on the map`, been_id: dup.id };
+      const { data, error } = await c.db.from("been_places").insert({ user_id: c.userId, name: pl.title || p.title, lat: pl.lat, lng: pl.lng, year: validYear(a.year), source: "connector", place_id: p.place_id }).select("id").single();
+      if (error) throw new ToolError(error.message);
+      return { ok: true, been_id: (data as { id: string }).id, name: pl.title || p.title };
+    },
+  },
+  {
+    name: "set_been_year", description: "Set the year the user went to a place they have been (get_world_map gives been_id; journeys already have their dates).",
+    inputSchema: S({ been_id: T, year: { type: "integer" } }, ["been_id", "year"]),
+    run: async (c, a) => {
+      const y = validYear(a.year);
+      if (y == null) throw new ToolError("year must be a year up to this one, e.g. 2016");
+      const id = str(a, "been_id", true)!;
+      const { data } = await c.db.from("been_places").select("id").eq("id", id).eq("user_id", c.userId).maybeSingle();
+      if (!data) throw new ToolError("No place of yours has that id.");
+      const { error } = await c.db.from("been_places").update({ year: y }).eq("id", id);
+      if (error) throw new ToolError(error.message);
+      return { ok: true, been_id: id, year: y };
     },
   },
   {
