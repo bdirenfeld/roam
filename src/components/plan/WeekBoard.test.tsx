@@ -133,6 +133,38 @@ describe("the week's top rows", () => {
     expect((next as HTMLButtonElement).disabled).toBe(true);
     expect([prev.getAttribute("title"), next.getAttribute("title")]).toEqual(["Week 2 of 2", "Week 2 of 2"]);
   });
+
+  // The arrows are easy to miss (10 Dec 2026): a sideways trackpad swipe and the ← → keys turn the week too.
+  const weekTitle = () => screen.getByRole("button", { name: "Next week" }).getAttribute("title");
+  const swipe = (el: Element, dx: number, t0: number) => {
+    for (let i = 0; i < 6; i++) {
+      const e = new WheelEvent("wheel", { deltaX: dx, deltaY: 0, bubbles: true, cancelable: true });
+      Object.defineProperty(e, "timeStamp", { value: t0 + i * 16 });
+      act(() => { el.dispatchEvent(e); });
+    }
+  };
+
+  it("a two-finger swipe on the week turns one page, and back", () => {
+    const { container } = render(<WeekBoard trip={trip} initialDays={days} initialSaved={[]} />);
+    const grid = container.querySelector("[data-week-scroll]")!;
+    swipe(grid, 30, 1000);
+    expect(weekTitle()).toBe("Week 2 of 2");
+    expect(screen.getByText("Check out · Villa Zambaldi")).toBeTruthy();
+    swipe(grid, -30, 2000);
+    expect(weekTitle()).toBe("Week 1 of 2");
+  });
+
+  it("the ← → keys turn the week, but not while a name is being typed", () => {
+    render(<WeekBoard trip={trip} initialDays={days} initialSaved={[]} />);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(weekTitle()).toBe("Week 2 of 2");
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(weekTitle()).toBe("Week 1 of 2");
+    const field = document.createElement("input"); document.body.appendChild(field);
+    fireEvent.keyDown(field, { key: "ArrowRight" });
+    expect(weekTitle()).toBe("Week 1 of 2");
+    field.remove();
+  });
 });
 describe("day names on the week (6 Oct 2026, designer audit)", () => {
   // Tuscany as stored: no day has a typed name (days.theme is null on all 12),

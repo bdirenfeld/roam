@@ -50,6 +50,7 @@ import StartHere from "./StartHere";
 import { useBookingUpload } from "@/components/trip/useBookingUpload";
 import WeekMap from "./WeekMap";
 import { weekColumns, weekMinWidth } from "@/lib/week/focus";
+import { wheelPage, arrowKeyPage, turnPage, swipeStart } from "@/lib/week/swipe";
 import { planBatch, planExisting, plannedOtherDays, stayAnchor } from "@/lib/week/dayPlan";
 import { durationFor } from "@/lib/week/arrange";
 import { placeShare, isMuseum } from "@/lib/plan/dayGroups";
@@ -380,6 +381,53 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   const minWidth = weekMinWidth(HOURS_W, nDays, COL_MIN, focusIdx);
   // The day the map fits and fades to: the focused one, else a drop's tint.
   const mapDayId = focusIdx >= 0 ? focusDayId : activeDayId;
+
+  // A sideways trackpad swipe or the ← → keys turn the week too (10 Dec 2026):
+  // the arrows above the hours are easy to miss, and nothing new is drawn
+  // (lib/week/swipe). Only on journeys of more than one screen.
+  const pageRef = useRef(page); pageRef.current = page;
+  const weeksRef = useRef(starts.length); weeksRef.current = starts.length;
+  const goWeek = useCallback((step: number) => {
+    const next = turnPage(pageRef.current, step, weeksRef.current);
+    if (next === pageRef.current) return;
+    setFocusDayId(null); setWeekIdx(next);
+  }, []);
+  useEffect(() => {
+    const el = gridRef.current;
+    if (!el || starts.length < 2) return;
+    let s = swipeStart;
+    const onWheel = (e: WheelEvent) => {
+      if (dragRef.current) return;
+      const out = wheelPage(s, {
+        dx: e.deltaX, dy: e.deltaY, t: e.timeStamp,
+        canScrollLeft: el.scrollLeft > 1,
+        canScrollRight: el.scrollLeft + el.clientWidth < el.scrollWidth - 1,
+      });
+      s = out.state;
+      if (out.consume) e.preventDefault();
+      if (out.step) goWeek(out.step);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [starts.length, goWeek]);
+  // A card, a menu or a name being typed has the keys; the week does not turn under it.
+  const overlayOpenRef = useRef(false);
+  overlayOpenRef.current = !!(selectedCard || hourMenu || draftBlock || travelAt || renamingDay || legMenu || bulkMove);
+  useEffect(() => {
+    if (starts.length < 2) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const t = e.target as HTMLElement | null;
+      const busy = overlayOpenRef.current
+        || !!(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable || t.closest?.(".mapboxgl-map")))
+        || !!document.querySelector('[role="dialog"], [aria-modal="true"]');
+      const step = arrowKeyPage({ key: e.key, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey, shift: e.shiftKey, busy });
+      if (!step) return;
+      e.preventDefault(); goWeek(step);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [starts.length, goWeek]);
 
   // ── local state helpers ────────────────────────────────────────
   const patchCard = useCallback((id: string, patch: Partial<Card>, toDayId?: string) => {
