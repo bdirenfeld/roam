@@ -117,26 +117,26 @@ body {
   bottom: 0;
 }
 
-/* Mapbox's zoom and locate buttons wear the app's white disc, the same one
-   the day map's ⤢ and the intro card use — not the grey 29px defaults
-   (consistency sweep, Sep 2026). */
+/* Mapbox's zoom and locate buttons match the world map's zoom (10 Dec 2026): one white
+   pill, + over −, a hairline between, 40px targets. Locate is its own group, so its own disc. */
 .mapboxgl-ctrl-group {
-  background: transparent !important;
-  box-shadow: none !important;
-  border-radius: 0 !important;
+  background: #fff !important;
+  border: 1px solid #E5E7EB !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;
+  border-radius: 9999px !important;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 8px;
 }
 .mapboxgl-ctrl-group button {
-  width: 36px !important;
-  height: 36px !important;
-  border-radius: 9999px !important;
-  background: #fff !important;
+  width: 40px !important;
+  height: 40px !important;
+  background: transparent !important;
   border: 0 !important;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.2) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
-.mapboxgl-ctrl-group button + button { border-top: 0 !important; }
+.mapboxgl-ctrl-group button + button { border-top: 1px solid rgba(26,26,46,0.08) !important; }
 .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon { opacity: 0.85; }
 
 /* Mapbox marker positioning fix — override inline style Mapbox sets */

@@ -3066,6 +3066,7 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 - Search results carry two buttons, **Wishlist** and **Been** (`addPlace(p, kind)`); the Filter no longer decides where a search saves.
 - A world-map place card shows `KindSwitch` (Wishlist | Been) beside Plan a journey; moving calls `wishToBeen` / `beenToWish` in WorldMap (insert the other table's row, delete this one, toast with Undo). No dropdown: he rejected the in-card list as too big.
 - World-map cards have no Directions door. On a computer, website/call sit on the "Remove from map" line.
-- On a computer a journey's card opens on its pin (`anchorCard`), and the Filter stays. `fitZoom` returns 1.9 for a box with no height yet (it was log2(0) and shrank the globe to a dot).
+- Every card, place or journey, opens on its pin on phone and computer (`anchorCard`); Filter and zoom stay. Switching Wishlist/Been keeps the card open: the effect skips a re-select at the same spot, and the card is keyed on its spot, not its row id. `fitZoom` returns 1.9 for a box with no height yet (it was log2(0) and shrank the globe to a dot).
 - Zoom +/− buttons bottom-right on phone and computer (hidden behind the phone journey card).
 - `?worldfx=off` turns the one-time animations off, for screenshots.
+- Trip and week maps' Mapbox zoom (`.mapboxgl-ctrl-group` in globals.css) wears the world map's joined white pill.

@@ -198,13 +198,19 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     map.easeTo({ center: [p.lng, p.lat], offset: [0, Math.round(h * 0.18)], zoom: Math.max(map.getZoom(), 3.4), duration: 600 });
   }, []);
 
+  // Every card, a place's or a journey's, opens on its pin, phone and computer alike (10 Dec 2026:
+  // the phone's journey card sat at the foot of the screen, unlike everything else).
+  // Moving a place between Wishlist and Been re-selects the same spot: the card stays put
+  // instead of closing and reopening (it blinked).
+  const last = useRef<{ key: string | null; at: string | null; ready: boolean }>({ key: null, at: null, ready: false });
   useEffect(() => {
+    const at = sel ? `${sel.lat.toFixed(5)},${sel.lng.toFixed(5)}` : null;
+    const prev = last.current;
+    const moved = ready && prev.ready && at !== null && at === prev.at && selected !== prev.key && !!(sel?.wishId || sel?.beenId);
+    last.current = { key: selected, at, ready };
+    if (moved) return;
     setAnchor(null);
-    if (ready && (sel?.wishId || sel?.beenId || (sel?.tripId && !phone))) anchorCard(sel);
-    // A journey's card sits at the foot of the phone: turn the globe to its pin.
-    else if (ready && sel?.tripId && mapRef.current && box.current) {
-      mapRef.current.easeTo({ center: [sel.lng, sel.lat], offset: [0, phone ? -Math.round(box.current.clientHeight * 0.12) : 0], duration: 600 });
-    }
+    if (ready && sel) anchorCard(sel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, ready]);
 
@@ -440,21 +446,15 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         )}
       </div>
 
-      {selTrip && phone && (
-        <div className="absolute inset-x-3 bottom-4 rounded-2xl overflow-hidden shadow-xl bg-white p-2" data-testid="world-trip-card">
-          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} phone />
-        </div>
-      )}
-
-      {selTrip && !phone && anchor && (
+      {selTrip && anchor && (
         // On its pin, above it, with the pin's own point showing below.
-        <div className="fixed z-40 w-[340px] rounded-2xl overflow-hidden shadow-xl bg-white p-2" data-testid="world-trip-card"
+        <div className="fixed z-40 w-[min(340px,calc(100vw-24px))] rounded-2xl overflow-hidden shadow-xl bg-white p-2" data-testid="world-trip-card"
           style={{ left: anchor.x, top: anchor.y, transform: "translate(-50%, calc(-100% - 30px))" }}>
-          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} />
+          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} phone={phone} />
         </div>
       )}
 
-      {!(selTrip && phone) && (
+      {(
         <div className="absolute right-3 bottom-10 md:right-5 md:bottom-8 z-10 flex flex-col rounded-full bg-white shadow-sm border border-gray-200 overflow-hidden" data-testid="world-zoom">
           {([["in", "Zoom in", "M12 5v14M5 12h14"], ["out", "Zoom out", "M5 12h14"]] as const).map(([d, label, path], i) => (
             <button key={d} type="button" aria-label={label} title={label}
@@ -467,8 +467,8 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         </div>
       )}
 
-      {/* The Filter stays on a computer with a journey open; the phone's journey card covers its corner. */}
-      {!(selTrip && phone) && (
+      {/* The Filter and zoom stay with a card open: every card sits on its pin. */}
+      {(
         <div className="absolute left-3 bottom-10 md:left-5 md:bottom-8 flex flex-col gap-2 z-10" data-testid="world-legend">
           {filterOpen && (
             <div className="flex flex-col gap-2 animate-in fade-in duration-200">
@@ -494,7 +494,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
 
       {card && (selWish || selBeen) && anchor && (
         <MapPinPopup
-          key={card.id}
+          key={sel ? `at-${sel.lat},${sel.lng}` : card.id}
           card={card}
           anchorPos={anchor}
           onClose={() => setSelected(null)}
