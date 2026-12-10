@@ -36,6 +36,8 @@ export interface WishlistMode {
   about?: string | null;
   /** The computer's Remove words; a past place says "Remove from map". */
   removeLabel?: string;
+  /** A past place: "Visited 2014", or "Add year" to set it (his ask, 9 Dec 2026). */
+  visited?: { year: number | null; onSetYear: (year: number) => void };
 }
 
 /**
@@ -678,6 +680,8 @@ function CardBody({
           </div>
         </div>
 
+        {wishlist?.visited && <VisitedYear {...wishlist.visited} />}
+
         {summary && (
           <p data-testid="pin-google-summary" className="text-[12px] text-gray-700 mt-1.5 leading-snug">
             {summary}
@@ -1109,5 +1113,31 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
         <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} />
       </div>
     </div>
+  );
+}
+
+/** "Visited 2014" on a past place's card; tap to change it, or "Add year" when it isn't known. */
+function VisitedYear({ year, onSetYear }: { year: number | null; onSetYear: (year: number) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(year ? String(year) : "");
+  const thisYear = new Date().getFullYear();
+  const save = () => {
+    const y = Number(draft);
+    if (Number.isInteger(y) && y >= 1900 && y <= thisYear) onSetYear(y);
+    setEditing(false);
+  };
+  if (editing) {
+    return (
+      <form onSubmit={(e) => { e.preventDefault(); save(); }} className="mt-1.5 flex items-center gap-1.5 text-[12px]" data-testid="pin-visited-edit">
+        <span className="text-gray-500">Visited</span>
+        <input autoFocus inputMode="numeric" maxLength={4} value={draft} onChange={(e) => setDraft(e.target.value.replace(/D/g, ""))} onBlur={save}
+          aria-label="Year visited" placeholder={String(thisYear)} className="w-[52px] rounded-md border border-gray-200 px-1.5 py-0.5 text-[16px] md:text-[12px] outline-none focus:border-gray-400" />
+      </form>
+    );
+  }
+  return (
+    <button type="button" onClick={() => setEditing(true)} data-testid="pin-visited" className="mt-1.5 block text-[12px] text-left" style={{ color: year ? "#374151" : "#9CA3AF" }}>
+      {year ? <>Visited <span className="font-medium">{year}</span></> : "+ Add year"}
+    </button>
   );
 }

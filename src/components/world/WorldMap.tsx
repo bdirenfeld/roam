@@ -299,6 +299,16 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     })();
   };
 
+  const setBeenYear = (b: BeenWithPlace, year: number) => {
+    const before = b.year ?? null;
+    setBeen((cur) => cur.map((x) => (x.id === b.id ? { ...x, year } : x)));
+    createClient().from("been_places").update({ year }).eq("id", b.id).then(({ error }) => {
+      if (!error) return;
+      setBeen((cur) => cur.map((x) => (x.id === b.id ? { ...x, year: before } : x)));
+      toast({ message: "Couldn't save the year. Try again." });
+    });
+  };
+
   // ── The Filter: kinds, and with one kind chosen, its sub-pills ───────────
   const onlyKind = kinds.size === 1 ? Array.from(kinds)[0] : null;
   const subRows = onlyKind ? subCounts(pins, onlyKind) : [];
@@ -415,6 +425,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
             onRemove: () => removeBeen(selBeen!),
             about: selBeen!.about ?? null,
             removeLabel: "Remove from map",
+            visited: { year: selBeen!.year ?? null, onSetYear: (year) => setBeenYear(selBeen!, year) },
           }}
         />
       )}
