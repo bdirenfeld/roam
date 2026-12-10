@@ -1,7 +1,8 @@
 "use client";
 // The world map (9 Dec 2026): where you've been, where you're booked, where you'd like to go.
 // Brennan's rulings from the mocks: a pin per place in the kind's colour with its own icon (plane,
-// tick, heart), no country shading, no merging nearby pins, legend rows that hide and show a kind,
+// tick, heart), no country shading, no merging nearby pins, the trip map's own Filter (FilterPills),
+// a hollow pin for a place with no journey behind it,
 // a search box that adds to the wishlist (the same list Your year shows), and a tapped wishlist
 // pin opens the trip map's own card (MapPinPopup) with Google's kind, description and reviews.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -13,42 +14,50 @@ import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { fetchClimate, compactAddress } from "@/lib/wishlist/climate";
 import { fetchPredictions, predMain, predSecondary, type Prediction } from "@/lib/places/predictions";
-import { countByKind, shownPins, wishKindCounts, worldPins, type PinKind, type WorldPin } from "@/lib/world/pins";
-import { WISH_KINDS, googleSummary, type WishKind } from "@/lib/world/googleFacts";
+import { countByKind, shownPins, subCounts, worldPins, type PinKind, type WorldPin } from "@/lib/world/pins";
+import { googleSummary } from "@/lib/world/googleFacts";
+import { CategoryPill, FilterToggle, SubPill } from "@/components/map/FilterPills";
 import { fetchAbout } from "@/lib/world/about";
 import { tapFilter } from "@/lib/map/tapFilter";
 import type { BeenPlace, Card, Place, Trip, WishlistDestination } from "@/types/database";
 
 const INK = "#1A1A2E";
-const COLOR: Record<PinKind, string> = { booked: INK, been: "#6E6E84", wish: "#7C83D6" };
+// Navy, green, periwinkle: told apart at a glance (9 Dec: the grey Been was too close to the others).
+const COLOR: Record<PinKind, string> = { booked: INK, been: "#1D9E75", wish: "#7C83D6" };
 const LABEL: Record<PinKind, string> = { booked: "Booked", been: "Been", wish: "Wishlist" };
 const KINDS: PinKind[] = ["booked", "been", "wish"];
 const GROUND = "#F7F6F3";
 
 export type WishWithPlace = Pick<WishlistDestination, "id" | "name" | "location" | "lat" | "lng" | "why" | "place_id" | "about"> & { place: Place | null };
+/** A place he has been with no journey, with its Google place for the card. */
+export type BeenWithPlace = Pick<BeenPlace, "id" | "name" | "lat" | "lng"> & Partial<Pick<BeenPlace, "year" | "about" | "place_id">> & { place?: Place | null };
 
 const ICON: Record<PinKind, string> = {
   booked: `<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="white"/>`,
   been: `<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
   wish: `<path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0112 8a4.3 4.3 0 017.5 2.5c0 5.4-7.5 10-7.5 10z" fill="white"/>`,
 };
-function pinImage(kind: PinKind): Promise<HTMLImageElement> {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="52" height="64" viewBox="0 0 26 32">
-    <path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="${COLOR[kind]}" stroke="white" stroke-width="1.6"/>
-    <g transform="translate(6.4 6.2) scale(0.55)">${ICON[kind]}</g></svg>`;
+/** A pin: filled in the kind's colour with a white icon, or hollow (white, coloured edge and icon) for a place with no journey. */
+function pinImage(kind: PinKind, hollow = false): Promise<HTMLImageElement> {
+  const icon = hollow ? ICON[kind].replace(/white/g, COLOR[kind]) : ICON[kind];
+  const body = hollow
+    ? `<path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="white" stroke="${COLOR[kind]}" stroke-width="2.2"/>`
+    : `<path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="${COLOR[kind]}" stroke="white" stroke-width="1.6"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="52" height="64" viewBox="0 0 26 32">${body}
+    <g transform="translate(6.4 6.2) scale(0.55)">${icon}</g></svg>`;
   return new Promise((res) => { const i = new Image(52, 64); i.onload = () => res(i); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
 }
 
-/** A wishlist entry as the trip card expects a card: its place, and its "why" as the note. */
-function wishCard(w: WishWithPlace): Card | null {
-  if (w.lat == null || w.lng == null) return null;
-  // No Google place (one Google could not match): a bare place, so the card still has its name and doors.
-  const place = w.place ?? ({ id: `wish-${w.id}`, google_place_id: null, title: w.name, type: "activity", sub_type: null, lat: w.lat, lng: w.lng,
-    address: w.location, phone: null, website: null, rating: null, details: {}, loved: false } as unknown as Place);
+/** A wishlist entry or a past place as the trip card expects a card: its place, and any note. */
+function placeCard(key: string, name: string, lat: number | null, lng: number | null, location: string | null, place: Place | null | undefined, note?: string | null): Card | null {
+  if (lat == null || lng == null) return null;
+  // No Google place: a bare place, so the card still has its name and doors.
+  const p = place ?? ({ id: key, google_place_id: null, title: name, type: "activity", sub_type: null, lat, lng,
+    address: location, phone: null, website: null, rating: null, details: {}, loved: false } as unknown as Place);
   return {
-    id: `wish-${w.id}`, day_id: null, trip_id: null, list_id: null, start_time: null, end_time: null, position: 0,
-    status: "interested", source_url: null, details: w.why ? { notes: w.why } : {}, ai_generated: false, confirmed: false,
-    created_at: "", place_id: w.place?.id ?? null, place,
+    id: key, day_id: null, trip_id: null, list_id: null, start_time: null, end_time: null, position: 0,
+    status: "interested", source_url: null, details: note ? { notes: note } : {}, ai_generated: false, confirmed: false,
+    created_at: "", place_id: place?.id ?? null, place: p,
   } as unknown as Card;
 }
 
@@ -62,8 +71,8 @@ interface Props {
   trips: Trip[];
   wishlist: WishWithPlace[];
   home: { lat: number | null; lng: number | null } | null;
-  /** Places he has been with no journey: more "Been" pins. */
-  been?: Pick<BeenPlace, "id" | "name" | "lat" | "lng">[];
+  /** Places he has been with no journey: hollow "Been" pins with a card. */
+  been?: BeenWithPlace[];
   hrefByTrip: Record<string, string>;
   userId: string | null;
   phone: boolean;
@@ -71,13 +80,15 @@ interface Props {
   initialSelected?: string;
 }
 
-export default function WorldMap({ trips, wishlist: initialWish, home, been = [], hrefByTrip, userId, phone, initialSelected }: Props) {
+export default function WorldMap({ trips, wishlist: initialWish, home, been: initialBeen = [], hrefByTrip, userId, phone, initialSelected }: Props) {
   const { toast } = useToast();
   const [wishlist, setWishlist] = useState<WishWithPlace[]>(initialWish);
-  // The legend, the trip map's Filter rule (lib/map/tapFilter): a tap narrows to that kind, again
-  // shows everything. Narrowed to the wishlist, its kinds (Cities, Nature, …) open beneath it.
+  const [been, setBeen] = useState<BeenWithPlace[]>(initialBeen);
+  // The trip map's Filter (FilterPills, lib/map/tapFilter): a tap narrows to that kind, again shows
+  // everything; with one kind chosen its sub-pills open above it (Cities, Nature … / Journeys, Places).
+  const [filterOpen, setFilterOpen] = useState(false);
   const [kinds, setKinds] = useState<Set<PinKind>>(new Set(KINDS));
-  const [wishKinds, setWishKinds] = useState<Set<WishKind>>(new Set(WISH_KINDS));
+  const [subs, setSubs] = useState<Set<string> | null>(null);
   const [selected, setSelected] = useState<string | null>(initialSelected ?? null);
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const [query, setQuery] = useState("");
@@ -94,6 +105,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been = []
   const sel = selected ? pinByKey.get(selected) ?? null : null;
   const selWish = sel?.wishId ? wishlist.find((w) => w.id === sel.wishId) ?? null : null;
   const selTrip = sel?.tripId ? trips.find((t) => t.id === sel.tripId) ?? null : null;
+  const selBeen = sel?.beenId ? been.find((b) => b.id === sel.beenId) ?? null : null;
 
   // ── The map, once ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -119,11 +131,12 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been = []
           if (l.type === "symbol" || /road|bridge|tunnel|rail|aeroway/.test(l.id)) map.setLayoutProperty(l.id, "visibility", "none");
         }
         for (const k of KINDS) if (!map.hasImage(`pin-${k}`)) map.addImage(`pin-${k}`, await pinImage(k), { pixelRatio: 2 });
+        if (!map.hasImage("pin-been-hollow")) map.addImage("pin-been-hollow", await pinImage("been", true), { pixelRatio: 2 });
         map.addSource("pins", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         map.addLayer({
           id: "pins", type: "symbol", source: "pins",
           layout: {
-            "icon-image": ["concat", "pin-", ["get", "kind"]], "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
+            "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
             "symbol-sort-key": ["match", ["get", "kind"], "booked", 2, "been", 1, 0], "symbol-z-order": "source",
             "text-field": ["get", "label"], "text-size": 12.5, "text-variable-anchor": ["top", "left", "right"], "text-radial-offset": 0.5,
             "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-optional": true,
@@ -153,17 +166,17 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been = []
     const src = map.getSource("pins") as import("mapbox-gl").GeoJSONSource | undefined;
     src?.setData({
       type: "FeatureCollection",
-      features: shownPins(pins, kinds, wishKinds).map((p) => ({
+      features: shownPins(pins, kinds, subs).map((p) => ({
         type: "Feature",
-        properties: { key: p.key, kind: p.kind, label: p.kind === "booked" || p.key === selected ? p.name : "" },
+        properties: { key: p.key, kind: p.kind, icon: `pin-${p.kind}${p.hollow ? "-hollow" : ""}`, label: p.kind === "booked" || p.key === selected ? p.name : "" },
         geometry: { type: "Point", coordinates: [p.lng, p.lat] },
       })),
     });
     map.setLayoutProperty("pins", "icon-size", selected ? ["case", ["==", ["get", "key"], selected], 1.5, 1] : 1);
-  }, [ready, pins, kinds, wishKinds, selected]);
+  }, [ready, pins, kinds, subs, selected]);
 
-  // A wishlist card sits above its pin: bring the pin into the lower part of the view, then anchor.
-  const placeCard = useCallback((p: WorldPin) => {
+  // A place card sits above its pin: bring the pin into the lower part of the view, then anchor.
+  const anchorCard = useCallback((p: WorldPin) => {
     const map = mapRef.current, el = box.current;
     if (!map || !el) return;
     const toAnchor = () => {
@@ -178,10 +191,8 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been = []
 
   useEffect(() => {
     setAnchor(null);
-    if (ready && sel?.wishId) placeCard(sel);
+    if (ready && (sel?.wishId || sel?.beenId)) anchorCard(sel);
     // A journey's card sits at the foot of the phone (top-left on a computer): turn the globe to its pin.
-    // A past place with no journey: its name shows on the pin; bring it to the middle.
-    else if (ready && sel?.beenId && mapRef.current) mapRef.current.easeTo({ center: [sel.lng, sel.lat], duration: 600 });
     else if (ready && sel?.tripId && mapRef.current && box.current) {
       mapRef.current.easeTo({ center: [sel.lng, sel.lat], offset: [0, phone ? -Math.round(box.current.clientHeight * 0.12) : 0], duration: 600 });
     }
@@ -222,7 +233,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been = []
       const saved = { ...(row as Omit<WishWithPlace, "place">), place: place as Place };
       setWishlist((prev) => [...prev, saved]);
       setKinds(new Set(KINDS));
-      setWishKinds(new Set(WISH_KINDS));
+      setSubs(null);
       // No Google description (a city, a region): Wikipedia's first sentence, saved on the row.
       if (!googleSummary((place as { details?: Record<string, unknown> }).details) && place.lat != null && place.lng != null) {
         void fetchAbout(name, place.lat, place.lng).then(async (about) => {
@@ -268,18 +279,40 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been = []
     })();
   };
 
-  const wishRows = wishKindCounts(pins);
-  const wishOpen = kinds.size === 1 && kinds.has("wish") && wishRows.length > 1;
-  const tapKind = (k: PinKind) => { setKinds(tapFilter(kinds, KINDS, k)); setWishKinds(new Set(WISH_KINDS)); };
-  const tapWishKind = (wk: WishKind) => {
-    const present = wishRows.map((r) => r.kind);
-    const cur = new Set(present.filter((k) => wishKinds.has(k)));
-    const next = tapFilter(cur, present, wk);
-    setWishKinds(next.size >= present.length ? new Set(WISH_KINDS) : next);
+  const removeBeen = (b: BeenWithPlace) => {
+    const supabase = createClient();
+    const prev = been;
+    setBeen(prev.filter((x) => x.id !== b.id));
+    setSelected(null);
+    (async () => {
+      const { data: full } = await supabase.from("been_places").select("*").eq("id", b.id).single();
+      const { error } = await supabase.from("been_places").delete().eq("id", b.id);
+      if (error) { setBeen(prev); toast({ message: "Couldn't remove that. Try again." }); return; }
+      toast({
+        message: `Removed ${b.name} from your map.`,
+        undo: async () => {
+          if (!full) return;
+          const { error: reErr } = await supabase.from("been_places").insert(full);
+          if (!reErr) setBeen((cur) => (cur.some((x) => x.id === b.id) ? cur : [...cur, b]));
+        },
+      });
+    })();
   };
-  const wishNarrowed = wishRows.some((r) => !wishKinds.has(r.kind));
 
-  const card = selWish ? wishCard(selWish) : null;
+  // ── The Filter: kinds, and with one kind chosen, its sub-pills ───────────
+  const onlyKind = kinds.size === 1 ? Array.from(kinds)[0] : null;
+  const subRows = onlyKind ? subCounts(pins, onlyKind) : [];
+  const tapKind = (k: PinKind) => { setKinds(tapFilter(kinds, KINDS, k)); setSubs(null); };
+  const tapSub = (sub: string) => {
+    const all = subRows.map((r) => r.sub);
+    const next = tapFilter(subs ?? new Set(all), all, sub);
+    setSubs(next.size >= all.length ? null : next);
+  };
+  const narrowed = (kinds.size < KINDS.length ? 1 : 0) + (subs ? 1 : 0);
+
+  const card = selWish
+    ? placeCard(`wish-${selWish.id}`, selWish.name, selWish.lat, selWish.lng, selWish.location, selWish.place, selWish.why)
+    : selBeen ? placeCard(`been-${selBeen.id}`, selBeen.name, selBeen.lat, selBeen.lng, null, selBeen.place) : null;
 
   // ── Screen ───────────────────────────────────────────────────────────────
   return (
@@ -338,51 +371,50 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been = []
       )}
 
       {!selTrip && (
-        <div className="absolute left-4 bottom-10 md:left-5 md:bottom-8 rounded-xl px-1 py-1 bg-white/90 shadow-sm text-[13px]" style={{ color: INK }} data-testid="world-legend">
-          {KINDS.map((k) => (
-            <div key={k}>
-              <button type="button" onClick={() => tapKind(k)} aria-pressed={kinds.has(k)} data-testid={`legend-${k}`}
-                className="flex items-center gap-2 px-2 h-[30px] w-full text-left" style={{ opacity: kinds.has(k) ? 1 : 0.35 }}>
-                <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: COLOR[k] }} />
-                <span>{LABEL[k]} {counts[k]}</span>
-                {k === "wish" && wishRows.length > 1 && (
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
-                    className="ml-auto transition-transform duration-200" style={{ transform: wishOpen ? "rotate(180deg)" : "none", opacity: 0.5 }}><path d="M6 9l6 6 6-6" /></svg>
-                )}
-              </button>
-              {k === "wish" && wishOpen && (
-                <div className="pb-1" data-testid="legend-wish-kinds">
-                  {wishRows.map((r) => {
-                    const on = wishKinds.has(r.kind);
-                    return (
-                      <button key={r.kind} type="button" onClick={() => tapWishKind(r.kind)} aria-pressed={on}
-                        className="flex items-center gap-2 pl-[26px] pr-2 h-[26px] w-full text-left text-[12.5px]"
-                        style={{ opacity: on ? 1 : 0.35, fontWeight: on && wishNarrowed ? 600 : 400 }}>
-                        {r.kind} <span style={{ opacity: 0.55 }}>{r.n}</span>
-                      </button>
-                    );
+        <div className="absolute left-3 bottom-10 md:left-5 md:bottom-8 flex flex-col gap-2 z-10" data-testid="world-legend">
+          {filterOpen && (
+            <div className="flex flex-col gap-2 animate-in fade-in duration-200">
+              {subRows.length > 1 && (
+                <div className="flex items-center gap-1.5 flex-wrap max-w-[340px]" data-testid="world-filter-subs">
+                  {subRows.map((r) => {
+                    const on = !subs || subs.has(r.sub);
+                    return <SubPill key={r.sub} label={r.sub} n={r.n} on={on} chosen={!!subs && on} onClick={() => tapSub(r.sub)} />;
                   })}
                 </div>
               )}
+              <div className="flex items-center gap-2">
+                {KINDS.map((k) => (
+                  <CategoryPill key={k} label={<>{LABEL[k]} <span style={{ opacity: 0.55 }}>{counts[k]}</span></>} color={COLOR[k]}
+                    active={kinds.has(k)} chosen={kinds.has(k) && kinds.size < KINDS.length} onClick={() => tapKind(k)} />
+                ))}
+              </div>
             </div>
-          ))}
+          )}
+          <FilterToggle open={filterOpen} narrowed={narrowed} onClick={() => setFilterOpen((v) => !v)} targetClassName="absolute -inset-x-1 -top-1 -bottom-3" />
         </div>
       )}
 
-      {card && selWish && anchor && (
+      {card && (selWish || selBeen) && anchor && (
         <MapPinPopup
           key={card.id}
           card={card}
           anchorPos={anchor}
           onClose={() => setSelected(null)}
-          onCardUpdate={!selWish.place ? undefined : (updated) => {
+          onCardUpdate={!(selWish?.place || selBeen?.place) ? undefined : (updated) => {
             const place = updated.place as Place | null;
-            if (place) setWishlist((cur) => cur.map((w) => (w.id === selWish.id ? { ...w, place } : w)));
+            if (!place) return;
+            if (selWish) setWishlist((cur) => cur.map((w) => (w.id === selWish.id ? { ...w, place } : w)));
+            if (selBeen) setBeen((cur) => cur.map((b) => (b.id === selBeen.id ? { ...b, place } : b)));
           }}
-          wishlist={{
+          wishlist={selWish ? {
             planSeed: { destDisplay: planDisplay(selWish), destLat: selWish.lat ?? undefined, destLng: selWish.lng ?? undefined },
             onRemove: () => removeWish(selWish),
             about: selWish.about,
+          } : {
+            planSeed: { destDisplay: selBeen!.place?.address ?? selBeen!.name, destLat: selBeen!.lat, destLng: selBeen!.lng },
+            onRemove: () => removeBeen(selBeen!),
+            about: selBeen!.about ?? null,
+            removeLabel: "Remove from map",
           }}
         />
       )}

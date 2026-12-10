@@ -34,6 +34,8 @@ export interface WishlistMode {
   onRemove: () => void;
   /** Wikipedia's first sentence, shown when Google has no description (a city, a region). */
   about?: string | null;
+  /** The computer's Remove words; a past place says "Remove from map". */
+  removeLabel?: string;
 }
 
 /**
@@ -936,7 +938,7 @@ function CardBody({
               onClick={handleTrashClick}
               className="text-[11.5px] text-gray-400 hover:text-gray-600 underline underline-offset-2 decoration-[rgba(26,26,46,0.25)]"
             >
-              {wishlist ? "Remove from wishlist" : "Remove from map"}
+              {wishlist ? (wishlist.removeLabel ?? "Remove from wishlist") : "Remove from map"}
             </button>
           </div>
         )}

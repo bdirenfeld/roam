@@ -28,7 +28,7 @@
  */
 export const SCHEMA: Record<string, string[]> = {
   api_usage: ["user_id", "route", "day", "count"],
-  been_places: ["id", "user_id", "name", "lat", "lng", "year", "source", "created_at"],
+  been_places: ["id", "user_id", "name", "lat", "lng", "year", "source", "created_at", "place_id", "about"],
   card_attachments: ["id", "card_id", "trip_id", "file_name", "file_type", "file_url", "file_size", "parsed_data", "parse_status", "created_at", "file_path"],
   cards: ["id", "day_id", "trip_id", "start_time", "end_time", "position", "status", "source_url", "details", "ai_generated", "created_at", "confirmed", "place_id", "archived", "archived_at", "list_id", "version"],
   client_errors: ["id", "user_id", "at", "kind", "message", "path", "stack", "user_agent"],

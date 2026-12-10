@@ -54,3 +54,10 @@ describe("firstSentence spacing", () => {
     );
   });
 });
+
+describe("firstSentence abbreviations", () => {
+  it("reads past St. and U.S.", () => {
+    expect(firstSentence("St. John's is the capital of Newfoundland. It is old.")).toBe("St. John's is the capital of Newfoundland.");
+    expect(firstSentence("Scranton is a city in the U.S. State of Pennsylvania. More.")).toBe("Scranton is a city in the U.S. State of Pennsylvania.");
+  });
+});

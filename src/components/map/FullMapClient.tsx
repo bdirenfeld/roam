@@ -18,7 +18,8 @@ import WhereToStaySheet from "./WhereToStaySheet";
 import type { PlaceResult } from "./AddToTripSheet";
 import type { Trip, Day, Card, CardType, StayCandidate } from "@/types/database";
 import { makeMaterialPinElement, makePinElement } from "@/lib/mapPins";
-import { Funnel, ThumbsUp, Files } from "@phosphor-icons/react";
+import { ThumbsUp, Files } from "@phosphor-icons/react";
+import { CategoryPill, FilterToggle, SubPill } from "./FilterPills";
 import { isRecommended } from "@/lib/recommendedBy";
 import { useBookingUpload } from "@/components/trip/useBookingUpload";
 import DocumentsSheet from "@/components/plan/DocumentsSheet";
@@ -1085,9 +1086,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
                     {rows.map((r) => {
                       const chosen = r.on && !allOn;
                       return (
-                        <button key={r.label} onClick={() => tap(r.label)} className="px-2.5 py-1 rounded-full text-[11.5px] font-medium transition-all duration-200" style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", background: chosen ? "#1A1A2E" : r.on ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)", color: chosen ? "#FFFFFF" : r.on ? "#374151" : "#9CA3AF" }}>
-                          {r.label} <span style={{ opacity: 0.55 }}>{r.n}</span>
-                        </button>
+                        <SubPill key={r.label} label={r.label} n={r.n} on={r.on} chosen={chosen} onClick={() => tap(r.label)} />
                       );
                     })}
                   </div>
@@ -1105,23 +1104,14 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
                   const active = activeTypes.has(typeKey);
                   const chosen = active && activeTypes.size < ALL_FILTER_TYPES.length;
                   return (
-                    <button
+                    <CategoryPill
                       key={typeKey}
+                      label={label}
+                      color={color}
+                      active={active}
+                      chosen={chosen}
                       onClick={() => handleActiveTypesChange(tapFilter(activeTypes, ALL_FILTER_TYPES, typeKey))}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all duration-200"
-                      style={{
-                        backdropFilter: "blur(8px)",
-                        WebkitBackdropFilter: "blur(8px)",
-                        background: chosen ? "#1A1A2E" : active ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.5)",
-                        color: chosen ? "#FFFFFF" : active ? "#374151" : "#9CA3AF",
-                      }}
-                    >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full flex-shrink-0 transition-opacity duration-200"
-                        style={{ background: chosen ? "#FFFFFF" : color, opacity: active ? 1 : 0.3 }}
-                      />
-                      {label}
-                    </button>
+                    />
                   );
                 })}
               </div>
@@ -1182,29 +1172,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
           {/* Filter button — always at bottom of the stack; Plan my trip
               beside it while saved places are off the days (28 Sep 2026). */}
           <div className="flex items-center gap-2">
-          <button
-            onClick={() => setFilterOpen((v) => !v)}
-            data-walk="map-filter"
-            className="relative self-start flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors duration-200"
-            style={{
-              backdropFilter: "blur(8px)",
-              WebkitBackdropFilter: "blur(8px)",
-              background: filterOpen ? "#1A1A2E" : "rgba(255,255,255,0.9)",
-              color: filterOpen ? "#FFFFFF" : "#374151",
-            }}
-          >
-            <span aria-hidden="true" data-testid="filter-target" className={CHIP_TARGET} />
-            <Funnel size={13} weight="light" color={filterOpen ? "#FFFFFF" : "#374151"} />
-            {filterOpen ? "Done" : "Filter"}
-            {!filterOpen && filterNarrowed > 0 && (
-              <span
-                className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold"
-                style={{ background: "#B0541F", color: "#FFFFFF" }}
-              >
-                {filterNarrowed}
-              </span>
-            )}
-          </button>
+          <FilterToggle open={filterOpen} narrowed={filterNarrowed} onClick={() => setFilterOpen((v) => !v)} targetClassName={CHIP_TARGET} walk="map-filter" />
           {/* On every trip (1 Oct 2026); the sheet explains a full or empty one.
               Desktop only (Brennan, 15 Nov 2026): planning happens on the computer;
               the phone is for being on the trip. Same for Find places below. */}

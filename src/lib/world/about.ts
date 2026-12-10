@@ -16,9 +16,16 @@ export function firstSentence(extract: string): string | null {
   // Wikipedia's extract already drops some asides and leaves "Kyoto City , is": close that gap too.
   const plain = extract.replace(/\s*\([^()]*\)/g, "").replace(/\s+/g, " ").replace(/\s+([,.;:])/g, "$1").trim();
   if (!plain) return null;
-  // A full stop that ends a sentence: not "St." or "U.S." (a capital letter or a space follows).
-  const m = plain.match(/^.+?[.!?](?=\s+[A-Z"“]|$)/);
-  let s = (m ? m[0] : plain).trim();
+  // The first full stop followed by a capital (or the end) that isn't an abbreviation:
+  // "St. John's is…" once came out as "St." (9 Dec 2026).
+  let end = plain.length;
+  const stop = /[.!?](?=\s+[A-Z"“]|$)/g;
+  for (let m = stop.exec(plain); m; m = stop.exec(plain)) {
+    if (/(?:^|\s)(?:St|Mt|Ft|Dr|Mr|Mrs|Ms|Jr|Sr|No|Co|Inc|[A-Z](?:\.[A-Z])*)\.$/.test(plain.slice(0, m.index + 1))) continue;
+    end = m.index + 1;
+    break;
+  }
+  let s = plain.slice(0, end).trim();
   if (s.length > 220) s = s.slice(0, 217).replace(/\s+\S*$/, "") + "…";
   return s;
 }

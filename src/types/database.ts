@@ -366,6 +366,10 @@ export interface BeenPlace {
   year: number | null
   source: string | null
   created_at: string
+  /** Its Google place, for the pin card (photo, rating, description). */
+  place_id: string | null
+  /** Wikipedia's first sentence, when Google has no description. */
+  about: string | null
 }
 
 export type AttachmentParseStatus = 'parsing' | 'parsed' | 'failed' | 'skipped'

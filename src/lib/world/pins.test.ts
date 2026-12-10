@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from "vitest";
-import { countByKind, kmBetween, shownPins, tripPinName, wishKindCounts, worldPins } from "./pins";
+import { countByKind, kmBetween, shownPins, subCounts, tripPinName, worldPins } from "./pins";
 
 afterEach(() => vi.useRealTimers());
 
@@ -73,9 +73,9 @@ const WISH_TYPED = [
 describe("wishlist kinds", () => {
   const pins = worldPins([], WISH_TYPED, null);
   it("groups his wishlist into the legend's kinds, in legend order", () => {
-    expect(wishKindCounts(pins)).toEqual([
-      { kind: "Cities", n: 2 }, { kind: "Regions", n: 1 }, { kind: "Countries", n: 1 },
-      { kind: "Nature", n: 2 }, { kind: "Sights", n: 1 }, { kind: "Hotels", n: 1 }, { kind: "Other", n: 1 },
+    expect(subCounts(pins, "wish")).toEqual([
+      { sub: "Cities", n: 2 }, { sub: "Regions", n: 1 }, { sub: "Countries", n: 1 },
+      { sub: "Nature", n: 2 }, { sub: "Sights", n: 1 }, { sub: "Hotels", n: 1 }, { sub: "Other", n: 1 },
     ]);
   });
   it("shows only the chosen kind and sub-kind", () => {
@@ -98,5 +98,12 @@ describe("been places with no journey", () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-09T12:00:00"));
     const pins = worldPins(TRIPS, [], HOME, BEEN).filter((p) => p.beenId);
     expect(pins.map((p) => [p.name, p.kind])).toEqual([["Iceland", "been"], ["Ottawa", "been"]]);
+  });
+  it("Been opens into Journeys (filled) and Places (hollow)", () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-09T12:00:00"));
+    const pins = worldPins(TRIPS, [], HOME, BEEN);
+    expect(subCounts(pins, "been")).toEqual([{ sub: "Journeys", n: 4 }, { sub: "Places", n: 2 }]);
+    expect(pins.filter((p) => p.kind === "been" && p.hollow).map((p) => p.name)).toEqual(["Iceland", "Ottawa"]);
+    expect(shownPins(pins, new Set(["been"] as const), new Set(["Places"])).map((p) => p.name)).toEqual(["Iceland", "Ottawa"]);
   });
 });

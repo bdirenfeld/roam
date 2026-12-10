@@ -4,7 +4,7 @@
 import type { BeenPlace, Trip, WishlistDestination } from "@/types/database";
 import { isPastJourney } from "@/lib/tripRecency";
 import { SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
-import { WISH_KINDS, wishKind, type WishKind } from "./googleFacts";
+import { WISH_KINDS, wishKind } from "./googleFacts";
 
 export type PinKind = "booked" | "been" | "wish";
 
@@ -18,9 +18,14 @@ export interface WorldPin {
   tripId?: string;
   wishId?: string;
   beenId?: string;
-  /** A wishlist pin's kind (Cities, Nature, …): the legend's second level. */
-  wishKind?: WishKind;
+  /** The Filter's second level: a wishlist place's kind (Cities, Nature, …); Journeys or Places for Been. */
+  sub?: string;
+  /** No journey behind it: drawn hollow, the trip map's rule (hollow = an idea, filled = planned). */
+  hollow?: boolean;
 }
+
+/** The Filter's sub-pills for Been, in order. */
+export const BEEN_SUBS = ["Journeys", "Places"] as const;
 
 /** Within this distance of home, a journey is not a pin: the week at the cottage, a day downtown. */
 export const HOME_RADIUS_KM = 100;
@@ -52,30 +57,32 @@ export function worldPins(trips: TripRow[], wishlist: WishRow[], home: { lat: nu
     if (t.archived || t.title === SAMPLE_TITLE) continue;
     if (t.destination_lat == null || t.destination_lng == null) continue;
     if (nearHome(t.destination_lat, t.destination_lng)) continue;
-    pins.push({ key: `trip:${t.id}`, kind: isPastJourney(t) ? "been" : "booked", name: tripPinName(t), lat: t.destination_lat, lng: t.destination_lng, tripId: t.id });
+    pins.push({ key: `trip:${t.id}`, kind: isPastJourney(t) ? "been" : "booked", name: tripPinName(t), lat: t.destination_lat, lng: t.destination_lng, tripId: t.id, ...(isPastJourney(t) ? { sub: "Journeys" } : {}) });
   }
   // Places he has been with no journey (photo folders, email labels): a "been" pin, unless a journey is there.
   const tripPins = pins.slice();
   for (const b of been) {
     if (nearHome(b.lat, b.lng)) continue;
     if (tripPins.some((p) => kmBetween(p.lat, p.lng, b.lat, b.lng) < SAME_PLACE_KM)) continue;
-    pins.push({ key: `been:${b.id}`, kind: "been", name: b.name, lat: b.lat, lng: b.lng, beenId: b.id });
+    pins.push({ key: `been:${b.id}`, kind: "been", name: b.name, lat: b.lat, lng: b.lng, beenId: b.id, sub: "Places", hollow: true });
   }
   for (const w of wishlist) {
     if (w.lat == null || w.lng == null) continue;
-    pins.push({ key: `wish:${w.id}`, kind: "wish", name: w.name, lat: w.lat, lng: w.lng, wishId: w.id, wishKind: wishKind((w.place as { details?: Record<string, unknown> } | null | undefined)?.details) });
+    pins.push({ key: `wish:${w.id}`, kind: "wish", name: w.name, lat: w.lat, lng: w.lng, wishId: w.id, sub: wishKind((w.place as { details?: Record<string, unknown> } | null | undefined)?.details) });
   }
   return pins;
 }
 
-/** The wishlist's kinds that have pins, in legend order, with their counts. */
-export function wishKindCounts(pins: WorldPin[]): { kind: WishKind; n: number }[] {
-  return WISH_KINDS.map((kind) => ({ kind, n: pins.filter((p) => p.kind === "wish" && p.wishKind === kind).length })).filter((r) => r.n > 0);
+/** A kind's sub-pills that have pins, in order, with their counts (the trip map's sub-type row). */
+export function subCounts(pins: WorldPin[], kind: PinKind): { sub: string; n: number }[] {
+  const order: readonly string[] = kind === "wish" ? WISH_KINDS : kind === "been" ? BEEN_SUBS : [];
+  return order.map((sub) => ({ sub, n: pins.filter((p) => p.kind === kind && p.sub === sub).length })).filter((r) => r.n > 0);
 }
 
-/** The pins the legend leaves on the map: the chosen kinds and, for the wishlist, the chosen sub-kinds. */
-export function shownPins(pins: WorldPin[], kinds: Set<PinKind>, wishKinds: Set<WishKind>): WorldPin[] {
-  return pins.filter((p) => kinds.has(p.kind) && (p.kind !== "wish" || wishKinds.has(p.wishKind ?? "Other")));
+/** The pins the Filter leaves on the map: the chosen kinds; with one kind chosen, its chosen sub-pills (null = all). */
+export function shownPins(pins: WorldPin[], kinds: Set<PinKind>, subs: Set<string> | null): WorldPin[] {
+  const only = kinds.size === 1 ? Array.from(kinds)[0] : null;
+  return pins.filter((p) => kinds.has(p.kind) && (!subs || p.kind !== only || subs.has(p.sub ?? "")));
 }
 
 export function countByKind(pins: WorldPin[]): Record<PinKind, number> {
