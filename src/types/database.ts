@@ -349,6 +349,8 @@ export interface WishlistDestination {
   source: string
   climate: unknown
   created_at: string
+  /** Its Google place (9 Dec 2026, world map): the pin card reads photo, website, rating and description from it. */
+  place_id: string | null
 }
 
 export type AttachmentParseStatus = 'parsing' | 'parsed' | 'failed' | 'skipped'

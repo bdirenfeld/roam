@@ -151,7 +151,7 @@ export default async function TripsPage() {
 
   return (
     <div>
-      <AppHeader avatarUrl={profile?.avatar_url} showNewTrip />
+      <AppHeader avatarUrl={profile?.avatar_url} showNewTrip showWorld />
 
       {/* Desktop bounded column; mobile passes through */}
       <div className="md:max-w-[1100px] md:mx-auto md:px-14 md:pt-10 md:pb-12">

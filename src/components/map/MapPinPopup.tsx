@@ -23,6 +23,16 @@ import { createPortal } from "react-dom";
 import { NavigationSheet } from "@/components/ui/NavigationSheet";
 import { directionsUrl, googleDirectionsUrl, readDirectionsApp } from "@/lib/directions";
 import { sortOptionLists } from "@/lib/sortOptions";
+import { NewJourneyLink } from "@/components/overlays/AppOverlays";
+import type { NewJourneySeed } from "@/lib/newJourneySeed";
+import { googleReviewCount, googleSummary, googleTypeLabel, reviewCountLabel } from "@/lib/world/googleFacts";
+
+/** The world map's wishlist pin (9 Dec 2026): the trip card, plus Google's kind, description and
+ *  review count, "Plan a journey" there, and Remove takes it off the wishlist. No day, no note editing. */
+export interface WishlistMode {
+  planSeed: NewJourneySeed;
+  onRemove: () => void;
+}
 
 /**
  * "https://vt.tiktok.com/ZSVWDnuF8/" → "TikTok".
@@ -284,6 +294,7 @@ function CardBody({
   onPutOnDay,
   days,
   tripId,
+  wishlist,
 }: {
   card: Card;
   onClose: () => void;
@@ -297,6 +308,7 @@ function CardBody({
   onPutOnDay?: (day: Day) => Promise<void> | void;
   days?: Day[];
   tripId?: string;
+  wishlist?: WishlistMode;
 }) {
   const { toast } = useToast();
   const supabase         = createClient();
@@ -335,7 +347,10 @@ function CardBody({
   const recommendedBy    = readRecommendedBy(details);
   const notesRaw         = details?.notes;
   const notes            = typeof notesRaw === "string" && notesRaw.trim() ? notesRaw.trim() : null;
-  const subTypeLabel     = place.sub_type ? (SUB_TYPE_LABEL[place.sub_type] ?? place.sub_type) : null;
+  const google           = wishlist ? ((place as { details?: unknown }).details as Record<string, unknown> | null) : null;
+  const summary          = googleSummary(google);
+  const reviewCount      = googleReviewCount(google);
+  const subTypeLabel     = wishlist ? googleTypeLabel(google) : place.sub_type ? (SUB_TYPE_LABEL[place.sub_type] ?? place.sub_type) : null;
 
   const [isEditing, setIsEditing]               = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -396,7 +411,7 @@ function CardBody({
   })() : null;
   // "Remove" beside "more" / "Less" on the phone (16 Nov 2026): it must stay one tap
   // away (a map tap can add a place by accident) but no longer costs its own row.
-  const canRemove = !desktop && !!onCardDelete && !showDeleteConfirm && !showItineraryMsg && !showDayList;
+  const canRemove = !desktop && (!!onCardDelete || !!wishlist) && !showDeleteConfirm && !showItineraryMsg && !showDayList;
   const removeLink = canRemove ? (
     <button type="button" onClick={handleTrashClick} data-testid="pin-remove"
       className="relative underline underline-offset-2 decoration-[rgba(26,26,46,0.25)] hover:text-gray-600 text-[11.5px] text-gray-400">
@@ -491,6 +506,7 @@ function CardBody({
   // A scheduled pin used to refuse ("remove it from your day plan first")
   // and offer nothing to do it with. It now offers the action itself.
   function handleTrashClick() {
+    if (wishlist) { wishlist.onRemove(); onClose(); return; }
     // The phone asks one plain question for every place (16 Nov 2026, the
     // mock he approved): remove it, and if it is on a day it comes off that day too.
     if (desktop && card.status === "in_itinerary") {
@@ -635,13 +651,13 @@ function CardBody({
                 const tint = PIN_COLORS[place.type];
                 const pill = (
                   <>
-                    <span aria-hidden="true" className="flex items-center" dangerouslySetInnerHTML={{ __html: getMaterialIconHTML(place.sub_type ?? null, 13) }} />
+                    {!wishlist && <span aria-hidden="true" className="flex items-center" dangerouslySetInnerHTML={{ __html: getMaterialIconHTML(place.sub_type ?? null, 13) }} />}
                     <span className="truncate">{subTypeLabel}</span>
                   </>
                 );
                 const cls = "inline-flex items-center gap-1 min-w-0 rounded-md px-1.5 py-[3px] text-[11.5px] font-semibold";
                 const style = { color: tint, background: `${tint}14` };
-                return onCardUpdate ? (
+                return onCardUpdate && !wishlist ? (
                   <button onClick={() => setIsEditing((v) => !v)} aria-label="Change the type" data-testid="pin-type-pill" className={cls} style={style}>{pill}</button>
                 ) : (
                   <span data-testid="pin-type-pill" className={cls} style={style}>{pill}</span>
@@ -650,11 +666,14 @@ function CardBody({
               {rating !== undefined && (
                 <span className="inline-flex items-center gap-1 text-[12px] font-medium" style={{ color: "#B45309" }}>
                   <OneStar />{rating.toFixed(1)}
+                  {reviewCount !== null && <span className="font-normal text-gray-400">({reviewCountLabel(reviewCount)})</span>}
                 </span>
               )}
             </div>
           </div>
         </div>
+
+        {summary && <p data-testid="pin-google-summary" className="text-[12px] text-gray-700 mt-1.5 leading-snug">{summary}</p>}
 
         {/* The note and the recommender, folded. Closed: the first line of the
             note, then one grey line — "more · from TikTok · ★ recommended by".
@@ -665,7 +684,7 @@ function CardBody({
           <>
             {/* Phone: the Intent only, even opened (16 Nov 2026: a long "Know before
                 you go" pushed Less off the screen). The whole note is the day card's. */}
-            {!desktop ? (
+            {!desktop || wishlist ? (
               notes ? <p data-testid="pin-note-lead" className="text-[12px] text-gray-600 mt-1.5 leading-snug">{noteLead(notes) ?? notes}</p> : null
             ) : (
             <DetailsField
@@ -684,7 +703,7 @@ function CardBody({
             />
             )}
             {/* No empty "Who recommended it?" prompt on the phone (planning). */}
-            {!desktop ? recLine : (
+            {!desktop || wishlist ? recLine : (
             <DetailsField
               card={card}
               fieldKey="recommended_by"
@@ -725,7 +744,7 @@ function CardBody({
                 {/* The note's first real sentence, past "**Intent**" — the card face's rule (lib/noteLead). */}
                 <p className="text-[12px] text-gray-600 mt-1.5 leading-snug line-clamp-2">{noteLead(notes) ?? notes}</p>
               </button>
-            ) : desktop ? (
+            ) : desktop && !wishlist ? (
               <DetailsField
                 card={card}
                 fieldKey="notes"
@@ -749,6 +768,20 @@ function CardBody({
             {/* One line for who sent you, and the post itself (16 Nov 2026): it was
                 "from TikTok · ★ via TikTok", a second star beside the rating's. */}
             {recLine}
+            {!desktop && wishlist && (
+              <div className="mt-2.5">
+              <NewJourneyLink
+                seed={wishlist.planSeed}
+                title="Plan a journey"
+                ariaLabel={`Plan a journey to ${place.title}`}
+                className="relative inline-flex items-center gap-1.5 rounded-full h-[34px] px-3.5 active:opacity-70 transition-opacity"
+                style={{ background: "rgba(26,26,46,0.06)", fontWeight: 500, fontSize: "12.5px", color: "#1A1A2E" }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Plan a journey
+              </NewJourneyLink>
+              </div>
+            )}
           </>
         )}
 
@@ -800,7 +833,18 @@ function CardBody({
                 line and the day button is gone — planning lives on the computer. */}
             {desktop && (
             <div className="mt-2 md:mt-2.5 flex items-center justify-between gap-2">
-            {onDay && tripId ? (
+            {wishlist ? (
+              <NewJourneyLink
+                seed={wishlist.planSeed}
+                title="Plan a journey"
+                ariaLabel={`Plan a journey to ${place.title}`}
+                className="flex items-center gap-1.5 rounded-full h-9 px-3.5 active:opacity-70 transition-opacity"
+                style={{ background: "rgba(26,26,46,0.06)", fontWeight: 500, fontSize: "12.5px", color: "#1A1A2E" }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Plan a journey
+              </NewJourneyLink>
+            ) : onDay && tripId ? (
               <Link
                 href={`/trips/${tripId}/days/${onDay.id}`}
                 className="flex items-center gap-1.5 rounded-full h-9 px-3.5 min-w-0 active:opacity-70 transition-opacity"
@@ -876,14 +920,14 @@ function CardBody({
             old bin: a saved pin asks "Remove this place from your map?", a
             scheduled one offers to take it off its day; the host's toast and
             Undo follow through onCardDelete. */}
-        {desktop && onCardDelete && !showDeleteConfirm && !showItineraryMsg && !showDayList && (
+        {desktop && (onCardDelete || wishlist) && !showDeleteConfirm && !showItineraryMsg && !showDayList && (
           <div className="mt-2 text-center">
             <button
               type="button"
               onClick={handleTrashClick}
               className="text-[11.5px] text-gray-400 hover:text-gray-600 underline underline-offset-2 decoration-[rgba(26,26,46,0.25)]"
             >
-              Remove from map
+              {wishlist ? "Remove from wishlist" : "Remove from map"}
             </button>
           </div>
         )}
@@ -974,11 +1018,12 @@ interface Props {
   onPutOnDay?: (day: Day) => Promise<void> | void;
   days?: Day[];
   tripId?: string;
+  wishlist?: WishlistMode;
   /** Anchored popups: the popup's height (px, arrow included) on first layout and on every resize, so the host can slide the map if it is cut off (lib/map/popupRoom). */
   onPlaced?: (popupHeight: number) => void;
 }
 
-export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, onCardDelete, onCardCreated, onPickMore, onPutOnDay, days, tripId, onPlaced }: Props) {
+export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, onCardDelete, onCardCreated, onPickMore, onPutOnDay, days, tripId, onPlaced, wishlist }: Props) {
   useEscapeKey(onClose);
   const placedRef = useRef<HTMLDivElement>(null);
   const onPlacedRef = useRef(onPlaced); onPlacedRef.current = onPlaced;
@@ -1018,7 +1063,7 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
           className="bg-white rounded-2xl overflow-hidden flex flex-col"
           style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.20)", maxHeight: "65vh" }}
         >
-          <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} />
+          <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} />
         </div>
 
         {/* Downward triangle */}
@@ -1050,7 +1095,7 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
         className="relative bg-white rounded-2xl overflow-hidden w-full max-w-sm animate-in zoom-in-95 duration-200 max-h-[85dvh] flex flex-col"
         style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}
       >
-        <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} />
+        <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} />
       </div>
     </div>
   );

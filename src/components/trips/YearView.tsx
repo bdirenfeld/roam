@@ -472,6 +472,15 @@ export default function YearView({ trips, familyDates }: Props) {
   // (immediately — the picker closes before the insert lands) and saves it
   // to the wishlist with its climate computed, unless an equivalent row is
   // already there. "The wishlist is places whose weather I care about."
+  // The wishlist row's place, one of the user's places (bulk-import enriches it); none if it fails.
+  const linkPlace = async (googlePlaceId: string): Promise<string | null> => {
+    try {
+      const res = await fetch("/api/places/bulk-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ google_place_ids: [googlePlaceId] }) });
+      const body = (await res.json()) as { imported?: { place_id: string }[] };
+      return res.ok ? body.imported?.[0]?.place_id ?? null : null;
+    } catch { return null; }
+  };
+
   const handleSearchPick = async (p: Prediction) => {
     if (resolving) return;
     setResolving(true);
@@ -502,6 +511,8 @@ export default function YearView({ trips, familyDates }: Props) {
     // a failed fetch still inserts (climate null).
     const climateArr = await fetchClimate(place.lat, place.lng).catch(() => null);
     const location = compactAddress(place.address, name);
+    // Its Google place (9 Dec 2026): the world map's pin card reads photo, website and rating from it.
+    const placeId = await linkPlace(p.place_id);
     const { data, error } = await supabase
       .from("wishlist_destinations")
       .insert({
@@ -516,6 +527,7 @@ export default function YearView({ trips, familyDates }: Props) {
         why: null,
         source: "app",
         climate: climateArr,
+        place_id: placeId,
       })
       .select(WISHLIST_COLS)
       .single();

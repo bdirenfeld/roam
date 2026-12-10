@@ -7,9 +7,11 @@ interface AppHeaderProps {
   avatarUrl?: string | null;
   subtitle?: string;
   showNewTrip?: boolean;
+  /** The globe to the world map (Journeys only; the landing demo has nowhere for it to go). */
+  showWorld?: boolean;
 }
 
-export default function AppHeader({ avatarUrl, subtitle, showNewTrip }: AppHeaderProps) {
+export default function AppHeader({ avatarUrl, subtitle, showNewTrip, showWorld }: AppHeaderProps) {
   return (
     <header className="flex md:hidden items-center justify-between px-4 py-3 border-b border-gray-100 bg-white sticky top-0 z-30">
       <div className="flex items-baseline gap-2.5 min-w-0">
@@ -46,6 +48,20 @@ export default function AppHeader({ avatarUrl, subtitle, showNewTrip }: AppHeade
               </svg>
             </div>
           </NewJourneyLink>
+        )}
+
+        {/* The world map (9 Dec 2026): where you've been, where you're booked, your wishlist.
+            Between Plan a journey and the avatar, his order; outlined like the avatar. */}
+        {showWorld && (
+          <Link href="/world" title="Your world map" aria-label="Your world map" className="relative" data-testid="world-door">
+            <span aria-hidden="true" className="absolute -inset-x-1 -inset-y-1.5" />
+            <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center border border-gray-200">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9" />
+              </svg>
+            </div>
+          </Link>
         )}
 
         {/* Profile avatar */}

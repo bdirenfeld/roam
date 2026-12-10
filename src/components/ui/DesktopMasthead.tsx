@@ -386,6 +386,28 @@ export default function DesktopMasthead({ previewPath }: { previewPath?: string 
         </NewJourneyLink>
       )}
 
+      {/* The world map (9 Dec 2026), between Plan a journey and the avatar on the same pages:
+          a quiet disc the avatar's size, so it reads as one of the bar's own controls. */}
+      {!showTripStrip && (
+        <Link
+          href="/world"
+          title="Your world map"
+          aria-label="Your world map"
+          data-testid="world-door"
+          className="hover:bg-[rgba(255,255,255,0.22)] transition-colors"
+          style={{
+            display: "inline-flex", alignItems: "center", justifyContent: "center",
+            width: 32, height: 32, borderRadius: "50%", marginRight: 14, flexShrink: 0,
+            background: "rgba(255,255,255,0.14)", color: ON_BAR,
+          }}
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9M12 3c-2.5 2.6-3.8 5.6-3.8 9s1.3 6.4 3.8 9" />
+          </svg>
+        </Link>
+      )}
+
       {/* No Search and no "?" here since 25 Sep 2026 (Brennan): the map has
           its own search and the Journeys page finds a journey; the guide is
           a long page nobody reads and will come back as short recordings.

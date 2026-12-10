@@ -9,6 +9,10 @@ const FIELDS = [
   "opening_hours",
   "price_level",
   "types",
+  // The world map's pin card (9 Dec 2026): Google's one-line description and the review count.
+  // Both are Atmosphere fields, a tier `rating` already bills, so they add nothing to the cost.
+  "editorial_summary",
+  "user_ratings_total",
 ].join(",");
 
 export type FetchDetailsFailure =
