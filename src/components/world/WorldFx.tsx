@@ -8,7 +8,7 @@
 // - A scene about one place turns the globe to it first, then lands on the real pin.
 // - A tap anywhere fades it out; the canvas never takes the tap, so the map still works.
 // - Nothing plays when the phone asks for reduced motion (it is still counted as seen).
-// - ?worldfx=<kind> plays that kind now, with whatever the map has, for checking.
+// - ?worldfx=<kind> plays that kind now, with whatever the map has, for checking; ?worldfx=off plays none.
 import { useEffect, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { kmBetween } from "@/lib/world/pins";
@@ -85,6 +85,7 @@ export default function WorldFx({ map, ready, trips, wishlist, been, home, userI
   useEffect(() => {
     if (!ready || !map || playing.current) return;
     const forced = new URLSearchParams(window.location.search).get("worldfx") as MilestoneKind | null;
+    if (forced === ("off" as MilestoneKind)) return; // ?worldfx=off: nothing plays (the phone check's card shots)
     const storeKey = `roam:worldFx:${userId ?? "guest"}`;
     const all = milestones(places, home, today, trips);
     let pick: Milestone | null;

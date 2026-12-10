@@ -3061,3 +3061,11 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 - Sideways phone: `fitZoom` (lib/world/globe) sizes the globe to the short side, and the world screen must
   not take `md:top-16` when `phone` (812 wide crosses `md`, which leaves a blank masthead band).
 - The phone viewer takes `--land`, `--q=worldfx=<kind>` and `--at=<ms,...>` (timed shots) for checking these.
+
+### World map: Wishlist / Been (9 Dec 2026)
+- Search results carry two buttons, **Wishlist** and **Been** (`addPlace(p, kind)`); the Filter no longer decides where a search saves.
+- A world-map place card shows `KindSwitch` (Wishlist | Been) beside Plan a journey; moving calls `wishToBeen` / `beenToWish` in WorldMap (insert the other table's row, delete this one, toast with Undo). No dropdown: he rejected the in-card list as too big.
+- World-map cards have no Directions door. On a computer, website/call sit on the "Remove from map" line.
+- On a computer a journey's card opens on its pin (`anchorCard`), and the Filter stays. `fitZoom` returns 1.9 for a box with no height yet (it was log2(0) and shrank the globe to a dot).
+- Zoom +/− buttons bottom-right on phone and computer (hidden behind the phone journey card).
+- `?worldfx=off` turns the one-time animations off, for screenshots.

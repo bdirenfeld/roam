@@ -200,8 +200,8 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
 
   useEffect(() => {
     setAnchor(null);
-    if (ready && (sel?.wishId || sel?.beenId)) anchorCard(sel);
-    // A journey's card sits at the foot of the phone (top-left on a computer): turn the globe to its pin.
+    if (ready && (sel?.wishId || sel?.beenId || (sel?.tripId && !phone))) anchorCard(sel);
+    // A journey's card sits at the foot of the phone: turn the globe to its pin.
     else if (ready && sel?.tripId && mapRef.current && box.current) {
       mapRef.current.easeTo({ center: [sel.lng, sel.lat], offset: [0, phone ? -Math.round(box.current.clientHeight * 0.12) : 0], duration: 600 });
     }
@@ -217,7 +217,8 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     return () => clearTimeout(t);
   }, [query]);
 
-  const addPlace = async (p: Prediction) => {
+  /** Add a searched place as the kind its button says: Wishlist or Been (9 Dec 2026). */
+  const addPlace = async (p: Prediction, kind: "wish" | "been") => {
     if (saving || !userId) return;
     setSaving(true);
     setResults([]);
@@ -230,6 +231,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
       if (!res.ok || !placeId) throw new Error("import");
       const { data: place } = await supabase.from("places").select("*").eq("id", placeId).single();
       if (!place || place.lat == null || place.lng == null) throw new Error("place");
+      if (kind === "been") { await addBeen(place as Place, placeId, predMain(p)); return; }
       const already = wishlist.find((w) => w.place_id === placeId || (w.lat != null && w.lng != null && Math.abs(w.lat - place.lat) < 0.05 && Math.abs(w.lng - place.lng) < 0.05));
       if (already) { setQuery(""); setSelected(`wish:${already.id}`); return; }
       const name = place.title || predMain(p);
@@ -266,6 +268,55 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     } finally {
       setSaving(false);
     }
+  };
+
+  /** Save a searched place as Been, or open it if it is already there. */
+  const addBeen = async (place: Place, placeId: string, fallback: string) => {
+    const supabase = createClient();
+    const already = been.find((b) => b.place_id === placeId || (Math.abs(b.lat - (place.lat ?? 0)) < 0.05 && Math.abs(b.lng - (place.lng ?? 0)) < 0.05));
+    setQuery("");
+    if (already) { setSelected(`been:${already.id}`); return; }
+    const { data: row, error } = await supabase.from("been_places").insert({ user_id: userId, name: place.title || fallback, lat: place.lat, lng: place.lng, year: null, source: "app", place_id: placeId })
+      .select("id, name, lat, lng, year, about, place_id").single();
+    if (error || !row) throw error ?? new Error("insert");
+    const saved = { ...(row as Omit<BeenWithPlace, "place">), place };
+    setBeen((prev) => [...prev, saved]);
+    setSelected(`been:${saved.id}`);
+    toast({ message: "Saved to Been.", undo: async () => { setSelected(null); setBeen((prev) => prev.filter((b) => b.id !== saved.id)); await supabase.from("been_places").delete().eq("id", saved.id); } });
+  };
+
+  /** Wishlist → Been: the same place, now a place he has been (the card's switch, 9 Dec 2026). */
+  const wishToBeen = async (w: WishWithPlace, undoable = true): Promise<BeenWithPlace | null> => {
+    const supabase = createClient();
+    if (w.lat == null || w.lng == null || !userId) return null;
+    const { data: row, error } = await supabase.from("been_places").insert({ user_id: userId, name: w.name, lat: w.lat, lng: w.lng, year: null, source: "app", place_id: w.place_id, about: w.about })
+      .select("id, name, lat, lng, year, about, place_id").single();
+    if (error || !row) { toast({ message: "Couldn't move that. Try again." }); return null; }
+    await supabase.from("wishlist_destinations").delete().eq("id", w.id);
+    const b = { ...(row as Omit<BeenWithPlace, "place">), place: w.place };
+    setWishlist((cur) => cur.filter((x) => x.id !== w.id));
+    setBeen((cur) => [...cur, b]);
+    setSelected(`been:${b.id}`);
+    if (undoable) toast({ message: `${w.name} moved to Been.`, undo: () => { void beenToWish(b, false); } });
+    return b;
+  };
+
+  /** Been → Wishlist. */
+  const beenToWish = async (b: BeenWithPlace, undoable = true): Promise<WishWithPlace | null> => {
+    const supabase = createClient();
+    if (!userId) return null;
+    const { data: row, error } = await supabase.from("wishlist_destinations").insert({
+      user_id: userId, name: b.name, location: b.place?.address ? compactAddress(b.place.address, b.name) : null, lat: b.lat, lng: b.lng,
+      drive_hours: null, budget: null, best_time: null, why: null, source: "app", climate: null, place_id: b.place_id ?? null, about: b.about ?? null,
+    }).select("id, name, location, lat, lng, why, place_id, about").single();
+    if (error || !row) { toast({ message: "Couldn't move that. Try again." }); return null; }
+    await supabase.from("been_places").delete().eq("id", b.id);
+    const w = { ...(row as Omit<WishWithPlace, "place">), place: b.place ?? null };
+    setBeen((cur) => cur.filter((x) => x.id !== b.id));
+    setWishlist((cur) => [...cur, w]);
+    setSelected(`wish:${w.id}`);
+    if (undoable) toast({ message: `${b.name} moved to your wishlist.`, undo: () => { void wishToBeen(w, false); } });
+    return w;
   };
 
   const removeWish = (w: WishWithPlace) => {
@@ -364,22 +415,27 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         </div>
         {results.length > 0 && (
           <div className="mt-2 ml-11 md:ml-12 bg-white rounded-2xl shadow-lg border border-gray-100 py-1" data-testid="world-results">
+            {/* Each result says how it goes on the map: one tap on Wishlist or Been (his pick, 9 Dec 2026). */}
             {results.map((p) => (
-              <button key={p.place_id} type="button" onClick={() => addPlace(p)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-gray-50">
-                <span className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0" aria-hidden="true">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z" /><circle cx="12" cy="9.5" r="2.5" /></svg>
-                </span>
-                <span className="min-w-0">
+              <div key={p.place_id} className="w-full flex items-center gap-2 pl-3 pr-2 py-2" data-testid="world-result">
+                <span className="min-w-0 flex-1">
                   <span className="block text-[14px] text-gray-900 truncate">{predMain(p)}</span>
                   {predSecondary(p) && <span className="block text-[12px] text-gray-500 truncate">{predSecondary(p)}</span>}
                 </span>
-              </button>
+                {(["wish", "been"] as const).map((k) => (
+                  <button key={k} type="button" onClick={() => addPlace(p, k)} data-testid={`world-add-${k}`}
+                    aria-label={`Add ${predMain(p)} to ${k === "wish" ? "your wishlist" : "places you've been"}`}
+                    className="relative flex-shrink-0 inline-flex items-center gap-1 h-8 rounded-full px-2.5 text-[12px] font-semibold active:opacity-70"
+                    style={{ background: `${COLOR[k]}1A`, color: COLOR[k] }}>
+                    <span aria-hidden="true" className="absolute -inset-y-1.5 inset-x-0" />
+                    {k === "wish"
+                      ? <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0112 8a4.3 4.3 0 017.5 2.5c0 5.4-7.5 10-7.5 10z" fill="currentColor" /></svg>
+                      : <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                    {k === "wish" ? "Wishlist" : "Been"}
+                  </button>
+                ))}
+              </div>
             ))}
-          </div>
-        )}
-        {selTrip && !phone && (
-          <div className="mt-3 rounded-2xl overflow-hidden shadow-xl bg-white p-2" data-testid="world-trip-card">
-            <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} />
           </div>
         )}
       </div>
@@ -390,7 +446,29 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         </div>
       )}
 
-      {!selTrip && (
+      {selTrip && !phone && anchor && (
+        // On its pin, above it, with the pin's own point showing below.
+        <div className="fixed z-40 w-[340px] rounded-2xl overflow-hidden shadow-xl bg-white p-2" data-testid="world-trip-card"
+          style={{ left: anchor.x, top: anchor.y, transform: "translate(-50%, calc(-100% - 30px))" }}>
+          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} />
+        </div>
+      )}
+
+      {!(selTrip && phone) && (
+        <div className="absolute right-3 bottom-10 md:right-5 md:bottom-8 z-10 flex flex-col rounded-full bg-white shadow-sm border border-gray-200 overflow-hidden" data-testid="world-zoom">
+          {([["in", "Zoom in", "M12 5v14M5 12h14"], ["out", "Zoom out", "M5 12h14"]] as const).map(([d, label, path], i) => (
+            <button key={d} type="button" aria-label={label} title={label}
+              onClick={() => { const m = mapRef.current; if (m) { if (d === "in") m.zoomIn({ duration: 300 }); else m.zoomOut({ duration: 300 }); } }}
+              className="w-10 h-10 flex items-center justify-center active:bg-gray-100 hover:bg-gray-50"
+              style={{ borderTop: i ? "1px solid rgba(26,26,46,0.08)" : undefined }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={path} /></svg>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* The Filter stays on a computer with a journey open; the phone's journey card covers its corner. */}
+      {!(selTrip && phone) && (
         <div className="absolute left-3 bottom-10 md:left-5 md:bottom-8 flex flex-col gap-2 z-10" data-testid="world-legend">
           {filterOpen && (
             <div className="flex flex-col gap-2 animate-in fade-in duration-200">
@@ -430,12 +508,14 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
             planSeed: { destDisplay: planDisplay(selWish), destLat: selWish.lat ?? undefined, destLng: selWish.lng ?? undefined },
             onRemove: () => removeWish(selWish),
             about: selWish.about,
+            kind: { value: "wish", onChange: () => { void wishToBeen(selWish); } },
           } : {
             planSeed: { destDisplay: selBeen!.place?.address ?? selBeen!.name, destLat: selBeen!.lat, destLng: selBeen!.lng },
             onRemove: () => removeBeen(selBeen!),
             about: selBeen!.about ?? null,
             removeLabel: "Remove from map",
             visited: { year: selBeen!.year ?? null, onSetYear: (year) => setBeenYear(selBeen!, year) },
+            kind: { value: "been", onChange: () => { void beenToWish(selBeen!); } },
           }}
         />
       )}

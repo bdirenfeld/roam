@@ -38,6 +38,8 @@ export interface WishlistMode {
   removeLabel?: string;
   /** A past place: "Visited 2014", or "Add year" to set it (his ask, 9 Dec 2026). */
   visited?: { year: number | null; onSetYear: (year: number) => void };
+  /** Wishlist or Been, switched on the card (his ask, 9 Dec 2026: search only ever saved to the wishlist). */
+  kind?: { value: "wish" | "been"; onChange: (k: "wish" | "been") => void };
 }
 
 /**
@@ -425,6 +427,10 @@ function CardBody({
       <span aria-hidden="true" className="absolute -inset-3" />Remove
     </button>
   ) : null;
+  // The world map (9 Dec 2026, his pick from the clickable mock): a small two-way switch,
+  // Wishlist | Been, beside Plan a journey. Tap the other side to move the place.
+  const kindSwitch = wishlist?.kind ? <KindSwitch kind={wishlist.kind} /> : null;
+  const toWishLink = null;
   const closeMore = () => { setNotesOpen(false); setNoteAuto(false); if (!desktop) setPhotosOpen(false); };
   const [scheduling, setScheduling]               = useState(false);
   // Directions (6 Oct 2026, taps audit): the same as the card sheet's address
@@ -450,7 +456,7 @@ function CardBody({
   // ride the more / less line, so the kind and the stars keep their full width.
   const doors = !desktop ? (
                 <span className="ml-auto flex items-center gap-1 flex-shrink-0" data-testid="pin-doors">
-                  {googleDirectionsUrl(navTarget) && (
+                  {googleDirectionsUrl(navTarget) && !wishlist && (
                     <button type="button" onClick={openDirections} aria-label="Directions" title="Directions"
                       className="relative w-[34px] h-[34px] rounded-full flex items-center justify-center" style={{ background: "#1A1A2E", color: "#fff" }}>
                       <span aria-hidden="true" className="absolute -inset-[5px]" />
@@ -772,11 +778,13 @@ function CardBody({
                 render={(v) => <p className="text-[12px] text-gray-600 mt-1.5 leading-snug">{v}</p>}
               />
             ) : null}
-            {(notes || doors || removeLink) && (
+            {(notes || doors || removeLink || toWishLink) && (
               <div className="mt-1 flex items-center gap-2 text-[11.5px] text-gray-400 leading-snug">
                 {notes && <button onClick={openMore} className="relative underline underline-offset-2 decoration-[rgba(26,26,46,0.25)] hover:text-gray-600"><span aria-hidden="true" className="absolute -inset-3" />more</button>}
                 {notes && removeLink && <span aria-hidden="true" className="text-gray-300">·</span>}
                 {removeLink}
+                {removeLink && toWishLink && <span aria-hidden="true" className="text-gray-300">·</span>}
+                {toWishLink}
                 {doors && <span className="ml-auto">{doors}</span>}
               </div>
             )}
@@ -784,19 +792,21 @@ function CardBody({
                 "from TikTok · ★ via TikTok", a second star beside the rating's. */}
             {recLine}
             {!desktop && wishlist && (
-              <div className="mt-2.5">
+              <div className="mt-2.5 flex items-center gap-2" data-testid="pin-action-row">
               <NewJourneyLink
                 seed={wishlist.planSeed}
                 title="Plan a journey"
                 ariaLabel={`Plan a journey to ${place.title}`}
-                className="relative inline-flex items-center gap-1.5 rounded-full h-[34px] px-3.5 active:opacity-70 transition-opacity"
+                className="relative inline-flex items-center gap-1.5 rounded-full h-[34px] px-3 whitespace-nowrap flex-shrink-0 active:opacity-70 transition-opacity"
                 style={{ background: "rgba(26,26,46,0.06)", fontWeight: 500, fontSize: "12.5px", color: "#1A1A2E" }}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 Plan a journey
               </NewJourneyLink>
+              {kindSwitch && <span className="ml-auto">{kindSwitch}</span>}
               </div>
             )}
+
           </>
         )}
 
@@ -849,16 +859,19 @@ function CardBody({
             {desktop && (
             <div className="mt-2 md:mt-2.5 flex items-center justify-between gap-2">
             {wishlist ? (
+              <div className="flex items-center gap-2">
               <NewJourneyLink
                 seed={wishlist.planSeed}
                 title="Plan a journey"
                 ariaLabel={`Plan a journey to ${place.title}`}
-                className="flex items-center gap-1.5 rounded-full h-9 px-3.5 active:opacity-70 transition-opacity"
+                className="flex items-center gap-1.5 rounded-full h-9 px-3 whitespace-nowrap flex-shrink-0 active:opacity-70 transition-opacity"
                 style={{ background: "rgba(26,26,46,0.06)", fontWeight: 500, fontSize: "12.5px", color: "#1A1A2E" }}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
                 Plan a journey
               </NewJourneyLink>
+              {kindSwitch}
+              </div>
             ) : onDay && tripId ? (
               <Link
                 href={`/trips/${tripId}/days/${onDay.id}`}
@@ -873,14 +886,14 @@ function CardBody({
             ) : canAddToDay ? (
               <button
                 onClick={() => setShowDayList(true)}
-                className="flex items-center gap-1.5 rounded-full h-9 px-3.5 active:opacity-70 transition-opacity"
+                className="flex items-center gap-1.5 rounded-full h-9 px-3 whitespace-nowrap flex-shrink-0 active:opacity-70 transition-opacity"
                 style={{ background: "rgba(26,26,46,0.06)", fontWeight: 500, fontSize: "12.5px", color: "#1A1A2E" }}
               >
                 <BookmarkSimple size={14} weight="light" color="#1A1A2E" />
                 Put on a day
               </button>
             ) : <span />}
-            <div className="flex items-center gap-1.5 flex-shrink-0">
+            {!wishlist?.kind && <div className="flex items-center gap-1.5 flex-shrink-0">
               {!desktop && !notes && onCardUpdate && (
                 <button
                   type="button"
@@ -892,7 +905,7 @@ function CardBody({
                   <PencilSimple size={15} weight="light" color="#1A1A2E" />
                 </button>
               )}
-              {googleDirectionsUrl(navTarget) && (
+              {googleDirectionsUrl(navTarget) && !wishlist && (
                 <button
                   type="button"
                   onClick={openDirections}
@@ -925,7 +938,7 @@ function CardBody({
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.44 2 2 0 0 1 3.6 1.2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.8a2 2 0 0 1-.45 2.11L7.6 9.1a16 16 0 0 0 7.3 7.3l1.27-1.26a2 2 0 0 1 2.11-.45c.9.34 1.84.57 2.8.7A2 2 0 0 1 22 16.92z" /></svg>
                 </a>
               )}
-            </div>
+            </div>}
             </div>
             )}
           </>
@@ -935,7 +948,27 @@ function CardBody({
             old bin: a saved pin asks "Remove this place from your map?", a
             scheduled one offers to take it off its day; the host's toast and
             Undo follow through onCardDelete. */}
-        {desktop && (onCardDelete || wishlist) && !showDeleteConfirm && !showItineraryMsg && !showDayList && (
+        {desktop && wishlist?.kind && !showDeleteConfirm && (
+          <div className="mt-2 flex items-center gap-1.5" data-testid="pin-world-foot">
+            <button type="button" onClick={handleTrashClick} data-testid="pin-remove"
+              className="text-[11.5px] text-gray-400 hover:text-gray-600 underline underline-offset-2 decoration-[rgba(26,26,46,0.25)]">
+              Remove from map
+            </button>
+            {website && (
+              <a href={website} target="_blank" rel="noopener noreferrer" aria-label="Website" title="Website"
+                className="ml-auto w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
+                <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 16, color: "#1A1A2E" }}>language</span>
+              </a>
+            )}
+            {phone && (
+              <a href={`tel:${phone}`} aria-label="Call" title={phone}
+                className={`${website ? "" : "ml-auto "}w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors`}>
+                <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 16, color: "#1A1A2E" }}>call</span>
+              </a>
+            )}
+          </div>
+        )}
+        {desktop && (onCardDelete || (wishlist && !wishlist.kind)) && !showDeleteConfirm && !showItineraryMsg && !showDayList && (
           <div className="mt-2 text-center">
             <button
               type="button"
@@ -1139,5 +1172,32 @@ function VisitedYear({ year, onSetYear }: { year: number | null; onSetYear: (yea
     <button type="button" onClick={() => setEditing(true)} data-testid="pin-visited" className="mt-1.5 block text-[12px] text-left" style={{ color: year ? "#374151" : "#9CA3AF" }}>
       {year ? <>Visited <span className="font-medium">{year}</span></> : "+ Add year"}
     </button>
+  );
+}
+
+const KIND_LOOK = {
+  wish: { label: "Wishlist", color: "#7C83D6", icon: <path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0112 8a4.3 4.3 0 017.5 2.5c0 5.4-7.5 10-7.5 10z" fill="currentColor" /> },
+  been: { label: "Been", color: "#1D9E75", icon: <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /> },
+} as const;
+
+/** Wishlist | Been on a world-map place: the side it's on is white and in its colour. */
+function KindSwitch({ kind }: { kind: NonNullable<WishlistMode["kind"]> }) {
+  return (
+    <span role="group" aria-label="Saved as" data-testid="pin-kind-switch"
+      className="inline-flex items-center h-[30px] rounded-full p-[2px] flex-shrink-0" style={{ background: "rgba(26,26,46,0.06)" }}>
+      {(["wish", "been"] as const).map((k) => {
+        const look = KIND_LOOK[k], on = kind.value === k;
+        return (
+          <button key={k} type="button" aria-pressed={on} data-testid={`pin-kind-${k}`}
+            onClick={() => { if (!on) kind.onChange(k); }}
+            className="relative inline-flex items-center gap-1 h-[26px] rounded-full px-2 whitespace-nowrap transition-colors"
+            style={{ fontSize: "12px", fontWeight: 600, color: on ? look.color : "rgba(26,26,46,0.45)", background: on ? "#fff" : "transparent", boxShadow: on ? "0 1px 3px rgba(26,26,46,0.14)" : undefined }}>
+            <span aria-hidden="true" className="absolute -inset-y-[7px] inset-x-0" />
+            <svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true">{look.icon}</svg>
+            {look.label}
+          </button>
+        );
+      })}
+    </span>
   );
 }
