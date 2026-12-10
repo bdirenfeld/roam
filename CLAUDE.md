@@ -3070,3 +3070,4 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 - Zoom +/− buttons bottom-right on phone and computer (hidden behind the phone journey card).
 - `?worldfx=off` turns the one-time animations off, for screenshots.
 - Trip and week maps' Mapbox zoom (`.mapboxgl-ctrl-group` in globals.css) wears the world map's joined white pill.
+- A journey's card on the world map is `WorldTripCard` (small white card like a place's: photo square, name, Booked/Been tag, dates, Open journey), not the Journeys page's TripCard.
