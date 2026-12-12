@@ -21,7 +21,7 @@ import WeekBoard from "./WeekBoard";
 
 const days = [{ id: "d1", trip_id: "t", day_number: 1, date: "2027-06-03", theme: null, cards: [] }] as unknown as DayWithCards[];
 const trip = { id: "t", title: "Paris", destination: "Paris, France", start_date: "2027-06-03", end_date: "2027-06-03" } as unknown as Trip;
-const mapPanelWidth = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("div[style]")].find((d) => d.className.includes("flex-shrink-0 h-full"))?.style.width;
+const mapPanelWidth = (c: HTMLElement) => Array.from(c.querySelectorAll<HTMLElement>("div[style]")).find((d) => d.className.includes("flex-shrink-0 h-full"))?.style.width;
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
