@@ -45,6 +45,8 @@ interface Props {
   onGiveTimes?: () => void;
   /** The trip's stay names, so the way home reads "→ Villa" and "Back at the villa". */
   stays?: string[];
+  /** "Night in transit · lands LHR Sun 14 Mar, 6:30 AM" when the day's night is spent on a flight (lib/trips/nights). */
+  night?: string | null;
   /** Ports from the day before where the ship stayed the night: their "All aboard" is today. */
   carryPorts?: Card[];
   /** The phone's Day view (28 Nov 2026, lib/day/dayGrid): the timed cards as an Outlook-style day. */
@@ -198,6 +200,7 @@ export default function CardTimeline({
   underway = false,
   onGiveTimes,
   stays = [],
+  night = null,
   carryPorts,
   asDay = false,
   rowFlags,
@@ -354,6 +357,14 @@ export default function CardTimeline({
               <span aria-hidden="true" data-testid="give-times-target" className="absolute -inset-y-1 -inset-x-2" />
               Give these times
             </button>
+          )}
+
+          {/* The night in the air (13 Dec 2026, a red-eye demo): a first day with a flight and no hotel
+              read as a missing booking. Said once, at the end of the day, in the "Any time" voice. */}
+          {night && (
+            <p data-testid="night-in-transit" className="mt-1 mb-2 pl-[33px] text-[12.5px]" style={{ color: "rgba(26,26,46,0.55)" }}>
+              {night}
+            </p>
           )}
 
           {/* Always-available add — the gap connector only appears between

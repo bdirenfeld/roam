@@ -13,6 +13,8 @@ import { searchCountries } from "@/lib/entry/countries";
 import { tripCountries } from "@/lib/entry/countries";
 import { startZoomFor } from "@/lib/places/regions";
 import { stayRuns, stayOn } from "@/lib/stays/stayRuns";
+import { flightTimes } from "@/lib/trips/nights";
+import { passDate } from "@/lib/flights/pass";
 import { stayGaps, dayGapFlags } from "@/lib/stays/flightGap";
 import { useTripFlights } from "@/components/cards/FlightPass";
 import { dayArea } from "@/lib/places/dayArea";
@@ -51,7 +53,7 @@ import { useEveOfDepartureToast } from "@/hooks/useEveOfDepartureToast";
 import { useSaveDaysOffline } from "@/hooks/useSaveDaysOffline";
 import { useSaveFilesOffline } from "@/hooks/useSaveFilesOffline";
 import { monthTitle } from "@/lib/day/monthTitle";
-import { formatTimeRange } from "@/lib/formatTime";
+import { formatTimeRange, formatTimeValue } from "@/lib/formatTime";
 import { agendaOrder } from "@/lib/agendaOrder";
 import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
@@ -693,6 +695,18 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     return same.find((c) => c.day_id === dayWithCards.id) ?? same.find((c) => c.id === run.cardId) ?? same[0] ?? null;
   }, [hotelCards, stays, dayWithCards.date, dayWithCards.id]);
 
+  // A night in the air (13 Dec 2026, lib/trips/nights): no hotel tonight and a flight that lands
+  // tomorrow or later, so the day says where the night goes instead of looking unbooked.
+  const transitNight = useMemo(() => {
+    const date = dayWithCards.date;
+    if (stays.some((r) => r.checkIn <= date && date < r.checkOut)) return null;
+    for (const c of localCards) {
+      const f = flightTimes({ id: c.id, date, start_time: c.start_time, end_time: c.end_time, details: (c.details ?? null) as Record<string, unknown> | null, place: c.place ? { title: c.place.title, sub_type: c.place.sub_type } : null });
+      if (f && f.depart_date <= date && date < f.arrive_date) return `Night in transit · lands ${f.to} ${passDate(f.arrive_date)}, ${formatTimeValue(f.arrive_time)}`;
+    }
+    return null;
+  }, [stays, localCards, dayWithCards.date]);
+
   // Flights against the hotel's hours (27 Nov 2026, lib/stays/flightGap): "You land 3 h before
   // check-in" on the hotel the day you land, "Leave 2 h after check-out" on the flight the day you go.
   const tripFlights = useTripFlights(trip.id, stays.length > 0, 0);
@@ -1296,6 +1310,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
               airBands={phone && dayView === "day" ? airBands : undefined}
               onGiveTimes={readOnly ? undefined : () => void arrangeDayCards(dayWithCards, "rest")}
               stays={accommodationCard?.place?.title ? [accommodationCard.place.title] : []}
+              night={transitNight}
               carryPorts={carryPorts}
               rowFlags={gapFlags}
             />

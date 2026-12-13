@@ -43,6 +43,11 @@ export function cardTimes(card: TimedCard): { start: string | null; end: string 
   if (!departure || !/^\d{1,2}:\d{2}$/.test(departure)) return stored;
   if (card.start_time.slice(0, 5) !== departure.padStart(5, "0")) return stored;
 
+  // Saved with its own dates (13 Dec 2026, lib/trips/nights): the card is on the day it leaves.
+  // A red-eye landing at 6:30 AM read as landing on its departure day, so the trip's first day
+  // showed "6:30 AM Heathrow" and no takeoff.
+  if (onDepartureDay(det) && card.end_time.slice(0, 5) < card.start_time.slice(0, 5)) return { start: card.start_time, end: null };
+
   // Lands on a later day than it leaves, by the airports' own clocks (30 Nov 2026, Japan: 1:00 PM
   // Toronto → 4:35 PM Tokyo the next day): the card is on the day you leave, so it sits at takeoff.
   // Showing the landing time put "4:35 PM Haneda" on the Toronto day.
@@ -79,6 +84,16 @@ export function gridTimes(card: TimedCard): { start: string | null; end: string 
 }
 
 /**
+ * A flight saved with its departure date (the connector's add_flight, 13 Dec 2026) is on the
+ * day it leaves, whatever its clock times look like. Before that, a landing earlier than the
+ * takeoff was read as a card kept on the day it lands (Rome AC890, entered by hand), and the
+ * connector's red-eyes and flights home across the date line read a day early.
+ */
+export function onDepartureDay(det: Record<string, unknown> | null | undefined): boolean {
+  return typeof det?.departure_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(det.departure_date);
+}
+
+/**
  * An overnight flight kept on the day it LANDS (19 Nov 2026): the same cards
  * cardTimes moves to their landing, with a landing earlier than the takeoff.
  * Rome AC890 sits on Wed 22 Apr, 19:45 → 10:20: it left Toronto Tue 21 Apr
@@ -87,6 +102,7 @@ export function gridTimes(card: TimedCard): { start: string | null; end: string 
  */
 export function storedOnLandingDay(card: TimedCard): boolean {
   if (!card.start_time || !card.end_time) return false;
+  if (onDepartureDay(card.details as Record<string, unknown> | null)) return false;
   if (card.end_time.slice(0, 5) >= card.start_time.slice(0, 5)) return false;
   return cardTimes(card).start === card.end_time;
 }

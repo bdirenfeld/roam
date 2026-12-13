@@ -785,3 +785,40 @@ describe("the seven connector fixes (12 Dec 2026)", () => {
     } finally { delete process.env.ANTHROPIC_API_KEY; }
   });
 });
+
+describe("red-eyes and the nights they cover (13 Dec 2026: a demo YYZ → LHR read 18:30–06:30 with no dates)", () => {
+  it("add_flight stores both dates, get_trip shows both ends and a night in transit, and nothing is flagged", async () => {
+    const f = await call("add_flight", { trip_id: "tus", date: "2027-08-27", from_airport: "YYZ", to_airport: "PSA", depart_time: "18:30", arrive_time: "08:45" });
+    expect(f.isError).toBeFalsy();
+    expect(f.json).toMatchObject({ flight: "Departs Fri Aug 27, 6:30pm YYZ → Arrives Sat Aug 28, 8:45am PSA (+1 day)", departs: "2027-08-27", arrives: "2027-08-28" });
+    expect(f.json.note).toMatch(/night of Fri Aug 27 is a night in transit/);
+    expect(db.tables.cards.find((x) => x.id === f.json.card_id)!.details).toMatchObject({ departure_date: "2027-08-27", arrival_date: "2027-08-28", departure_tz: "America/Toronto", arrival_tz: "Europe/Rome" });
+    // No stay yet for the 28th: that night is the gap.
+    expect(f.json.warnings).toEqual(["No stays on this trip yet: the night of Sat Aug 28 has nowhere to sleep. Add a stay for each night (add_stay), or the flight if they spend a night in the air."]);
+    const s = await call("add_stay", { trip_id: "tus", query: "Villa Zambaldi", check_in_date: "2027-08-28", check_out_date: "2027-08-29" });
+    expect(s.json.warnings).toBeUndefined();
+    const g = await call("get_trip", { trip_id: "tus" });
+    expect(g.json.warnings).toEqual([]);
+    expect(g.json.days[0].night).toBe("Night in transit (lands PSA Sat Aug 28, 8:45am)");
+    expect(g.json.days[1].night).toBe("Villa Zambaldi");
+    const fl = g.json.days[0].cards.find((x: { card_id: string }) => x.card_id === f.json.card_id);
+    expect(fl).toMatchObject({ time: "18:30", depart: { date: "2027-08-27", time: "18:30", airport: "YYZ", tz: "America/Toronto" }, arrive: { date: "2027-08-28", time: "08:45", airport: "PSA", tz: "Europe/Rome" }, arrives_days_later: 1 });
+  });
+  it("add_flight refuses an arrival date the clocks contradict, before writing anything", async () => {
+    const r = await call("add_flight", { trip_id: "tus", date: "2027-08-27", from_airport: "YYZ", to_airport: "PSA", depart_time: "18:30", arrive_time: "08:45", arrive_date: "2027-08-27" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toMatch(/lands Sat Aug 28/);
+  });
+  it("create_trip says a new trip has no stays yet", async () => {
+    const r = await call("create_trip", { title: "London", destination: "London, UK", start_date: "2027-03-13", end_date: "2027-03-15" });
+    expect(r.json.warnings).toEqual([expect.stringMatching(/^No stays on this trip yet: the nights of Sat Mar 13 to Sun Mar 14 \(2 nights\)/)]);
+  });
+  it("update_card moving a flight's times keeps its dates true, and refuses a contradiction", async () => {
+    const f = await call("add_flight", { trip_id: "tus", date: "2027-08-27", from_airport: "YYZ", to_airport: "PSA", depart_time: "08:00", arrive_time: "22:00" });
+    expect(f.json.arrives).toBe("2027-08-27");
+    const u = await call("update_card", { card_id: f.json.card_id, start_time: "18:30", end_time: "08:45" });
+    expect(u.json.flight).toBe("Departs Fri Aug 27, 6:30pm YYZ → Arrives Sat Aug 28, 8:45am PSA (+1 day)");
+    const bad = await call("update_card", { card_id: f.json.card_id, overnight: false, arrive_date: "2027-08-27" });
+    expect(bad.isError).toBe(true);
+  });
+});

@@ -29,6 +29,9 @@ import { isTravelLeg } from "@/lib/travel/leg";
 import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/paywall/allowance";
 import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch";
 import { withPassengerList } from "@/lib/flights/travellers";
+import { flightTimes as flightOf, flightDateCheck, nightCheck, type NightCard, type Night } from "@/lib/trips/nights";
+import { airportCode, airportZone } from "@/lib/flights/airportZones";
+import { onDepartureDay, storedOnLandingDay } from "@/lib/cardTime";
 import { FROM_DEFAULT, inviteMail, looksLikeEmail, newShareToken, recordInvite, sendInviteMail } from "@/lib/invites/send";
 import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
@@ -187,6 +190,37 @@ async function flightDay(c: Ctx, t: { id: string; start_date: string; end_date: 
   for (let i = 0; i < ordered.length; i++) await c.db.from("days").update({ day_number: i + 1 }).eq("id", ordered[i].id);
   await c.db.from("trips").update({ start_date: start, end_date: end }).eq("id", t.id);
   return { id: ordered.find((x) => x.date === d)!.id, note: `The trip now runs ${start} to ${end} so the flight has its day.` };
+}
+
+/** Every night of a trip and what is wrong with them (13 Dec 2026, lib/trips/nights). */
+async function tripNights(c: Ctx, tripId: string): Promise<ReturnType<typeof nightCheck>> {
+  const [{ data: trip }, { data: days }, { data: cards }] = await Promise.all([
+    c.db.from("trips").select("start_date, end_date").eq("id", tripId).maybeSingle(),
+    c.db.from("days").select("id, date, theme").eq("trip_id", tripId).order("date"),
+    c.db.from("cards").select("id, day_id, place_id, status, start_time, end_time, details, place:places (title, sub_type)").eq("trip_id", tripId).not("archived", "is", true).neq("status", "cut"),
+  ]);
+  const t = trip as { start_date: string; end_date: string } | null;
+  const ds = (days ?? []) as { id: string; date: string; theme: string | null }[];
+  if (!t) return { nights: [], flights: [], warnings: [] };
+  return nightCheck(t, ds, nightCards((cards ?? []) as unknown as NightRow[], ds));
+}
+type NightRow = { id: string; day_id: string | null; place_id?: string | null; status?: string | null; start_time: string | null; end_time: string | null; details: Record<string, unknown> | null; place: { title?: string | null; sub_type?: string | null } | null };
+const nightCards = (rows: NightRow[], days: { id: string; date: string }[]): NightCard[] => {
+  const dateOf = new Map(days.map((d) => [d.id, d.date]));
+  return rows.map((r) => ({ id: r.id, date: (r.day_id && dateOf.get(r.day_id)) || null, start_time: r.start_time, end_time: r.end_time, place_id: r.place_id ?? null, status: r.status ?? null, details: r.details, place: r.place }));
+};
+/** What get_trip says about a day's night. */
+function nightLine(n: Night | undefined): string | undefined {
+  if (!n) return undefined;
+  if (n.kind === "stay") return n.stay;
+  if (n.kind === "cruise") return "On the ship";
+  if (n.kind === "transit") return `Night in transit (lands ${n.lands})`;
+  return "No stay";
+}
+/** The flight times a write is about to store, with both dates and clocks (add_flight, update_card). */
+function flightDates(from: string, to: string, departDate: string, arriveDate: string): Record<string, string> {
+  const zf = airportZone(airportCode(from) ?? from), zt = airportZone(airportCode(to) ?? to);
+  return { departure_date: departDate, arrival_date: arriveDate, ...(zf ? { departure_tz: zf } : {}), ...(zt ? { arrival_tz: zt } : {}) };
 }
 
 /** What the app would warn about (28 Nov 2026 feedback): closed that day, opening late, closing early, overlaps. */
@@ -547,7 +581,7 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "get_trip", description: "Read a whole trip (with app_url, the link that opens it in the Roam app): every day with its cards in time order (places, stays, flights, travel, events, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), duplicates, pace (days with an empty morning or afternoon, and light days with at most one thing to do: fill them before handing the trip back), been_before (the places, restaurants and activities from the user's earlier trips to this city: plan new ones, and add one of these again only if the user asks), repeats (cards on this trip they already did on an earlier trip), and guides: what the cruise line or host gave (shore excursions by port, restaurants, things to do, services like a massage or groceries), one short line per tip. Plan from the guides first: they are what the traveller was actually offered. get_guide gives one in full, with how to add each tip. Card ids here are what update_card and remove_card take.",
+    name: "get_trip", description: "Read a whole trip (with app_url, the link that opens it in the Roam app): every day with its cards in time order (places, stays, flights, travel, events, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), duplicates, pace (days with an empty morning or afternoon, and light days with at most one thing to do: fill them before handing the trip back), been_before (the places, restaurants and activities from the user's earlier trips to this city: plan new ones, and add one of these again only if the user asks), repeats (cards on this trip they already did on an earlier trip), warnings (nights with no stay, two stays on one night, a hotel booked for a night spent on a plane, a flight landing after the trip: fix them before presenting the trip), each day's night (the stay, 'On the ship', or 'Night in transit' when a flight is in the air that night), each flight's departure and arrival with their own dates, clocks and airports (a red-eye arrives the next day: say both dates when you describe it), and guides: what the cruise line or host gave (shore excursions by port, restaurants, things to do, services like a massage or groceries), one short line per tip. Plan from the guides first: they are what the traveller was actually offered. get_guide gives one in full, with how to add each tip. Card ids here are what update_card and remove_card take.",
     inputSchema: S({ trip_id: T }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
@@ -557,6 +591,15 @@ export const TOOLS: Tool[] = [
         c.db.from("trip_guides").select("id, title, content").eq("trip_id", t.id).order("created_at"),
       ]);
       const rows = (cards ?? []) as unknown as Row[];
+      // Both ends of every flight and every night of the trip (13 Dec 2026, a demo red-eye: the flight read
+      // "18:30–06:30" with no dates, and nothing said why the first night had no hotel).
+      const dayList = (days ?? []) as { id: string; date: string; day_number: number; theme: string | null }[];
+      const nc = nightCheck(t, dayList, nightCards(rows as unknown as NightRow[], dayList));
+      const withFlight = (r: Row) => {
+        const o = cardOut(r);
+        const f = nc.flights.find((x) => x.card_id === r.id);
+        return f ? { ...o, time: f.depart_time, flight: f.label, depart: { date: f.depart_date, time: f.depart_time, airport: f.from, tz: f.depart_tz }, arrive: { date: f.arrive_date, time: f.arrive_time, airport: f.to, tz: f.arrive_tz }, ...(f.days_later ? { arrives_days_later: f.days_later } : {}) } : o;
+      };
       const hist = await historyFor(c, { id: t.id, destination: t.destination, lat: t.destination_lat, lng: t.destination_lng, start_date: t.start_date });
       const repeats = rows.flatMap((r) => {
         const v = visitedBefore(hist.visits, { place_id: (r as { place_id?: string | null }).place_id ?? null, google_place_id: (r.place as { google_place_id?: string | null } | null)?.google_place_id ?? null });
@@ -565,9 +608,12 @@ export const TOOLS: Tool[] = [
       return {
         trip: t,
         app_url: appUrl(c, t.id),
-        days: ((days ?? []) as { id: string; date: string; day_number: number; theme: string | null }[]).map((d) => ({
-          date: d.date, day: d.day_number, title: d.theme, cards: rows.filter((r) => r.day_id === d.id).map(cardOut),
-        })),
+        // Fix these before showing the trip to anyone: nights with no stay, two stays on a night, a hotel on a night in the air.
+        warnings: nc.warnings,
+        days: dayList.map((d) => {
+          const night = nightLine(nc.nights.find((n) => n.date === d.date));
+          return { date: d.date, day: d.day_number, title: d.theme, ...(night ? { night } : {}), cards: rows.filter((r) => r.day_id === d.id).map(withFlight) };
+        }),
         // Ideas on the trip's map with no day, card ids included, so a card sent back with
         // update_card date: null can be found, rescheduled or removed (28 Nov 2026 feedback).
         map_places: rows.filter((r) => !r.day_id).map(cardOut),
@@ -667,7 +713,8 @@ export const TOOLS: Tool[] = [
       await c.db.from("days").insert(days);
       // The cover photo, as the new-journey form asks for one (28 Nov 2026: Muse's Montreal trip had none).
       const cover = await fetchAndStoreCover(c.db, id, dest).catch(() => null);
-      return { trip_id: id, app_url: appUrl(c, id), days: days.length, cover: !!cover };
+      const { warnings } = nightCheck({ start_date: start, end_date: end }, days, []);
+      return { trip_id: id, app_url: appUrl(c, id), days: days.length, cover: !!cover, ...(warnings.length ? { warnings } : {}) };
     },
   },
   {
@@ -959,27 +1006,33 @@ export const TOOLS: Tool[] = [
         details: { check_out: co, ...(str(a, "notes") ? { notes: str(a, "notes") } : {}), ...costDetails(a), ...termsDetails(a) },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
-      return { card_id: (data as { id: string }).id, stay: p.title, nights: datesBetween(ci, co).length - 1 };
+      const { warnings } = await tripNights(c, t.id);
+      return { card_id: (data as { id: string }).id, stay: p.title, nights: datesBetween(ci, co).length - 1, ...(warnings.length ? { warnings } : {}) };
     },
   },
   {
-    name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times. A flight up to two days before the trip starts (or after it ends) stretches the trip to include its day. One card per flight, however many are flying: list every traveller in passengers (name and seat) and each gets their own boarding pass on it. A flight that is booked: booked: true with its confirmation. A flight that is only a plan (a likely schedule, a search result not bought yet) is indicative (say indicative: true; it is also the default with no booked and no confirmation); the app marks it Indicative so it is never mistaken for a booking, and update_card booked: true with the confirmation turns it into the booked flight later.",
-    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, confirmation: T, passengers: PASSENGERS, notes: T, booked: { type: "boolean" }, indicative: { type: "boolean", description: "A planned flight, not bought; shown as Indicative in the app. The default when booked is not true and there is no confirmation" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
+    name: "add_flight", description: "Add a flight on its departure day (date is the day it leaves): airports as IATA codes, local departure and arrival times, each on its own airport's clock. A flight that lands on a later day (a red-eye, a long-haul east) needs nothing more where Roam knows both airports' clocks; say arrive_date (the day it lands) or overnight: true anyway, and Roam refuses one that contradicts the times. The night it is in the air is a night in transit: no hotel that night, and the stay starts the day it lands. A flight up to two days before the trip starts (or after it ends) stretches the trip to include its day. One card per flight, however many are flying: list every traveller in passengers (name and seat) and each gets their own boarding pass on it. A flight that is booked: booked: true with its confirmation. A flight that is only a plan (a likely schedule, a search result not bought yet) is indicative (say indicative: true; it is also the default with no booked and no confirmation); the app marks it Indicative so it is never mistaken for a booking, and update_card booked: true with the confirmation turns it into the booked flight later.",
+    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, arrive_date: { type: "string", description: "YYYY-MM-DD, the day it lands, when that is not the departure day" }, overnight: { type: "boolean", description: "true when it lands the next day (a red-eye)" }, flight_number: T, airline: T, confirmation: T, passengers: PASSENGERS, notes: T, booked: { type: "boolean" }, indicative: { type: "boolean", description: "A planned flight, not bought; shown as Indicative in the app. The default when booked is not true and there is no confirmation" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       // Indicative unless it is bought (12 Dec 2026): booked: false, or no booked and no confirmation, is a plan.
       if (a.indicative === true && (a.booked === true || str(a, "confirmation"))) throw new ToolError("An indicative flight isn't booked: leave out booked and confirmation, or drop indicative if it is bought.");
       const indicative = a.indicative === true || (a.indicative !== false && a.booked !== true && !str(a, "confirmation"));
       const from = str(a, "from_airport", true)!.toUpperCase(), to = str(a, "to_airport", true)!.toUpperCase();
-      const p = await place(c, { query: `${to} airport` }, null, { type: "logistics", sub_type: "flight_arrival" });
-      const fd = await flightDay(c, t, date(a, "date", true)!);
-      const dId = fd.id;
       const dep = toTime(a.depart_time, "depart_time")!, arr = toTime(a.arrive_time, "arrive_time")!;
+      const leaves = date(a, "date", true)!;
+      // Both ends' dates before anything is written (13 Dec 2026): a landing the clocks contradict is refused.
+      const chk = flightDateCheck({ date: leaves, from, to, depart: dep.slice(0, 5), arrive: arr.slice(0, 5), arrive_date: date(a, "arrive_date"), overnight: typeof a.overnight === "boolean" ? a.overnight : null });
+      if (chk.error) throw new ToolError(chk.error);
+      const p = await place(c, { query: `${to} airport` }, null, { type: "logistics", sub_type: "flight_arrival" });
+      const fd = await flightDay(c, t, leaves);
+      const dId = fd.id;
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
         start_time: dep, end_time: arr, confirmed: a.booked === true, ai_generated: true,
         details: withPassengerList({
           origin_airport: from, arriving_at: to, departure_time: dep.slice(0, 5), arrival_time: arr.slice(0, 5), title: `Fly to ${p.title}`,
+          ...flightDates(from, to, leaves, chk.arrive_date),
           ...(indicative ? { indicative: true } : {}),
           ...(str(a, "confirmation") ? { confirmation: str(a, "confirmation") } : {}),
           ...(str(a, "flight_number") ? { flight_number: str(a, "flight_number") } : {}), ...(str(a, "airline") ? { airline: str(a, "airline") } : {}), ...(str(a, "notes") ? { notes: str(a, "notes") } : {}),
@@ -987,7 +1040,11 @@ export const TOOLS: Tool[] = [
         }, a.passengers),
       }).select("id").single();
       if (error) throw new ToolError(error.message);
-      return { card_id: (data as { id: string }).id, flight: `${from} → ${to}`, status: indicative ? "indicative (shown as Indicative, not booked)" : "booked", ...(fd.note ? { note: fd.note } : {}) };
+      const id = (data as { id: string }).id;
+      const sched = flightOf({ id, date: leaves, start_time: dep, end_time: arr, details: { origin_airport: from, arriving_at: to, departure_time: dep.slice(0, 5), ...flightDates(from, to, leaves, chk.arrive_date) }, place: { sub_type: "flight_arrival" } });
+      const { warnings } = await tripNights(c, t.id);
+      const notes = [fd.note, chk.note].filter(Boolean).join(" ");
+      return { card_id: id, flight: sched?.label ?? `${from} → ${to}`, departs: leaves, arrives: chk.arrive_date, status: indicative ? "indicative (shown as Indicative, not booked)" : "booked", ...(notes ? { note: notes } : {}), ...(warnings.length ? { warnings } : {}) };
     },
   },
   {
@@ -1354,8 +1411,8 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change a stay's check-out (check_out_date: one night shorter or longer, no remove and re-add), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; set a flight's passengers (everyone flying, name and seat: one boarding pass each); give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
-    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map. On a stay, this is its check-in day" }, check_out_date: { type: "string", description: "A stay's check-out day, YYYY-MM-DD, after its check-in: one less night is check_out_date a day earlier. Stays only" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, passengers: PASSENGERS, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, tickets: { type: "string", enum: [...TICKETS], description: "An event card's tickets: not_announced, on_sale or booked" }, schedule: { type: "array", maxItems: 60, items: S({ date: T, time: T, end_time: T, title: T }, ["date", "title"]), description: "An event card's whole schedule, replacing the old one" }, schedule_basis: T, schedule_confirmed: { type: "boolean" }, ...MONEY, ...TERMS }, ["card_id"]),
+    name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change a stay's check-out (check_out_date: one night shorter or longer, no remove and re-add), change its times (a flight's arrive_date or overnight too, checked against the airports' clocks), notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; set a flight's passengers (everyone flying, name and seat: one boarding pass each); give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
+    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map. On a stay, this is its check-in day" }, check_out_date: { type: "string", description: "A stay's check-out day, YYYY-MM-DD, after its check-in: one less night is check_out_date a day earlier. Stays only" }, start_time: T, end_time: T, arrive_date: { type: "string", description: "A flight's landing day, YYYY-MM-DD, when it lands after the day it leaves" }, overnight: { type: "boolean", description: "A flight that lands the next day" }, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, passengers: PASSENGERS, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, tickets: { type: "string", enum: [...TICKETS], description: "An event card's tickets: not_announced, on_sale or booked" }, schedule: { type: "array", maxItems: 60, items: S({ date: T, time: T, end_time: T, title: T }, ["date", "title"]), description: "An event card's whole schedule, replacing the old one" }, schedule_basis: T, schedule_confirmed: { type: "boolean" }, ...MONEY, ...TERMS }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
@@ -1412,12 +1469,35 @@ export const TOOLS: Tool[] = [
       // A flight's times live twice (the card's and the pass's): change one, change both (5 Dec 2026: Dad's
       // flight home said 4:05 PM on the week and 4:00 PM on the pass after an AI fixed only the card's).
       const isFlight = typeof (card.details as { origin_airport?: unknown } | null)?.origin_airport === "string";
-      const flightTimes = isFlight && (typeof patch.start_time === "string" || typeof patch.end_time === "string");
-      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace || pax || flightTimes || unIndicative) {
+      const flightClock = isFlight && (typeof patch.start_time === "string" || typeof patch.end_time === "string");
+      // Its dates follow its day and times (13 Dec 2026, lib/trips/nights). A card entered in the app on the day
+      // it lands (Rome AC890) keeps that reading unless it is given a date.
+      let flightSet: Record<string, string> | null = null, flightNote: string | undefined, flightLabel: string | undefined;
+      const flightMove = isFlight && (flightClock || typeof patch.day_id === "string" || "arrive_date" in a || "overnight" in a);
+      if (flightMove) {
+        const onLanding = !onDepartureDay(cd) && storedOnLandingDay({ start_time: card.start_time, end_time: card.end_time, details: cd, place: { sub_type: "flight_arrival" } });
+        const dayIdNow = patch.day_id !== undefined ? patch.day_id as string | null : card.day_id;
+        const depT = (typeof patch.start_time === "string" ? patch.start_time : card.start_time) as string | null;
+        const arrT = (typeof patch.end_time === "string" ? patch.end_time : card.end_time) as string | null;
+        if (dayIdNow && depT && arrT && !(onLanding && !date(a, "date"))) {
+          const { data: dd } = await c.db.from("days").select("date").eq("id", dayIdNow).maybeSingle();
+          const leaves = (dd as { date: string } | null)?.date;
+          const from = String(cd.origin_airport), to = String(cd.arriving_at ?? "");
+          if (leaves && to) {
+            const chk = flightDateCheck({ date: leaves, from, to, depart: depT.slice(0, 5), arrive: arrT.slice(0, 5), arrive_date: date(a, "arrive_date"), overnight: typeof a.overnight === "boolean" ? a.overnight : null });
+            if (chk.error) throw new ToolError(chk.error);
+            flightSet = flightDates(from, to, leaves, chk.arrive_date);
+            flightNote = chk.note;
+            flightLabel = flightOf({ id: card.id, date: leaves, start_time: depT, end_time: arrT, details: { ...cd, departure_time: depT.slice(0, 5), ...flightSet }, place: { sub_type: "flight_arrival" } })?.label;
+          }
+        }
+      }
+      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace || pax || flightClock || flightSet || unIndicative) {
         let det: Record<string, unknown> = { ...(card.details ?? {}), ...money };
         if (unIndicative) delete det.indicative;
         if (pax) det = withPassengerList(det, a.passengers);
-        if (flightTimes) {
+        if (flightSet) Object.assign(det, flightSet);
+        if (flightClock) {
           if (typeof patch.start_time === "string") det.departure_time = (patch.start_time as string).slice(0, 5);
           if (typeof patch.end_time === "string") det.arrival_time = (patch.end_time as string).slice(0, 5);
         }
@@ -1452,7 +1532,8 @@ export const TOOLS: Tool[] = [
         warn = await warningsFor(c, { tripId: card.trip_id, dayId: dayNow, date: (dd as { date: string } | null)?.date ?? null, start: (patch.start_time as string | null | undefined) ?? card.start_time, end: (patch.end_time as string | null | undefined) ?? card.end_time, placeId: (patch.place_id as string | undefined) ?? card.place_id, cardId: card.id });
       }
       const stay = typeof (patch.details as Record<string, unknown> | undefined)?.check_out === "string" && (checkOut || patch.day_id !== undefined) ? await stayNights(c, dayNow, (patch.details as { check_out: string }).check_out) : null;
-      return { ok: true, ...(version != null ? { version } : {}), ...(newPlace ? { place: newPlace } : {}), ...(stay ? { stay } : {}), ...(warn.length ? { warnings: warn } : {}) };
+      if (flightNote) warn.push(flightNote);
+      return { ok: true, ...(version != null ? { version } : {}), ...(newPlace ? { place: newPlace } : {}), ...(stay ? { stay } : {}), ...(flightLabel ? { flight: flightLabel } : {}), ...(warn.length ? { warnings: warn } : {}) };
     },
   },
   {
