@@ -41,6 +41,8 @@ const BOOKING_KEYS = [
   "check_out", "drop_off", "drop_off_location", "paid_total", "paid_currency", "phone", "website",
   // The rental voucher's (19 Nov 2026).
   "company", "car_class", "pickup_instructions", "fuel_policy",
+  // A hotel's terms (12 Dec 2026, lib/stays/bookingTerms).
+  "cancel_by", "payment", "includes",
 ];
 
 const samePlace = (a: DayCard, b: NewCard) =>

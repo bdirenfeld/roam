@@ -3074,3 +3074,12 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 
 ## Hidden `role="dialog"` elements are always on the page (10 Dec 2026)
 Featurebase injects two `role="dialog"` iframes and the phone's install banner (`md:hidden`, role=dialog) is mounted on a computer too. Any "is a dialog open?" check must count only on-screen, non-iframe dialogs (`getClientRects().length > 0`); a bare `document.querySelector('[role="dialog"]')` is always truthy live (it silently disabled the week's arrow keys in jsdom-green code). Also: the build's tsc target rejects spreading a NodeList (`[...querySelectorAll()]`); use `Array.from`. `npx tsc` locally does not catch it on every file, the build does.
+
+## MCP connector: the seven fixes (13 Dec 2026)
+- History: `get_trip` returns `been_before` and `repeats` from his earlier trips within 60 km (lib/mcp/history). `add_places` refuses a place he has already been to unless `revisit: true`. Archived, cut and interested cards don't count.
+- Events are their own cards (`add_event`; details.event in lib/mcp/event, with tickets not_announced/on_sale/booked and a projected schedule that must name its basis). They render in EventDetail.
+- `add_flight` is indicative unless it is booked or has a confirmation (details.indicative). The dashed "Indicative" tag is IndicativeTag in CardBadges. Marking it booked clears the flag.
+- Budget nights follow the stays' check-in/check-out (lib/budget/stayNights) unless he typed nights on the Estimate screen (`nightsTyped`).
+- `get_trip.pace` lists empty half-days (morning 9–12, afternoon 13–17) and light days (lib/mcp/pace).
+- Booking links fill missing airports through lib/booking/airportLookup (cache, then Haiku once). The party comes from birthdates, then party_ages, then the head count; `update_trip.travellers` saves names and birthdates.
+- No deadline tool, on purpose: the AI handles reminders.

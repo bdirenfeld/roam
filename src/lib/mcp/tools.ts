@@ -10,6 +10,7 @@
  * "Remove" archives; nothing here deletes.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { termsDetails } from "@/lib/stays/bookingTerms";
 import { importGooglePlace, type Defaults } from "@/lib/places/importPlace";
 import { cachedLookup, cacheKey } from "@/lib/places/lookupCache";
 import { lookupWays } from "@/lib/travel/waysLookup";
@@ -46,6 +47,12 @@ import { overBudget, addSpend } from "@/lib/api/spend";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchClimate, compactAddress } from "@/lib/wishlist/climate";
 import { worldMapOut, sameWish, validYear, type WorldBeen, type WorldTrip, type WorldWish } from "./world";
+import { paceCheck, type PaceCard, type PaceDay } from "./pace";
+import { pastTripsNear, visitedBefore, visitLine, visitsOf, type HistCard, type HistTrip, type Visit } from "./history";
+import { eventDates, eventInfo, EventInputError, readEvent, TICKETS, TICKET_LABEL } from "./event";
+import { lookupAirports } from "@/lib/booking/airportLookup";
+import { partyOf } from "@/lib/booking/checklist";
+import { followStayNights, stayNightsOf, staySpans } from "@/lib/budget/stayNights";
 
 export class ToolError extends Error {}
 type Db = SupabaseClient;
@@ -185,20 +192,22 @@ async function flightDay(c: Ctx, t: { id: string; start_date: string; end_date: 
 /** What the app would warn about (28 Nov 2026 feedback): closed that day, opening late, closing early, overlaps. */
 async function warningsFor(c: Ctx, a: { tripId: string; dayId: string | null; date: string | null; start: string | null; end: string | null; placeId: string | null; cardId?: string }): Promise<string[]> {
   const out: string[] = [];
-  if (!a.dayId || !a.start) return out;
+  if (!a.dayId) return out;
   if (a.placeId) {
     const { data: p } = await c.db.from("places").select("hours, sub_type").eq("id", a.placeId).maybeSingle();
     const pl = p as { hours: unknown; sub_type: string | null } | null;
-    const sig = pl ? getOpeningHoursConflict(pl.hours, a.date, a.start, pl.sub_type, a.end) : null;
-    if (sig) { const { lead, tail } = hoursClash(sig); out.push(`${lead}${tail}`); }
+    // Closed that weekday is worth saying before any time is set (12 Dec 2026); the rest needs a time.
+    const sig = pl ? getOpeningHoursConflict(pl.hours, a.date, a.start ?? "12:00:00", pl.sub_type, a.start ? a.end : null) : null;
+    if (sig && (a.start || sig.kind === "closed")) { const { lead, tail } = hoursClash(sig); out.push(`${lead}${tail}${sig.kind === "closed" && a.date ? ` (${a.date})` : ""}`); }
   }
+  if (!a.start) return out;
   const { data: same } = await c.db.from("cards").select("id, start_time, end_time, details, place:places (title)").eq("day_id", a.dayId).not("archived", "is", true).neq("status", "cut");
   const toM = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   const s = toM(a.start), e = a.end ? toM(a.end) : s + 30;
   for (const o of (same ?? []) as unknown as { id: string; start_time: string | null; end_time: string | null; details: Record<string, unknown> | null; place: { title: string | null } | null }[]) {
     if (o.id === a.cardId || !o.start_time || (o.details && "check_out" in o.details)) continue;
     const os = toM(o.start_time), oe = o.end_time && toM(o.end_time) > os ? toM(o.end_time) : os + 30;
-    if (s < oe && os < e) out.push(`Overlaps ${(typeof o.details?.title === "string" && o.details.title) || o.place?.title || "another card"} (${o.start_time.slice(0, 5)})`);
+    if (s < oe && os < e) out.push(`Overlaps ${(typeof o.details?.title === "string" && o.details.title) || o.place?.title || "another card"} (${o.start_time.slice(0, 5)}${o.end_time ? `–${o.end_time.slice(0, 5)}` : ""}, card ${o.id})`);
   }
   return out;
 }
@@ -276,6 +285,9 @@ function cardOut(r: Row) {
     ...(leg && r.place && `${r.place.type}/${r.place.sub_type}` !== "logistics/transit" ? { place_kind: `${r.place.type}/${r.place.sub_type}` } : {}),
     ...(r.place?.address ? { address: r.place.address } : {}),
     ...(r.confirmed ? { booked: true } : {}),
+    // A flight held as a plan, not a booking (12 Dec 2026): the app marks it Indicative.
+    ...(d.indicative === true && !r.confirmed ? { indicative: true } : {}),
+    ...(readEvent(d) ? { kind: "event", event: eventOut(readEvent(d)!) } : {}),
     ...(typeof d.notes === "string" && d.notes ? { notes: d.notes.slice(0, 400) } : {}),
     ...(typeof d.check_out === "string" ? { check_out: d.check_out } : {}),
     // What the budget reads, so a caller can check its own writes (28 Nov 2026 feedback).
@@ -285,10 +297,38 @@ function cardOut(r: Row) {
     ...(r.place?.type === "activity" && !leg && (d.budget as { amount?: unknown } | undefined)?.amount == null && typeof d.cost_per_person !== "number" ? { cost: null } : {}),
     ...(typeof d.paid_total === "number" ? { paid_total: d.paid_total, ...(typeof d.paid_currency === "string" ? { paid_currency: d.paid_currency } : {}) } : {}),
     ...(typeof d.confirmation === "string" && d.confirmation ? { confirmation: d.confirmation } : {}),
+    // A stay's terms (12 Dec 2026): the AI does the reminding, so it needs the cancel-by day and the credit.
+    ...(typeof d.check_out === "string" ? termsDetails(d) : {}),
     ...(legs ? { travel: waysLabel(legs), legs: legs.map((l) => `${l.mode} to ${l.to.title} (${l.mins} min)`) } : from ? { travel: typeof d.mode === "string" ? d.mode : "travel" } : {}),
   };
 }
 
+
+/** An event card's facts as get_trip shows them. */
+function eventOut(ev: NonNullable<ReturnType<typeof readEvent>>) {
+  return {
+    dates: eventDates(ev), start_date: ev.start_date, end_date: ev.end_date, ...(ev.venue ? { venue: ev.venue } : {}),
+    tickets: ev.tickets, ...(ev.ticket_url ? { ticket_url: ev.ticket_url } : {}),
+    ...(ev.schedule.length ? { schedule: ev.schedule.map((x) => `${x.date}${x.time ? ` ${x.time}${x.end_time ? `–${x.end_time}` : ""}` : ""} ${x.title}`), schedule_basis: ev.schedule_basis ?? "the organiser's own schedule" } : {}),
+  };
+}
+
+/**
+ * Traveller history (12 Dec 2026, lib/mcp/history): the places, restaurants and activities on the user's
+ * earlier journeys to the same city, newest first.
+ */
+async function historyFor(c: Ctx, to: { id?: string; destination?: string | null; lat: number | null; lng: number | null; start_date: string }): Promise<{ trips: HistTrip[]; visits: Visit[] }> {
+  const { data: trips } = await c.db.from("trips").select("id, title, destination, destination_lat, destination_lng, start_date, end_date, archived").eq("user_id", c.userId);
+  const past = pastTripsNear(to, (trips ?? []) as HistTrip[]);
+  if (!past.length) return { trips: [], visits: [] };
+  const ids = past.map((t) => t.id);
+  const [{ data: cards }, { data: days }] = await Promise.all([
+    c.db.from("cards").select("trip_id, day_id, place_id, status, archived, details, place:places (title, type, sub_type, google_place_id)").in("trip_id", ids),
+    c.db.from("days").select("id, date").in("trip_id", ids),
+  ]);
+  const dates = new Map(((days ?? []) as { id: string; date: string }[]).map((d) => [d.id, d.date]));
+  return { trips: past, visits: visitsOf(past, (cards ?? []) as unknown as HistCard[], dates) };
+}
 
 /**
  * Two days of forecast for get_today (4 Dec 2026): Open-Meteo, no key, the trip's own clock
@@ -334,6 +374,7 @@ const placeItem = S({
   start_time: { type: "string", description: "HH:MM, 24-hour" }, end_time: { type: "string", description: "HH:MM" },
   notes: T, booked: { type: "boolean" },
   again: { type: "boolean", description: "Add it even though the place is already in the trip (a second visit)" },
+  revisit: { type: "boolean", description: "Add it even though the user went there on an earlier trip (get_trip's been_before). Only when the user asked for it" },
   cost: { type: "number", description: "Estimated price, e.g. a ticket or a lesson" }, cost_per: { type: "string", enum: ["person", "party"], description: "Default party" },
   currency: { type: "string", description: "3-letter code; default the destination's" },
 });
@@ -341,6 +382,31 @@ const MONEY = {
   cost: { type: ["number", "null"], description: "Estimated price; null clears it" }, cost_per: { type: "string", enum: ["person", "party"] },
   paid_total: { type: "number", description: "What was actually paid, once booked" }, currency: { type: "string", description: "3-letter code. Left out, an activity's cost is read in the destination's currency (JPY in Japan): give CAD if your figure is in dollars" },
 };
+
+/** A stay's booking terms (12 Dec 2026, lib/stays/bookingTerms): shown on its card, read back by get_trip. */
+const TERMS = {
+  cancel_by: { type: "string", description: "Stays: the last day it can be cancelled free, YYYY-MM-DD, from the confirmation" },
+  payment: { type: "string", enum: ["prepaid", "pay_at_property"], description: "Stays: already charged, or paid at the hotel" },
+  includes: { type: "string", description: "Stays: what the rate includes beyond the room, one short line, e.g. 'Breakfast for 2 · $100 property credit · late checkout 2 pm'. Only what the booking promises" },
+};
+
+/** Who is going, with birthdates (12 Dec 2026): ages on the travel dates come from these (lib/booking/checklist partyOf). */
+const TRAVELLERS = {
+  type: "array", maxItems: 16, description: "Everyone going, one entry each: name, and birthdate (YYYY-MM-DD) for children at least",
+  items: { type: "object", properties: { name: { type: "string" }, birthdate: { type: "string", description: "YYYY-MM-DD" } }, required: ["name"] },
+};
+function travellersIn(a: Args): { name: string; birthdate: string | null }[] | null {
+  if (a.travellers === undefined) return null;
+  if (!Array.isArray(a.travellers) || !a.travellers.length) throw new ToolError("travellers needs at least one person.");
+  return a.travellers.map((x, i) => {
+    const r = (x ?? {}) as Record<string, unknown>;
+    const name = typeof r.name === "string" ? r.name.trim() : "";
+    const bd = typeof r.birthdate === "string" ? r.birthdate.trim() : "";
+    if (!name) throw new ToolError(`travellers[${i}].name is required`);
+    if (bd && (!/^\d{4}-\d{2}-\d{2}$/.test(bd) || Number.isNaN(Date.parse(bd)))) throw new ToolError(`travellers[${i}].birthdate must be YYYY-MM-DD`);
+    return { name, birthdate: bd || null };
+  });
+}
 
 /** Who is flying: one boarding pass each in the app, swiped left and right (5 Dec 2026). */
 const PASSENGERS = {
@@ -481,16 +547,21 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "get_trip", description: "Read a whole trip (with app_url, the link that opens it in the Roam app): every day with its cards in time order (places, stays, flights, travel, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), duplicates, and guides: what the cruise line or host gave (shore excursions by port, restaurants, things to do, services like a massage or groceries), one short line per tip. Plan from the guides first: they are what the traveller was actually offered. get_guide gives one in full, with how to add each tip. Card ids here are what update_card and remove_card take.",
+    name: "get_trip", description: "Read a whole trip (with app_url, the link that opens it in the Roam app): every day with its cards in time order (places, stays, flights, travel, events, notes), map_places (cards on the trip's map with no day, including any sent back with update_card date: null), duplicates, pace (days with an empty morning or afternoon, and light days with at most one thing to do: fill them before handing the trip back), been_before (the places, restaurants and activities from the user's earlier trips to this city: plan new ones, and add one of these again only if the user asks), repeats (cards on this trip they already did on an earlier trip), and guides: what the cruise line or host gave (shore excursions by port, restaurants, things to do, services like a massage or groceries), one short line per tip. Plan from the guides first: they are what the traveller was actually offered. get_guide gives one in full, with how to add each tip. Card ids here are what update_card and remove_card take.",
     inputSchema: S({ trip_id: T }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const [{ data: days }, { data: cards }, { data: guides }] = await Promise.all([
         c.db.from("days").select("id, date, day_number, theme").eq("trip_id", t.id).order("date"),
-        c.db.from("cards").select("id, version, day_id, place_id, status, start_time, end_time, confirmed, details, place:places (title, type, sub_type, address)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut").order("start_time", { ascending: true, nullsFirst: false }),
+        c.db.from("cards").select("id, version, day_id, place_id, status, start_time, end_time, confirmed, details, place:places (title, type, sub_type, address, google_place_id)").eq("trip_id", t.id).not("archived", "is", true).neq("status", "cut").order("start_time", { ascending: true, nullsFirst: false }),
         c.db.from("trip_guides").select("id, title, content").eq("trip_id", t.id).order("created_at"),
       ]);
       const rows = (cards ?? []) as unknown as Row[];
+      const hist = await historyFor(c, { id: t.id, destination: t.destination, lat: t.destination_lat, lng: t.destination_lng, start_date: t.start_date });
+      const repeats = rows.flatMap((r) => {
+        const v = visitedBefore(hist.visits, { place_id: (r as { place_id?: string | null }).place_id ?? null, google_place_id: (r.place as { google_place_id?: string | null } | null)?.google_place_id ?? null });
+        return v ? [{ card_id: r.id, place: v.place, before: visitLine(v) }] : [];
+      });
       return {
         trip: t,
         app_url: appUrl(c, t.id),
@@ -506,6 +577,13 @@ export const TOOLS: Tool[] = [
           for (const r of rows as (Row & { place_id?: string | null })[]) { const k = (r as { place_id?: string | null }).place_id; if (k) by.set(k, [...(by.get(k) ?? []), r]); }
           return Array.from(by.values()).filter((l) => l.length > 1 && !l.some((r) => r.details && ("from" in r.details || "check_out" in r.details))).map((l) => ({ place: l[0].place?.title, card_ids: l.map((r) => r.id) }));
         })(),
+        // Empty half-days and light days (12 Dec 2026, lib/mcp/pace): fill them before the user asks.
+        pace: paceCheck((days ?? []) as PaceDay[], rows as unknown as PaceCard[]),
+        // What they did on earlier trips here (12 Dec 2026, lib/mcp/history).
+        ...(hist.trips.length ? {
+          been_before: { trips: hist.trips.map((x) => ({ title: x.title, dates: `${x.start_date} to ${x.end_date}` })), places: hist.visits.map((v) => ({ place: v.place, kind: v.kind, trip: v.trip, date: v.date })) },
+          repeats,
+        } : {}),
         // Guides (6 Dec 2026): a booklet's 116 tours cost a few thousand characters here, not the booklet.
         guides: ((guides ?? []) as { id: string; title: string; content: GuideContent }[]).map((g) => ({ guide_id: g.id, title: g.title, ...guideSummary(g.content) })),
       };
@@ -593,10 +671,11 @@ export const TOOLS: Tool[] = [
     },
   },
   {
-    name: "update_trip", description: "Rename a trip, change its party size, or change its dates. New dates get new days; a day that would be dropped must be empty first.",
-    inputSchema: S({ trip_id: T, title: T, party_size: { type: "integer" }, start_date: T, end_date: T }, ["trip_id"]),
+    name: "update_trip", description: "Rename a trip, change its party size, or change its dates. New dates get new days; a day that would be dropped must be empty first. travellers sets who is going, each with a birthdate, so booking links and searches use everyone's age on the travel dates (a child's age changes with birthdays; typed ages go stale); it replaces the trip's traveller list and sets the party size.",
+    inputSchema: S({ trip_id: T, title: T, party_size: { type: "integer" }, start_date: T, end_date: T, travellers: TRAVELLERS }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
+      const who = travellersIn(a);
       const start = date(a, "start_date") ?? t.start_date, end = date(a, "end_date") ?? t.end_date;
       if (end < start) throw new ToolError("end_date is before start_date");
       const patch: Record<string, unknown> = {};
@@ -624,8 +703,14 @@ export const TOOLS: Tool[] = [
         for (let i = 0; i < ordered.length; i++) await c.db.from("days").update({ day_number: i + 1 }).eq("id", ordered[i].id);
         patch.start_date = start; patch.end_date = end;
       }
+      if (who) {
+        patch.party_size = who.length;
+        await c.db.from("people").delete().eq("trip_id", t.id);
+        const { error } = await c.db.from("people").insert(who.map((p, i) => ({ id: crypto.randomUUID(), trip_id: t.id, name: p.name, birthdate: p.birthdate, position: i })));
+        if (error) throw new ToolError(`Couldn't save the travellers (${error.message}).`);
+      }
       if (Object.keys(patch).length) await c.db.from("trips").update(patch).eq("id", t.id);
-      return { ok: true, ...patch };
+      return { ok: true, ...patch, ...(who ? { travellers: who.map((p) => p.name) } : {}) };
     },
   },
   {
@@ -774,27 +859,47 @@ export const TOOLS: Tool[] = [
       pickup_date: { type: "string", description: "Car: YYYY-MM-DD; default the day the flight lands" },
       dropoff_date: { type: "string", description: "Car: YYYY-MM-DD; default the trip's last day" },
       min_seats: { type: "integer", description: "Car: seats needed; default everyone on the trip" },
+      adults: { type: "integer", description: "Flights and hotels: adults (18+); default the trip's party" },
+      child_ages: { type: "array", items: { type: "integer" }, description: "Flights and hotels: each child's age ON THE TRAVEL DATES; default from the travellers' birthdates, else the trip's saved ages" },
     }, ["trip_id"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const loaded = await loadCheckInput(c.db, t.id, c.userId);
       if (!loaded) throw new ToolError("No trip of yours has that id. Use list_trips.");
+      // No airport cached for the destination yet (12 Dec 2026: New York's link had an empty destination
+      // because its Bookings sheet had never been opened): look it up once, the way the sheet does.
+      if (Array.isArray(loaded.input.airports) && !loaded.input.airports.length && t.destination) {
+        const key = process.env.ANTHROPIC_API_KEY;
+        const found = await lookupAirports(c.db, key ? new Anthropic({ apiKey: key }) : null, t.destination, t.destination_lat, t.destination_lng);
+        if (found?.length) loaded.input.airports = found;
+      }
       const overrides: LinkOverrides = {};
       for (const k of ["from", "to", "depart_date", "return_date", "pickup", "pickup_date", "dropoff_date"] as const) { const v = str(a, k); if (v) overrides[k] = v; }
       if (a.min_seats !== undefined && a.min_seats !== null) overrides.min_seats = Number(a.min_seats);
+      if (a.adults !== undefined && a.adults !== null) overrides.adults = Number(a.adults);
+      if (Array.isArray(a.child_ages)) overrides.child_ages = a.child_ages as number[];
+      // Where the party's ages came from, so the AI knows whether to trust them.
+      const bds = (loaded.input.birthdates ?? []).filter((b): b is string => !!b && /^\d{4}-\d{2}-\d{2}/.test(b));
+      const size = loaded.trip.party_size ?? 0;
+      const party = partyOf(loaded.input);
+      const from = overrides.adults !== undefined || overrides.child_ages ? "given in this call" : bds.length && bds.length >= size ? `the travellers' birthdates (ages on ${loaded.trip.start_date})` : loaded.trip.party_ages?.length ? "the ages saved on the trip" : "the head count (no ages saved)";
       try {
         const links = bookingLinks(checklistRows(loaded.input), toursRow(loaded.input), overrides);
-        return { trip_id: t.id, title: t.title, ...links, note: "Real searches on the providers' public sites, the same ones the Roam app opens. No prices here: open a url to see live prices and book." };
+        const warnings: string[] = [];
+        if (links.flights && !(links.flights.criteria as { route_complete?: boolean }).route_complete) warnings.push(`No airport is known for ${t.destination ?? "the destination"}: pass to (an IATA code, e.g. JFK) and the link will include it.`);
+        if (!overrides.child_ages && from === "the ages saved on the trip" && party.children.length) warnings.push("The children's ages are the ones saved on the trip, not worked out from birthdays. If a child has a birthday before the trip, pass child_ages (their ages on the travel dates), or save everyone's birthdate with update_trip travellers.");
+        return { trip_id: t.id, title: t.title, party: { adults: party.adults, child_ages: party.children, from }, ...links, ...(warnings.length ? { warnings } : {}), note: "Real searches on the providers' public sites, the same ones the Roam app opens. No prices here: open a url to see live prices and book." };
       } catch (e) { if (e instanceof LinkInputError) throw new ToolError(e.message); throw e; }
     },
   },
   {
-    name: "add_places", description: "Add places to a trip, each on a day at a time or saved to the map. Looked up on Google and filled in (address, hours, photos, category) the way the app does it. Up to 25 at once.",
+    name: "add_places", description: "Add places to a trip, each on a day at a time or saved to the map. Looked up on Google and filled in (address, hours, photos, category) the way the app does it. Up to 25 at once. A place the user already went to on an earlier trip to this city is refused (it names the trip) unless revisit: true, which is only for when the user asked to go back. Each added place carries warnings: closed on that weekday, opens late or closes early, and any card it overlaps; act on them before moving on.",
     inputSchema: S({ trip_id: T, places: { type: "array", items: placeItem, maxItems: 25 } }, ["trip_id", "places"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const items = (Array.isArray(a.places) ? a.places : []).slice(0, 25) as Args[];
       if (!items.length) throw new ToolError("places is empty");
+      const hist = await historyFor(c, { id: t.id, destination: t.destination, lat: t.destination_lat, lng: t.destination_lng, start_date: t.start_date });
       const added: unknown[] = [], failed: unknown[] = [];
       for (const it of items) {
         try {
@@ -811,6 +916,12 @@ export const TOOLS: Tool[] = [
               failed.push({ place: p.title, reason: `Already in this trip (card ${dup.id}, ${(dd as { date: string } | null)?.date ?? "on the map"}). Move it with update_card, or pass again: true for a second visit.`, existing_card_id: dup.id });
               continue;
             }
+          }
+          // Been there on an earlier trip (12 Dec 2026): plan something new unless the user asked to go back.
+          if (it.revisit !== true && hist.visits.length) {
+            const { data: g } = await c.db.from("places").select("google_place_id").eq("id", p.place_id).maybeSingle();
+            const v = visitedBefore(hist.visits, { place_id: p.place_id, google_place_id: (g as { google_place_id: string | null } | null)?.google_place_id ?? null });
+            if (v) { failed.push({ place: p.title, reason: `The user ${visitLine(v)}. Pick somewhere new; pass revisit: true only if the user asked to go back.`, visited_before: { trip: v.trip, date: v.date } }); continue; }
           }
           const details: Record<string, unknown> = {};
           if (str(it, "notes")) details.notes = str(it, "notes");
@@ -835,7 +946,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "add_stay", description: "Add a hotel, villa or rental: one card on the check-in day that covers every night to check-out.",
-    inputSchema: S({ trip_id: T, query: { type: "string", description: "The place, e.g. 'Villa Zambaldi Lucca'" }, google_place_id: T, check_in_date: T, check_out_date: T, check_in_time: { type: "string", description: "HH:MM, default 15:00" }, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "check_in_date", "check_out_date"]),
+    inputSchema: S({ trip_id: T, query: { type: "string", description: "The place, e.g. 'Villa Zambaldi Lucca'" }, google_place_id: T, check_in_date: T, check_out_date: T, check_in_time: { type: "string", description: "HH:MM, default 15:00" }, notes: T, booked: { type: "boolean" }, ...MONEY, ...TERMS }, ["trip_id", "check_in_date", "check_out_date"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
       const ci = date(a, "check_in_date", true)!, co = date(a, "check_out_date", true)!;
@@ -845,17 +956,20 @@ export const TOOLS: Tool[] = [
       const { data, error } = await c.db.from("cards").insert({
         trip_id: t.id, day_id: dId, place_id: p.place_id, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
         start_time: toTime(a.check_in_time ?? "15:00", "check_in_time"), end_time: null, confirmed: a.booked === true, ai_generated: true,
-        details: { check_out: co, ...(str(a, "notes") ? { notes: str(a, "notes") } : {}), ...costDetails(a) },
+        details: { check_out: co, ...(str(a, "notes") ? { notes: str(a, "notes") } : {}), ...costDetails(a), ...termsDetails(a) },
       }).select("id").single();
       if (error) throw new ToolError(error.message);
       return { card_id: (data as { id: string }).id, stay: p.title, nights: datesBetween(ci, co).length - 1 };
     },
   },
   {
-    name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times. A flight up to two days before the trip starts (or after it ends) stretches the trip to include its day. One card per flight, however many are flying: list every traveller in passengers (name and seat) and each gets their own boarding pass on it. Give the booking's confirmation too.",
-    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, confirmation: T, passengers: PASSENGERS, notes: T, booked: { type: "boolean" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
+    name: "add_flight", description: "Add a flight on its departure day: airports as IATA codes, local departure and arrival times. A flight up to two days before the trip starts (or after it ends) stretches the trip to include its day. One card per flight, however many are flying: list every traveller in passengers (name and seat) and each gets their own boarding pass on it. A flight that is booked: booked: true with its confirmation. A flight that is only a plan (a likely schedule, a search result not bought yet) is indicative (say indicative: true; it is also the default with no booked and no confirmation); the app marks it Indicative so it is never mistaken for a booking, and update_card booked: true with the confirmation turns it into the booked flight later.",
+    inputSchema: S({ trip_id: T, date: T, from_airport: { type: "string", description: "IATA code, e.g. YYZ" }, to_airport: { type: "string", description: "IATA code, e.g. PSA" }, depart_time: T, arrive_time: T, flight_number: T, airline: T, confirmation: T, passengers: PASSENGERS, notes: T, booked: { type: "boolean" }, indicative: { type: "boolean", description: "A planned flight, not bought; shown as Indicative in the app. The default when booked is not true and there is no confirmation" }, ...MONEY }, ["trip_id", "date", "from_airport", "to_airport", "depart_time", "arrive_time"]),
     run: async (c, a) => {
       const t = await ownTrip(c, str(a, "trip_id"));
+      // Indicative unless it is bought (12 Dec 2026): booked: false, or no booked and no confirmation, is a plan.
+      if (a.indicative === true && (a.booked === true || str(a, "confirmation"))) throw new ToolError("An indicative flight isn't booked: leave out booked and confirmation, or drop indicative if it is bought.");
+      const indicative = a.indicative === true || (a.indicative !== false && a.booked !== true && !str(a, "confirmation"));
       const from = str(a, "from_airport", true)!.toUpperCase(), to = str(a, "to_airport", true)!.toUpperCase();
       const p = await place(c, { query: `${to} airport` }, null, { type: "logistics", sub_type: "flight_arrival" });
       const fd = await flightDay(c, t, date(a, "date", true)!);
@@ -866,13 +980,14 @@ export const TOOLS: Tool[] = [
         start_time: dep, end_time: arr, confirmed: a.booked === true, ai_generated: true,
         details: withPassengerList({
           origin_airport: from, arriving_at: to, departure_time: dep.slice(0, 5), arrival_time: arr.slice(0, 5), title: `Fly to ${p.title}`,
+          ...(indicative ? { indicative: true } : {}),
           ...(str(a, "confirmation") ? { confirmation: str(a, "confirmation") } : {}),
           ...(str(a, "flight_number") ? { flight_number: str(a, "flight_number") } : {}), ...(str(a, "airline") ? { airline: str(a, "airline") } : {}), ...(str(a, "notes") ? { notes: str(a, "notes") } : {}),
           ...costDetails(a),
         }, a.passengers),
       }).select("id").single();
       if (error) throw new ToolError(error.message);
-      return { card_id: (data as { id: string }).id, flight: `${from} → ${to}`, ...(fd.note ? { note: fd.note } : {}) };
+      return { card_id: (data as { id: string }).id, flight: `${from} → ${to}`, status: indicative ? "indicative (shown as Indicative, not booked)" : "booked", ...(fd.note ? { note: fd.note } : {}) };
     },
   },
   {
@@ -1023,6 +1138,71 @@ export const TOOLS: Tool[] = [
     },
   },
   {
+    // Event cards (12 Dec 2026, lib/mcp/event): a conference or festival is its own card, not the venue's place card.
+    name: "add_event", description: "Add a conference, festival, game, concert or show as an event card (its own kind of card, not a place): its name, start and end dates (and times if known), the venue (looked up for the map pin), its schedule, and where tickets stand: not_announced, on_sale or booked. Next year's programme is rarely out: give last year's sessions moved to this year's dates as schedule, and say so in schedule_basis ('Projected from the 2026 programme'); once the organiser publishes this year's, replace it with update_card schedule and schedule_confirmed: true. One card on the first day covers the whole event. Never a note, and never add_places for the venue instead.",
+    inputSchema: S({
+      trip_id: T, title: { type: "string", description: "The event's name, e.g. 'Welcome Conference 2027'" },
+      venue: { type: "string", description: "Where it is held, e.g. 'Javits Center, New York'" },
+      start_date: T, end_date: { type: "string", description: "YYYY-MM-DD, default start_date" },
+      start_time: { type: "string", description: "HH:MM the first day starts" }, end_time: { type: "string", description: "HH:MM the first day ends" },
+      schedule: { type: "array", maxItems: 60, items: S({ date: T, time: { type: "string", description: "HH:MM" }, end_time: T, title: T }, ["date", "title"]), description: "The sessions or days, each with its date" },
+      schedule_basis: { type: "string", description: "Where the schedule comes from when it isn't this year's own, e.g. 'Projected from the 2026 programme'" },
+      schedule_confirmed: { type: "boolean", description: "true when the schedule is the organiser's own for these dates" },
+      tickets: { type: "string", enum: [...TICKETS], description: "not_announced (default), on_sale or booked" },
+      ticket_url: { type: "string", description: "The organiser's ticket page (https)" },
+      confirmation: T, notes: T,
+      cost: { type: "number", description: "Ticket price" }, cost_per: { type: "string", enum: ["person", "party"] }, currency: { type: "string", description: "3-letter code; default the destination's" },
+    }, ["trip_id", "title", "venue", "start_date"]),
+    run: async (c, a) => {
+      const t = await ownTrip(c, str(a, "trip_id"));
+      let ev;
+      try { ev = eventInfo(a); } catch (e) { if (e instanceof EventInputError) throw new ToolError(e.message); throw e; }
+      const dId = await dayId(c, t.id, ev.start_date);
+      if (ev.end_date > t.end_date) throw new ToolError(`The event ends ${ev.end_date}, after the trip (${t.end_date}). Change the trip's dates with update_trip first.`);
+      const title = tidyTitle(str(a, "title", true)!);
+      const hit = (await search(c, ev.venue!, { lat: t.destination_lat, lng: t.destination_lng }, 1))[0] ?? null;
+      const photo = await fetchDestinationPhoto(tourPhotoQuery(title, hit?.name ?? ev.venue)).catch(() => null);
+      const { data: pl, error: pe } = await c.db.from("places").insert({
+        user_id: c.userId, google_place_id: null, title, type: "activity", sub_type: "event",
+        lat: hit?.lat ?? t.destination_lat, lng: hit?.lng ?? t.destination_lng, address: hit?.address ?? ev.venue,
+        website: ev.ticket_url, cover_image_url: photo, details: { source: "connector" },
+      }).select("id").single();
+      if (pe || !pl) throw new ToolError(pe?.message ?? "Couldn't save the event");
+      const venue = hit?.name && ev.venue && !ev.venue.toLowerCase().includes(hit.name.toLowerCase()) ? `${hit.name}, ${ev.venue}` : (ev.venue ?? hit?.name ?? null);
+      const details: Record<string, unknown> = { title, venue, event: { ...ev, venue } };
+      if (str(a, "notes")) details.notes = tidyNotes(str(a, "notes")!);
+      if (str(a, "confirmation")) details.confirmation = str(a, "confirmation");
+      Object.assign(details, costDetails(a, currencyForDestination(t.destination)));
+      const start = ev.start_time ? `${ev.start_time}:00` : null;
+      const end = ev.end_time ? `${ev.end_time}:00` : null;
+      const placeId = (pl as { id: string }).id;
+      const { data, error } = await c.db.from("cards").insert({
+        trip_id: t.id, day_id: dId, place_id: placeId, status: "in_itinerary", position: await nextPosition(c, dId, t.id),
+        start_time: start, end_time: end, confirmed: ev.tickets === "booked", details, ai_generated: true,
+      }).select("id").single();
+      if (error) throw new ToolError(error.message);
+      const warn = await warningsFor(c, { tripId: t.id, dayId: dId, date: ev.start_date, start, end, placeId: null, cardId: (data as { id: string }).id });
+      return { card_id: (data as { id: string }).id, title, kind: "event", event: eventOut(readEvent(details)!), tickets: TICKET_LABEL[ev.tickets], ...(warn.length ? { warnings: warn } : {}) };
+    },
+  },
+  {
+    name: "get_travel_history", description: "What the user did on their earlier trips to a city: each past trip there, and every place, restaurant and activity they had on its days. Give trip_id (the trip being planned) or destination (a city, before a trip exists). Plan new things; suggest one of these again only if the user asks to go back. get_trip shows the same as been_before.",
+    inputSchema: S({ trip_id: T, destination: { type: "string", description: "e.g. 'New York, NY'" } }),
+    run: async (c, a) => {
+      let to: { id?: string; destination: string | null; lat: number | null; lng: number | null; start_date: string };
+      if (str(a, "trip_id")) { const t = await ownTrip(c, str(a, "trip_id")); to = { id: t.id, destination: t.destination, lat: t.destination_lat, lng: t.destination_lng, start_date: t.start_date }; }
+      else {
+        const dest = str(a, "destination");
+        if (!dest) throw new ToolError("Give trip_id or destination.");
+        const hit = (await search(c, dest, null, 1))[0];
+        to = { destination: dest, lat: hit?.lat ?? null, lng: hit?.lng ?? null, start_date: new Date().toISOString().slice(0, 10) };
+      }
+      const h = await historyFor(c, to);
+      if (!h.trips.length) return { trips: [], places: [], note: "No earlier trip there in Roam." };
+      return { trips: h.trips.map((x) => ({ title: x.title, destination: x.destination, dates: `${x.start_date} to ${x.end_date}` })), places: h.visits.map((v) => ({ place: v.place, kind: v.kind, trip: v.trip, date: v.date })) };
+    },
+  },
+  {
     name: "add_note", description: "Only when the user asks for a note in their own words (set user_asked: true); otherwise it is refused. A note has NO place: a reminder, a to-do, 'kids school drop-off'. Free time somewhere (explore the waterfront, the market, a beach) is a place: add_places. Never use a note for a real place — a restaurant, sight, shop, beach, hotel or tour operator goes in with add_places (or add_stay), a tour or excursion with add_tour, a cruise with add_cruise — or it gets no photo, no map pin and no opening hours. Don't add a note for every meal or routine moment (breakfast on board, back on board): a note is for something worth remembering. A meal out is a restaurant you recommend (add_places), never a 'lunch' note; getting to the airport or a station is add_travel. The time goes in time, never in the title; whether it is booked is not written in the note. Roam has no booking deadlines or reminders (by design): a book-by date (tickets on sale, a booking opening) goes in the user's own calendar, added by you if you can add events to it; otherwise tell the user the date.",
     inputSchema: S({ trip_id: T, title: T, text: T, date: T, time: T, end_time: T, user_asked: { type: "boolean", description: "true only when the user asked you for this note in their own words" } }, ["trip_id", "title", "user_asked"]),
     run: async (c, a) => {
@@ -1132,7 +1312,14 @@ export const TOOLS: Tool[] = [
       const { data: row } = await c.db.from("trip_budgets").select("assumptions, basis, fx_to_cad").eq("trip_id", t.id).maybeSingle();
       const saved = row as { assumptions?: Assumptions; basis?: Record<string, string>; fx_to_cad?: number } | null;
       const nights = Math.max(1, datesBetween(t.start_date, t.end_date).length - 1);
-      const base = saved?.assumptions ? migrateAssumptions(saved.assumptions) : defaultAssumptions(t.party_size ?? 2, nights);
+      // The nights follow the stays' own dates (12 Dec 2026: a 3-night stay kept the budget's saved 2 after
+      // the trip's start moved a day earlier), unless typed on the Budget page.
+      const [{ data: bDays }, { data: bStays }] = await Promise.all([
+        c.db.from("days").select("id, date").eq("trip_id", t.id),
+        c.db.from("cards").select("day_id, status, details").eq("trip_id", t.id).not("archived", "is", true),
+      ]);
+      const stayN = stayNightsOf(staySpans((bDays ?? []) as { id: string; date: string }[], (bStays ?? []) as { day_id: string | null; status?: string | null; details?: Record<string, unknown> | null }[]), t.start_date, t.end_date);
+      const base = followStayNights(saved?.assumptions ? migrateAssumptions(saved.assumptions) : defaultAssumptions(t.party_size ?? 2, nights), stayN);
       const n = (k: string) => (typeof a[k] === "number" && Number.isFinite(a[k] as number) && (a[k] as number) >= 0 ? (a[k] as number) : undefined);
       const next: Assumptions = { ...base };
       const set = <K extends keyof Assumptions>(k: K, v: Assumptions[K] | undefined) => { if (v !== undefined) next[k] = v; };
@@ -1163,12 +1350,12 @@ export const TOOLS: Tool[] = [
         fx_to_cad: saved?.fx_to_cad ?? (local === "CAD" ? 1 : referenceRateToHome(local, "CAD") ?? 1), updated_at: new Date().toISOString(),
       }, { onConflict: "trip_id" });
       if (error) throw new ToolError(error.message);
-      return { ok: true, people: next.people, nights: next.nights, days: next.days, flight_per_person: next.flightPerPerson, nightly_rate: next.nightlyRate, car: next.carEnabled ? next.carDayRate : null, groceries_per_day: next.groceriesPerDay, per_meal_out: next.perMealOut, meals_out: next.mealsOut };
+      return { ok: true, people: next.people, nights: next.nights, ...(stayN ? { nights_from: next.nightsTyped ? "typed on the Budget page" : "the stays' check-in and check-out dates" } : {}), days: next.days, flight_per_person: next.flightPerPerson, nightly_rate: next.nightlyRate, car: next.carEnabled ? next.carDayRate : null, groceries_per_day: next.groceriesPerDay, per_meal_out: next.perMealOut, meals_out: next.mealsOut };
     },
   },
   {
     name: "update_card", description: "Change a card: move it to another date (or date null to take it off its day and back to the trip's map as an idea), change a stay's check-out (check_out_date: one night shorter or longer, no remove and re-add), change its times, notes or title, mark it booked, set its price (cost), what was paid (paid_total) or the booking's confirmation number; set a flight's passengers (everyone flying, name and seat: one boarding pass each); give a tour its photo (photo: an https image URL from the operator's page). Give place_query (or google_place_id) to make a note into the real place, so it gets its photo, map pin and hours.",
-    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map. On a stay, this is its check-in day" }, check_out_date: { type: "string", description: "A stay's check-out day, YYYY-MM-DD, after its check-in: one less night is check_out_date a day earlier. Stays only" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, passengers: PASSENGERS, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, ...MONEY }, ["card_id"]),
+    inputSchema: S({ card_id: T, version: VERSION, date: { type: ["string", "null"], description: "YYYY-MM-DD, or null to move it back to the map. On a stay, this is its check-in day" }, check_out_date: { type: "string", description: "A stay's check-out day, YYYY-MM-DD, after its check-in: one less night is check_out_date a day earlier. Stays only" }, start_time: T, end_time: T, notes: T, title: T, booked: { type: "boolean" }, confirmation: T, passengers: PASSENGERS, place_query: T, google_place_id: T, photo: { type: "string", description: "A tour's photo: an https image URL (the operator's page). Not for Google places, which bring their own" }, tickets: { type: "string", enum: [...TICKETS], description: "An event card's tickets: not_announced, on_sale or booked" }, schedule: { type: "array", maxItems: 60, items: S({ date: T, time: T, end_time: T, title: T }, ["date", "title"]), description: "An event card's whole schedule, replacing the old one" }, schedule_basis: T, schedule_confirmed: { type: "boolean" }, ...MONEY, ...TERMS }, ["card_id"]),
     run: async (c, a) => {
       const card = await ownCard(c, str(a, "card_id"));
       const patch: Record<string, unknown> = {};
@@ -1202,13 +1389,33 @@ export const TOOLS: Tool[] = [
         money.check_out = checkOut;
       }
       if (str(a, "confirmation")) money.confirmation = str(a, "confirmation");
+      const terms = termsDetails(a);
+      if (Object.keys(terms).length) {
+        if (typeof cd.check_out !== "string") throw new ToolError("cancel_by, payment and includes are for a stay (a hotel, villa or rental card). This card isn't one.");
+        Object.assign(money, terms);
+      }
+      // Booked or confirmed, an indicative flight is the real one now (12 Dec 2026).
+      const unIndicative = cd.indicative === true && (a.booked === true || !!str(a, "confirmation"));
+      // An event card's tickets and schedule (12 Dec 2026, lib/mcp/event).
+      const evNow = readEvent(cd);
+      const evChange = ["tickets", "schedule", "schedule_basis", "schedule_confirmed"].some((k) => k in a);
+      if (evChange) {
+        if (!evNow) throw new ToolError("tickets and schedule are for an event card (add_event). This card isn't one.");
+        try {
+          const next = eventInfo({ ...evNow, ...(a.schedule ? {} : { schedule: evNow.schedule }), ...("schedule_basis" in a || "schedule_confirmed" in a ? {} : { schedule_basis: evNow.schedule_basis, schedule_confirmed: !evNow.schedule_basis }), ...Object.fromEntries(["tickets", "schedule", "schedule_basis", "schedule_confirmed"].filter((k) => k in a).map((k) => [k, a[k]])) });
+          money.event = next;
+          if (a.tickets === "booked" && typeof a.booked !== "boolean") patch.confirmed = true;
+          else if (a.tickets && a.tickets !== "booked" && evNow.tickets === "booked" && typeof a.booked !== "boolean") patch.confirmed = false;
+        } catch (e) { if (e instanceof EventInputError) throw new ToolError(e.message); throw e; }
+      }
       const pax = Array.isArray(a.passengers) && a.passengers.length > 0;
       // A flight's times live twice (the card's and the pass's): change one, change both (5 Dec 2026: Dad's
       // flight home said 4:05 PM on the week and 4:00 PM on the pass after an AI fixed only the card's).
       const isFlight = typeof (card.details as { origin_airport?: unknown } | null)?.origin_airport === "string";
       const flightTimes = isFlight && (typeof patch.start_time === "string" || typeof patch.end_time === "string");
-      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace || pax || flightTimes) {
+      if ("notes" in a || "title" in a || Object.keys(money).length || newPlace || pax || flightTimes || unIndicative) {
         let det: Record<string, unknown> = { ...(card.details ?? {}), ...money };
+        if (unIndicative) delete det.indicative;
         if (pax) det = withPassengerList(det, a.passengers);
         if (flightTimes) {
           if (typeof patch.start_time === "string") det.departure_time = (patch.start_time as string).slice(0, 5);

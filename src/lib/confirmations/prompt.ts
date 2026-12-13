@@ -41,6 +41,9 @@ Each object must have exactly these fields (no extra keys):
   "fuel_policy": "string or null — cars only, the fuel rule, short, e.g. 'Full to full'",
   "total_paid": "number or null — flights, hotels and cars: the total charged for this booking, taxes and fees included, as a plain number (1234.56, no symbol)",
   "paid_currency": "string or null — the ISO 4217 code of total_paid, e.g. 'CAD', 'EUR', 'USD'",
+  "cancel_by": "YYYY-MM-DD or null — hotels only: the last day the stay can be cancelled free of charge, as the booking states it. Non-refundable or not stated: null",
+  "payment": "\"prepaid\" | \"pay_at_property\" | null — hotels only: already charged in full, or paid at the hotel. Not stated: null",
+  "includes": "string or null — hotels only: what the rate includes beyond the room, one short line joined with ' · ', e.g. 'Breakfast for 2 · $100 property credit · late checkout 2 pm · upgrade on arrival, if available'. Only what the booking promises; say 'if available' where it does. Nothing beyond the room: null",
   "ports": "array or null — ONLY for a cruise: each port of call in order, { \"date\": \"YYYY-MM-DD\", \"port\": \"town and country, e.g. 'Grundarfjörður, Iceland'\", \"arrive\": \"HH:MM or null\", \"depart\": \"HH:MM or null — the all-aboard time if given, else departure\" }. If the ship stays the night, list the port ONCE on the day it docks with \"overnight\": true and \"depart\" = the next day's all-aboard time. Leave out days at sea and the boarding and leaving ports. null for every other booking.",
   "agenda": "array or null — ONLY for a multi-session event (conference, summit, course, festival) whose document gives a day-by-day schedule; null for every other booking. One entry per event day: { \"date\": \"YYYY-MM-DD\", \"start\": \"HH:MM\", \"end\": \"HH:MM\", \"items\": [{ \"time\": \"HH:MM\", \"title\": \"short title\" }] }"
 }

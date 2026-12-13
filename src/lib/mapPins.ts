@@ -224,7 +224,9 @@ const OTHER_GLYPHS = ["place", "edit_note", "hotel", "directions_car", "directio
   // The map pin popup's doors and recommender line (16 Nov 2026).
   "directions", "language", "call", "thumb_up", "expand_less",
   // A travel card's legs (28 Nov 2026, lib/travel/ways): tram and metro rides.
-  "tram", "subway"];
+  "tram", "subway",
+  // A stay's booking terms (12 Dec 2026, detail/HotelDetail): cancel-by and what the booking includes.
+  "event_available", "room_service"];
 
 /**
  * The Material Symbols stylesheet with ONLY Roam's glyphs and ONLY the axis

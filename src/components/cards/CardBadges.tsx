@@ -75,6 +75,26 @@ export function BookedTag({ size = "row" }: { size?: "row" | "sheet" }) {
   );
 }
 
+/**
+ * A flight that is only a plan (12 Dec 2026, connector add_flight indicative): a dashed grey tag, so a
+ * schedule the AI pencilled in never reads as a seat that was bought. Gone once it is booked.
+ */
+export function isIndicative(c: { details?: Record<string, unknown> | null; confirmed?: boolean | null }): boolean {
+  return c.details?.indicative === true && c.confirmed !== true;
+}
+export function IndicativeTag({ size = "row" }: { size?: "row" | "sheet" }) {
+  return (
+    <span
+      data-testid="indicative-tag"
+      className={`inline-flex items-center rounded-[5px] font-medium leading-none ${size === "sheet" ? "px-[7px] py-[4px] text-[12px]" : "px-[5px] py-[1px] text-[10.5px]"}`}
+      style={{ color: "#4A5568", border: "1px dashed rgba(74,85,104,0.6)" }}
+      aria-label="Indicative, not booked"
+    >
+      Indicative
+    </span>
+  );
+}
+
 export default function CardBadges({ card, className = "", showBooked = true }: { card: Card; className?: string;
   /** Off where a surface deliberately carries no booked state at all. */
   showBooked?: boolean }) {
@@ -87,8 +107,9 @@ export default function CardBadges({ card, className = "", showBooked = true }: 
   // a copied journey's flights and stays come back as placeholders, and each
   // says "To book" until the confirmation lands or the Booked switch is on.
   const toBook = showBooked && isToBook(card);
+  const indicative = showBooked && isIndicative(card);
 
-  if (!progress && attachments < 1 && !booked && !toBook) return null;
+  if (!progress && attachments < 1 && !booked && !toBook && !indicative) return null;
 
   const complete = progress !== null && progress.done === progress.total;
 
@@ -113,6 +134,7 @@ export default function CardBadges({ card, className = "", showBooked = true }: 
         </span>
       )}
       {booked && <BookedTag />}
+      {indicative && <IndicativeTag />}
       {toBook && (
         <span
           className="inline-flex items-center rounded-[5px] px-[5px] py-[1px] text-[10.5px] font-medium leading-none"

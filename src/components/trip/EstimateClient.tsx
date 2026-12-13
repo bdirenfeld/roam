@@ -563,7 +563,8 @@ export default function EstimateClient({
     const v = raw === "" ? 0 : Number(raw);
     if (Number.isNaN(v)) return;
     if (key === "excursionsTotal") setExcursionsTyped(true);
-    setA((p) => ({ ...p, [key]: v }));
+    // A typed count of nights is kept; otherwise the nights follow the stays (lib/budget/stayNights).
+    setA((p) => ({ ...p, [key]: v, ...(key === "nights" ? { nightsTyped: true } : {}) }));
     setPrev(null); // editing by hand ends the undo window
   }, []);
 

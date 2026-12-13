@@ -185,6 +185,20 @@ describe("the Roam connector's tools (28 Nov 2026)", () => {
     expect(db.tables.places.find((p) => p.id === card.place_id)).toMatchObject({ type: "logistics", sub_type: "hotel" });
   });
 
+  it("a stay's booking terms: add_stay and update_card set them, get_trip reads them back, a non-stay refuses (12 Dec 2026)", async () => {
+    const r = await call("add_stay", { trip_id: "tus", query: "Villa Zambaldi Lucca", check_in_date: "2027-08-27", check_out_date: "2027-08-29", cancel_by: "2027-08-20", payment: "prepaid" });
+    let card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    expect(card.details).toMatchObject({ cancel_by: "2027-08-20", payment: "prepaid" });
+    expect((await call("update_card", { card_id: r.json.card_id, payment: "nonsense" })).text).toMatch(/Allowed: prepaid, pay_at_property/);
+    expect((await call("update_card", { card_id: r.json.card_id, includes: "Breakfast for 2 · $100 credit" })).isError).toBe(false);
+    card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    expect(card.details).toMatchObject({ cancel_by: "2027-08-20", payment: "prepaid", includes: "Breakfast for 2 · $100 credit" });
+    const t = (await call("get_trip", { trip_id: "tus" })).json;
+    const out = t.days.flatMap((d: { cards: { card_id: string }[] }) => d.cards).find((c: { card_id: string }) => c.card_id === r.json.card_id);
+    expect(out).toMatchObject({ cancel_by: "2027-08-20", payment: "prepaid", includes: "Breakfast for 2 · $100 credit" });
+    expect((await call("update_card", { card_id: "c-vivoli", includes: "Breakfast" })).text).toMatch(/for a stay/);
+  });
+
   it("update_card shortens a stay by a night with check_out_date, no remove and re-add (9 Dec 2026, Kyoto)", async () => {
     const r = await call("add_stay", { trip_id: "tus", query: "Villa Zambaldi Lucca", check_in_date: "2027-08-27", check_out_date: "2027-08-29" });
     const u = await call("update_card", { card_id: r.json.card_id, check_out_date: "2027-08-28" });
@@ -582,7 +596,7 @@ describe("get_booking_links (8 Dec 2026): the app's real Kayak searches, links o
     const tool = toolList().find((t) => t.name === "get_booking_links")!;
     expect(tool).toBeTruthy();
     expect((tool.inputSchema as { required: string[] }).required).toEqual(["trip_id"]);
-    expect(Object.keys((tool.inputSchema as { properties: object }).properties)).toEqual(["trip_id", "from", "to", "depart_date", "return_date", "pickup", "pickup_date", "dropoff_date", "min_seats"]);
+    expect(Object.keys((tool.inputSchema as { properties: object }).properties)).toEqual(["trip_id", "from", "to", "depart_date", "return_date", "pickup", "pickup_date", "dropoff_date", "min_seats", "adults", "child_ages"]);
   });
   it("gives your own trip's flights, cars, hotels and tours as production links with their criteria", async () => {
     const r = await call("get_booking_links", { trip_id: "tus" });
@@ -661,5 +675,113 @@ describe("the world map through the connector (9 Dec 2026)", () => {
     expect((await call("set_been_year", { been_id: "b-lis", year: 2017 })).json.year).toBe(2017);
     expect((await call("set_been_year", { been_id: "b-theirs", year: 2017 })).isError).toBe(true);
     expect(db.tables.been_places.find((b) => b.id === "b-theirs")!.year).toBe(2020);
+  });
+});
+
+describe("the seven connector fixes (12 Dec 2026)", () => {
+  // The Uffizi is open Mondays only here, so it is closed on Friday 27 Aug.
+  const mondaysOnly = () => vi.stubGlobal("fetch", vi.fn(async (u: string | URL) => {
+    const url = String(u);
+    const q = new URL(url).searchParams.get("query") ?? "";
+    if (url.includes("/textsearch/")) {
+      const id = q.toLowerCase().includes("uffizi") ? "g-uffizi" : q.toLowerCase().includes("pitti") ? "g-pitti" : "g-dest";
+      return new Response(JSON.stringify({ status: "OK", results: [{ place_id: id, name: q, formatted_address: `${q}, Italy`, geometry: { location: { lat: 43.8, lng: 10.5 } } }] }));
+    }
+    if (url.includes("/details/")) {
+      const id = new URL(url).searchParams.get("place_id");
+      return new Response(JSON.stringify({ status: "OK", result: { name: id === "g-pitti" ? "Palazzo Pitti" : "Uffizi Gallery", formatted_address: "Firenze", types: ["museum"], geometry: { location: { lat: 43.7, lng: 11.2 } }, ...(id === "g-uffizi" ? { opening_hours: { periods: [{ open: { day: 1, time: "0900" }, close: { day: 1, time: "1800" } }] } } : {}) } }));
+    }
+    return new Response("{}", { status: 404 });
+  }));
+
+  it("add_places warns that a place is closed that weekday even with no time, and names the card it overlaps", async () => {
+    mondaysOnly();
+    const r = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi", date: "2027-08-27" }, { query: "Palazzo Pitti", date: "2027-08-28", start_time: "14:00" }] });
+    expect(r.json.added[0].warnings).toEqual(["Closed on Friday (2027-08-27)"]);
+    expect(r.json.added[1].warnings).toEqual(["Overlaps Vivoli (14:10–14:40, card c-vivoli)"]);
+  });
+
+  it("traveller history: an earlier trip's place is shown in get_trip and refused by add_places unless revisit", async () => {
+    mondaysOnly();
+    db.tables.trips.push({ id: "tus25", user_id: "brennan", title: "Tuscany 2025", destination: "Tuscany, Italy", destination_lat: 43.81, destination_lng: 10.52, start_date: "2025-07-01", end_date: "2025-07-05" });
+    db.tables.days.push({ id: "old1", trip_id: "tus25", date: "2025-07-02", day_number: 2 });
+    db.tables.places.push({ id: "p-uff-old", user_id: "brennan", google_place_id: "g-uffizi", title: "Uffizi Gallery", type: "activity", sub_type: "self_directed" });
+    db.tables.cards.push({ id: "c-old", trip_id: "tus25", day_id: "old1", place_id: "p-uff-old", status: "in_itinerary", details: {}, confirmed: false });
+    const no = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi", date: "2027-08-28" }] });
+    expect(no.json.added).toEqual([]);
+    expect(no.json.failed[0].reason).toMatch(/went on Tuscany 2025 \(2025-07-02\).*revisit: true/);
+    const yes = await call("add_places", { trip_id: "tus", places: [{ query: "Uffizi", date: "2027-08-28", revisit: true }] });
+    expect(yes.json.added).toHaveLength(1);
+    const trip = await call("get_trip", { trip_id: "tus" });
+    expect(trip.json.been_before.places).toEqual([{ place: "Uffizi Gallery", kind: "activity/self_directed", trip: "Tuscany 2025", date: "2025-07-02" }]);
+    expect(trip.json.repeats.map((x: { card_id: string }) => x.card_id)).toEqual([yes.json.added[0].card_id]);
+    const hist = await call("get_travel_history", { trip_id: "tus" });
+    expect(hist.json.trips[0].title).toBe("Tuscany 2025");
+  });
+
+  it("get_trip's pace flags empty half-days and light days", async () => {
+    const r = await call("get_trip", { trip_id: "tus" });
+    expect(r.json.pace.map((p: { date: string; empty_half_days: string[]; light: boolean }) => [p.date, p.empty_half_days, p.light])).toEqual([
+      ["2027-08-27", ["morning", "afternoon"], true],
+      ["2027-08-28", ["morning"], true],
+      ["2027-08-29", ["morning", "afternoon"], true],
+    ]);
+  });
+
+  it("add_event makes an event card with dates, venue, a projected schedule and ticket status; update_card moves the tickets on", async () => {
+    const r = await call("add_event", { trip_id: "tus", title: "Palio Week", venue: "Piazza del Campo, Siena", start_date: "2027-08-27", end_date: "2027-08-29", start_time: "10:00", end_time: "18:00", tickets: "on_sale", schedule_basis: "Projected from the 2026 programme", schedule: [{ date: "2027-08-28", time: "19:00", title: "The race" }, { date: "2027-08-27", time: "10:00", title: "Trial run" }] });
+    expect(r.isError).toBe(false);
+    const card = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    expect(card).toMatchObject({ day_id: "d27", confirmed: false, start_time: "10:00:00" });
+    expect(db.tables.places.find((p) => p.id === card.place_id)).toMatchObject({ type: "activity", sub_type: "event", google_place_id: null, title: "Palio Week" });
+    const got = (await call("get_trip", { trip_id: "tus" })).json.days[0].cards.find((c: { card_id: string }) => c.card_id === r.json.card_id);
+    expect(got).toMatchObject({ kind: "event", event: { dates: "Aug 27 – 29", tickets: "on_sale", schedule: ["2027-08-27 10:00 Trial run", "2027-08-28 19:00 The race"], schedule_basis: "Projected from the 2026 programme" } });
+    await call("update_card", { card_id: r.json.card_id, tickets: "booked" });
+    const after = db.tables.cards.find((c) => c.id === r.json.card_id)!;
+    expect(after.confirmed).toBe(true);
+    expect((after.details as { event: { tickets: string; schedule: unknown[] } }).event).toMatchObject({ tickets: "booked", schedule: expect.arrayContaining([expect.objectContaining({ title: "The race" })]) });
+    expect((await call("update_card", { card_id: "c-vivoli", tickets: "booked" })).text).toMatch(/event card/);
+  });
+
+  it("add_flight: a flight that isn't bought is indicative, a booked one isn't, and booking it ends indicative", async () => {
+    const plan = await call("add_flight", { trip_id: "tus", date: "2027-08-27", from_airport: "YYZ", to_airport: "PSA", depart_time: "18:00", arrive_time: "08:00", booked: false });
+    const bought = await call("add_flight", { trip_id: "tus", date: "2027-08-29", from_airport: "PSA", to_airport: "YYZ", depart_time: "11:00", arrive_time: "15:00", booked: true, confirmation: "ABC123" });
+    expect(plan.json.status).toMatch(/^indicative/);
+    expect(bought.json.status).toBe("booked");
+    const card = (id: string) => db.tables.cards.find((c) => c.id === id)!;
+    expect(card(plan.json.card_id).details).toMatchObject({ indicative: true });
+    expect(card(bought.json.card_id).details).not.toHaveProperty("indicative");
+    const days = (await call("get_trip", { trip_id: "tus" })).json.days;
+    expect(days[0].cards.find((c: { card_id: string }) => c.card_id === plan.json.card_id).indicative).toBe(true);
+    expect((await call("add_flight", { trip_id: "tus", date: "2027-08-27", from_airport: "YYZ", to_airport: "PSA", depart_time: "18:00", arrive_time: "08:00", indicative: true, confirmation: "X" })).isError).toBe(true);
+    await call("update_card", { card_id: plan.json.card_id, booked: true, confirmation: "QWE987" });
+    expect(card(plan.json.card_id).details).not.toHaveProperty("indicative");
+  });
+
+  it("set_budget counts the nights from the stay's dates, not the 2 nights it saved before the start moved", async () => {
+    db.tables.trip_budgets = [{ trip_id: "tus", user_id: "brennan", assumptions: { people: 2, nights: 1, days: 1, nightlyRate: 400 }, basis: {}, fx_to_cad: 1.5 }];
+    db.tables.cards.push({ id: "c-stay", trip_id: "tus", day_id: "d27", place_id: null, status: "in_itinerary", details: { check_out: "2027-08-29" }, confirmed: false });
+    const r = await call("set_budget", { trip_id: "tus", totals: { accommodation: 900 } });
+    expect(r.json).toMatchObject({ nights: 2, nightly_rate: 450, nights_from: "the stays' check-in and check-out dates" });
+  });
+
+  it("get_booking_links fills a missing destination airport once and gives the party with its children's ages", async () => {
+    anthropic.reply = '{"airports":["PSA","FLR"]}';
+    db.tables.users[0] = { ...db.tables.users[0], home_airport: "YYZ" };
+    db.tables.trips[0] = { ...db.tables.trips[0], party_ages: [10, 8, 5] };
+    process.env.ANTHROPIC_API_KEY = "test";
+    try {
+      const r = await call("get_booking_links", { trip_id: "tus" });
+      expect(r.json.flights.criteria).toMatchObject({ from: "YYZ", to: ["PSA", "FLR"], adults: 2, child_ages: [10, 8, 5], route_complete: true });
+      expect(r.json.party).toMatchObject({ adults: 2, child_ages: [10, 8, 5], from: "the ages saved on the trip" });
+      expect(r.json.warnings.join(" ")).toMatch(/pass child_ages/);
+      const o = await call("get_booking_links", { trip_id: "tus", child_ages: [11, 8, 5] });
+      expect(o.json.flights.url).toContain("/2adults/children-11-8-5");
+      // Birthdates for everyone: ages on the first day, no warning.
+      await call("update_trip", { trip_id: "tus", travellers: [{ name: "Brennan", birthdate: "1984-04-03" }, { name: "Isha", birthdate: "1986-12-01" }, { name: "Sai", birthdate: "2017-07-14" }, { name: "Mia", birthdate: "2019-08-07" }, { name: "Bodhi", birthdate: "2022-08-31" }] });
+      const b = await call("get_booking_links", { trip_id: "tus" });
+      expect(b.json.party).toMatchObject({ adults: 2, child_ages: [10, 8, 4], from: "the travellers' birthdates (ages on 2027-08-27)" });
+      expect(b.json.warnings).toBeUndefined();
+    } finally { delete process.env.ANTHROPIC_API_KEY; }
   });
 });

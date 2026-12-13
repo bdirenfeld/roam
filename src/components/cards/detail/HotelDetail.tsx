@@ -3,6 +3,7 @@
 import type { Card } from "@/types/database";
 import FieldRow, { SectionLabel } from "./FieldRow";
 import { clock, type ArriveGap, type LeaveGap } from "@/lib/stays/flightGap";
+import { stayTerms, cancelLabel, PAYMENT_LABEL } from "@/lib/stays/bookingTerms";
 
 interface Props {
   card: Card;
@@ -73,7 +74,10 @@ export default function HotelDetail({ card, onSaveDetails, showEmpty = false, st
   // if set; otherwise the day the band already shows, so the two agree.
   const leaveDay = isIso(d.check_out) ? d.check_out : isIso(d.check_out_date) ? d.check_out_date : isIso(stayCheckOut) ? stayCheckOut : "";
   const canSetLeave = !!onSaveDetails && !!card.day_id;
-  const hasStayData = checkIn || checkOut || d.confirmation || leaveDay;
+  // The booking's terms (12 Dec 2026, lib/stays/bookingTerms): read off the uploaded confirmation, or set by the AI.
+  const terms = stayTerms(card.details as Record<string, unknown>);
+  const today = new Date().toLocaleDateString("en-CA");
+  const hasStayData = checkIn || checkOut || d.confirmation || leaveDay || terms.cancel_by || terms.payment || terms.includes;
   // Each end of the stay reads as a date AND a time, and check-out says how
   // many nights (Don, Nov 2026: "the check-in / check-out times don't have a
   // date", and he could not tell one hotel card covered several nights).
@@ -144,6 +148,29 @@ export default function HotelDetail({ card, onSaveDetails, showEmpty = false, st
           )}
           <FieldRow icon="📋" label="Confirmation" value={d.confirmation}
             placeholder="Add confirmation code…" onSave={save("confirmation")} hideWhenEmpty={hide} />
+          {(terms.cancel_by || (showEmpty && onSaveDetails)) && (
+            <StayRow icon="event_available" label={terms.cancel_by ? cancelLabel(terms.cancel_by, today) : "Free cancellation until"}>
+              <span className="relative flex-1 min-w-0 flex items-center justify-between">
+                <span data-testid="cancel-by-value" style={{ color: terms.cancel_by ? "#1A1A2E" : "rgba(26,26,46,0.45)" }}>
+                  {terms.cancel_by ? fmtDay(terms.cancel_by) : "Add a date"}
+                </span>
+                {onSaveDetails && (
+                  <input
+                    type="date"
+                    aria-label="Free cancellation until"
+                    value={terms.cancel_by ?? ""}
+                    onChange={(e) => onSaveDetails("cancel_by", e.target.value || null)}
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                )}
+              </span>
+            </StayRow>
+          )}
+          {terms.payment && (
+            <StayRow icon="payments" label="Payment"><span data-testid="payment-value">{PAYMENT_LABEL[terms.payment]}</span></StayRow>
+          )}
+          <FieldRow icon="room_service" label="Includes" value={terms.includes}
+            placeholder="Breakfast, a credit, late checkout…" onSave={save("includes")} hideWhenEmpty={hide} />
         </div>
       )}
 

@@ -78,7 +78,7 @@ import { readEstimate, endAfter, planMinutes, type LegEstimate } from "@/lib/tra
 import { NoteWhereRow } from "./NoteTypePicker";
 import { convertedDetails, readNoteKind, withNoteKind, noteKindFor, noteDefaults, noteKind as noteKindOf, type NoteKind } from "@/lib/cards/noteKinds";
 import { getMaterialIconHTML, getGlyphHTML } from "@/lib/mapPins";
-import { BookedTag } from "./CardBadges";
+import { BookedTag, IndicativeTag, isIndicative } from "./CardBadges";
 import { legCapable as cardLegCapable, isTravelLeg, legTitle, legDestTitle, legDurationMins, legModeWord, formatLegDuration, iconSubType, readFrom, readMode, withFrom, withTo, type LegFrom, type LegMode } from "@/lib/travel/leg";
 import { sortOptionLists } from "@/lib/sortOptions";
 import { TypeSheet } from "./TypeSheet";
@@ -145,6 +145,9 @@ interface Props {
 function withoutConfirmation(details: Card["details"]): Card["details"] {
   const rest = { ...details };
   delete (rest as Record<string, unknown>).confirmation;
+  // A stay's cancel-by and payment are the organiser's business (12 Dec 2026); what's included is kept.
+  delete (rest as Record<string, unknown>).cancel_by;
+  delete (rest as Record<string, unknown>).payment;
   return rest;
 }
 
@@ -2207,6 +2210,8 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
 
             {/* Booked, as the day row says it (16 Nov 2026). */}
             {localCard.confirmed === true && !passOn && <span className="ml-1.5"><BookedTag size="sheet" /></span>}
+            {/* A flight that is only a plan, not bought (12 Dec 2026). */}
+            {isIndicative(localCard) && <span className="ml-1.5"><IndicativeTag size="sheet" /></span>}
 
             {/* No duration beside the times (6 Oct 2026, designer audit): the
                 range already says it. */}

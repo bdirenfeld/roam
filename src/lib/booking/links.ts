@@ -6,7 +6,7 @@
  * changing the criteria and calling the same searchUrl. No prices: these are links, not results.
  */
 import type { CheckRow, Search } from "./checklist";
-import { englishTown, isIata, kayakPlace, searchUrl, travellers, twoCars, type SearchCriteria } from "./kayak";
+import { englishTown, isIata, kayakPlace, searchUrl, travellers, twoCars, type KayakParty, type SearchCriteria } from "./kayak";
 import type { ToursRow } from "./viator";
 
 export type Mode = "production" | "sandbox";
@@ -29,6 +29,16 @@ export function linkMode(url: string): Mode {
 export interface LinkOverrides {
   from?: string; to?: string; depart_date?: string; return_date?: string;
   pickup?: string; pickup_date?: string; dropoff_date?: string; min_seats?: number;
+  /** Who is travelling (12 Dec 2026): adults, and each child's age on the travel dates. Flights and hotels. */
+  adults?: number; child_ages?: number[];
+}
+
+/** The overrides' party, checked: a child is under 18, a lap infant goes as 1 (Kayak's way). */
+function partyOverride(o: LinkOverrides, party: KayakParty): KayakParty {
+  if (o.adults === undefined && o.child_ages === undefined) return party;
+  if (o.adults !== undefined && (!Number.isInteger(o.adults) || o.adults < 1 || o.adults > 9)) throw new LinkInputError("adults must be a whole number from 1 to 9.");
+  if (o.child_ages !== undefined && (!Array.isArray(o.child_ages) || o.child_ages.length > 8 || o.child_ages.some((x) => !Number.isInteger(x) || x < 0 || x > 17))) throw new LinkInputError("child_ages must be whole ages from 0 to 17, one per child, as they will be on the travel dates.");
+  return { adults: o.adults ?? party.adults, children: o.child_ages ? o.child_ages.map((x) => Math.max(1, x)) : party.children };
 }
 
 export class LinkInputError extends Error {}
@@ -52,7 +62,10 @@ export function applyOverrides(s: Search, o: LinkOverrides): Search {
   let next: SearchCriteria = c;
   if (c.kind === "flights") {
     const to = o.to === undefined ? undefined : o.to.split(",").map((x) => code(x, "to")!).slice(0, 3);
-    next = { ...c, from: code(o.from, "from") ?? c.from, to: to ?? c.to, out: date(o.depart_date, "depart_date") ?? c.out, back: date(o.return_date, "return_date") ?? c.back };
+    next = { ...c, from: code(o.from, "from") ?? c.from, to: to ?? c.to, out: date(o.depart_date, "depart_date") ?? c.out, back: date(o.return_date, "return_date") ?? c.back, party: partyOverride(o, c.party) };
+  } else if (c.kind === "stays") {
+    const party = partyOverride(o, c.party);
+    if (party !== c.party) next = { ...c, party };
   } else if (c.kind === "car") {
     const p = o.pickup?.trim();
     const at = p ? (isIata(p.toUpperCase()) ? p.toUpperCase() : kayakPlace(englishTown(p))) : c.at;

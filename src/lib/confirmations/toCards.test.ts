@@ -124,3 +124,25 @@ describe("a car's voucher lines (19 Nov 2026)", () => {
     expect([d.company, d.car_class, d.pickup_instructions, d.fuel_policy]).toEqual(["Hertz", "Ford Transit Custom · manual", "Car rental building, 5 min walk from arrivals", "Full to full"]);
   });
 });
+
+describe("a hotel's terms (12 Dec 2026): cancel-by, payment, what's included", () => {
+  const terms = { cancel_by: "2027-04-04", payment: "Pay at property", includes: "Breakfast for 2 · $100 property credit" };
+  it("a hotel carries them onto its card, checked", () => {
+    expect(confirmationDetails({ ...hotel, ...terms }, edits(hotel))).toMatchObject({ cancel_by: "2027-04-04", payment: "pay_at_property", includes: "Breakfast for 2 · $100 property credit" });
+  });
+  it("a bad date or an unknown payment is left off", () => {
+    const d = confirmationDetails({ ...hotel, cancel_by: "flexible", payment: "deposit", includes: null }, edits(hotel));
+    expect(d).not.toHaveProperty("cancel_by");
+    expect(d).not.toHaveProperty("payment");
+    expect(d).not.toHaveProperty("includes");
+  });
+  it("only a hotel: a flight never gets them", () => {
+    expect(confirmationDetails({ ...flight, ...terms }, edits(flight))).not.toHaveProperty("cancel_by");
+  });
+  it("the check-out card doesn't repeat them", () => {
+    const d = confirmationDetails({ ...hotel, ...terms }, edits(hotel));
+    const out = closingDetails(d, "Check out");
+    expect(out).not.toHaveProperty("cancel_by");
+    expect(out).not.toHaveProperty("includes");
+  });
+});

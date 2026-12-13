@@ -6,6 +6,7 @@ import {
   type Assumptions,
   type CardBudget,
 } from "./model";
+import { followStayNights, stayNightsOf, staySpans } from "./stayNights";
 import { bookedSpend, type BookedSpend } from "./booked";
 import type { CheckCard } from "@/lib/booking/checklist";
 import { currencyForDestination, fetchRateToHome, referenceRateToHome, REFERENCE_MONTH, isMetroCity, unitName } from "./currency";
@@ -338,11 +339,13 @@ export async function loadEstimate(
   // Within ~80 km of home: no car hire and no boarding for the dog by default.
   const atHome = lat != null && lng != null && greatCircleKm(origin.lat, origin.lng, lat, lng) < 80;
   // Older saves carry Gifts and Tourist tax; Gifts becomes a line of your own.
-  const assumptions: Assumptions = migrateAssumptions({
+  // The nights follow the stays' own dates unless typed here (12 Dec 2026: a stay moved a day earlier
+  // with the trip's start, and the budget kept its saved 2 nights for a 3-night stay).
+  const assumptions: Assumptions = followStayNights(migrateAssumptions({
     ...defaultAssumptions(partySize, nights, atHome, isMetroCity(trip.destination as string | null), { dog: lastA.dogEnabled }),
     excursionsTotal: rolledCad,
     ...savedA,
-  });
+  }), trip.start_date && trip.end_date ? stayNightsOf(staySpans((days ?? []) as { id: string; date: string }[], (dayCards ?? []) as { day_id: string | null; status?: string | null; details?: Record<string, unknown> | null }[]), trip.start_date, trip.end_date) : 0);
 
 
   return {

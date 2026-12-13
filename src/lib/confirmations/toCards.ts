@@ -9,6 +9,7 @@
 import type { AgendaDay } from "./agenda";
 import type { CruisePort } from "./ports";
 import { withPassengers } from "@/lib/flights/travellers";
+import { termsDetails } from "@/lib/stays/bookingTerms";
 
 // "cruise" (17 Nov 2026) comes only from adding a booking by hand: the ship,
 // boarded at its port (title = ship, address = port, check_out_date = the day you leave).
@@ -50,6 +51,10 @@ export interface ParsedConfirmation {
    */
   total_paid?: number | string | null;
   paid_currency?: string | null;
+  /** Hotels, the booking's terms (12 Dec 2026, lib/stays/bookingTerms): free-cancellation day, prepaid or not, what's included. */
+  cancel_by?: string | null;
+  payment?: string | null;
+  includes?: string | null;
   /**
    * A multi-session event (conference, summit, course, festival): one entry per
    * event day with its start, end and schedule (lib/confirmations/agenda). The
@@ -117,6 +122,7 @@ export function confirmationDetails(p: ParsedConfirmation, edits: { title: strin
     set("seat", p.seat);
   }
   if (p.type === "hotel" && clean(p.check_out_date) && ISO.test(p.check_out_date!.trim())) d.check_out = p.check_out_date!.trim();
+  if (p.type === "hotel") Object.assign(d, termsDetails(p as unknown as Record<string, unknown>));
   if (p.type === "car_rental") {
     set("drop_off_location", p.drop_off_location);
     // "Hertz · Pisa Airport" → Hertz: the voucher's company, kept when a placeholder takes the booking.
@@ -134,10 +140,10 @@ export function confirmationDetails(p: ParsedConfirmation, edits: { title: strin
   return isFlight(p.type) ? withPassengers(d, p.passengers) : d;
 }
 
-/** A closing card (check-out, drop-off) copies its booking's details, without the price. */
+/** A closing card (check-out, drop-off) copies its booking's details, without the price or the stay's terms. */
 export function closingDetails(details: Record<string, unknown> | null | undefined, title: string): Record<string, unknown> {
-  const { paid_total: _t, paid_currency: _c, ...rest } = details ?? {};
-  void _t; void _c;
+  const { paid_total: _t, paid_currency: _c, cancel_by: _b, payment: _p, includes: _i, ...rest } = details ?? {};
+  void _t; void _c; void _b; void _p; void _i;
   return { ...rest, title };
 }
 

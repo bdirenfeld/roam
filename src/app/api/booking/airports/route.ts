@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { requireUser, underQuota, quotaExceeded, QUOTA } from "@/lib/api/guard";
-import { overBudget, addSpend } from "@/lib/api/spend";
+import { overBudget } from "@/lib/api/spend";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { AIRPORTS_MODEL, airportsKey, airportsPrompt, parseAirports } from "@/lib/booking/airports";
+import { cachedAirports, lookupAirports } from "@/lib/booking/airportLookup";
 
 // ── The airports a journey flies into, for the To book checklist (6 Oct 2026) ──
 //
@@ -29,33 +29,16 @@ export async function POST(req: NextRequest) {
 
   let admin: ReturnType<typeof createAdminClient> | null = null;
   try { admin = createAdminClient(); } catch { admin = null; }
-  const key = airportsKey(destination);
-  if (admin) {
-    const { data: hit } = await admin.from("find_cache").select("results").eq("key", key).maybeSingle();
-    const cached = (hit?.results as { airports?: unknown } | null)?.airports;
-    if (Array.isArray(cached)) return NextResponse.json({ airports: cached, cached: true });
-  }
+  const cached = await cachedAirports(admin, destination);
+  if (cached) return NextResponse.json({ airports: cached, cached: true });
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return NextResponse.json({ error: "Airports are unavailable just now" }, { status: 502 });
   if (!(await underQuota(gate.supabase, "bookingAirports", QUOTA.bookingAirports))) return quotaExceeded("airport lookups");
   if (await overBudget(admin)) return NextResponse.json({ error: "Airports are paused until tomorrow" }, { status: 503 });
 
-  try {
-    const client = new Anthropic({ apiKey });
-    const res = await client.messages.create({
-      model: AIRPORTS_MODEL,
-      max_tokens: 100,
-      messages: [{ role: "user", content: airportsPrompt(destination, trip.destination_lat as number | null, trip.destination_lng as number | null) }],
-    });
-    await addSpend(admin, "booking airports", res.usage as Parameters<typeof addSpend>[2], res.model);
-    const text = res.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("\n");
-    const airports = parseAirports(text);
-    // Kept for good, even an empty answer: at most one call per destination, ever.
-    if (admin) await admin.from("find_cache").upsert({ key, results: { airports }, created_at: new Date().toISOString() });
-    return NextResponse.json({ airports });
-  } catch (e) {
-    console.error("[booking/airports]", e);
-    return NextResponse.json({ error: "Airports are unavailable just now" }, { status: 502 });
-  }
+  // The same lookup the connector's get_booking_links uses (lib/booking/airportLookup).
+  const airports = await lookupAirports(admin, new Anthropic({ apiKey }), destination, trip.destination_lat as number | null, trip.destination_lng as number | null);
+  if (!airports) return NextResponse.json({ error: "Airports are unavailable just now" }, { status: 502 });
+  return NextResponse.json({ airports });
 }

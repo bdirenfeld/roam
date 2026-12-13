@@ -101,6 +101,8 @@ export interface Assumptions {
   guestSharePct: number;
   /** The exchange rate was typed by hand (kept), not taken from the market (refreshed daily). */
   fxTyped?: boolean;
+  /** The nights were typed on the Budget page; otherwise they follow the stays (lib/budget/stayNights, 12 Dec 2026). */
+  nightsTyped?: boolean;
 }
 
 export interface EstimateLine {
