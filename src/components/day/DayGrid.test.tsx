@@ -105,6 +105,17 @@ describe("the phone Day view (28 Nov 2026)", () => {
     render(<DayGrid cards={[]} cardNumberById={new Map()} air={[{ from: 0, to: 6 * 60 + 30, takeoff: false, card: flight, dest: "LHR" }]} />);
     expect(screen.getByTestId("day-grid-lands").textContent).toContain("Lands LHR · 6:30 AM");
   });
+  it("a tap on 'Lands' or anywhere on the band opens the flight, never the Add sheet (13 Dec 2026)", () => {
+    const flight = card("f", "Flight YYZ to LHR", "flight_arrival", "18:30:00", "06:30:00", false);
+    const onTap = vi.fn(), onEmpty = vi.fn();
+    render(<DayGrid cards={[]} cardNumberById={new Map()} onCardTap={onTap} onEmptyTap={onEmpty} air={[{ from: 0, to: 6 * 60 + 30, takeoff: false, card: flight, dest: "LHR" }]} />);
+    fireEvent.click(screen.getByTestId("day-grid-lands"));
+    fireEvent.click(screen.getByTestId("day-grid-air"));
+    fireEvent.click(screen.getByTestId("day-grid-air").querySelector("button")!);
+    expect(onTap).toHaveBeenCalledTimes(3);
+    expect(onTap).toHaveBeenCalledWith(flight);
+    expect(onEmpty).not.toHaveBeenCalled();
+  });
   it("a flight in the air: the grey band takeoff to landing, its card at the takeoff, label below it (5 Dec 2026)", () => {
     const flight = day[0]; // AC8458 YYZ 9:20 → LGA 10:55
     const onTap = vi.fn();

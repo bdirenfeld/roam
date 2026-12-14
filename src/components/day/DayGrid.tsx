@@ -154,7 +154,7 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
       // A tap on empty time opens the regular Add sheet at that quarter hour (28 Nov 2026:
       // "should be the same one we've been using for everything else").
       onClick={onEmptyTap ? (e) => {
-        if ((e.target as Element).closest("[data-testid=day-grid-block],[data-testid=day-grid-travel]")) return;
+        if ((e.target as Element).closest("[data-testid=day-grid-block],[data-testid=day-grid-travel],[data-testid=day-grid-air]")) return;
         const r = e.currentTarget.getBoundingClientRect();
         if (e.clientX - r.left < RAIL) return;
         onEmptyTap(minAt(e.clientY - r.top, grid.fromHour, HOUR));
@@ -167,13 +167,18 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
           <span className="absolute right-0 h-px" style={{ left: RAIL, background: "rgba(26,26,46,0.07)" }} />
         </div>
       ))}
-      {air.map((b) => (
-        <div key={`air-${b.card.id}-${b.from}`} data-testid="day-grid-air" className="absolute right-0"
+      {air.map((b) => {
+        // The whole band opens the flight (13 Dec 2026, Brennan: "you should be able to click on the 'in the
+        // air' or 'lands' in order to open up the flight card"). A tap here once also opened the Add sheet.
+        const openFlight = onCardTap ? (e: { stopPropagation(): void }) => { e.stopPropagation(); onCardTap(b.card); } : undefined;
+        return (
+        <div key={`air-${b.card.id}-${b.from}`} data-testid="day-grid-air" className={`absolute right-0${openFlight ? " cursor-pointer" : ""}`}
+          onClick={openFlight}
           style={{ left: RAIL + 4, top: top(b.from), height: Math.max(top(b.to) - top(b.from), 14), background: "#F5F5F7" }}>
           {(() => {
             const Tag = (onCardTap ? "button" : "span") as "button";
             return (
-              <Tag type={onCardTap ? "button" : undefined} onClick={onCardTap ? () => onCardTap(b.card) : undefined}
+              <Tag type={onCardTap ? "button" : undefined} onClick={openFlight}
                 style={{ color: "#5E6070", top: LABEL_BELOW_CARD }} data-air-label="1"
                 className="absolute left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10.5px] font-medium max-w-[calc(100%-12px)] truncate"
                 >
@@ -185,13 +190,14 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
           {/* When you land (13 Dec 2026, his phone): the red-eye's Sunday was a grey band to 6:30 AM that
               never said so. At the band's foot, once there is room under the "In the air" label. */}
           {b.to < 24 * 60 && top(b.to) - top(b.from) >= 56 && (
-            <span data-testid="day-grid-lands" className="absolute left-1.5 bottom-1 flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-semibold max-w-[calc(100%-12px)] truncate" style={{ color: "#5E6070" }}>
+            <span data-testid="day-grid-lands" role={openFlight ? "button" : undefined} className="absolute left-1.5 bottom-1 flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-semibold max-w-[calc(100%-12px)] truncate" style={{ color: "#5E6070" }}>
               <span aria-hidden="true" className="inline-flex flex-shrink-0" dangerouslySetInnerHTML={{ __html: getGlyphHTML("flight_land", 11) }} />
               <span className="truncate">Lands {b.dest} · {formatTimeValue(hhmm(b.to))}</span>
             </span>
           )}
         </div>
-      ))}
+        );
+      })}
       {strips.map((s) => (
         <div key={`strip-${s.card.id}-${s.kind}-${s.from}`} data-testid="day-grid-strip" data-kind={s.kind} aria-hidden={!s.label || undefined}
           className="absolute right-0 rounded-[6px] overflow-hidden"
