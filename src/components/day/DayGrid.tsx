@@ -133,7 +133,10 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
   const laid = layoutDay(timed);
   // The day reaches back to the start of the airport time or the drive, when that is earlier.
   const fromHour = Math.min(laid.fromHour, ...strips.map((s) => Math.floor(s.from / 60)), ...air.map((b) => Math.floor(b.from / 60)));
-  const grid = { ...laid, fromHour };
+  // ...and on to the end of the time in the air (13 Dec 2026, his phone): a red-eye's band ran to midnight
+  // past an 11 PM grid and covered what came after it, the "Night in transit" line included.
+  const toHour = Math.max(laid.toHour, ...air.map((b) => Math.min(24, Math.ceil(b.to / 60))));
+  const grid = { ...laid, fromHour, toHour };
   const hours: number[] = [];
   for (let h = grid.fromHour; h <= grid.toHour; h++) hours.push(h);
   const top = (m: number) => (m / 60 - grid.fromHour) * HOUR;
@@ -179,6 +182,14 @@ export default function DayGrid({ cards, travel = [], cardNumberById, onCardTap,
               </Tag>
             );
           })()}
+          {/* When you land (13 Dec 2026, his phone): the red-eye's Sunday was a grey band to 6:30 AM that
+              never said so. At the band's foot, once there is room under the "In the air" label. */}
+          {b.to < 24 * 60 && top(b.to) - top(b.from) >= 56 && (
+            <span data-testid="day-grid-lands" className="absolute left-1.5 bottom-1 flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-semibold max-w-[calc(100%-12px)] truncate" style={{ color: "#5E6070" }}>
+              <span aria-hidden="true" className="inline-flex flex-shrink-0" dangerouslySetInnerHTML={{ __html: getGlyphHTML("flight_land", 11) }} />
+              <span className="truncate">Lands {b.dest} · {formatTimeValue(hhmm(b.to))}</span>
+            </span>
+          )}
         </div>
       ))}
       {strips.map((s) => (

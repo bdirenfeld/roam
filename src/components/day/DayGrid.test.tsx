@@ -94,6 +94,17 @@ describe("the phone Day view (28 Nov 2026)", () => {
     expect(screen.getByTestId("day-grid").textContent).toContain("3 AM");
   });
 
+  it("the grid reaches the end of a red-eye's time in the air, so the band never spills past it (13 Dec 2026)", () => {
+    const flight = card("f", "Flight YYZ to LHR", "flight_arrival", "18:30:00", "19:00:00", false);
+    render(<DayGrid cards={[flight]} cardNumberById={new Map()} air={[{ from: 18 * 60 + 30, to: 24 * 60, takeoff: true, card: flight, dest: "LHR" }]} />);
+    const grid = screen.getByTestId("day-grid"), band = screen.getByTestId("day-grid-air");
+    expect(parseFloat(band.style.top) + parseFloat(band.style.height)).toBeLessThanOrEqual(parseFloat(grid.style.height));
+  });
+  it("the landing day says when you land at the foot of the band (13 Dec 2026)", () => {
+    const flight = card("f", "Flight YYZ to LHR", "flight_arrival", "18:30:00", "06:30:00", false);
+    render(<DayGrid cards={[]} cardNumberById={new Map()} air={[{ from: 0, to: 6 * 60 + 30, takeoff: false, card: flight, dest: "LHR" }]} />);
+    expect(screen.getByTestId("day-grid-lands").textContent).toContain("Lands LHR · 6:30 AM");
+  });
   it("a flight in the air: the grey band takeoff to landing, its card at the takeoff, label below it (5 Dec 2026)", () => {
     const flight = day[0]; // AC8458 YYZ 9:20 → LGA 10:55
     const onTap = vi.fn();
