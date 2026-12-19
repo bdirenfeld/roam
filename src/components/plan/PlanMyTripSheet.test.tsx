@@ -232,3 +232,72 @@ describe("Plan my trip sheet", () => {
     });
   });
 });
+
+/**
+ * Create my trip (19 Dec 2026): from an empty day, the sheet makes the first
+ * draft on open. Nothing saved, so it saves Google's best-rated things to do
+ * and places to eat near the destination, then plans them; Undo takes both off.
+ */
+describe("Create my trip", () => {
+  const goog = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => ({
+    placeId: `${prefix}${i}`, name: `${prefix} place ${i}`, address: "Kyoto", lat: 35.0 + i * 0.002, lng: 135.76 + i * 0.002,
+    rating: 4.6, reviews: 800 - i, why: null, source: "google", from: null, kids: null, photoRef: null, types: [],
+  }));
+  const kyoto = { ...trip, destination: "Kyoto, Japan", destination_lat: 35.01, destination_lng: 135.77 } as unknown as Trip;
+  const week = days.slice(0, 4);
+
+  function stubGoogle(asked: { url: string; body: Record<string, unknown> }[]) {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: { body: string }) => {
+      const body = JSON.parse(init.body);
+      asked.push({ url, body });
+      if (url === "/api/find") return { ok: true, json: async () => ({ results: goog(body.subType === "restaurant" ? "food" : "todo", 20) }) };
+      if (url === "/api/places/bulk-import") return { ok: true, json: async () => ({ imported: (body.google_place_ids as string[]).map((g) => ({ place_id: `pl-${g}`, google_place_id: g, title: g, created: true })) }) };
+      return { ok: true, json: async () => ({ written: 0, created: [] }) };
+    }));
+  }
+
+  it("nothing saved: saves Google's picks, plans them onto the days, hands both up, and Undo takes both off", async () => {
+    const asked: { url: string; body: Record<string, unknown> }[] = [];
+    stubGoogle(asked);
+    const onDrafted = vi.fn(), onClose = vi.fn();
+    render(<PlanMyTripSheet trip={kyoto} days={week} cards={[]} onClose={onClose} onDrafted={onDrafted} create />);
+    expect(screen.getByRole("dialog", { name: "Create my trip" }).textContent).toContain("Making a first draft of your days");
+    await act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+    vi.unstubAllGlobals();
+    // Google only: two searches, never Claude's picks.
+    const finds = asked.filter((a) => a.url === "/api/find");
+    expect(finds.map((f) => f.body.subType).sort()).toEqual(["restaurant", "self_directed"]);
+    expect(finds.every((f) => f.body.mode === "google")).toBe(true);
+    // Saved first (dayless, marked as Create my trip's), then the draft.
+    const saved = inserted.flat().filter((r) => r.day_id === null);
+    expect(saved.length).toBeGreaterThan(0);
+    expect(saved.every((r) => (r.details as { created_by?: string }).created_by === "create_my_trip" && r.status === "interested")).toBe(true);
+    const draft = inserted.flat().filter((r) => r.day_id);
+    // The whole days: the travel days at either end stay as they are (lib/plan/draftRows draftDays).
+    expect(Array.from(new Set(draft.map((r) => r.day_id))).sort()).toEqual(["d2", "d3"]);
+    expect(onDrafted).toHaveBeenCalledTimes(1);
+    const handed = onDrafted.mock.calls[0][0] as Card[];
+    expect(handed.filter((c) => !c.day_id).length).toBe(saved.length);
+    expect(handed.filter((c) => c.day_id).length).toBe(draft.length);
+    // Undo: the draft and the places it saved.
+    const undo = (toasts[0] as unknown as { undo: () => Promise<void> }).undo;
+    await act(async () => { await undo(); });
+    const gone = new Set(deleted.flat());
+    for (const r of [...saved, ...draft]) expect(gone.has(r.id as string)).toBe(true);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("every day already planned: fetches nothing, says so, and closes", async () => {
+    const asked: { url: string; body: Record<string, unknown> }[] = [];
+    stubGoogle(asked);
+    const onEveryDay = week.map((d, i) => ({ ...cards[i], id: `p${i}`, day_id: d.id, status: "in_itinerary", start_time: "10:00:00", end_time: "17:00:00", place: { ...cards[i].place!, type: "activity" } })) as unknown as Card[];
+    const onClose = vi.fn();
+    render(<PlanMyTripSheet trip={kyoto} days={week} cards={onEveryDay} onClose={onClose} onDrafted={vi.fn()} create />);
+    await act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
+    vi.unstubAllGlobals();
+    expect(asked.filter((a) => a.url === "/api/find")).toHaveLength(0);
+    expect(inserted).toHaveLength(0);
+    expect(toasts[0].message).toBe("Every day is planned. Enjoy it.");
+    expect(onClose).toHaveBeenCalled();
+  });
+});

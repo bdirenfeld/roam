@@ -75,20 +75,38 @@ async function open(dayId: string) {
 }
 
 describe("Start here on the phone's day", { timeout: 30000 }, () => {
-  it("the journey's first day, nothing uploaded: Upload a booking and Find places", async () => {
+  it("the journey's first day, nothing uploaded: Upload a booking and Create my trip (19 Dec 2026)", async () => {
     await open("d1");
     expect(screen.getByRole("button", { name: /Upload (a )?bookings?/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Find places/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Find places/ })).toBeNull();
   });
 
-  it("any other day: Find places only, no Upload a booking", async () => {
+  it("any other empty day: Create my trip only, no Upload a booking", async () => {
     await open("d2");
     expect(screen.queryByRole("button", { name: /Upload (a )?bookings?/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Find places/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+  });
+
+  it("an empty day while another is planned: Create my trip; the planned day: none", async () => {
+    journeyCards = [{ day_id: "d1", status: "in_itinerary", details: null, place: { type: "activity", sub_type: "self_directed" } }];
+    await open("d2");
+    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+  });
+
+  it("a day already planned: no Create my trip on it, though other days are empty", async () => {
+    journeyCards = [{ day_id: "d2", status: "in_itinerary", details: null, place: { type: "activity", sub_type: "self_directed" } }];
+    await act(async () => {
+      render(<DayViewClient trip={trip} days={days} dayWithCards={dayOf("d2")} hotelCards={[]} initialNotes={null} />);
+    });
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByRole("button", { name: /Create my trip/ })).toBeNull();
   });
 
   it("Japan as stored: stops planned, nothing booked: no Start here on its first day (2 Oct 2026)", async () => {
-    journeyCards = japan.cards.map((c) => ({ ...c, day_id: c.day_id === japan.first_day ? "d1" : c.day_id }));
+    // Its first day as d1; its other planned days folded onto d2 and d3, so every day here has stops, as Japan's all do (19 Dec 2026).
+    const others = Array.from(new Set(japan.cards.map((c) => c.day_id).filter((d): d is string => !!d && d !== japan.first_day)));
+    journeyCards = japan.cards.map((c) => ({ ...c, day_id: c.day_id === japan.first_day ? "d1" : c.day_id ? (others.indexOf(c.day_id) % 2 ? "d3" : "d2") : null }));
     await act(async () => {
       render(<DayViewClient trip={trip} days={days} dayWithCards={dayOf("d1")} hotelCards={[]} initialNotes={null} />);
     });

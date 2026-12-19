@@ -43,7 +43,7 @@ import { dayMoment } from "@/lib/trips/dayMoment";
 import { dayMessage } from "@/lib/day/dayMessage";
 import { welcomeHomeLine, welcomeHomeOpen, type WelcomeCard } from "@/lib/trips/welcomeHome";
 import WelcomeHomeCard from "@/components/day/WelcomeHomeCard";
-import { startSteps, type StartCard } from "@/lib/plan/startHere";
+import { createDays, startSteps, type StartCard } from "@/lib/plan/startHere";
 import CardBottomSheet from "@/components/cards/CardBottomSheet";
 import WeekGlance from "@/components/week/WeekGlance";
 import AppMenu from "@/components/ui/AppMenu";
@@ -339,7 +339,13 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     const first = [...days].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.day_number - b.day_number)[0];
     return !first || first.id === dayWithCards.id;
   }, [days, dayWithCards.id]);
-  const startShown = !example && startCards !== null && (() => { const s = startSteps(startCards, { firstDay }); return s.upload || s.find || s.plan; })();
+  // Create my trip on every day with nothing to do yet, while the journey has days the planner could fill (19 Dec 2026): it drafts
+  // the whole journey, then opens its first planned day. Only before the journey starts (the phone's date):
+  // once under way the phone is for being on the trip, and its own cards (under way, welcome home) show.
+  const tripStarted = !!trip.start_date && startCards !== null && trip.start_date <= new Date().toLocaleDateString("en-CA");
+  const dayPlanned = (startCards ?? []).some((c) => c.day_id === dayWithCards.id && c.status === "in_itinerary" && c.place?.type === "activity");
+  const canCreate = !tripStarted && startCards !== null && !dayPlanned && createDays(days, startCards as unknown as Card[], false).length > 0;
+  const startShown = !example && startCards !== null && (() => { const s = startSteps(startCards, { firstDay, create: canCreate }); return s.upload || s.find || s.plan; })();
   // Video 4 (2 Oct 2026): "Your trip's started" on the phone's day while the
   // journey is under way, by the PHONE's date (after mount: the server is UTC).
   // One card at a time: it waits while Start here shows, and until we know.
@@ -1290,7 +1296,8 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
                 <StartHere cards={startCards!} firstDay={firstDay} place={trip.destination ?? ""} reading={upload.reading} readingLabel={upload.readingLabel} several
                   onUpload={upload.pick}
                   onFind={() => router.push(`/trips/${trip.id}/map?find=1`)}
-                  onPlan={() => router.push(`/trips/${trip.id}/map?plan=1`)} />
+                  onPlan={() => router.push(`/trips/${trip.id}/map?create=1`)}
+                  create={canCreate} />
               </div>
             )}
             <CardTimeline

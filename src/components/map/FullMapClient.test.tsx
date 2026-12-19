@@ -22,7 +22,9 @@ import type { Card, Day, Trip } from "@/types/database";
  */
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => new URLSearchParams() }));
+// The page's query: Create my trip from the phone's day lands here with ?create=1 (19 Dec 2026).
+let query = new URLSearchParams();
+vi.mock("next/navigation", () => ({ useRouter: () => router, useSearchParams: () => query }));
 // The two lazy sheets: a stub that keeps the props it was given.
 const sheets = vi.hoisted(() => ({} as Record<string, Record<string, (...a: unknown[]) => void>>));
 vi.mock("next/dynamic", () => ({
@@ -90,19 +92,22 @@ beforeEach(() => {
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
 });
 
-/** The row along the bottom of the map: Filter, Plan my trip, Find places. */
+/** The row along the bottom of the map: Filter and Find places (no Plan my trip since 19 Dec 2026). */
 const bottomRow = () => screen.getByRole("button", { name: /^Filter/ }).closest("div.absolute") as HTMLElement;
 
 describe("the phone Map", { timeout: 20000 }, () => {
-  it("after Plan my trip, opens the day only once the router has fresh data, so the planned stops show (bug 1)", async () => {
+  it("Create my trip (?create=1), then opens the day only once the router has fresh data, so the planned stops show (bug 1)", async () => {
+    query = new URLSearchParams("create=1");
     let r!: ReturnType<typeof render>;
     await act(async () => { r = render(<FullMapClient trip={trip} days={days} cards={cards} />); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Plan my trip" })); });
+    query = new URLSearchParams();
     const planned = [
       { ...cards[1], id: "n1", status: "in_itinerary", day_id: "d1", start_time: "09:45:00" },
       { ...cards[2], id: "n2", status: "in_itinerary", day_id: "d2", start_time: "11:00:00" },
     ] as unknown as Card[];
-    await act(async () => { sheets.plan.onDrafted(planned); });
+    // Create my trip hands up the places it saved from Google too, with no day: never the day to open.
+    const savedFromGoogle = { ...cards[1], id: "g1", status: "interested", day_id: null } as unknown as Card;
+    await act(async () => { sheets.plan.onDrafted([savedFromGoogle, ...planned]); });
     // Not straight to the day: a day opened a moment ago would come out of the cache as it was.
     expect(router.refresh).toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
@@ -112,7 +117,12 @@ describe("the phone Map", { timeout: 20000 }, () => {
     expect(router.refresh.mock.invocationCallOrder[0]).toBeLessThan(router.push.mock.invocationCallOrder[0]);
   });
 
-  it("with Find open, Filter and Plan my trip sit above the half sheet, not under it (bug 2)", async () => {
+  it("no Plan my trip on the map (19 Dec 2026, Brennan): it lives on the empty days", async () => {
+    await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
+    expect(screen.queryByRole("button", { name: /Plan my trip|Create my trip/ })).toBeNull();
+  });
+
+  it("with Find open, Filter sits above the half sheet, not under it (bug 2)", async () => {
     await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
     // jsdom garbles the env() half of the value, so the 16 px is what is read.
     expect(bottomRow().style.bottom).toMatch(/^calc\(16px/);
@@ -120,7 +130,6 @@ describe("the phone Map", { timeout: 20000 }, () => {
     expect(screen.getByRole("dialog", { name: "Find places" })).toBeTruthy();
     // The half sheet is 50dvh from the bottom of the screen; the row clears it.
     expect(bottomRow().style.bottom).toBe("calc(50dvh + 12px)");
-    expect(screen.getByRole("button", { name: "Plan my trip" })).toBeTruthy();
     // Find is the open sheet, so its own chip is not offered twice.
     expect(screen.queryByRole("button", { name: "Find places" })).toBeNull();
     // Raised to 88dvh the sheet is for reading; the row steps aside rather than hide under it.
@@ -128,7 +137,7 @@ describe("the phone Map", { timeout: 20000 }, () => {
     expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
     await act(async () => { sheets.find.onTall(false); });
     expect(bottomRow().style.bottom).toBe("calc(50dvh + 12px)");
-    // Closed: back at the bottom, all three.
+    // Closed: back at the bottom, both.
     await act(async () => { sheets.find.onClose(); });
     expect(screen.queryByRole("dialog", { name: "Find places" })).toBeNull();
     expect(bottomRow().style.bottom).toMatch(/^calc\(16px/);
@@ -189,14 +198,6 @@ describe("the phone Map", { timeout: 20000 }, () => {
     await act(async () => { sheets.find.onClose(); });
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
-  });
-
-  it("Plan my trip from above Find closes Find, so the two sheets never stack", async () => {
-    await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Find places" })); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Plan my trip" })); });
-    expect(screen.getByRole("dialog", { name: "Plan my trip" })).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Find places" })).toBeNull();
   });
 
   it("every way onto a day from the map goes through the fresh push, never a bare router.push", () => {

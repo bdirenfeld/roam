@@ -47,6 +47,7 @@ import DocumentsSheet from "./DocumentsSheet";
 import AddTravelSheet from "./AddTravelSheet";
 import WeekHourMenu, { type HourMenuPick } from "./WeekHourMenu";
 import StartHere from "./StartHere";
+import { createDays } from "@/lib/plan/startHere";
 import { useBookingUpload } from "@/components/trip/useBookingUpload";
 import WeekMap from "./WeekMap";
 import { weekColumns, weekMinWidth } from "@/lib/week/focus";
@@ -175,17 +176,6 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
       }));
     },
   });
-  // The visible width of the week, to centre Start here in it while the grid scrolls sideways.
-  const [weekW, setWeekW] = useState(0);
-  useEffect(() => {
-    const el = gridRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    // Measured at once as well: the observer's first report waits for a paint.
-    setWeekW(el.clientWidth);
-    const ro = new ResizeObserver(() => setWeekW(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
   // Plan first (25 Sep 2026): click an empty hour, name it, a timeless-place
   // block lands there; a place can be linked from its sheet later.
   const [draftBlock, setDraftBlock] = useState<{ dayId: string; dayIdx: number; min: number } | null>(null);
@@ -928,7 +918,9 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   // deletes those cards. Taking them off later is in the sheet ("Remove what
   // Plan my trip added").
   const [recentPlan, setRecentPlan] = useState<Card[] | null>(null);
-  const planDays = new Set((recentPlan ?? []).map((c) => c.day_id)).size;
+  // Create my trip hands up the places it saved from Google too (day_id null): the tray counts what went on days.
+  const planOnDays = (recentPlan ?? []).filter((c) => c.day_id);
+  const planDays = new Set(planOnDays.map((c) => c.day_id)).size;
   // Find open on the map (WeekMap says so): Start here steps aside.
   const [findShowing, setFindShowing] = useState(false);
   useEffect(() => {
@@ -944,6 +936,8 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
       const mine = created.filter((c) => c.day_id === d.id);
       return mine.length ? { ...d, cards: [...d.cards, ...mine] } : d;
     }));
+    const newlySaved = created.filter((c) => !c.day_id);
+    if (newlySaved.length) setSaved((prev) => [...prev, ...newlySaved.filter((n) => !prev.some((p) => p.id === n.id))]);
     planTravel.current = [];
     setRecentPlan(created);
   }, []);
@@ -969,10 +963,12 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
     const ids = new Set([...cards.map((c) => c.id), ...travel]);
     planTravel.current = [];
     setDays((prev) => prev.map((d) => ({ ...d, cards: d.cards.filter((c) => !ids.has(c.id)) })));
+    setSaved((prev) => prev.filter((c) => !ids.has(c.id)));
     const { error } = await createClient().from("cards").delete().in("id", Array.from(ids));
     if (error) { draftCreated(cards); toast({ message: "Couldn't undo it. Try again." }); return; }
     if (travel.length) router.refresh();
-    toast({ message: `Taken off ${cards.length} ${cards.length === 1 ? "place" : "places"}` });
+    const onDays = cards.filter((c) => c.day_id).length;
+    toast({ message: `Taken off ${onDays} ${onDays === 1 ? "place" : "places"}` });
   }, [recentPlan, draftCreated, toast, router]);
 
   // ── the map's callbacks ────────────────────────────────────────
@@ -1009,6 +1005,15 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
     });
   }, [saved, handleCardDelete, toast]);
   const pinCards = useMemo(() => [...saved, ...days.flatMap((d) => d.cards)], [saved, days]);
+  // Create my trip's home (19 Dec 2026): the first day in view the planner could still fill
+  // (createDays). Over, by the browser's own date: none. With no such day the card sits on the
+  // first day, for Upload a booking and Find places.
+  const [tripEnded, setTripEnded] = useState(false);
+  useEffect(() => { setTripEnded(!!trip.end_date && trip.end_date < new Date().toLocaleDateString("en-CA")); }, [trip.end_date]);
+  const open = useMemo(() => createDays(days, days.flatMap((d) => d.cards), false), [days]);
+  const canCreate = open.length > 0 && !tripEnded;
+  const weekHasStops = shown.some((d) => d.cards.some((c) => c.status === "in_itinerary" && (c.place?.type === "activity" || c.place?.type === "food")));
+  const startDayId = (canCreate ? shown.find((d) => open.includes(d.id))?.id : undefined) ?? shown[0]?.id;
 
   // ── layout per day ─────────────────────────────────────────────
   // Time on a cruise ship, per day (lib/plan/cruiseDays): painted pale blue on the grid.
@@ -1129,18 +1134,6 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
               rules: before departure, hidden with its ×. */}
           <div className="sticky left-0 pb-2 empty:hidden" style={{ maxWidth: "min(100%, 100vw)" }}>
             <EntryLine trip={trip} days={days} dayDate={days[0]?.date ?? ""} countries={weekCountries} />
-          </div>
-          {/* Start here (1 Oct 2026): a new journey's two ways to start, held
-              in view over the empty grid (sticky both ways, no height of its
-              own); each button goes once done (lib/plan/startHere). */}
-          <div className={`sticky left-0 top-[150px] z-[12] h-0 pointer-events-none ${findShowing || readOnly ? "hidden" : ""}`} style={{ width: weekW || "100%" }}>
-            <div className="flex justify-center px-4">
-              <div className="pointer-events-auto w-full max-w-[360px]">
-                <StartHere floating cards={pinCards} place={trip.destination ?? ""} reading={upload.reading} readingLabel={upload.readingLabel} several onUpload={upload.pick}
-                  onFind={() => window.dispatchEvent(new Event("roam:open-find"))}
-                  onPlan={() => window.dispatchEvent(new Event("roam:open-plan"))} />
-              </div>
-            </div>
           </div>
           <div className="sticky top-0 z-[9]">
           {/* day headers */}
@@ -1310,6 +1303,22 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
               <div className="contents">
                 {laidOut.map(({ day, placed, legRuns, ports }, di) => (
                   <div key={day.id} data-daycol={day.id} onClick={(e) => (collapsed(di) ? setFocusDayId(day.id) : onColumnClick(e, day.id, di))} onMouseMove={(e) => onColumnMove(e, di)} onMouseLeave={() => setSlot(null)} className={`relative border-l min-w-0 transition-colors ${collapsed(di) ? "cursor-pointer hover:bg-[rgba(26,26,46,0.04)]" : "cursor-cell"}`} style={{ borderColor: "rgba(26,26,46,0.10)", background: collapsed(di) ? "rgba(26,26,46,0.02)" : hover && hover.day === di && hover.min !== null ? "rgba(26,26,46,0.04)" : undefined }}>
+                    {/* Start here on the first empty day in view (19 Dec 2026, mock option B): Create my
+                        trip lives on the empty days, Upload a booking with it on a new journey. Held in
+                        view as the hours scroll. Over an empty week it is card-wide, opening leftwards in the right
+                        half so it never runs under the map; once days have stops it keeps to its own column, so it
+                        never covers them. Clicks stay on it. Not while the tray for a draft just made is up:
+                        its Undo is the one thing to do then. */}
+                    {day.id === startDayId && !collapsed(di) && !findShowing && !readOnly && !recentPlan && (
+                      <div className="sticky top-[150px] z-[12] h-0" onClick={(e) => e.stopPropagation()} onMouseMove={(e) => e.stopPropagation()}>
+                        <div className={`absolute top-0 ${weekHasStops ? "" : "w-[312px]"}`} style={weekHasStops ? { left: 6, right: 6 } : di >= Math.ceil(laidOut.length / 2) ? { right: 6 } : { left: 6 }}>
+                          <StartHere floating cards={pinCards} place={trip.destination ?? ""} reading={upload.reading} readingLabel={upload.readingLabel} several onUpload={upload.pick}
+                            onFind={() => window.dispatchEvent(new Event("roam:open-find"))}
+                            onPlan={() => window.dispatchEvent(new Event("roam:create-trip"))}
+                            create={canCreate} narrow={weekHasStops} />
+                        </div>
+                      </div>
+                    )}
                     {/* On the ship, pale blue (17 Nov 2026, lib/plan/cruiseDays shipSpans): the grey
                         background means nothing; blue means you're on the water. The blue itself is never a click
                         target; only its label is (18 Nov 2026): it opens the card the stretch starts from. */}
@@ -1678,7 +1687,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
 
       {recentPlan && recentPlan.length > 0 && pickedBlocks.size === 0 && !mapWide && (
         <div data-plan-tray className="absolute left-1/2 -translate-x-1/2 z-[40] bg-white rounded-full flex items-center gap-1.5 pl-4 pr-1.5 py-1.5" style={{ bottom: 20, boxShadow: "0 8px 24px rgba(26,26,46,0.18)", marginLeft: -(mapWidth / 2) }}>
-          <span className="text-[13px] font-semibold whitespace-nowrap mr-1">Planned {recentPlan.length} {recentPlan.length === 1 ? "place" : "places"} on {planDays} {planDays === 1 ? "day" : "days"}</span>
+          <span className="text-[13px] font-semibold whitespace-nowrap mr-1">Planned {planOnDays.length} {planOnDays.length === 1 ? "place" : "places"} on {planDays} {planDays === 1 ? "day" : "days"}</span>
           {/* The plan's bases are Where to stay's bases (same 100 km rule, nights from the planned days). */}
           <button onClick={() => { setShowStays(true); setMapWide(true); }} className="h-8 px-3 rounded-full text-[12.5px] font-medium whitespace-nowrap" style={{ background: "rgba(26,26,46,0.06)" }}>Where to stay</button>
           <button onClick={() => void undoPlan()} className="h-8 px-3 rounded-full text-[12.5px] font-medium whitespace-nowrap text-[#B0541F]" style={{ background: "rgba(176,84,31,0.08)" }}>Undo</button>

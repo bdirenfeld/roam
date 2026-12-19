@@ -61,45 +61,57 @@ describe("the week's top rows", () => {
     expect(untimed[0].closest("[data-testid='day-header']")?.textContent).toContain("Fri");
   });
 
-  it("Tuscany has its villa and a place: no Start here", () => {
+  it("Tuscany has its villa and one place planned: only Create my trip, on the first whole day with nothing to do (19 Dec 2026)", () => {
     render(<WeekBoard trip={trip} initialDays={days} initialSaved={[]} />);
-    expect(screen.queryByTestId("start-here")).toBeNull();
+    const start = screen.getByTestId("start-here");
+    // Day 1 is a travel day, which the planner never fills.
+    expect(start.closest("[data-daycol]")!.getAttribute("data-daycol")).toBe("d2");
+    expect(start.textContent).toContain("Create my trip");
+    expect(start.textContent).not.toMatch(/Upload|Find places/);
   });
 
-  it("a new journey: Start here over the week, and Find places opens Find on the map (1 Oct 2026)", () => {
+  it("a new journey: Start here on the first whole day, Upload bookings and Create my trip, which opens the draft (19 Dec 2026)", () => {
     const empty = dates.map((date, i) => ({ id: `n${i + 1}`, trip_id: "t", day_number: i + 1, date, theme: null, cards: [] as Card[] })) as unknown as DayWithCards[];
     const opened = vi.fn();
-    window.addEventListener("roam:open-find", opened);
-    render(<WeekBoard trip={trip} initialDays={empty} initialSaved={[]} />);
+    window.addEventListener("roam:create-trip", opened);
+    const { container } = render(<WeekBoard trip={trip} initialDays={empty} initialSaved={[]} />);
     const start = screen.getByTestId("start-here");
+    expect(start.closest("[data-daycol]")!.getAttribute("data-daycol")).toBe("n2");
+    expect(container.querySelectorAll("[data-testid='start-here']")).toHaveLength(1);
     // The week's picker takes several files (6 Oct 2026, taps audit).
     expect(start.textContent).toContain("Upload bookings");
-    fireEvent.click(screen.getByRole("button", { name: /Find places/ }));
+    expect(screen.queryByRole("button", { name: /Find places/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Create my trip/ }));
     expect(opened).toHaveBeenCalledTimes(1);
-    window.removeEventListener("roam:open-find", opened);
-    // Only the hotel booked: Find places is all that is left.
+    window.removeEventListener("roam:create-trip", opened);
+    // Only the hotel booked: Create my trip is all that is left.
     cleanup();
     const booked = empty.map((d, i) => (i === 0 ? { ...d, cards: [card("in2", d.id, villa, { start_time: "14:00:00" })] } : d)) as DayWithCards[];
     render(<WeekBoard trip={trip} initialDays={booked} initialSaved={[]} />);
     expect(screen.queryByRole("button", { name: /Upload (a )?booking/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Find places/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
   });
 
-  it("a stop planned but nothing booked: no Start here over the week (2 Oct 2026)", () => {
-    const planned = dates.map((date, i) => ({ id: `p${i + 1}`, trip_id: "t", day_number: i + 1, date, theme: null, cards: i === 2 ? [card("cat2", `p${i + 1}`, cathedral, { start_time: "10:00:00" })] : [] })) as unknown as DayWithCards[];
+  it("a stop planned: Start here moves to the first day still empty, with only Create my trip (19 Dec 2026)", () => {
+    const planned = dates.map((date, i) => ({ id: `p${i + 1}`, trip_id: "t", day_number: i + 1, date, theme: null, cards: i === 0 ? [card("cat2", `p${i + 1}`, cathedral, { start_time: "10:00:00" })] : [] })) as unknown as DayWithCards[];
     render(<WeekBoard trip={trip} initialDays={planned} initialSaved={[]} />);
+    const start = screen.getByTestId("start-here");
+    expect(start.closest("[data-daycol]")!.getAttribute("data-daycol")).toBe("p2");
+    expect(start.textContent).toContain("Create my trip");
+    expect(start.textContent).not.toMatch(/Upload|Find places/);
+    // A draft just made: its tray (with Undo) is up, so the card steps aside.
+    act(() => { mapDraftCreated!([card("p9", "p3", cathedral, { start_time: "10:00:00" })]); });
     expect(screen.queryByTestId("start-here")).toBeNull();
   });
 
   it("Start here steps aside while Find is open, and comes back when it closes (2 Oct 2026)", () => {
     const empty = dates.map((date, i) => ({ id: `f${i + 1}`, trip_id: "t", day_number: i + 1, date, theme: null, cards: [] as Card[] })) as unknown as DayWithCards[];
     render(<WeekBoard trip={trip} initialDays={empty} initialSaved={[]} />);
-    const holder = () => screen.getByTestId("start-here").parentElement!.parentElement!.parentElement!;
-    expect(holder().className).not.toMatch(/\bhidden\b/);
+    expect(screen.getByTestId("start-here")).toBeTruthy();
     act(() => { window.dispatchEvent(new CustomEvent("roam:find-open", { detail: true })); });
-    expect(holder().className).toMatch(/\bhidden\b/);
+    expect(screen.queryByTestId("start-here")).toBeNull();
     act(() => { window.dispatchEvent(new CustomEvent("roam:find-open", { detail: false })); });
-    expect(holder().className).not.toMatch(/\bhidden\b/);
+    expect(screen.getByTestId("start-here")).toBeTruthy();
   });
 
   it("the plan's bar counts days in plain English: one day, two days", () => {

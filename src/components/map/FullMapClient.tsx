@@ -122,6 +122,7 @@ const CHIP_TARGET = "absolute -inset-x-1 -top-1 -bottom-3";
 // it fed left with the one header (consistency sweep, Sep 2026).
 export default function FullMapClient({ trip, days, cards, readOnly = false }: Props) {
   const [planOpen, setPlanOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   // Find's phone half sheet raised to 88dvh (FindSheet onTall): the bottom row steps aside.
   const [findTall, setFindTall] = useState(false);
@@ -213,6 +214,8 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
     if (searchParams.get("find") === "1" && !readOnly) setFindOpen(true);
     // ...and its "Plan my trip" (10 Oct 2026) lands here with the planner open.
     if (searchParams.get("plan") === "1" && !readOnly) setPlanOpen(true);
+    // Create my trip from the phone's empty day (19 Dec 2026): the draft is made here, then the day opens.
+    if (searchParams.get("create") === "1" && !readOnly) { setCreating(true); setPlanOpen(true); }
   }, [searchParams, readOnly]);
   // ?pin=<card id> — a place just shared in from TikTok or Instagram. Fly to
   // it and open its card, which carries Put on a day. Once per id, and after
@@ -1176,18 +1179,6 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
           {/* On every trip (1 Oct 2026); the sheet explains a full or empty one.
               Desktop only (Brennan, 15 Nov 2026): planning happens on the computer;
               the phone is for being on the trip. Same for Find places below. */}
-          {!readOnly && !filterOpen && (
-            <button
-              // From above Find's half sheet too: Find closes, so the two sheets never stack.
-              onClick={() => { setFindOpen(false); setFindTall(false); setPlanOpen(true); }}
-              data-desktop-only="plan-my-trip"
-              className="relative hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
-              style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", background: "rgba(255,255,255,0.9)", color: "#1A1A2E" }}
-            >
-              <span aria-hidden="true" className={CHIP_TARGET} />
-              Plan my trip
-            </button>
-          )}
           {/* Not while Find is the open sheet: one door, not two. */}
           {!readOnly && !filterOpen && !findOpen && (
             <button
@@ -1233,14 +1224,17 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
             trip={trip}
             days={days}
             cards={cards}
-            onClose={() => setPlanOpen(false)}
-            onDrafted={(created) => {
-              // The draft is read on the day: go to its first day.
+            onClose={() => { setPlanOpen(false); setCreating(false); }}
+            create={creating}
+            onDrafted={(all) => {
+              // The draft is read on the day: go to its first day. (Create my trip also hands up the
+              // places it saved, with no day.)
+              const created = all.filter((c) => c.day_id);
               const order = new Map(days.map((d) => [d.id, d.day_number]));
               const first = [...created].sort((a, b) => (order.get(a.day_id) ?? 0) - (order.get(b.day_id) ?? 0))[0];
               // Not a bare push: the day may be in the router's cache from a few
               // seconds ago, without these cards (2 Oct 2026, Romania day 1).
-              if (first) freshPush(`/trips/${trip.id}/days/${first.day_id}`, (now) => created.every((c) => now.some((x) => x.id === c.id)));
+              if (first) freshPush(`/trips/${trip.id}/days/${first.day_id}`, (now) => created.filter((c) => c.day_id === first.day_id).every((c) => now.some((x) => x.id === c.id)));
             }}
           />
         )}

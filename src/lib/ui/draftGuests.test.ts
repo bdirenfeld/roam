@@ -10,16 +10,17 @@ import { readFileSync } from "fs";
 const read = (p: string) => readFileSync(p, "utf8");
 
 describe("the doors to Plan my trip", () => {
-  it("sits beside Filter on the week's map and on the phone Map, owners only, on every trip (1 Oct 2026)", () => {
+  it("Create my trip on the empty days opens it; no chip on either map (19 Dec 2026, Brennan)", () => {
     const week = read("src/components/plan/WeekMap.tsx");
-    expect(week).toMatch(/<PlanMyTripSheet /);
-    // Not only when two places are saved: a full or empty trip opens the sheet, which says why.
-    expect(week).toMatch(/\{!filterOpen && onDraftCreated && \(\s*<button onClick=\{\(\) => setPlanOpen\(true\)\}/);
+    expect(week).toMatch(/<PlanMyTripSheet [^\n]*create=\{creating\}/);
+    expect(week).toMatch(/window\.addEventListener\("roam:create-trip", create\)/);
+    expect(week).not.toMatch(/>\s*Plan my trip\s*</);
+    expect(read("src/components/plan/WeekBoard.tsx")).toMatch(/onPlan=\{\(\) => window\.dispatchEvent\(new Event\("roam:create-trip"\)\)\}/);
     const map = read("src/components/map/FullMapClient.tsx");
-    // Its tap also closes Find when Find is open (2 Oct 2026), so the handler opens with that.
-    expect(map).toMatch(/\{!readOnly && !filterOpen && \(\s*<button\s+(\/\/[^\n]*\n\s*)?onClick=\{\(\) => \{ setFindOpen\(false\); setFindTall\(false\); setPlanOpen\(true\); \}\}/);
-    expect(map).not.toMatch(/toPlan >= 2/);
+    expect(map).toMatch(/searchParams\.get\("create"\) === "1"/);
+    expect(map).not.toMatch(/>\s*Plan my trip\s*</);
     expect(map).toMatch(/<PlanMyTripSheet/);
+    expect(read("src/components/day/DayViewClient.tsx")).toMatch(/map\?create=1/);
   });
   it("the week shows what was planned, with Where to stay and Undo", () => {
     const week = read("src/components/plan/WeekBoard.tsx");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { requestNotes } from "@/hooks/useCardNotes";
 import type { Card, Day, Trip } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
@@ -13,6 +13,11 @@ import { shortDay } from "@/lib/confirmations/outsideDates";
 import { hasSeniors } from "@/lib/party";
 import { playPlanEnd } from "@/components/fx/PlanEndFx";
 import { planEndWords } from "@/lib/planEnd/words";
+import { findBases } from "@/lib/find/gaps";
+import { findRequest } from "@/lib/find/request";
+import type { FindResult } from "@/lib/find/merge";
+import { picksNeeded, pickPlaces } from "@/lib/plan/createTrip";
+import { createDays } from "@/lib/plan/startHere";
 
 /**
  * "Plan my trip" (28 Sep 2026): the journey's saved places become the plan
@@ -23,9 +28,15 @@ import { planEndWords } from "@/lib/planEnd/words";
  * that fit are ticked; which to see is the person's call. Opened from the
  * Plan chip beside Filter on the week's map and on the phone Map.
  * Proposal: https://claude.ai/artifact/VTGr4dT3GhmhXFTaXmdT56
+ *
+ * Create my trip (19 Dec 2026, create mode): opened from the empty days (Start
+ * here), it makes the draft at once. When the saved places leave days free it
+ * first saves Google's best-rated things to do and places to eat near the main
+ * base (lib/plan/createTrip, Google only for cost), then plans as above. Undo
+ * takes those saved places off too. The map no longer has a Plan my trip chip.
  */
 export default function PlanMyTripSheet({
-  trip, days, cards, onClose, onDrafted, trayUndo = false,
+  trip, days, cards, onClose, onDrafted, trayUndo = false, create = false,
 }: {
   trip: Trip;
   days: Day[];
@@ -36,6 +47,8 @@ export default function PlanMyTripSheet({
   onDrafted: (created: Card[]) => void;
   /** The host shows its own "Planned … · Undo" tray (the computer's week), so no toast. */
   trayUndo?: boolean;
+  /** Create my trip: make the first draft on open, fetching Google's picks if the saved places leave days free. */
+  create?: boolean;
 }) {
   useEscapeKey(onClose);
   const { toast } = useToast();
@@ -44,10 +57,12 @@ export default function PlanMyTripSheet({
   const planMade = useMemo(() => cards.filter(untouchedPlan), [cards]);
   // The travellers' birthdates, for a journey with no ages saved (New York's are people rows).
   const [birthdates, setBirthdates] = useState<(string | null)[]>([]);
+  // Create mode waits for them: the pace (and how many places to fetch) depends on who is going.
+  const [peopleRead, setPeopleRead] = useState(false);
   useEffect(() => {
     let off = false;
     createClient().from("people").select("birthdate").eq("trip_id", trip.id)
-      .then(({ data }) => { if (!off && data) setBirthdates(data.map((r) => r.birthdate as string | null)); });
+      .then(({ data }) => { if (off) return; if (data) setBirthdates(data.map((r) => r.birthdate as string | null)); setPeopleRead(true); }, () => { if (!off) setPeopleRead(true); });
     return () => { off = true; };
   }, [trip.id]);
   // Young children or anyone 65+: the gentle pace (three places a day, breaks; lib/plan/pace).
@@ -83,17 +98,106 @@ export default function PlanMyTripSheet({
     // Exactly what the sheet described (planRoom), so the two cannot disagree.
     const { rows } = picked;
     if (rows.length === 0) { setBusy(false); return; }
+    await land(rows, preview.regions.filter((r) => chosen.has(r.id)).map((r) => r.label), [], cards);
+    setBusy(false);
+  };
+
+  // Google's picks for the free days, saved on the journey's map like Find's
+  // Save does (components/plan/FindSheet), so the planner can place them.
+  const fetchPicks = async (need: { todo: number; food: number }): Promise<Card[]> => {
+    const base = findBases(cards, trip)[0];
+    if (!base) return [];
+    const ask = async (subType: string): Promise<FindResult[]> => {
+      const r = await fetch("/api/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(findRequest(trip.id, base, subType, "google")) }).catch(() => null);
+      if (!r || !r.ok) return [];
+      const j = await r.json().catch(() => null) as { results?: FindResult[] } | null;
+      return j?.results ?? [];
+    };
+    const [todo, food] = await Promise.all([need.todo ? ask("self_directed") : [], need.food ? ask("restaurant") : []]);
+    const onTrip = new Set(cards.map((c) => c.place?.google_place_id).filter((x): x is string => !!x));
+    const groups = [
+      { kind: { type: "activity", sub_type: "self_directed" }, picks: pickPlaces(todo, onTrip, need.todo, base) },
+      { kind: { type: "food", sub_type: "restaurant" }, picks: pickPlaces(food, onTrip, need.food, base) },
+    ];
+    const out: Card[] = [];
+    for (const { kind, picks } of groups) {
+      if (!picks.length) continue;
+      const imp = await fetch("/api/places/bulk-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ google_place_ids: picks.map((p) => p.placeId), defaults: kind }) });
+      const j = await imp.json().catch(() => null) as { imported?: { place_id: string; google_place_id: string; title: string }[] } | null;
+      const rows = (j?.imported ?? []).map((im) => {
+        const r = picks.find((p) => p.placeId === im.google_place_id);
+        if (!r) return null;
+        const card = {
+          id: crypto.randomUUID(), trip_id: trip.id, day_id: null, list_id: null, place_id: im.place_id, status: "interested", position: 0,
+          start_time: null, end_time: null, source_url: null,
+          details: { find: { why: r.why ?? null, source: null }, created_by: "create_my_trip" }, ai_generated: false, confirmed: false,
+        };
+        const place = { id: im.place_id, google_place_id: im.google_place_id, title: im.title, type: kind.type, sub_type: kind.sub_type, lat: r.lat, lng: r.lng, address: r.address, rating: r.rating };
+        return { card, place };
+      }).filter((x): x is NonNullable<typeof x> => x !== null);
+      if (!rows.length) continue;
+      const { error } = await createClient().from("cards").insert(rows.map((x) => x.card));
+      if (error) continue;
+      out.push(...rows.map((x) => ({ ...x.card, created_at: new Date().toISOString(), place: x.place }) as unknown as Card));
+    }
+    return out;
+  };
+
+  // Create my trip: as soon as the sheet knows who is going.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!create || !peopleRead || started.current) return;
+    started.current = true;
+    void (async () => {
+      setBusy(true);
+      let added: Card[] = [];
+      try {
+        // The days the planner could still fill, with the real ages now: none, nothing to fetch.
+        const open = createDays(days, cards, kids).length;
+        if (open === 0) { toast({ message: "Every day is planned. Enjoy it." }); onClose(); return; }
+        const before = planRoom(trip.id, cards, days, { kids, regions: previewDraft(cards, days, kids).suggested });
+        added = await fetchPicks(picksNeeded(open, before.days, kids));
+        const pool = [...cards, ...added];
+        const draft = previewDraft(pool, days, kids);
+        const room = planRoom(trip.id, pool, days, { kids, regions: draft.suggested });
+        if (room.rows.length === 0) {
+          if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
+          toast({ message: "Couldn't find places for your days. Try again." });
+          onClose();
+          return;
+        }
+        const chosenIds = new Set(draft.suggested);
+        await land(room.rows, draft.regions.filter((r) => chosenIds.has(r.id)).map((r) => r.label), added, pool);
+      } catch {
+        if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
+        toast({ message: "Couldn't create it. Try again." });
+        onClose();
+      } finally {
+        setBusy(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [create, peopleRead]);
+
+  // The draft's cards go in, then the ending, notes, travel and Undo. Shared by
+  // Plan the trip and Create my trip; `added` is what Create my trip saved from
+  // Google, handed up with the draft and taken off by Undo.
+  async function land(rows: typeof picked.rows, regionLabels: string[], added: Card[], pool: Card[]) {
     const withIds = rows.map((r) => ({ ...r, id: crypto.randomUUID() }));
     const supabase = createClient();
     const { error } = await supabase.from("cards").insert(withIds);
-    setBusy(false);
-    if (error) { toast({ message: "Couldn't plan it. Try again." }); return; }
-    const placeOf = new Map(cards.filter((c) => c.place_id && c.place).map((c) => [c.place_id as string, c.place!]));
+    if (error) {
+      if (added.length) await supabase.from("cards").delete().in("id", added.map((c) => c.id));
+      toast({ message: "Couldn't plan it. Try again." });
+      if (create) onClose();
+      return;
+    }
+    const placeOf = new Map(pool.filter((c) => c.place_id && c.place).map((c) => [c.place_id as string, c.place!]));
     const created = withIds.map((r) => ({ ...r, list_id: null, created_at: new Date().toISOString(), place: placeOf.get(r.place_id) ?? null })) as unknown as Card[];
-    onDrafted(created);
+    onDrafted([...added, ...created]);
     // The ending (18 Dec 2026, Brennan): the trip, its dates and the areas
     // just planned, played over the app once the cards are in.
-    playPlanEnd(planEndWords(trip, preview.regions.filter((r) => chosen.has(r.id)).map((r) => r.label)));
+    playPlanEnd(planEndWords(trip, regionLabels));
     // Each card's Intent and Know before you go, for every planned day at once
     // (hooks/useCardNotes): screens showing the cards fold the notes in.
     void requestNotes(trip.id, withIds.map((w) => w.id));
@@ -118,14 +222,14 @@ export default function PlanMyTripSheet({
     toast({
       message: `Planned ${rows.length} ${rows.length === 1 ? "place" : "places"} on ${dayCount} ${dayCount === 1 ? "day" : "days"}`,
       undo: async () => {
-        const ids = [...withIds.map((w) => w.id), ...travel];
+        const ids = [...withIds.map((w) => w.id), ...travel, ...added.map((c) => c.id)];
         const r = await supabase.from("cards").delete().in("id", ids);
         if (r.error) toast({ message: "Couldn't undo. Try again." });
         else { window.dispatchEvent(new CustomEvent("roam:draft-removed", { detail: ids })); router.refresh(); }
       },
     });
     onClose();
-  };
+  }
 
   // Take off what Plan my trip added and nobody has moved since.
   const removePlan = async () => {
@@ -148,6 +252,21 @@ export default function PlanMyTripSheet({
     });
     onClose();
   };
+
+  if (create) {
+    return (
+      <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center" style={{ background: "rgba(26,26,46,0.28)" }}>
+        <div role="dialog" aria-label="Create my trip" aria-busy={busy} className="w-full md:w-[420px] bg-white rounded-t-2xl md:rounded-2xl p-5 flex items-center gap-3"
+          style={{ boxShadow: "0 16px 40px rgba(26,26,46,0.22)", paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))" }}>
+          <span aria-hidden className="w-5 h-5 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(26,26,46,0.15)", borderTopColor: "#B0541F" }} />
+          <div>
+            <h2 className="text-[16px] font-semibold text-[#1A1A2E] leading-tight">Create my trip</h2>
+            <p className="text-[13px] mt-0.5" style={{ color: "rgba(26,26,46,0.62)" }}>Making a first draft of your days…</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center" onClick={onClose} style={{ background: "rgba(26,26,46,0.28)" }}>

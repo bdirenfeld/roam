@@ -17,9 +17,12 @@ const chipClass = (marker: string) => {
 };
 
 describe("map chips: planning stays on the desktop", () => {
-  it.each(["plan-my-trip", "find-places"])("%s is hidden on the phone and shown from md up", (marker) => {
-    const cls = chipClass(marker);
-    expect(cls).toMatch(/\bhidden md:flex\b/);
+  it("find-places is hidden on the phone and shown from md up", () => {
+    expect(chipClass("find-places")).toMatch(/\bhidden md:flex\b/);
+  });
+
+  it("no Plan my trip chip at all (19 Dec 2026, Brennan: not on the map, desktop or phone)", () => {
+    expect(src).not.toMatch(/data-desktop-only="plan-my-trip"/);
   });
 
   it("the empty-map hint does not send a phone to Find places", () => {

@@ -96,8 +96,8 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     expect(pin).toMatch(/data-testid="pin-close-target" className="absolute -top-2 -right-2 -bottom-2 -left-1"/);
     expect(pin).toMatch(/data-testid="pin-heart-target"/);
     const map = src("src/components/map/FullMapClient.tsx");
-    // Plan my trip and Find places here; the Filter hands the same target to the shared chip (9 Dec 2026).
-    expect(map.match(/className=\{CHIP_TARGET\}/g)?.length).toBe(2);
+    // Find places here (Plan my trip left the map, 19 Dec 2026); the Filter hands the same target to the shared chip (9 Dec 2026).
+    expect(map.match(/className=\{CHIP_TARGET\}/g)?.length).toBe(1);
     expect(map).toMatch(/<FilterToggle [^\n]*targetClassName=\{CHIP_TARGET\}/);
     expect(src("src/components/map/FilterPills.tsx")).toMatch(/data-testid="filter-target" className=\{targetClassName\}/);
     expect(map).toMatch(/data-testid="pick-close-target"/);

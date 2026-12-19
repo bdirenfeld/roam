@@ -23,7 +23,20 @@
  * 2026: his Japan journey, 46 stops on its days and its ryokans only saved,
  * still showed "Upload a booking" on day 1, wrong for a journey well past its
  * start). Bookings stays in the menu.
+ *
+ * Create my trip (19 Dec 2026, Brennan: "Plan My Trip should not be on the map
+ * view ... We need to figure out a home for it", then "it should say 'Create my
+ * trip' and say it's a first draft"). Its home is the empty days, as the planner
+ * counts them (createDays): a whole day with nothing to do on it, not the first
+ * or last day (travel days) and not a day off the pace keeps free. The host
+ * decides and passes create; saved places or not (it fetches Google's picks
+ * when nothing is saved, lib/plan/createTrip). It replaces Find places on the
+ * card: Find stays on the map. Mock: plan-my-trip-home.png, option B.
  */
+
+import type { Card, Day } from "@/types/database";
+import { draftDays } from "./draftRows";
+import { paceDays } from "./pace";
 
 export interface StartCard {
   day_id: string | null;
@@ -51,9 +64,44 @@ function isPlannedStop(c: StartCard): boolean {
   return !!c.day_id && c.status === "in_itinerary" && isPlace(c);
 }
 
-export function startSteps(cards: StartCard[], opts: { firstDay?: boolean } = {}): { upload: boolean; find: boolean; plan: boolean } {
+/**
+ * The days Create my trip could still fill, in order, by the planner's own
+ * rules (lib/plan/draftRows draftDays, lib/plan/pace paceDays): a whole free
+ * day, so never the travel days at either end, and not the day off that comes
+ * after a full run of busy days (paceDays maxRun: five, four with children),
+ * counting the days already planned — so once the draft has filled what it
+ * will, nothing is left and the row goes, though a rest day is still empty.
+ * Without the travellers' ages hosts pass kids false; the sheet checks again with them.
+ */
+export function createDays(days: Pick<Day, "id" | "date" | "day_number">[], cards: Card[], kids: boolean): string[] {
+  const scheduled = cards.filter((c) => c.status === "in_itinerary" && c.day_id);
+  const paced = paceDays(draftDays(days, scheduled), kids);
+  const open: string[] = [];
+  let run = 0;
+  for (const d of paced.days) {
+    if (scheduled.some((c) => c.day_id === d.id && c.place?.type === "activity")) { run++; continue; }
+    if (d.free < 0.75) { run = 0; continue; }
+    if (run >= paced.maxRun) { run = 0; continue; }
+    open.push(d.id);
+    run++;
+  }
+  return open;
+}
+
+export interface StartSteps {
+  upload: boolean;
+  find: boolean;
+  /** Create my trip. */
+  plan: boolean;
+  /** Nothing planned on any day yet: the card's how-to video belongs to a new journey only. */
+  fresh: boolean;
+}
+
+/** opts.create: the host's answer to "may Create my trip be offered here" (createDays, and the journey not over). */
+export function startSteps(cards: StartCard[], opts: { firstDay?: boolean; create?: boolean } = {}): StartSteps {
   const firstDay = opts.firstDay ?? true;
-  if (cards.some(isPlannedStop)) return { upload: false, find: false, plan: false };
+  const create = !!opts.create;
+  if (cards.some(isPlannedStop)) return { upload: false, find: false, plan: create, fresh: false };
   const saved = cards.some(isPlace);
-  return { upload: firstDay && !cards.some(isBooking), find: !saved, plan: saved };
+  return { upload: firstDay && !cards.some(isBooking), find: !saved && !create, plan: create, fresh: true };
 }

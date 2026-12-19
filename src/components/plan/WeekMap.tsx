@@ -116,8 +116,10 @@ function placed(c: Card): boolean {
 }
 
 export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onHover, onCardUpdate, onCardCreated, onCardDelete, onPinDragStart, hot, wide, onToggleWide, onPutMany, onClusterDragStart, selectionEpoch, showStays, onCloseStays, onStaysChanged, onDraftCreated, readOnly = false }: Props) {
-  // Plan my trip: a chip beside Filter while saved places are off the days.
+  // Plan my trip's sheet. No chip on the map since 19 Dec 2026 (Brennan: "Plan My Trip should not be
+  // on the map view"); Start here's Create my trip on the empty days opens it in create mode.
   const [planOpen, setPlanOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   // Find (29 Sep 2026): places for what a base is short of.
   const [findOpen, setFindOpen] = useState(false);
   const findPinRef = useRef<{ remove: () => void } | null>(null);
@@ -129,9 +131,11 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
   }, []);
   // ...and its "Plan my trip" (10 Oct 2026) opens the planner here.
   useEffect(() => {
-    const open = () => setPlanOpen(true);
+    const open = () => { setCreating(false); setPlanOpen(true); };
+    const create = () => { setCreating(true); setPlanOpen(true); };
     window.addEventListener("roam:open-plan", open);
-    return () => window.removeEventListener("roam:open-plan", open);
+    window.addEventListener("roam:create-trip", create);
+    return () => { window.removeEventListener("roam:open-plan", open); window.removeEventListener("roam:create-trip", create); };
   }, []);
   // ...and the week hides Start here while Find is open, so "Find places" is
   // not on screen twice (2 Oct 2026).
@@ -648,13 +652,6 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
           {filterOpen ? "Done" : "Filter"}
           {!filterOpen && narrowed > 0 && <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold" style={{ background: "#B0541F", color: "#FFFFFF" }}>{narrowed}</span>}
         </button>
-        {/* On every trip (1 Oct 2026): a fully planned or empty one opens the
-            sheet, which says why there is nothing to plan. */}
-        {!filterOpen && onDraftCreated && (
-          <button onClick={() => setPlanOpen(true)} className={`flex items-center gap-1.5 ${PILL}`} style={{ backdropFilter: "blur(8px)", background: "rgba(255,255,255,0.9)", color: "#1A1A2E", boxShadow: "0 1px 4px rgba(0,0,0,0.15)" }}>
-            Plan my trip
-          </button>
-        )}
         {!filterOpen && onDraftCreated && (
           <button onClick={() => setFindOpen(true)} className={`flex items-center gap-1.5 ${PILL}`} style={{ backdropFilter: "blur(8px)", background: "rgba(255,255,255,0.9)", color: "#1A1A2E", boxShadow: "0 1px 4px rgba(0,0,0,0.15)" }}>
             Find places
@@ -664,7 +661,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
       </div>
       {planOpen && onDraftCreated && (
         // The week's tray has the one Undo; with the map widened the tray is hidden, so the toast keeps it.
-        <PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={() => setPlanOpen(false)} onDrafted={onDraftCreated} trayUndo={!wide} />
+        <PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={() => { setPlanOpen(false); setCreating(false); }} onDrafted={onDraftCreated} trayUndo={!wide} create={creating} />
       )}
       {findOpen && (findDocked ? findSheet : createPortal(findSheet, document.body))}
       {showStays && onCloseStays && (

@@ -21,25 +21,30 @@ const hotel = { day_id: "d1", status: "in_itinerary", place: { type: "logistics"
 const sight = { day_id: null, status: "interested", place: { type: "activity", sub_type: "self_directed" } };
 
 describe("Start here", () => {
-  // 10 Oct 2026, growth audit: the row appears with the first saved place.
-  it("Plan my trip: not on an empty journey; on top once a place is saved; opens the planner", () => {
+  // Create my trip (19 Dec 2026, mock option B): the row lives on the empty days.
+  it("Create my trip: on an empty day, on top, in place of Find places; opens the draft", () => {
     const onPlan = vi.fn();
-    const { unmount } = render(<StartHere cards={[]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={onPlan} />);
-    expect(screen.queryByRole("button", { name: /Plan my trip/ })).toBeNull();
-    unmount();
-    render(<StartHere cards={[sight]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={onPlan} />);
+    render(<StartHere cards={[]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={onPlan} create />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons[0].textContent).toContain("Plan my trip");
-    // It plans from saved places only, so it must not promise picks (10 Oct 2026).
-    expect(buttons[0].textContent).toContain("Puts your saved places on your days.");
-    expect(buttons[0].textContent).not.toMatch(/best of/);
+    expect(buttons[0].textContent).toContain("Create my trip");
+    expect(buttons[0].textContent).toContain("A first draft of your days. Change anything after.");
     expect(screen.queryByRole("button", { name: /Find places/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Plan my trip/ })).toBeNull();
     fireEvent.click(buttons[0]);
     expect(onPlan).toHaveBeenCalledTimes(1);
   });
-  it("Plan my trip: without a host that can open it, no row", () => {
-    render(<StartHere cards={[sight]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} />);
-    expect(screen.queryByRole("button", { name: /Plan my trip/ })).toBeNull();
+  it("Create my trip: stays once a stop is planned while the host offers it; not when it does not", () => {
+    const dinner = { day_id: "d1", status: "in_itinerary", place: { type: "food", sub_type: "restaurant" } };
+    const { unmount } = render(<StartHere cards={[dinner]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={() => {}} create />);
+    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Upload|Find places/ })).toBeNull();
+    unmount();
+    render(<StartHere cards={[]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={() => {}} />);
+    expect(screen.queryByRole("button", { name: /Create my trip/ })).toBeNull();
+  });
+  it("Create my trip: without a host that can open it, no row", () => {
+    render(<StartHere cards={[sight]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} create />);
+    expect(screen.queryByRole("button", { name: /Create my trip/ })).toBeNull();
   });
   it("a new journey: both buttons, in the journey's own words, and each does its job", () => {
     const onUpload = vi.fn(), onFind = vi.fn();
