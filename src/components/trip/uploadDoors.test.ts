@@ -13,7 +13,6 @@ describe("every booking upload door uses useBookingUpload", () => {
   it.each([
     "day/DayViewClient.tsx",
     "map/FullMapClient.tsx",
-    "plan/PlanBoard.tsx",
     "plan/WeekBoard.tsx",
     "trip/BookingsSection.tsx",
   ])("%s", (file) => {

@@ -210,7 +210,7 @@ describe("iconSubType — a leg shows how you go, not just transit (10 Nov 2026)
     // Brennan, 10 Nov 2026: the pins said subway while the line said car. A surface
     // that reads place.sub_type directly brings that back; fix the file named here.
     const root = join(__dirname, "..", "..");
-    for (const f of ["components/plan/WeekBoard.tsx", "components/plan/PlanBoard.tsx", "components/plan/WeekMap.tsx",
+    for (const f of ["components/plan/WeekBoard.tsx", "components/plan/WeekMap.tsx",
       "components/day/DayMap.tsx", "components/map/FullMapClient.tsx", "components/map/MapSidebar.tsx"]) {
       const src = readFileSync(join(root, f), "utf8");
       expect(src, f).toContain("iconSubType(");

@@ -10,7 +10,7 @@ const week = readFileSync("src/components/plan/WeekBoard.tsx", "utf8");
 
 describe("a day on a computer opens in the week", () => {
   it("the day page sends a desktop owner or guest to the week with the day", () => {
-    expect(dayPage).toMatch(/access !== "none" && !phone/);
+    expect(dayPage).toMatch(/access !== "none" && !phone && !narrow/);
     expect(dayPage).toMatch(/isPhone\(/);
     expect(dayPage).toContain("/plan?day=${dayId}");
   });
@@ -28,9 +28,17 @@ describe("the week carries the entry check", () => {
   });
 });
 
-describe("a narrow window opens the linked day too", () => {
-  it("the phone board reads ?day, since a narrow computer window renders it", () => {
-    const board = readFileSync("src/components/plan/PlanBoard.tsx", "utf8");
-    expect(board).toContain('searchParams.get("day")');
+// 19 Dec 2026: the old day-column board is gone. A narrow screen on the week
+// (a phone on "Desktop site") goes to the phone's day, keeping ?day, and the
+// day page lets it stay instead of sending it back to the week.
+describe("a narrow screen leaves the week for the phone's day", () => {
+  const sw = readFileSync("src/components/plan/PlanSwitch.tsx", "utf8");
+  it("the switch sends it on with the day asked for, and never mounts the old board", () => {
+    expect(sw).toContain('narrowDayHref(props.trip.id, props.initialDays, searchParams.get("day"))');
+    expect(sw).toContain("router.replace(href)");
+    expect(sw).not.toMatch(/import PlanBoard/);
+  });
+  it("the day page keeps a narrow arrival instead of looping it back", () => {
+    expect(dayPage).toContain('?.narrow === "1"');
   });
 });

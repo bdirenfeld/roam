@@ -16,7 +16,6 @@ describe("desktop ground", () => {
   });
 
   it.each([
-    "src/components/plan/PlanBoard.tsx",
     "src/components/map/MapSidebar.tsx",
     "src/app/(app)/trips/[tripId]/plan/loading.tsx",
   ])("%s paints the grey ground, not the old warm white", (f) => {

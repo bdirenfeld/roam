@@ -42,7 +42,6 @@ const GRANDFATHERED = new Set([
   "offline/writeQueue.ts",
   "places/fetchDetails.ts",
   "places/photoCache.ts",
-  "planWeeks.ts",
   "sampleTrip/actions.ts",
   "scheduleCard.ts",
   "share-actions.ts",

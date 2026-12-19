@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * The Plan route serves two screens (24 Sep 2026): the week (WeekBoard) at
- * md and above, the old day-column board (PlanBoard) below it. Only one is
- * mounted — PlanBoard is 2,500 lines with its own effects and sheets, and
- * mounting both behind CSS would run all of it twice. The server renders the
- * week (the phone has no door to /plan, so that is the common case) and a
- * phone that does land here swaps after mount.
+ * The Plan route is the week (WeekBoard). A narrow screen that lands here (a
+ * phone on "Desktop site" sends a computer's user agent, so the server serves
+ * the week) goes to the phone's day instead (19 Dec 2026, Brennan: the old
+ * day-column board, PlanBoard, was deleted: "I never wanted to see that
+ * again"). Guests keep the week to read at any width, as before.
  */
 
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Trip, DayWithCards, ListWithCards, Card } from "@/types/database";
 import WeekBoard from "./WeekBoard";
-import PlanBoard from "./PlanBoard";
+import { narrowDayHref } from "@/lib/plan/narrowDay";
 import { useMemberJoinedToast } from "@/hooks/useMemberJoinedToast";
 import { useEveOfDepartureToast } from "@/hooks/useEveOfDepartureToast";
 
@@ -28,19 +28,28 @@ interface Props {
 }
 
 export default function PlanSwitch(props: Props) {
-  const [phone, setPhone] = useState(false);
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [leaving, setLeaving] = useState(false);
   // The Plan route is owner-only (guests are redirected), so the owner's
-  // "Isha joined Tuscany" toast runs here for both boards (7 Oct 2026, delight audit).
+  // "Isha joined Tuscany" toast runs here (7 Oct 2026, delight audit).
   useMemberJoinedToast(props.trip.id, props.trip.title, !props.readOnly);
   // "Lisbon tomorrow · 2 still to book" the day before, once (7 Oct 2026, delight audit).
   useEveOfDepartureToast(props.trip.id, props.trip.destination, props.trip.start_date, !props.readOnly);
   useEffect(() => {
+    if (props.readOnly) return;
     const mq = window.matchMedia("(max-width: 767px)");
-    const apply = () => setPhone(mq.matches);
+    const apply = () => {
+      if (!mq.matches) return;
+      const href = narrowDayHref(props.trip.id, props.initialDays, searchParams.get("day"));
+      if (!href) return;
+      setLeaving(true);
+      router.replace(href);
+    };
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, []);
-  if (phone && !props.readOnly) return <PlanBoard {...props} />;
+  }, [props.readOnly, props.trip.id, props.initialDays, searchParams, router]);
+  if (leaving) return null;
   return <WeekBoard trip={props.trip} initialDays={props.initialDays} initialSaved={props.initialSaved} readOnly={props.readOnly} />;
 }
