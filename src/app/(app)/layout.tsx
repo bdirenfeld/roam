@@ -12,6 +12,7 @@ import ErrorReporter from "@/components/ui/ErrorReporter";
 import AdminViewBanner from "@/components/ui/AdminViewBanner";
 import HelpHost from "@/components/help/HelpHost";
 import DailyFx from "@/components/fx/DailyFx";
+import PlanEndFx from "@/components/fx/PlanEndFx";
 
 export default function AppLayout({
   children,
@@ -55,6 +56,9 @@ export default function AppLayout({
         {/* The once-a-day animation on a phone: a holiday, a birthday or the
             weather where the journey is (components/fx/DailyFx.tsx). */}
         <DailyFx />
+        {/* The moment Plan my trip finishes: one of six short endings with
+            the trip's name, dates and areas (components/fx/PlanEndFx.tsx). */}
+        <PlanEndFx />
        </JourneyGuidanceProvider></ToastProvider>
       </AppOverlaysProvider>
     </GlobalSearchProvider>

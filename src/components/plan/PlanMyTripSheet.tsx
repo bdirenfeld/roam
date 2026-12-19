@@ -11,6 +11,8 @@ import { previewDraft, planRoom, dayWords, hasChildren, untouchedPlan } from "@/
 import { slotWord, leftLine } from "@/lib/plan/mealsOnDays";
 import { shortDay } from "@/lib/confirmations/outsideDates";
 import { hasSeniors } from "@/lib/party";
+import { playPlanEnd } from "@/components/fx/PlanEndFx";
+import { planEndWords } from "@/lib/planEnd/words";
 
 /**
  * "Plan my trip" (28 Sep 2026): the journey's saved places become the plan
@@ -89,6 +91,9 @@ export default function PlanMyTripSheet({
     const placeOf = new Map(cards.filter((c) => c.place_id && c.place).map((c) => [c.place_id as string, c.place!]));
     const created = withIds.map((r) => ({ ...r, list_id: null, created_at: new Date().toISOString(), place: placeOf.get(r.place_id) ?? null })) as unknown as Card[];
     onDrafted(created);
+    // The ending (18 Dec 2026, Brennan): the trip, its dates and the areas
+    // just planned, played over the app once the cards are in.
+    playPlanEnd(planEndWords(trip, preview.regions.filter((r) => chosen.has(r.id)).map((r) => r.label)));
     // Each card's Intent and Know before you go, for every planned day at once
     // (hooks/useCardNotes): screens showing the cards fold the notes in.
     void requestNotes(trip.id, withIds.map((w) => w.id));

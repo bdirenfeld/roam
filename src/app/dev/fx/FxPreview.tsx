@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import DailyFx, { FxCanvas, offerDailyFx } from "@/components/fx/DailyFx";
+import PlanEndFx from "@/components/fx/PlanEndFx";
 import { DAILY_FX_KINDS, type DailyFxKind } from "@/lib/dailyFx/pick";
 
 /**
@@ -27,7 +28,8 @@ export default function FxPreview({ kind, t }: { kind: string; t?: string }) {
         <div key={row} className="border-b border-slate-200 py-5 text-[16px] text-slate-800">{row}</div>
       ))}
       <p className="py-4 text-[13px] text-slate-500" data-taps={run}>Taps: {run}</p>
-      {app ? <DailyFx /> : k ? <FxCanvas key={run} kind={k} at={at} /> : <p className="mt-6 text-red-600">Unknown kind: {kind}</p>}
+      {/* `?kind=planend&planend=<kind>`: a Plan my trip ending over the same screen. */}
+      {kind === "planend" ? <PlanEndFx /> : app ? <DailyFx /> : k ? <FxCanvas key={run} kind={k} at={at} /> : <p className="mt-6 text-red-600">Unknown kind: {kind}</p>}
     </div>
   );
 }
