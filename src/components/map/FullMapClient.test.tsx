@@ -119,7 +119,7 @@ describe("the phone Map", { timeout: 20000 }, () => {
 
   it("no Plan my trip on the map (19 Dec 2026, Brennan): it lives on the empty days", async () => {
     await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
-    expect(screen.queryByRole("button", { name: /Plan my trip|Create my trip/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Plan my trip|Create my trip|Plan it for me/ })).toBeNull();
   });
 
   it("with Find open, Filter sits above the half sheet, not under it (bug 2)", async () => {

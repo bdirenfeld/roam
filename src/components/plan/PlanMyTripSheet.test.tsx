@@ -91,7 +91,7 @@ describe("Plan my trip sheet", () => {
     expect(rows.every((r) => (r.details as { plan?: { day: string } }).plan?.day === r.day_id && r.status === "in_itinerary" && typeof r.id === "string")).toBe(true);
     expect(onDrafted).toHaveBeenCalledTimes(1);
     expect((onDrafted.mock.calls[0][0] as Card[])[0].place).toBeTruthy();
-    expect(toasts[0].message).toMatch(/^Planned \d+ places on \d+ days$/);
+    expect(toasts[0].message).toBe("Journey planned");
     expect(onClose).toHaveBeenCalled();
     // A party of five with no ages saved may have children: bars are a late evening, from nine.
     const bars = cards.filter((c) => c.place!.sub_type === "bar").map((c) => c.place_id);
@@ -100,20 +100,20 @@ describe("Plan my trip sheet", () => {
     for (const r of barRows) if (r.start_time) expect((r.start_time as string) >= "21:00").toBe(true);
   });
 
-  it("on a computer the week's tray has the one Undo: no toast, and the travel cards go to the tray (2 Oct 2026)", async () => {
-    const travelSent: string[][] = [];
-    const onTravel = (e: Event) => travelSent.push((e as CustomEvent<string[]>).detail);
-    window.addEventListener("roam:plan-travel", onTravel);
+  it("one \"Journey planned · Undo\", on every screen, staying while the journey is open; Undo takes the travel cards too (19 Dec 2026)", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, json: async () => (url === "/api/plan/getting-there" ? { created: ["travel-1"] } : { written: 0 }) })));
     const onClose = vi.fn();
-    render(<PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={onClose} onDrafted={vi.fn()} trayUndo />);
+    render(<PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={onClose} onDrafted={vi.fn()} />);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Plan the trip" })); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     vi.unstubAllGlobals();
-    window.removeEventListener("roam:plan-travel", onTravel);
-    expect(toasts).toHaveLength(0);
+    expect(toasts).toHaveLength(1);
+    const t = toasts[0] as unknown as { message: string; stayOn?: string; undo: () => Promise<void> };
+    expect(t.message).toBe("Journey planned");
+    expect(t.stayOn).toBe(`/trips/${trip.id}`);
     expect(onClose).toHaveBeenCalled();
-    expect(travelSent).toEqual([["travel-1"]]);
+    await act(async () => { await t.undo(); });
+    expect(deleted.flat()).toContain("travel-1");
   });
 
   it("unticking a region leaves its places out", async () => {
@@ -261,7 +261,7 @@ describe("Create my trip", () => {
     stubGoogle(asked);
     const onDrafted = vi.fn(), onClose = vi.fn();
     render(<PlanMyTripSheet trip={kyoto} days={week} cards={[]} onClose={onClose} onDrafted={onDrafted} create />);
-    expect(screen.getByRole("dialog", { name: "Create my trip" }).textContent).toContain("Making a first draft of your days");
+    expect(screen.getByRole("dialog", { name: "Plan it for me" }).textContent).toContain("Making a first draft of your days");
     await act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
     vi.unstubAllGlobals();
     // Google only: two searches, never Claude's picks.

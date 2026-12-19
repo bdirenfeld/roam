@@ -135,6 +135,14 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
     const create = () => { setCreating(true); setPlanOpen(true); };
     window.addEventListener("roam:open-plan", open);
     window.addEventListener("roam:create-trip", create);
+    // A new journey's "Plan it for me" (19 Dec 2026) lands here with ?create=1. Taken
+    // off the address at once, so a reload does not plan it again.
+    if (!readOnly && new URLSearchParams(window.location.search).get("create") === "1") {
+      const u = new URL(window.location.href);
+      u.searchParams.delete("create");
+      window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+      create();
+    }
     return () => { window.removeEventListener("roam:open-plan", open); window.removeEventListener("roam:create-trip", create); };
   }, []);
   // ...and the week hides Start here while Find is open, so "Find places" is
@@ -660,8 +668,8 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         </div>
       </div>
       {planOpen && onDraftCreated && (
-        // The week's tray has the one Undo; with the map widened the tray is hidden, so the toast keeps it.
-        <PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={() => { setPlanOpen(false); setCreating(false); }} onDrafted={onDraftCreated} trayUndo={!wide} create={creating} />
+        // Its Undo is the sheet's own "Journey planned · Undo" (19 Dec 2026).
+        <PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={() => { setPlanOpen(false); setCreating(false); }} onDrafted={onDraftCreated} create={creating} />
       )}
       {findOpen && (findDocked ? findSheet : createPortal(findSheet, document.body))}
       {showStays && onCloseStays && (

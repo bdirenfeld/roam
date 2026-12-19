@@ -128,3 +128,17 @@ describe("Plan a journey", { timeout: 20000 }, () => {
     expect(title()).toBe(before);
   });
 });
+
+describe("Plan it for me or I'll plan it myself (19 Dec 2026)", { timeout: 20000 }, () => {
+  it("a new journey offers both: Roam plans the days, or you do", async () => {
+    await act(async () => { render(<NewJourneyForm variant="overlay" onDismiss={vi.fn()} />); });
+    expect(screen.getByRole("button", { name: "Plan it for me" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "I’ll plan it myself" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Plan this journey" })).toBeNull();
+  });
+  it("from a share the place goes straight on, so one button", async () => {
+    await act(async () => { render(<NewJourneyForm variant="overlay" onDismiss={vi.fn()} seed={{ then: "/share?x=1" } as never} />); });
+    expect(screen.getByRole("button", { name: "Plan this journey" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Plan it for me" })).toBeNull();
+  });
+});

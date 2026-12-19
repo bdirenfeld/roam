@@ -78,20 +78,20 @@ describe("Start here on the phone's day", { timeout: 30000 }, () => {
   it("the journey's first day, nothing uploaded: Upload a booking and Create my trip (19 Dec 2026)", async () => {
     await open("d1");
     expect(screen.getByRole("button", { name: /Upload (a )?bookings?/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Plan it for me/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Find places/ })).toBeNull();
   });
 
   it("any other empty day: Create my trip only, no Upload a booking", async () => {
     await open("d2");
     expect(screen.queryByRole("button", { name: /Upload (a )?bookings?/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Plan it for me/ })).toBeTruthy();
   });
 
   it("an empty day while another is planned: Create my trip; the planned day: none", async () => {
     journeyCards = [{ day_id: "d1", status: "in_itinerary", details: null, place: { type: "activity", sub_type: "self_directed" } }];
     await open("d2");
-    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Plan it for me/ })).toBeTruthy();
   });
 
   it("a day already planned: no Create my trip on it, though other days are empty", async () => {
@@ -100,7 +100,7 @@ describe("Start here on the phone's day", { timeout: 30000 }, () => {
       render(<DayViewClient trip={trip} days={days} dayWithCards={dayOf("d2")} hotelCards={[]} initialNotes={null} />);
     });
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
-    expect(screen.queryByRole("button", { name: /Create my trip/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Plan it for me/ })).toBeNull();
   });
 
   it("Japan as stored: stops planned, nothing booked: no Start here on its first day (2 Oct 2026)", async () => {

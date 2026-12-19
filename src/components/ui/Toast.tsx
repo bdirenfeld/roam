@@ -18,6 +18,7 @@
 // the first open; each marks itself seen, so the one replaced was lost for good.
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { toastPlacement, type ToastPlacement } from "@/lib/ui/toastPlacement";
 
 /** Sheets and overlays sit at z-60 and up (the BottomNav is 50, the full-screen map 55). */
@@ -88,6 +89,13 @@ export interface ToastOptions {
    * A toast without it (a delete, an error) still replaces at once.
    */
   wait?: boolean;
+  /**
+   * Stays, with no timer, while the address starts with this (19 Dec 2026, Brennan:
+   * "Journey planned · Undo" stays until you change something). It goes on its
+   * button, when another toast takes its place (a change says what it did), or
+   * on leaving the journey. `duration` is ignored.
+   */
+  stayOn?: string;
 }
 
 interface ToastContextValue {
@@ -112,6 +120,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     keyRef.current += 1;
     showingRef.current = true;
     setCurrent({ ...opts, key: keyRef.current });
+    if (opts.stayOn) { timerRef.current = null; return; }
     const life = opts.duration ?? (opts.undo || opts.action ? 6000 : 3000);
     timerRef.current = setTimeout(() => closeRef.current(), life);
   }, []);
@@ -129,6 +138,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   closeRef.current = close;
 
   const dismiss = close;
+
+  // A toast that stays goes once the address leaves its journey.
+  const pathname = usePathname();
+  const stayOn = current?.stayOn;
+  useEffect(() => {
+    if (stayOn && pathname && !pathname.startsWith(stayOn)) close();
+  }, [stayOn, pathname, close]);
 
   const toast = useCallback((opts: ToastOptions) => {
     if (opts.wait && showingRef.current) {

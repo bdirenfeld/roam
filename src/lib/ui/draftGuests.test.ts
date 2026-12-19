@@ -22,12 +22,13 @@ describe("the doors to Plan my trip", () => {
     expect(map).toMatch(/<PlanMyTripSheet/);
     expect(read("src/components/day/DayViewClient.tsx")).toMatch(/map\?create=1/);
   });
-  it("the week shows what was planned, with Where to stay and Undo", () => {
+  it("a plan ends with one \"Journey planned · Undo\" that stays on the journey; Where to stay is in the ⋯ menu (19 Dec 2026)", () => {
+    const sheet = read("src/components/plan/PlanMyTripSheet.tsx");
+    expect(sheet).toMatch(/message: "Journey planned",\s*stayOn: `\/trips\/\$\{trip\.id\}`/);
     const week = read("src/components/plan/WeekBoard.tsx");
-    expect(week).toMatch(/data-plan-tray/);
-    expect(week).toMatch(/setShowStays\(true\); setMapWide\(true\); \}\}[^>]*>Where to stay</);
-    expect(week).toMatch(/onClick=\{\(\) => void undoPlan\(\)\}[^>]*>Undo</);
+    expect(week).not.toMatch(/data-plan-tray/);
     expect(week).toMatch(/onDraftCreated=\{readOnly \? undefined : draftCreated\}/);
+    expect(read("src/components/ui/AppMenu.tsx")).toMatch(/stays=1/);
   });
   it("the sheet can take off what it added", () => {
     expect(read("src/components/plan/PlanMyTripSheet.tsx")).toMatch(/Remove what Plan my trip added/);

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { tripHref } from "./tripHref";
+import { tripHref, newJourneyHref } from "./tripHref";
 
 describe("tripHref", () => {
   it("a computer goes straight to the week, a guest's read only (17 Nov 2026); a phone to the day", () => {
@@ -20,5 +20,20 @@ describe("the Journeys page links through tripHref", () => {
     for (const f of ["components/ui/TripCard.tsx", "components/trip/PastJourneysList.tsx", "components/trips/YearView.tsx"]) {
       expect(read(f), f).not.toMatch(/\/days\/\$\{/);
     }
+  });
+});
+
+describe("newJourneyHref (19 Dec 2026)", () => {
+  it("Plan it for me: the phone's map or the computer's week, making the draft", () => {
+    expect(newJourneyHref("t1", { phone: true, planForMe: true, firstDayId: "d1" })).toBe("/trips/t1/map?create=1");
+    expect(newJourneyHref("t1", { phone: false, planForMe: true, firstDayId: "d1" })).toBe("/trips/t1/plan?create=1");
+  });
+  it("I'll plan it myself: Day 1 on a phone, the week on a computer, nothing made", () => {
+    expect(newJourneyHref("t1", { phone: true, planForMe: false, firstDayId: "d1" })).toBe("/trips/t1/days/d1");
+    expect(newJourneyHref("t1", { phone: false, planForMe: false, firstDayId: "d1" })).toBe("/trips/t1/plan");
+  });
+  it("no days were made: nothing to fill, so no ?create", () => {
+    expect(newJourneyHref("t1", { phone: true, planForMe: true, firstDayId: null })).toBe("/trips/t1");
+    expect(newJourneyHref("t1", { phone: false, planForMe: true })).toBe("/trips/t1/plan");
   });
 });

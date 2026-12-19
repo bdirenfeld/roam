@@ -36,7 +36,7 @@ import { createDays } from "@/lib/plan/startHere";
  * takes those saved places off too. The map no longer has a Plan my trip chip.
  */
 export default function PlanMyTripSheet({
-  trip, days, cards, onClose, onDrafted, trayUndo = false, create = false,
+  trip, days, cards, onClose, onDrafted, create = false,
 }: {
   trip: Trip;
   days: Day[];
@@ -45,8 +45,6 @@ export default function PlanMyTripSheet({
   onClose: () => void;
   /** The draft cards, as inserted, with their places. */
   onDrafted: (created: Card[]) => void;
-  /** The host shows its own "Planned … · Undo" tray (the computer's week), so no toast. */
-  trayUndo?: boolean;
   /** Create my trip: make the first draft on open, fetching Google's picks if the saved places leave days free. */
   create?: boolean;
 }) {
@@ -209,18 +207,16 @@ export default function PlanMyTripSheet({
       .then((j: { created?: string[]; moved?: unknown[] } | null) => {
         if (j?.created?.length || j?.moved?.length) {
           travel.push(...(j.created ?? []));
-          // The week's tray owns Undo there, so it needs these too (lib: WeekBoard undoPlan).
-          if (trayUndo && j.created?.length) window.dispatchEvent(new CustomEvent("roam:plan-travel", { detail: j.created }));
           router.refresh();
         }
       })
       .catch(() => undefined);
-    const dayCount = new Set(rows.map((r) => r.day_id)).size;
-    // One Undo (2 Oct 2026, Brennan): on a computer the week's tray says what
-    // was planned and has Undo and Where to stay, so no toast saying it again.
-    if (trayUndo) { onClose(); return; }
+    // One line and Undo, the same on the phone and the computer, and it stays
+    // while the journey is open (19 Dec 2026, Brennan: "Journey planned · Undo";
+    // the count was noise, and the week's own tray is gone).
     toast({
-      message: `Planned ${rows.length} ${rows.length === 1 ? "place" : "places"} on ${dayCount} ${dayCount === 1 ? "day" : "days"}`,
+      message: "Journey planned",
+      stayOn: `/trips/${trip.id}`,
       undo: async () => {
         const ids = [...withIds.map((w) => w.id), ...travel, ...added.map((c) => c.id)];
         const r = await supabase.from("cards").delete().in("id", ids);
@@ -256,11 +252,11 @@ export default function PlanMyTripSheet({
   if (create) {
     return (
       <div className="fixed inset-0 z-[70] flex items-end md:items-center justify-center" style={{ background: "rgba(26,26,46,0.28)" }}>
-        <div role="dialog" aria-label="Create my trip" aria-busy={busy} className="w-full md:w-[420px] bg-white rounded-t-2xl md:rounded-2xl p-5 flex items-center gap-3"
+        <div role="dialog" aria-label="Plan it for me" aria-busy={busy} className="w-full md:w-[420px] bg-white rounded-t-2xl md:rounded-2xl p-5 flex items-center gap-3"
           style={{ boxShadow: "0 16px 40px rgba(26,26,46,0.22)", paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))" }}>
           <span aria-hidden className="w-5 h-5 rounded-full border-2 animate-spin flex-shrink-0" style={{ borderColor: "rgba(26,26,46,0.15)", borderTopColor: "#B0541F" }} />
           <div>
-            <h2 className="text-[16px] font-semibold text-[#1A1A2E] leading-tight">Create my trip</h2>
+            <h2 className="text-[16px] font-semibold text-[#1A1A2E] leading-tight">Plan it for me</h2>
             <p className="text-[13px] mt-0.5" style={{ color: "rgba(26,26,46,0.62)" }}>Making a first draft of your days…</p>
           </div>
         </div>

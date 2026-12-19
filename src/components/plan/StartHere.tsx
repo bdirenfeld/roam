@@ -113,7 +113,7 @@ export default function StartHere({ cards, place, reading, onUpload, onFind, onP
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B0541F" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 17l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" /></svg>
             </span>
             <span className="flex-1 min-w-0">
-              <span className="block text-[14.5px] font-semibold" style={{ color: INK }}>Create my trip</span>
+              <span className="block text-[14.5px] font-semibold" style={{ color: INK }}>Plan it for me</span>
               <span className="block text-[12.5px] leading-snug mt-px" style={{ color: CAPTION }}>A first draft of your days. Change anything after.</span>
             </span>
             {!narrow && <span aria-hidden className="text-[18px]" style={{ color: "rgba(26,26,46,0.4)" }}>›</span>}

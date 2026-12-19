@@ -66,7 +66,7 @@ describe("the week's top rows", () => {
     const start = screen.getByTestId("start-here");
     // Day 1 is a travel day, which the planner never fills.
     expect(start.closest("[data-daycol]")!.getAttribute("data-daycol")).toBe("d2");
-    expect(start.textContent).toContain("Create my trip");
+    expect(start.textContent).toContain("Plan it for me");
     expect(start.textContent).not.toMatch(/Upload|Find places/);
   });
 
@@ -81,7 +81,7 @@ describe("the week's top rows", () => {
     // The week's picker takes several files (6 Oct 2026, taps audit).
     expect(start.textContent).toContain("Upload bookings");
     expect(screen.queryByRole("button", { name: /Find places/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Create my trip/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Plan it for me/ }));
     expect(opened).toHaveBeenCalledTimes(1);
     window.removeEventListener("roam:create-trip", opened);
     // Only the hotel booked: Create my trip is all that is left.
@@ -89,7 +89,7 @@ describe("the week's top rows", () => {
     const booked = empty.map((d, i) => (i === 0 ? { ...d, cards: [card("in2", d.id, villa, { start_time: "14:00:00" })] } : d)) as DayWithCards[];
     render(<WeekBoard trip={trip} initialDays={booked} initialSaved={[]} />);
     expect(screen.queryByRole("button", { name: /Upload (a )?booking/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Plan it for me/ })).toBeTruthy();
   });
 
   it("a stop planned: Start here moves to the first day still empty, with only Create my trip (19 Dec 2026)", () => {
@@ -97,9 +97,9 @@ describe("the week's top rows", () => {
     render(<WeekBoard trip={trip} initialDays={planned} initialSaved={[]} />);
     const start = screen.getByTestId("start-here");
     expect(start.closest("[data-daycol]")!.getAttribute("data-daycol")).toBe("p2");
-    expect(start.textContent).toContain("Create my trip");
+    expect(start.textContent).toContain("Plan it for me");
     expect(start.textContent).not.toMatch(/Upload|Find places/);
-    // A draft just made: its tray (with Undo) is up, so the card steps aside.
+    // A draft just made: its "Journey planned · Undo" is up, so the card steps aside.
     act(() => { mapDraftCreated!([card("p9", "p3", cathedral, { start_time: "10:00:00" })]); });
     expect(screen.queryByTestId("start-here")).toBeNull();
   });
@@ -114,12 +114,20 @@ describe("the week's top rows", () => {
     expect(screen.getByTestId("start-here")).toBeTruthy();
   });
 
-  it("the plan's bar counts days in plain English: one day, two days", () => {
+  it("a plan lands with no tray of the week's own: its one Undo is the sheet's \"Journey planned\" (19 Dec 2026)", () => {
     const { container } = render(<WeekBoard trip={trip} initialDays={days} initialSaved={[]} />);
     act(() => { mapDraftCreated!([card("p1", "d2", cathedral, { start_time: "10:00:00" })]); });
-    expect(container.querySelector("[data-plan-tray]")!.textContent).toMatch(/Planned 1 place on 1 day(?!s)/);
-    act(() => { mapDraftCreated!([card("p2", "d2", cathedral, { start_time: "10:00:00" }), card("p3", "d3", cathedral, { start_time: "11:00:00" })]); });
-    expect(container.querySelector("[data-plan-tray]")!.textContent).toMatch(/Planned 2 places on 2 days/);
+    expect(container.querySelector("[data-plan-tray]")).toBeNull();
+    expect(container.textContent).not.toMatch(/Planned \d+ place/);
+  });
+
+  it("Undo of a plan takes its cards off the days and the saved places it added (19 Dec 2026)", () => {
+    const gelato = { ...cathedral, id: "gel", title: "Gelateria dei Neri" };
+    render(<WeekBoard trip={trip} initialDays={days} initialSaved={[]} />);
+    act(() => { mapDraftCreated!([card("p1", "d2", gelato, { start_time: "10:00:00" })]); });
+    expect(screen.getAllByText("Gelateria dei Neri").length).toBeGreaterThan(0);
+    act(() => { window.dispatchEvent(new CustomEvent("roam:draft-removed", { detail: ["p1"] })); });
+    expect(screen.queryByText("Gelateria dei Neri")).toBeNull();
   });
 
   it("an uploaded booking lands on its day without Plan my trip's tray (2 Oct 2026)", () => {

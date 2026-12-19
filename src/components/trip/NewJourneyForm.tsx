@@ -15,7 +15,7 @@
 import { calendarGrid } from "@/lib/calendarGrid";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { dropdownPlacement, DROPDOWN_GAP, type Placement } from "@/lib/ui/dropdownPlacement";
-import { tripHref } from "@/lib/tripHref";
+import { newJourneyHref } from "@/lib/tripHref";
 import { isPhone } from "@/lib/device";
 import { matchRegions, REGIONS } from "@/lib/places/regions";
 import { getAuthUser } from "@/lib/supabase/authUser";
@@ -221,7 +221,7 @@ export default function NewJourneyForm({
     if (!lastParty || partyTouched.current) return;
     setParty(partyFrom(lastParty.size, ageForward(lastParty.ages, lastParty.start, startDate || new Date().toISOString().slice(0, 10))));
   }, [lastParty, startDate]);
-  const [saving,        setSaving]        = useState(false);
+  const [saving,        setSaving]        = useState<false | "plan" | "self">(false);
   const [saveError,     setSaveError]     = useState<string | null>(null);
 
   // The paywall (lib/paywall/allowance): the first journey is free. Checked
@@ -601,9 +601,13 @@ export default function NewJourneyForm({
 
   const isValid = !!destination && !!tripName.trim() && !!startDate && !!endDate && endDate >= startDate;
 
-  const handleCreate = useCallback(async () => {
+  // planForMe (19 Dec 2026, Brennan): "Plan it for me" opens the journey with its
+  // days being filled (the phone's map, the computer's week, both ?create=1, which
+  // plays the ending and leaves "Journey planned · Undo"); "I'll plan it myself"
+  // opens it empty, as before.
+  const handleCreate = useCallback(async (planForMe = false) => {
     if (!isValid || saving || !destination) return;
-    setSaving(true);
+    setSaving(planForMe ? "plan" : "self");
     setSaveError(null);
 
     const supabase = createClient();
@@ -695,7 +699,7 @@ export default function NewJourneyForm({
     }
 
     // One step to where it opens (lib/tripHref): the week on a computer, Day 1 on a phone.
-    const landing = tripHref(tripId, { phone: isPhone(navigator.userAgent, null), owner: true, openDayId: days[0]?.id });
+    const landing = newJourneyHref(tripId, { phone: isPhone(navigator.userAgent, null), planForMe, firstDayId: days[0]?.id });
     // From a share (30 Nov 2026): back to the share screen, which pins the place on this journey.
     if (seed?.then) router.push(`${seed.then}&into=${tripId}`);
     else if (onCreated) onCreated(tripId, landing);
@@ -911,15 +915,35 @@ export default function NewJourneyForm({
           </div>
         )}
 
-        {/* Create button */}
+        {/* Create buttons (19 Dec 2026, Brennan): Roam plans the days, or you do.
+            From a share the place goes straight onto the journey, so one button. */}
         <div className={`px-5 mt-6 ${overlay ? "" : "md:mb-6"}`}>
-          <button
-            onClick={handleCreate}
-            disabled={!isValid || saving}
-            className="w-full py-3 bg-[#1A1A2E] text-white text-[14px] font-semibold rounded-full disabled:opacity-40 active:scale-[0.99] transition-all"
-          >
-            {saving ? "Creating journey…" : "Plan this journey"}
-          </button>
+          {seed?.then ? (
+            <button
+              onClick={() => void handleCreate(false)}
+              disabled={!isValid || !!saving}
+              className="w-full py-3 bg-[#1A1A2E] text-white text-[14px] font-semibold rounded-full disabled:opacity-40 active:scale-[0.99] transition-all"
+            >
+              {saving ? "Creating journey…" : "Plan this journey"}
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={() => void handleCreate(true)}
+                disabled={!isValid || !!saving}
+                className="w-full py-3 bg-[#1A1A2E] text-white text-[14px] font-semibold rounded-full disabled:opacity-40 active:scale-[0.99] transition-all"
+              >
+                {saving === "plan" ? "Creating journey…" : "Plan it for me"}
+              </button>
+              <button
+                onClick={() => void handleCreate(false)}
+                disabled={!isValid || !!saving}
+                className="w-full mt-2.5 py-3 bg-white text-[#1A1A2E] text-[14px] font-semibold rounded-full border border-[rgba(26,26,46,0.2)] disabled:opacity-40 active:scale-[0.99] transition-all"
+              >
+                {saving === "self" ? "Creating journey…" : "I\u2019ll plan it myself"}
+              </button>
+            </>
+          )}
         </div>
 
         </div>

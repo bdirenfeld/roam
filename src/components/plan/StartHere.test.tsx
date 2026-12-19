@@ -26,7 +26,7 @@ describe("Start here", () => {
     const onPlan = vi.fn();
     render(<StartHere cards={[]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={onPlan} create />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons[0].textContent).toContain("Create my trip");
+    expect(buttons[0].textContent).toContain("Plan it for me");
     expect(buttons[0].textContent).toContain("A first draft of your days. Change anything after.");
     expect(screen.queryByRole("button", { name: /Find places/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Plan my trip/ })).toBeNull();
@@ -36,15 +36,15 @@ describe("Start here", () => {
   it("Create my trip: stays once a stop is planned while the host offers it; not when it does not", () => {
     const dinner = { day_id: "d1", status: "in_itinerary", place: { type: "food", sub_type: "restaurant" } };
     const { unmount } = render(<StartHere cards={[dinner]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={() => {}} create />);
-    expect(screen.getByRole("button", { name: /Create my trip/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Plan it for me/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Upload|Find places/ })).toBeNull();
     unmount();
     render(<StartHere cards={[]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} onPlan={() => {}} />);
-    expect(screen.queryByRole("button", { name: /Create my trip/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Plan it for me/ })).toBeNull();
   });
   it("Create my trip: without a host that can open it, no row", () => {
     render(<StartHere cards={[sight]} place="Hanoi, Vietnam" onUpload={() => {}} onFind={() => {}} create />);
-    expect(screen.queryByRole("button", { name: /Create my trip/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Plan it for me/ })).toBeNull();
   });
   it("a new journey: both buttons, in the journey's own words, and each does its job", () => {
     const onUpload = vi.fn(), onFind = vi.fn();

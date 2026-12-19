@@ -913,14 +913,11 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   }, [pickedCards, toast]);
 
   // ── Plan my trip (28–29 Sep 2026) ───────────────────────────────
-  // The plan lands as ordinary cards (no draft, nothing to confirm). Right
-  // after, a tray says what was planned with Where to stay and Undo; Undo
-  // deletes those cards. Taking them off later is in the sheet ("Remove what
-  // Plan my trip added").
+  // The plan lands as ordinary cards (no draft, nothing to confirm). Its Undo
+  // is the sheet's "Journey planned · Undo", the same as the phone's (19 Dec
+  // 2026: the week's own tray, with its count and Where to stay, went; Where to
+  // stay is in the ⋯ menu). While it is there, Start here steps aside.
   const [recentPlan, setRecentPlan] = useState<Card[] | null>(null);
-  // Create my trip hands up the places it saved from Google too (day_id null): the tray counts what went on days.
-  const planOnDays = (recentPlan ?? []).filter((c) => c.day_id);
-  const planDays = new Set(planOnDays.map((c) => c.day_id)).size;
   // Find open on the map (WeekMap says so): Start here steps aside.
   const [findShowing, setFindShowing] = useState(false);
   useEffect(() => {
@@ -928,9 +925,6 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
     window.addEventListener("roam:find-open", on);
     return () => window.removeEventListener("roam:find-open", on);
   }, []);
-  // The Getting there cards the plan added (PlanMyTripSheet sends them once
-  // made): the tray's Undo takes them too, since it is the only Undo here.
-  const planTravel = useRef<string[]>([]);
   const draftCreated = useCallback((created: Card[]) => {
     setDays((prev) => prev.map((d) => {
       const mine = created.filter((c) => c.day_id === d.id);
@@ -938,38 +932,18 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
     }));
     const newlySaved = created.filter((c) => !c.day_id);
     if (newlySaved.length) setSaved((prev) => [...prev, ...newlySaved.filter((n) => !prev.some((p) => p.id === n.id))]);
-    planTravel.current = [];
     setRecentPlan(created);
-  }, []);
-  useEffect(() => {
-    const onTravel = (e: Event) => { planTravel.current = [...planTravel.current, ...((e as CustomEvent<string[]>).detail ?? [])]; };
-    window.addEventListener("roam:plan-travel", onTravel);
-    return () => window.removeEventListener("roam:plan-travel", onTravel);
   }, []);
   useEffect(() => {
     const onGone = (e: Event) => {
       const ids = new Set((e as CustomEvent<string[]>).detail);
       setDays((prev) => prev.map((d) => ({ ...d, cards: d.cards.filter((c) => !ids.has(c.id)) })));
+      setSaved((prev) => prev.filter((c) => !ids.has(c.id)));
       setRecentPlan(null);
     };
     window.addEventListener("roam:draft-removed", onGone);
     return () => window.removeEventListener("roam:draft-removed", onGone);
   }, []);
-  const undoPlan = useCallback(async () => {
-    const cards = recentPlan ?? [];
-    setRecentPlan(null);
-    if (!cards.length) return;
-    const travel = planTravel.current;
-    const ids = new Set([...cards.map((c) => c.id), ...travel]);
-    planTravel.current = [];
-    setDays((prev) => prev.map((d) => ({ ...d, cards: d.cards.filter((c) => !ids.has(c.id)) })));
-    setSaved((prev) => prev.filter((c) => !ids.has(c.id)));
-    const { error } = await createClient().from("cards").delete().in("id", Array.from(ids));
-    if (error) { draftCreated(cards); toast({ message: "Couldn't undo it. Try again." }); return; }
-    if (travel.length) router.refresh();
-    const onDays = cards.filter((c) => c.day_id).length;
-    toast({ message: `Taken off ${onDays} ${onDays === 1 ? "place" : "places"}` });
-  }, [recentPlan, draftCreated, toast, router]);
 
   // ── the map's callbacks ────────────────────────────────────────
   // A pin's card is either on a day (patch it there) or in the saved pile.
@@ -1685,17 +1659,6 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
         />
       </div>
 
-      {recentPlan && recentPlan.length > 0 && pickedBlocks.size === 0 && !mapWide && (
-        <div data-plan-tray className="absolute left-1/2 -translate-x-1/2 z-[40] bg-white rounded-full flex items-center gap-1.5 pl-4 pr-1.5 py-1.5" style={{ bottom: 20, boxShadow: "0 8px 24px rgba(26,26,46,0.18)", marginLeft: -(mapWidth / 2) }}>
-          <span className="text-[13px] font-semibold whitespace-nowrap mr-1">Planned {planOnDays.length} {planOnDays.length === 1 ? "place" : "places"} on {planDays} {planDays === 1 ? "day" : "days"}</span>
-          {/* The plan's bases are Where to stay's bases (same 100 km rule, nights from the planned days). */}
-          <button onClick={() => { setShowStays(true); setMapWide(true); }} className="h-8 px-3 rounded-full text-[12.5px] font-medium whitespace-nowrap" style={{ background: "rgba(26,26,46,0.06)" }}>Where to stay</button>
-          <button onClick={() => void undoPlan()} className="h-8 px-3 rounded-full text-[12.5px] font-medium whitespace-nowrap text-[#B0541F]" style={{ background: "rgba(176,84,31,0.08)" }}>Undo</button>
-          <button onClick={() => setRecentPlan(null)} aria-label="Close" className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0 hover:bg-gray-200">
-            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
-          </button>
-        </div>
-      )}
       {pickedBlocks.size > 0 && !mapWide && (
         <div className="absolute left-1/2 -translate-x-1/2 z-[40] bg-white rounded-full flex items-center gap-1.5 pl-4 pr-1.5 py-1.5" style={{ bottom: 20, boxShadow: "0 8px 24px rgba(26,26,46,0.18)", marginLeft: -(mapWidth / 2) }}>
           <span className="text-[13px] font-semibold whitespace-nowrap">{pickedBlocks.size} {pickedBlocks.size === 1 ? "block" : "blocks"}</span>

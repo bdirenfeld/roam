@@ -11,3 +11,14 @@ export function tripHref(tripId: string, o: { phone: boolean; owner: boolean; op
   if (!o.phone) return `/trips/${tripId}/plan`;
   return o.openDayId ? `/trips/${tripId}/days/${o.openDayId}` : `/trips/${tripId}`;
 }
+
+/**
+ * Where a new journey opens (19 Dec 2026, Brennan). "Plan it for me" opens it
+ * with its days being filled: the phone's map, the computer's week, each with
+ * ?create=1 (they make the draft, play the ending, and leave "Journey planned ·
+ * Undo"). "I'll plan it myself", or a journey with no days, opens as tripHref does.
+ */
+export function newJourneyHref(tripId: string, o: { phone: boolean; planForMe: boolean; firstDayId?: string | null }): string {
+  if (o.planForMe && o.firstDayId) return o.phone ? `/trips/${tripId}/map?create=1` : `/trips/${tripId}/plan?create=1`;
+  return tripHref(tripId, { phone: o.phone, owner: true, openDayId: o.firstDayId });
+}
