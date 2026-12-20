@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import FullMapClient from "@/components/map/FullMapClient";
-import { getTripAccess } from "@/lib/trip-access";
+import { getTripAccess, canEditPlan } from "@/lib/trip-access";
 import type { Trip, Day, Card } from "@/types/database";
 import { getAuthUser } from "@/lib/supabase/authUser";
 
@@ -14,7 +14,7 @@ export default async function TripMapPage({ params }: Props) {
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   // Guests get a read-only map: no place search/add, no pin editing, no sidebar.
-  const readOnly = (await getTripAccess(supabase, tripId, user?.id)) === "guest";
+  const readOnly = !canEditPlan(await getTripAccess(supabase, tripId, user?.id));
 
   const [
     { data: trip },

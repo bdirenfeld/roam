@@ -22,7 +22,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn(), refresh: 
 vi.mock("@phosphor-icons/react", () => ({ Camera: () => null }));
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/lib/share-actions", () => ({
-  createShareLink: vi.fn(), revokeShareLink: vi.fn(), removeGuest: vi.fn(),
+  createShareLink: vi.fn(), revokeShareLink: vi.fn(), removeGuest: vi.fn(), setGuestCanEdit: vi.fn(() => Promise.resolve()),
   loadShareState: vi.fn(() => Promise.resolve({ shareAvailable: true, shareToken: null, guests: [], invites: [] })),
 }));
 vi.mock("./EntrySection", () => ({ default: () => null }));
@@ -135,5 +135,24 @@ describe("the people block", () => {
     fireEvent.click(fold);
     expect(screen.getByText("Guest 3")).toBeTruthy();
     expect(screen.getByText("p4@x.co")).toBeTruthy();
+  });
+});
+
+// 20 Dec 2026: Brennan wanted the people he invites to be able to host too. A switch
+// beside each person, and the line under the name says what it means right now.
+describe("the Can edit switch", () => {
+  it("shows each joined person's access and saves a flip", async () => {
+    const sa = await import("@/lib/share-actions");
+    const isha = { userId: "u-isha", name: "Isha Seth", email: "i@x.co", avatarUrl: null, canEdit: false };
+    vi.mocked(sa.loadShareState).mockResolvedValue({ shareAvailable: true, shareToken: null, guests: [isha], invites: [] });
+    open({ shareAvailable: true, initialGuests: [isha] });
+    await act(async () => {});
+    const sw = screen.getByRole("switch", { name: "Isha Seth can edit" });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText("View only")).toBeTruthy();
+    await act(async () => { fireEvent.click(sw); });
+    expect(sa.setGuestCanEdit).toHaveBeenCalledWith("t1", "u-isha", true);
+    expect(screen.getByRole("switch", { name: "Isha Seth can edit" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("Can make changes")).toBeTruthy();
   });
 });

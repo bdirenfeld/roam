@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { inviteLines } from "@/lib/shareCopy";
+import { inviteLines, firstWord, type InviteSummary } from "@/lib/shareCopy";
 
 /**
  * Sending a journey invite, shared by the Trip settings screen (/api/share/send-invite) and the
@@ -25,22 +25,41 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** The email itself: who is inviting, to which journey, and the link that just opens. */
-export function inviteMail(o: { to: string; url: string; senderName: string; senderEmail?: string | null; journey: string; start?: string | null; end?: string | null; from?: string }): InviteMail {
-  const copy = inviteLines(o.senderName, o.journey, o.start, o.end);
+/** "Brennan via Roam <onboarding@resend.dev>": the sender's name on the From line, the address unchanged. */
+export function fromAs(from: string, senderName: string): string {
+  const addr = from.match(/<([^>]+)>/)?.[1] ?? from;
+  const who = firstWord(senderName).replace(/["<>]/g, "");
+  return who && !who.includes("@") ? `${who} via Roam <${addr}>` : from;
+}
+
+/**
+ * The email itself (20 Dec 2026, as mocked): who invited you, the trip's photo
+ * with its name and dates, a line or two on what it holds, and one button.
+ */
+export function inviteMail(o: { to: string; url: string; senderName: string; senderEmail?: string | null; journey: string; start?: string | null; end?: string | null; from?: string; cover?: string | null; summary?: InviteSummary }): InviteMail {
+  const copy = inviteLines(o.senderName, o.journey, o.start, o.end, o.summary);
+  const title = escapeHtml(o.journey);
+  const cover = o.cover && /^https:\/\//.test(o.cover) ? o.cover.replace(/"/g, "%22") : null;
+  // A dark ground under the photo keeps the white words readable where an email app drops background images.
+  const card =
+    `<div style="border-radius:16px;overflow:hidden;background:#1A1A2E${cover ? ` url('${cover}') center/cover` : ""}">` +
+    `<div style="padding:110px 16px 14px;background:linear-gradient(rgba(0,0,0,0) 30%,rgba(0,0,0,.6))">` +
+    `<div style="color:#fff;font-size:21px;font-weight:700;line-height:1.25">${title}</div>` +
+    (copy.dates ? `<div style="color:#fff;opacity:.9;font-size:14px">${escapeHtml(copy.dates)}</div>` : "") +
+    `</div></div>`;
   return {
-    from: o.from ?? FROM_DEFAULT,
+    from: fromAs(o.from ?? FROM_DEFAULT, o.senderName),
     to: [o.to],
     reply_to: o.senderEmail ?? undefined,
     subject: copy.subject,
-    text: `${copy.lead}\n\n${o.url}\n\n${copy.how}\n\n— ${o.senderName}, via Roam\n`,
+    text: `${copy.lead}\n\n${o.journey}${copy.dates ? `, ${copy.dates}` : ""}\n${copy.lines.join("\n")}\n\nOpen the trip: ${o.url}\n`,
     html:
-      `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1A1A2E;line-height:1.6">` +
-      `<p style="font-size:17px;margin:0 0 6px">${escapeHtml(copy.lead)}</p>` +
-      `<p style="color:rgba(26,26,46,.7);margin:0 0 16px">${escapeHtml(copy.how)}</p>` +
-      `<p><a href="${o.url}" style="display:inline-block;background:#1A1A2E;color:#F5F4F1;` +
-      `padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">See the plan</a></p>` +
-      `<p style="color:rgba(26,26,46,.55);font-size:13px">Or open: ${o.url}</p>` +
+      `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1A1A2E;line-height:1.5;max-width:440px">` +
+      `<p style="font-size:16px;margin:0 0 14px">${escapeHtml(copy.lead)}</p>` +
+      card +
+      `<p style="font-size:14.5px;color:rgba(26,26,46,.75);margin:12px 2px 0">${copy.lines.map(escapeHtml).join("<br>")}</p>` +
+      `<p style="margin:18px 0 0"><a href="${o.url}" style="display:block;text-align:center;background:#1A1A2E;color:#F5F4F1;` +
+      `padding:14px;border-radius:999px;text-decoration:none;font-weight:600;font-size:15px">Open the trip</a></p>` +
       `</div>`,
   };
 }

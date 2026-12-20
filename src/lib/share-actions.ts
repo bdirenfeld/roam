@@ -70,7 +70,7 @@ export interface ShareState {
   /** False when SUPABASE_SERVICE_ROLE_KEY is absent — sharing can't work. */
   shareAvailable: boolean;
   shareToken: string | null;
-  guests: { userId: string; name: string | null; email: string | null; avatarUrl: string | null }[];
+  guests: { userId: string; name: string | null; email: string | null; avatarUrl: string | null; canEdit?: boolean }[];
   /**
    * Everyone emailed a link from inside Roam, newest first, whether or not
    * they ever opened it. Copying the link by hand is not recorded — Brennan's
@@ -100,7 +100,7 @@ export async function loadShareState(tripId: string): Promise<ShareState> {
   const admin = createAdminClient();
   const [{ data: trip }, { data: members }, { data: inviteRows }] = await Promise.all([
     admin.from("trips").select("share_token").eq("id", tripId).maybeSingle(),
-    admin.from("trip_members").select("user_id").eq("trip_id", tripId).eq("role", "guest"),
+    admin.from("trip_members").select("user_id, role").eq("trip_id", tripId).in("role", ["guest", "cohost"]),
     admin
       .from("trip_invites")
       .select("email, created_at, accepted_at")
@@ -109,6 +109,7 @@ export async function loadShareState(tripId: string): Promise<ShareState> {
   ]);
 
   const guestIds = (members ?? []).map((m) => m.user_id);
+  const cohosts = new Set((members ?? []).filter((m) => m.role === "cohost").map((m) => m.user_id));
   const { data: guestUsers } = guestIds.length
     ? await admin.from("users").select("id, name, email, avatar_url").in("id", guestIds)
     : { data: [] as { id: string; name: string | null; email: string | null; avatar_url: string | null }[] };
@@ -121,6 +122,7 @@ export async function loadShareState(tripId: string): Promise<ShareState> {
       name: u.name,
       email: u.email,
       avatarUrl: u.avatar_url ?? null,
+      canEdit: cohosts.has(u.id),
     })),
     invites: (inviteRows ?? []).map((i) => ({
       email: i.email as string,
@@ -128,6 +130,22 @@ export async function loadShareState(tripId: string): Promise<ShareState> {
       acceptedAt: (i.accepted_at as string | null) ?? null,
     })),
   };
+}
+
+/**
+ * The Can edit switch in Share settings (20 Dec 2026, Brennan: the people invited
+ * should be able to be a host as well, so they can make changes too). On makes the
+ * member a cohost, whom RLS already lets change the plan; off makes them a guest.
+ */
+export async function setGuestCanEdit(tripId: string, userId: string, canEdit: boolean): Promise<void> {
+  await assertOwner(tripId);
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("trip_members")
+    .update({ role: canEdit ? "cohost" : "guest" })
+    .eq("trip_id", tripId)
+    .eq("user_id", userId);
+  if (error) throw new Error("Could not change access");
 }
 
 /** Remove a single guest — deletes only their membership row. */

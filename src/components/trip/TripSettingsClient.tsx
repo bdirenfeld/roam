@@ -21,13 +21,15 @@ import CopyJourneySheet from "./CopyJourneySheet";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
 import SettingsGlyph, { Face } from "./SettingsGlyph";
 import { sharePeople as listPeople, peopleSummary, faceColour, faceLetter, FOLD_AT } from "@/lib/share/people";
-import { createShareLink, revokeShareLink, removeGuest, loadShareState } from "@/lib/share-actions";
+import { createShareLink, revokeShareLink, removeGuest, loadShareState, setGuestCanEdit } from "@/lib/share-actions";
 
 /** A guest on a shared journey, as the Settings page loads it server-side. */
 export interface ShareGuest {
   userId: string;
   name: string | null;
   email: string | null;
+  /** Can edit is on: a cohost, who may change the plan. */
+  canEdit?: boolean;
 }
 import { NESTED_SHEET_ATTR } from "@/components/ui/Overlay";
 import { TRAVELLERS_ENABLED } from "@/lib/featureFlags";
@@ -507,6 +509,17 @@ export default function TripSettingsClient({
       setLinkBusy(false);
     }
   };
+  // The Can edit switch (20 Dec 2026): flips at once, puts itself back if the save fails.
+  const flipCanEdit = async (userId: string, canEdit: boolean) => {
+    setGuests((prev) => prev.map((g) => (g.userId === userId ? { ...g, canEdit } : g)));
+    try {
+      await setGuestCanEdit(trip.id, userId, canEdit);
+    } catch {
+      setGuests((prev) => prev.map((g) => (g.userId === userId ? { ...g, canEdit: !canEdit } : g)));
+      toast({ message: "Couldn't change that. Try again." });
+    }
+  };
+
   const dropGuest = async (userId: string) => {
     const gone = guests.find((g) => g.userId === userId);
     setGuests((prev) => prev.filter((g) => g.userId !== userId));
@@ -778,11 +791,22 @@ export default function TripSettingsClient({
                           <button type="button" onClick={() => setConfirmRemove(null)} className="h-11 px-1 text-[14px]" style={{ color: "rgba(26,26,46,0.62)" }}>Keep</button>
                         </>
                       ) : p.userId ? (
-                        <button type="button" onClick={() => setConfirmRemove(p.userId!)} title={p.email ?? undefined} aria-label={`Remove ${p.label}`}
-                          className="flex-1 min-w-0 min-h-[44px] flex items-center justify-between gap-2 text-left">
-                          <span className="truncate text-[15px] text-[#1A1A2E]">{p.label}</span>
-                          <span className="text-[13px] flex-shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>{p.state}</span>
-                        </button>
+                        <>
+                          {/* Tapping the name still offers Remove; the switch beside it is Can edit, and
+                              the line under the name says what it means right now. */}
+                          <button type="button" onClick={() => setConfirmRemove(p.userId!)} title={p.email ?? undefined} aria-label={`Remove ${p.label}`}
+                            className="flex-1 min-w-0 min-h-[44px] flex flex-col justify-center text-left">
+                            <span className="truncate text-[15px] text-[#1A1A2E]">{p.label}</span>
+                            <span className="truncate text-[12.5px]" style={{ color: p.canEdit ? "#1A1A2E" : "rgba(26,26,46,0.5)" }}>{p.canEdit ? "Can make changes" : "View only"}</span>
+                          </button>
+                          <button type="button" role="switch" aria-checked={p.canEdit} aria-label={`${p.label} can edit`}
+                            onClick={() => flipCanEdit(p.userId!, !p.canEdit)}
+                            className="relative flex-shrink-0 w-11 h-[26px] rounded-full transition-colors duration-200"
+                            style={{ background: p.canEdit ? "#1A1A2E" : "#D8D6D1" }}>
+                            <span aria-hidden="true" className="absolute top-[2px] w-[22px] h-[22px] rounded-full bg-white transition-all duration-200"
+                              style={{ left: p.canEdit ? 20 : 2, boxShadow: "0 1px 3px rgba(0,0,0,0.25)" }} />
+                          </button>
+                        </>
                       ) : (
                         <span className="flex-1 min-w-0 flex items-center justify-between gap-2">
                           <span className="truncate text-[15px]" style={{ color: "rgba(26,26,46,0.72)" }}>{p.label}</span>

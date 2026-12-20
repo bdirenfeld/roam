@@ -33,6 +33,7 @@ import { flightTimes as flightOf, flightDateCheck, nightCheck, type NightCard, t
 import { airportCode, airportZone } from "@/lib/flights/airportZones";
 import { onDepartureDay, storedOnLandingDay } from "@/lib/cardTime";
 import { FROM_DEFAULT, inviteMail, looksLikeEmail, newShareToken, recordInvite, sendInviteMail } from "@/lib/invites/send";
+import { loadInviteSummary } from "@/lib/invites/summary";
 import { searchHotels, searchCars } from "./kayakSearch";
 import { searchTours, tourSearchOn } from "./tourSearch";
 import { checklistRows } from "@/lib/booking/checklist";
@@ -775,7 +776,7 @@ export const TOOLS: Tool[] = [
       if (bad.length) throw new ToolError(`These don't look like email addresses: ${bad.join(", ")}`);
       const { data: u } = await c.db.from("users").select("name, email").eq("id", c.userId).maybeSingle();
       const me = (u ?? {}) as { name?: string | null; email?: string | null };
-      const { data: tr } = await c.db.from("trips").select("share_token").eq("id", t.id).maybeSingle();
+      const { data: tr } = await c.db.from("trips").select("share_token, destination, cover_image_url").eq("id", t.id).maybeSingle();
       let token = (tr as { share_token?: string | null } | null)?.share_token ?? null;
       if (!token) {
         token = newShareToken();
@@ -787,10 +788,12 @@ export const TOOLS: Tool[] = [
       const key = process.env.RESEND_API_KEY;
       if (!key) return { sent: [], link, message: "Roam can't send email right now. Give the user this link to send themselves." };
       const own = (me.email ?? "").toLowerCase();
+      const look = (tr ?? {}) as { destination?: string | null; cover_image_url?: string | null };
+      const summary = await loadInviteSummary(c.db, t.id, look.destination ?? null);
       const sent: string[] = [], failed: { email: string; reason: string }[] = [], skipped: string[] = [];
       for (const to of emails) {
         if (own && to.toLowerCase() === own) { skipped.push(to); continue; }
-        const r = await sendInviteMail(key, inviteMail({ to, url: link, senderName: me.name || me.email || "Someone", senderEmail: me.email, journey: t.title || "a journey", start: t.start_date, end: t.end_date, from: process.env.SHARE_FROM_EMAIL ?? FROM_DEFAULT }));
+        const r = await sendInviteMail(key, inviteMail({ to, url: link, senderName: me.name || me.email || "Someone", senderEmail: me.email, journey: t.title || "a journey", start: t.start_date, end: t.end_date, from: process.env.SHARE_FROM_EMAIL ?? FROM_DEFAULT, cover: look.cover_image_url, summary }));
         if (r.ok) { sent.push(to); await recordInvite(c.db, t.id, to, c.userId); }
         else failed.push({ email: to, reason: r.detail });
       }

@@ -1133,9 +1133,9 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
                 })}
               </div>
 
-              {/* Row 2 — Status. Hidden for guests: under RLS they only have
-                  scheduled pins, so the toggle would be dead. */}
-              {!readOnly && (
+              {/* Row 2 — Status. Guests get it too since 20 Dec 2026: they see the
+                  whole journey, ideas included (migration 036). */}
+              {(
               <div className="flex items-center gap-2">
                 {(
                   [

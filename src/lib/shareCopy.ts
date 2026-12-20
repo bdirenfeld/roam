@@ -30,18 +30,49 @@ export function shortRange(start: string | null | undefined, end: string | null 
     : `${m(s)} ${s.getDate()} – ${m(e)} ${e.getDate()}`;
 }
 
+/** What the trip holds, for the invite email's two lines (lib/invites/summary). */
+export interface InviteSummary {
+  destination?: string | null;
+  /** Where they sleep, in trip order: the hotel's name and its town. */
+  stays?: { name: string; town: string | null }[];
+  /** Activities on the days, in trip order. */
+  plans?: string[];
+}
+
+/** "A", "A and B", "A, B and C". */
+function andList(xs: string[]): string {
+  return xs.length < 2 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+}
+
+/** The first word of a name: "Brennan" from "Brennan Direnfeld"; an address stays whole. */
+export function firstWord(name: string): string {
+  return name.includes("@") ? name : (name.trim().split(/\s+/)[0] || name);
+}
+
 /**
- * The words of the invite email. It used to say "Open the link and sign in to
- * see the plan — the days, the map, the places": wrong twice over (no sign-in
- * is needed, and the map is behind one), and "sign in with Google" is where a
- * grandparent stops. It now says what the link is and that it just opens.
+ * The words of the invite email (20 Dec 2026, mocked with Brennan until it was
+ * this simple). Someone who has never heard of Roam learns who invited them and
+ * to what, then sees the trip: where they stay and what is planned, each line
+ * only when the trip has it. A brand-new trip says so, rather than nothing.
  */
-export function inviteLines(sender: string, journey: string, start?: string | null, end?: string | null) {
-  const dates = shortRange(start, end);
-  const what = dates ? `${journey}, ${dates}` : journey;
+export function inviteLines(sender: string, journey: string, start?: string | null, end?: string | null, sum: InviteSummary = {}) {
+  const who = firstWord(sender);
+  const lines: string[] = [];
+  const stays = (sum.stays ?? []).filter((s) => s.name);
+  const towns = Array.from(new Set(stays.map((s) => s.town).filter((t): t is string => !!t)));
+  if (stays.length === 1) lines.push(`Staying at ${stays[0].name}${stays[0].town && !stays[0].name.includes(stays[0].town) ? ` in ${stays[0].town}` : ""}.`);
+  else if (towns.length > 1) lines.push(`Staying in ${andList(towns)}.`);
+  else if (stays.length > 1) lines.push(`Staying at ${andList(Array.from(new Set(stays.map((s) => s.name))).slice(0, 3))}.`);
+  const plans = Array.from(new Set((sum.plans ?? []).filter(Boolean))).slice(0, 3);
+  if (plans.length) lines.push(`Plans include ${andList(plans)}.`);
+  if (!lines.length) {
+    const place = (sum.destination ?? "").trim();
+    lines.push(`${place ? `${place}. ` : ""}Nothing planned yet.`, `You’ll see the plan as ${who} adds to it.`);
+  }
   return {
-    subject: `${sender} shared the plan for ${journey}`,
-    lead: `Here’s the plan for ${what}.`,
-    how: "Tap to open it — no account needed. It always shows the latest version.",
+    subject: `${who} invited you to ${journey}`,
+    lead: `${who} invited you to see a trip they’re planning.`,
+    dates: shortRange(start, end),
+    lines,
   };
 }

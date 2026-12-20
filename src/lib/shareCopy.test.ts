@@ -3,18 +3,39 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { revokeWarning, revokeToast, inviteLines, shortRange } from "./shareCopy";
 
+// 20 Dec 2026, mocked with Brennan: who invited you, to what, and what the trip holds;
+// each line only when the trip has it (a brand-new trip says so instead).
 describe("the invite email", () => {
-  it("names the trip and its dates, and says no account is needed", () => {
-    const c = inviteLines("Brennan Direnfeld", "Costa Rica", "2026-03-04", "2026-03-12");
-    expect(c.subject).toBe("Brennan Direnfeld shared the plan for Costa Rica");
-    expect(c.lead).toBe("Here’s the plan for Costa Rica, Mar 4–12.");
-    expect(c.how).toMatch(/no account needed/);
-    // It said "sign in to see the plan — the days, the map": no sign-in is needed.
-    expect(Object.values(c).join(" ")).not.toMatch(/sign in|map/i);
+  it("says who invited you, by first name, and to which trip", () => {
+    const c = inviteLines("Brennan Direnfeld", "London Easter Weekend", "2027-03-26", "2027-03-28");
+    expect(c.subject).toBe("Brennan invited you to London Easter Weekend");
+    expect(c.lead).toBe("Brennan invited you to see a trip they’re planning.");
+    expect(c.dates).toBe("Mar 26–28");
   });
-  it("spans months, and copes with no dates", () => {
+  it("one stay and the plans, as on London", () => {
+    const c = inviteLines("Brennan", "London Easter Weekend", null, null, {
+      stays: [{ name: "Homewood Suites by Hilton London Ontario", town: "London" }],
+      plans: ["The Factory", "London Children's Museum"],
+    });
+    expect(c.lines).toEqual(["Staying at Homewood Suites by Hilton London Ontario.", "Plans include The Factory and London Children's Museum."]);
+  });
+  it("several stays name the towns; plans stop at three", () => {
+    const c = inviteLines("B", "Japan", null, null, {
+      stays: [{ name: "MIMARU Ueno", town: "Tokyo" }, { name: "Hidatei", town: "Takayama" }, { name: "MIMARU Sanjo", town: "Kyoto" }],
+      plans: ["DisneySea", "Ghibli Museum", "PokePark", "Universal Studios Japan"],
+    });
+    expect(c.lines).toEqual(["Staying in Tokyo, Takayama and Kyoto.", "Plans include DisneySea, Ghibli Museum and PokePark."]);
+  });
+  it("a stay with no plans yet says only where you stay", () => {
+    expect(inviteLines("B", "T", null, null, { stays: [{ name: "Villa Zambaldi", town: "Lucca" }] }).lines).toEqual(["Staying at Villa Zambaldi in Lucca."]);
+  });
+  it("a brand-new trip says nothing is planned yet, instead of nothing", () => {
+    expect(inviteLines("Brennan Direnfeld", "Lisbon", null, null, { destination: "Lisbon, Portugal" }).lines)
+      .toEqual(["Lisbon, Portugal. Nothing planned yet.", "You’ll see the plan as Brennan adds to it."]);
+    expect(inviteLines("B", "J").lines).toEqual(["Nothing planned yet.", "You’ll see the plan as B adds to it."]);
+  });
+  it("spans months", () => {
     expect(shortRange("2027-04-30", "2027-05-03")).toBe("Apr 30 – May 3");
-    expect(inviteLines("B", "Japan").lead).toBe("Here’s the plan for Japan.");
   });
 });
 

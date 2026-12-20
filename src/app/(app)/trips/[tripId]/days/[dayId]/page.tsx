@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import DayViewClient from "@/components/day/DayViewClient";
-import { getTripAccess } from "@/lib/trip-access";
+import { getTripAccess, canEditPlan } from "@/lib/trip-access";
 import { withAttachmentCount } from "@/lib/attachmentCount";
 import type { Card, DayWithCards, Trip, Day } from "@/types/database";
 import { getAuthUser } from "@/lib/supabase/authUser";
@@ -23,7 +23,7 @@ export default async function DayPage({ params, searchParams }: Props) {
   const user = await getAuthUser(supabase);
   // Guests get a read-only Day view; owners get the full editing surface.
   const access = await getTripAccess(supabase, tripId, user?.id);
-  const readOnly = access === "guest";
+  const readOnly = !canEditPlan(access);
   // On a computer the owner's day lives inside the week (27 Sep 2026): Back,
   // search results and a new journey kept landing here, on the old agenda
   // page. The week opens with this day in place. Guests and phones stay.

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createShareLink } from "@/lib/share-actions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { FROM_DEFAULT, inviteMail, recordInvite, sendInviteMail } from "@/lib/invites/send";
+import { loadInviteSummary } from "@/lib/invites/summary";
 
 /**
  * Send a journey invite by email.
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest) {
   // ownership check — a guest gets no row and no invite.
   const { data: trip } = await supabase
     .from("trips")
-    .select("id, title, share_token, start_date, end_date")
+    .select("id, title, share_token, start_date, end_date, destination, cover_image_url")
     .eq("id", tripId)
     .single();
   if (!trip) return NextResponse.json({ error: "Journey not found" }, { status: 404 });
@@ -80,6 +81,7 @@ export async function POST(request: NextRequest) {
   const mail = inviteMail({
     to: email, url, senderName, senderEmail: user.email, journey: trip.title ?? "a journey",
     start: trip.start_date, end: trip.end_date, from: process.env.SHARE_FROM_EMAIL ?? FROM_DEFAULT,
+    cover: trip.cover_image_url, summary: await loadInviteSummary(supabase, tripId, trip.destination),
   });
   const sent = await sendInviteMail(key, mail);
   if (!sent.ok) {

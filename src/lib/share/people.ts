@@ -12,21 +12,23 @@ export interface SharePerson {
   label: string;
   state: string;
   joined: boolean;
+  /** Can edit is on: they may change the plan (a cohost). */
+  canEdit: boolean;
 }
 
 /** Guests at or above this many fold into one row. */
 export const FOLD_AT = 3;
 
 export function sharePeople(
-  guests: { userId: string; name: string | null; email: string | null }[],
+  guests: { userId: string; name: string | null; email: string | null; canEdit?: boolean }[],
   invites: { email: string; sentAt: string; acceptedAt: string | null }[],
 ): SharePerson[] {
   return [
-    ...guests.map((g) => ({ key: g.userId, userId: g.userId as string | null, email: g.email, label: g.name ?? g.email ?? "Guest", state: "Joined", joined: true })),
+    ...guests.map((g) => ({ key: g.userId, userId: g.userId as string | null, email: g.email, label: g.name ?? g.email ?? "Guest", state: "Joined", joined: true, canEdit: !!g.canEdit })),
     ...invites
       .filter((inv) => !inv.acceptedAt && !guests.some((g) => g.email?.toLowerCase() === inv.email.toLowerCase()))
       .map((inv) => ({
-        key: inv.email, userId: null, email: inv.email, label: inv.email, joined: false,
+        key: inv.email, userId: null, email: inv.email, label: inv.email, joined: false, canEdit: false,
         state: `Sent ${new Date(inv.sentAt).toLocaleDateString("en-CA", { day: "numeric", month: "short" })}`,
       })),
   ];

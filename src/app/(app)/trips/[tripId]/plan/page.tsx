@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import PlanSwitch from "@/components/plan/PlanSwitch";
-import { getTripAccess } from "@/lib/trip-access";
+import { getTripAccess, canEditPlan } from "@/lib/trip-access";
 import { withAttachmentCount } from "@/lib/attachmentCount";
 import type { Trip, Day, DayWithCards, Card, ListWithCards } from "@/types/database";
 import { getAuthUser } from "@/lib/supabase/authUser";
@@ -19,7 +19,7 @@ export default async function PlanPage({ params }: Props) {
   // scheduled cards, so the saved pile below comes back empty for them.
   const user = await getAuthUser(supabase);
   const access = await getTripAccess(supabase, tripId, user?.id);
-  const readOnly = access !== "owner" && access !== "admin";
+  const readOnly = !canEditPlan(access);
 
   // Cards embed shape — identical for the scheduled and the list query, so a
   // card tile renders the same whichever column it lands in (place details for

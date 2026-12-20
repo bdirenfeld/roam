@@ -18,7 +18,7 @@ export default async function EstimatePage({ params }: Props) {
   const user = await getAuthUser(supabase);
   // The admin view edits the plan only (migration 019), never budgets or settings.
   const access = await getTripAccess(supabase, tripId, user?.id);
-  if (access === "guest" || access === "admin") {
+  if (access === "guest" || access === "admin" || access === "cohost") {
     redirect(`/trips/${tripId}`);
   }
 

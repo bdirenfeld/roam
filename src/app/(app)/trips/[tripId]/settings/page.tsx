@@ -22,7 +22,7 @@ export default async function TripSettingsPage({ params }: Props) {
   const user = await getAuthUser(supabase);
   // The admin view edits the plan only (migration 019), never budgets or settings.
   const access = await getTripAccess(supabase, tripId, user?.id);
-  if (access === "guest" || access === "admin") {
+  if (access === "guest" || access === "admin" || access === "cohost") {
     redirect(`/trips/${tripId}`);
   }
 
@@ -54,17 +54,19 @@ export default async function TripSettingsPage({ params }: Props) {
     const admin = createAdminClient();
     const { data: members } = await admin
       .from("trip_members")
-      .select("user_id")
+      .select("user_id, role")
       .eq("trip_id", tripId)
-      .eq("role", "guest");
+      .in("role", ["guest", "cohost"]);
     const guestIds = (members ?? []).map((m) => m.user_id);
     const { data: guestUsers } = guestIds.length
       ? await admin.from("users").select("id, name, email").in("id", guestIds)
       : { data: [] as { id: string; name: string | null; email: string | null }[] };
+    const cohosts = new Set((members ?? []).filter((m) => m.role === "cohost").map((m) => m.user_id));
     guests = (guestUsers ?? []).map((u) => ({
       userId: u.id,
       name: u.name,
       email: u.email,
+      canEdit: cohosts.has(u.id),
     }));
   }
   const shareToken = (trip as { share_token: string | null }).share_token ?? null;

@@ -11,7 +11,12 @@ import { isAdmin } from "@/lib/adminView";
 
 /** "admin": Brennan inside a tester's journey through the admin view (lib/adminView,
  *  migrations 017 + 019): may change the plan, not the budget, sharing or settings. */
-export type TripAccess = "owner" | "admin" | "guest" | "none";
+export type TripAccess = "owner" | "admin" | "cohost" | "guest" | "none";
+
+/** May change the plan: the owner, a member the owner switched to Can edit (cohost), or the admin view. */
+export function canEditPlan(access: TripAccess): boolean {
+  return access === "owner" || access === "cohost" || access === "admin";
+}
 
 /**
  * Resolve a user's access to a journey. Reads through the caller's
@@ -42,12 +47,13 @@ export async function getTripAccess(
 
   const { data: member } = await supabase
     .from("trip_members")
-    .select("user_id")
+    .select("user_id, role")
     .eq("trip_id", tripId)
     .eq("user_id", userId)
     .maybeSingle();
 
-  if (member) return "guest";
+  // Can edit on in the owner's Share settings (20 Dec 2026) makes a member a cohost.
+  if (member) return (member as { role?: string }).role === "cohost" ? "cohost" : "guest";
   // Readable without owning or joining: only the admin view (lib/adminView,
   // migrations 017 + 019) opens a journey that way. The admin may edit the plan.
   if (trip && isAdmin(userId)) return "admin";
