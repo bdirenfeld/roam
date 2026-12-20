@@ -26,6 +26,7 @@ import { isAirport, dayBounds, freeWithin, boundBlocks } from "./airports";
 import { paceDays, firstNightDinner, DINNER_AT } from "./pace";
 import { cardEventDates } from "./eventDays";
 import { mealsOnPlannedDays, slotOfTime, type MealPlaced, type MealLeft, type PlannedDay } from "./mealsOnDays";
+import { hasSeniors } from "@/lib/party";
 
 /** Where Plan my trip put a card; absent on everything else. */
 export interface PlanMark { day: string; start: string | null }
@@ -417,6 +418,17 @@ export function dayWords(n: number): string {
  * Japan (five of them) has no ages saved, and leaving the bars to the person
  * costs nothing, while scheduling them for a nine-year-old would be absurd.
  */
+/**
+ * The one "slower pace" answer every screen gives the planner (20 Dec 2026).
+ * The day screen and week board asked createDays with kids false while the
+ * sheet asked with the real party, so Phoenix's family rest day showed
+ * "Plan it for me" and the sheet then said every day was planned.
+ * createDays.callers.test.ts fails if any caller passes anything else.
+ */
+export function planKids(trip: { party_ages: number[] | null; party_size: number | null; start_date: string | null }, birthdates: (string | null)[] = []): boolean {
+  return hasChildren(trip.party_ages, birthdates, trip.party_size ?? 1, trip.start_date ?? "") || hasSeniors(trip.party_ages);
+}
+
 export function hasChildren(ages: number[] | null, birthdates: (string | null)[], partySize: number, startDate: string): boolean {
   if (ages && ages.length) return ages.some((a) => a < 13);
   const start = Date.parse(startDate + "T00:00:00Z");

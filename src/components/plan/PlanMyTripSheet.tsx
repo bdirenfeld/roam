@@ -7,10 +7,9 @@ import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useRouter } from "next/navigation";
-import { previewDraft, planRoom, dayWords, hasChildren, untouchedPlan } from "@/lib/plan/draftRows";
+import { previewDraft, planRoom, dayWords, planKids, untouchedPlan } from "@/lib/plan/draftRows";
 import { slotWord, leftLine } from "@/lib/plan/mealsOnDays";
 import { shortDay } from "@/lib/confirmations/outsideDates";
-import { hasSeniors } from "@/lib/party";
 import { playPlanEnd } from "@/components/fx/PlanEndFx";
 import { planEndWords } from "@/lib/planEnd/words";
 import { findBases } from "@/lib/find/gaps";
@@ -66,7 +65,7 @@ export default function PlanMyTripSheet({
     return () => { off = true; };
   }, [trip.id]);
   // Young children or anyone 65+: the gentle pace (three places a day, breaks; lib/plan/pace).
-  const kids = hasChildren(trip.party_ages, birthdates, trip.party_size, trip.start_date) || hasSeniors(trip.party_ages);
+  const kids = planKids(trip, birthdates);
   const preview = useMemo(() => previewDraft(cards, days, kids), [cards, days, kids]);
   const [chosen, setChosen] = useState<Set<number>>(() => new Set(preview.suggested));
   const [busy, setBusy] = useState(false);
