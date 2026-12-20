@@ -48,6 +48,7 @@ import { makePinElement } from "@/lib/mapPins";
 import type { StayCandidate } from "@/types/database";
 import type { CardType } from "@/types/database";
 import { framePins } from "@/lib/map/framePins";
+import { takeCreateFlag } from "@/lib/plan/createOnce";
 
 /** The pins a frame should hold: a flight pin far from every stop (Toronto on Tuscany) draws but is left out. */
 const framedCoords = (cs: Card[]): [number, number][] =>
@@ -137,7 +138,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
     window.addEventListener("roam:create-trip", create);
     // A new journey's "Plan it for me" (19 Dec 2026) lands here with ?create=1. Taken
     // off the address at once, so a reload does not plan it again.
-    if (!readOnly && new URLSearchParams(window.location.search).get("create") === "1") {
+    if (!readOnly && takeCreateFlag(trip.id, window.location.search, window.sessionStorage)) {
       const u = new URL(window.location.href);
       u.searchParams.delete("create");
       window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);

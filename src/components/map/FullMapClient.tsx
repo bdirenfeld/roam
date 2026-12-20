@@ -51,6 +51,7 @@ import { useWarmFind } from "@/hooks/useWarmFind";
 import { useFreshPush } from "@/hooks/useFreshPush";
 import { firstPlaceLine } from "@/lib/map/firstPlace";
 import { onlyOnLine } from "@/lib/plan/eventDays";
+import { takeCreateFlag } from "@/lib/plan/createOnce";
 // Loaded when first opened, not with the map (29 Sep 2026).
 const PlanMyTripSheet = dynamic(reloadOnStale(() => import("@/components/plan/PlanMyTripSheet")), { ssr: false });
 const FindSheet = dynamic(reloadOnStale(() => import("@/components/plan/FindSheet")), { ssr: false });
@@ -215,7 +216,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
     // ...and its "Plan my trip" (10 Oct 2026) lands here with the planner open.
     if (searchParams.get("plan") === "1" && !readOnly) setPlanOpen(true);
     // Create my trip from the phone's empty day (19 Dec 2026): the draft is made here, then the day opens.
-    if (searchParams.get("create") === "1" && !readOnly) { setCreating(true); setPlanOpen(true); }
+    if (!readOnly && takeCreateFlag(trip.id, searchParams.toString() ? `?${searchParams.toString()}` : "", typeof sessionStorage === "undefined" ? null : sessionStorage)) { setCreating(true); setPlanOpen(true); }
   }, [searchParams, readOnly]);
   // ?pin=<card id> — a place just shared in from TikTok or Instagram. Fly to
   // it and open its card, which carries Put on a day. Once per id, and after
