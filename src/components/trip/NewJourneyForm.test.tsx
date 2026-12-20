@@ -155,6 +155,11 @@ describe("more than one city (20 Dec 2026)", { timeout: 20000 }, () => {
     const input = screen.getByLabelText("City 2");
     await act(async () => { fireEvent.change(input, { target: { value: "Flor" } }); });
     await waitFor(() => expect(screen.getByText("Florence")).toBeTruthy(), { timeout: 2000 });
+    // Drawn over the sheet, not inside it, so the keyboard and the sheet's
+    // bottom bar cannot cover it (Brennan, 20 Dec 2026).
+    const sugg = screen.getByTestId("city-suggestions");
+    expect(sugg.parentElement).toBe(document.body);
+    expect(sugg.className).toContain("fixed");
     await act(async () => { fireEvent.click(screen.getByText("Florence")); });
     const dates = screen.getByRole("button", { name: "Dates in city 2" }) as HTMLButtonElement;
     await waitFor(() => expect(dates.disabled).toBe(false));

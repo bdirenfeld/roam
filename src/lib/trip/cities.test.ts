@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { tripCities, cityIndexOn, daysOfCity, isMoveDay, nearestCity, checkCities, cityNights, type TripCity } from "./cities";
+import { tripCities, cityIndexOn, daysOfCity, isMoveDay, nearestCity, checkCities, cityNights, type TripCity, cityWeatherAnchors } from "./cities";
 
 // Rome Jul 3–7, then Florence Jul 7–10 (the mock's journey).
 const rome: TripCity = { name: "Rome", lat: 41.9, lng: 12.5, start: "2027-07-03", end: "2027-07-07" };
@@ -60,5 +60,22 @@ describe("cityBand", () => {
     expect(b.color).toBe(a.color);
     expect(c.label).toBe("Florence");
     expect(c.color).not.toBe(a.color);
+  });
+});
+
+describe("cityWeatherAnchors", () => {
+  it("gives each day the city you are in, the move day the arriving city's", () => {
+    const cities = [
+      { name: "Rome", lat: 41.9, lng: 12.5, start: "2027-07-03", end: "2027-07-07" },
+      { name: "Florence", lat: 43.77, lng: 11.25, start: "2027-07-07", end: "2027-07-10" },
+    ];
+    const a = cityWeatherAnchors(cities);
+    expect(a.map((x) => x.date)).toEqual(["2027-07-03", "2027-07-04", "2027-07-05", "2027-07-06", "2027-07-07", "2027-07-08", "2027-07-09", "2027-07-10"]);
+    expect(a.find((x) => x.date === "2027-07-06")!.lat).toBe(41.9);
+    expect(a.find((x) => x.date === "2027-07-07")!.lat).toBe(43.77);
+    expect(a.find((x) => x.date === "2027-07-10")!.lat).toBe(43.77);
+  });
+  it("is empty for one city", () => {
+    expect(cityWeatherAnchors(null)).toEqual([]);
   });
 });

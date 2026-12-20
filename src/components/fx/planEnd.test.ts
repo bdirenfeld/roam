@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { createPlanEnd, PLAN_END_LENGTH } from "./planEnd";
+import { createPlanEnd, PLAN_END_LENGTH, PLAN_END_HOLD } from "./planEnd";
 import { PLAN_END_KINDS, planEndWords } from "@/lib/planEnd/words";
 
 // Drawn onto a stand-in context that counts what it paints and keeps the
@@ -35,6 +35,10 @@ const bare = planEndWords({ title: "Weekend", start_date: "2027-03-06", end_date
 const SCREENS = { phone: { width: 390, height: 844, dpr: 3 }, computer: { width: 1440, height: 900, dpr: 1 } };
 
 describe("the Plan my trip endings", () => {
+  it("holds the finished ending, the trip's name on it, for at least 3.5 seconds", () => {
+    expect(PLAN_END_HOLD).toBeGreaterThanOrEqual(3.5);
+  });
+
   for (const kind of PLAN_END_KINDS) {
     for (const [screen, size] of Object.entries(SCREENS)) {
       it(`${kind} on a ${screen}: draws through its run with any trip`, () => {

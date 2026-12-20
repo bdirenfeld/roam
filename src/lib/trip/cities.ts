@@ -29,6 +29,23 @@ export function daysOfCity<D extends { date: string }>(days: D[], cities: TripCi
   return [...days].filter((d) => cityIndexOn(cities, d.date) === i).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * Where each day's weather comes from: the city you are in that day (Brennan,
+ * 20 Dec 2026: the Florence days showed Rome's forecast). Empty for one city.
+ */
+export function cityWeatherAnchors(cities: TripCity[] | null): { date: string; lat: number; lng: number }[] {
+  if (!cities) return [];
+  const out: { date: string; lat: number; lng: number }[] = [];
+  const end = cities[cities.length - 1].end;
+  for (let t = Date.parse(cities[0].start + "T00:00:00Z"); ; t += 86400000) {
+    const date = new Date(t).toISOString().slice(0, 10);
+    if (date > end) break;
+    const i = cityIndexOn(cities, date);
+    if (i >= 0) out.push({ date, lat: cities[i].lat, lng: cities[i].lng });
+  }
+  return out;
+}
+
 /** True on a day you move from one city to the next. */
 export function isMoveDay(cities: TripCity[], date: string): boolean {
   return cities.some((c, i) => i > 0 && c.start === date);

@@ -10,7 +10,12 @@
 // (https://claude.ai/artifact/SKPegpMchVTZyCmc78SxWM); edit here from now on.
 /* eslint-disable */
 
-export const PLAN_END_LENGTH = 4.6;
+// Brennan, 20 Dec 2026: the trip's name left too soon. Every ending is built
+// by about 2.7s; this holds it, finished, for about four seconds more before
+// the fade (a tap still ends it at once).
+export const PLAN_END_LENGTH = 7.5;
+/** How long the finished ending stays fully on screen before it fades. */
+export const PLAN_END_HOLD = PLAN_END_LENGTH - 0.9 - 2.7;
 
 /**
  * @param {HTMLCanvasElement} cv

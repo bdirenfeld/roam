@@ -1,7 +1,7 @@
 "use client";
 import { otherStayNights } from "@/lib/stays/stayPick";
 import DayWalk from "@/components/fx/DayWalk";
-import { tripCities } from "@/lib/trip/cities";
+import { tripCities, cityWeatherAnchors } from "@/lib/trip/cities";
 import { useGuidanceScreen, useWalkthrough } from "@/components/onboarding/JourneyGuidanceContext";
 import { isTravelLeg } from "@/lib/travel/leg";
 
@@ -532,7 +532,11 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   useEffect(() => {
     if (!trip.destination_lat || !trip.destination_lng) return;
     const a = dayStopsAnchor(dayWithCards.cards);
-    const anchors = a ? [{ date: dayWithCards.date, lat: a.lat, lng: a.lng }] : [];
+    // Each city's days take that city's forecast; this day's own stops win.
+    const anchors = [
+      ...cityWeatherAnchors(tripCities(trip)).filter((c) => !a || c.date !== dayWithCards.date),
+      ...(a ? [{ date: dayWithCards.date, lat: a.lat, lng: a.lng }] : []),
+    ];
     fetchTripWeather(
       {
         id: trip.id,
