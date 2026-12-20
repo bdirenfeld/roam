@@ -12,6 +12,7 @@ import { stackGroups, STACK_FACTOR, pileZoom } from "@/lib/map/stackGroups";
 import Link from "next/link";
 import { MapTrifold } from "@phosphor-icons/react";
 import { setMapProjector, clearMapProjector, mapboxProjector } from "@/lib/fx/pinDrop";
+import { startToJourney, landOnDay, pendingHandoff, handedOff, boxOf, wantsMotion, type HandoffMap } from "@/lib/fx/mapHandoff";
 
 interface Props {
   cards: Card[];
@@ -61,6 +62,10 @@ const PIN_FALLBACK_PX = 32;
 export default function DayMap({ cards, accommodationCard, centerLat, centerLng, startZoom = 13, onPinTap, pulsedCardId, expanded = false, onToggleExpand, dock, focus, mapHref }: Props) {
   const mapRef         = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
+  // The card around the map, and whether its live map has been lifted into the
+  // journey hand-off (lib/fx/mapHandoff): once lifted, this page leaves it alone.
+  const rootRef        = useRef<HTMLDivElement>(null);
+  const liftedRef      = useRef(false);
   const pinsRef        = useRef<PinItem[]>([]);
   const restackRef     = useRef<() => void>(() => {});
   const expandedRef    = useRef(expanded);
@@ -226,7 +231,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
     pinsRef.current = [];
 
     import("mapbox-gl").then((mapboxgl) => {
-      if (cancelled || !mapRef.current || mapInstanceRef.current) return;
+      if (cancelled || !mapRef.current || mapInstanceRef.current || liftedRef.current) return;
 
       // Clear any DOM left behind by a previous map.remove() call.
       mapRef.current.innerHTML = "";
@@ -514,7 +519,16 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
         }
 
 
-        requestAnimationFrame(() => { map.resize(); restack(); });
+        requestAnimationFrame(() => {
+          map.resize(); restack();
+          // Back from the journey map: its lifted map shrinks onto this card,
+          // landing on this framing, once this map has drawn (lib/fx/mapHandoff).
+          const back = pendingHandoff("toDay");
+          if (back && rootRef.current && !expandedRef.current) {
+            const card = rootRef.current;
+            map.once("idle", () => { void landOnDay(back, boxOf(card, 16), { center: map.getCenter(), zoom: map.getZoom() }); });
+          }
+        });
       });
     });
 
@@ -524,7 +538,8 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
       markerInner.clear();
       if (mapInstanceRef.current) {
         clearMapProjector(mapInstanceRef.current);
-        (mapInstanceRef.current as { remove: () => void }).remove();
+        // A lifted map belongs to the hand-off now; it removes it when done.
+        if (!handedOff(mapInstanceRef.current)) (mapInstanceRef.current as { remove: () => void }).remove();
         mapInstanceRef.current = null;
       }
     };
@@ -541,6 +556,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
 
   return (
     <div
+      ref={rootRef}
       className={
         expanded
           ? "fixed inset-0 z-[55] bg-white"
@@ -586,6 +602,16 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
         <Link
           href={mapHref}
           aria-label="Open the journey map"
+          onClick={(e) => {
+            // The day map grows into the journey map (Brennan, 20 Dec 2026):
+            // lift it before the link navigates. A modified click, or motion
+            // turned off, is the plain link.
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            const map = mapInstanceRef.current as HandoffMap | null;
+            if (!map || !mapRef.current || !rootRef.current || !wantsMotion()) return;
+            liftedRef.current = true;
+            startToJourney(map, mapRef.current, boxOf(rootRef.current, 16));
+          }}
           className="md:hidden absolute right-3 z-10 w-9 h-9 rounded-full bg-white flex items-center justify-center active:opacity-70"
           style={{ top: 12, boxShadow: "0 1px 4px rgba(0,0,0,0.2)", color: "#1A1A2E" }}
         >

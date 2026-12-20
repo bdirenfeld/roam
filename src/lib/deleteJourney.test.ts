@@ -20,11 +20,14 @@ import { TRIP_CHILDREN } from "./schemaSnapshot";
  */
 
 // A Supabase double that records the calls and returns what it is told to.
-function fakeClient(results: Record<string, { error?: unknown; data?: unknown }>) {
+function fakeClient(results: Record<string, { error?: unknown; data?: unknown }>, stillThere = true) {
   const calls: string[] = [];
   const client = {
     from(table: string) {
       return {
+        select() {
+          return { eq: () => ({ maybeSingle: async () => ({ error: null, data: stillThere ? { id: "t1" } : null }) }) };
+        },
         delete() {
           return {
             eq() {
@@ -54,6 +57,12 @@ describe("deleteJourney — what the user is told", () => {
     // No error, zero rows — the shape that made three screens lie.
     const { client } = fakeClient({ trips: { error: null, data: [] } });
     expect(await deleteJourney(client, "t1")).toBe("This journey isn't yours to delete.");
+  });
+
+  it("counts it as done when the journey was already deleted on another device", async () => {
+    // Deleted on the phone; the desktop page was still open (20 Dec 2026).
+    const { client } = fakeClient({ trips: { error: null, data: [] } }, false);
+    expect(await deleteJourney(client, "t1")).toBeNull();
   });
 
   it("reports a failure on the cards delete and stops there", async () => {

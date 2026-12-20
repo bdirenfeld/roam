@@ -24,6 +24,13 @@ export async function deleteJourney(
   const trip = await supabase.from("trips").delete().eq("id", tripId).select("id");
   if (trip.error) return "Couldn't delete this journey. Try again.";
   // RLS refuses silently: no error, zero rows. Say so rather than pretend.
-  if (!trip.data || trip.data.length === 0) return "This journey isn't yours to delete.";
+  if (!trip.data || trip.data.length === 0) {
+    // Already gone, deleted on another device while this screen was open
+    // (Brennan, 20 Dec 2026: phone, then the desktop said "isn't yours").
+    // That is what he asked for, so it counts as done.
+    const still = await supabase.from("trips").select("id").eq("id", tripId).maybeSingle();
+    if (!still.error && !still.data) return null;
+    return "This journey isn't yours to delete.";
+  }
   return null;
 }
