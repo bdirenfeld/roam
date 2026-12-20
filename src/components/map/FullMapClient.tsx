@@ -45,7 +45,6 @@ import { tapFilter } from "@/lib/map/tapFilter";
 import { pulseAt, showAt } from "@/lib/map/pulse";
 import { boxCentre, stayGlide } from "@/lib/map/glide";
 import { framePins } from "@/lib/map/framePins";
-import { startToDay, landOnJourney, pendingHandoff, handedOff, wantsMotion, type HandoffMap } from "@/lib/fx/mapHandoff";
 import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
 import { useWarmFind } from "@/hooks/useWarmFind";
@@ -917,14 +916,6 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
           // is kept for going somewhere you asked to go.
           map.fitBounds(bounds, { padding: 80, maxZoom: 15, animate: false });
         }
-
-        // Arrived from the day map (lib/fx/mapHandoff): its lifted map eases
-        // to exactly this framing, once this one has drawn, and fades.
-        const fromDay = pendingHandoff("toJourney");
-        if (fromDay) {
-          const cam = { center: map.getCenter(), zoom: map.getZoom() };
-          map.once("idle", () => { void landOnJourney(fromDay, cam); });
-        }
       });
 
       map.on("move", () => {
@@ -945,14 +936,12 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
 
     return () => {
       cancelled = true;
-      // A map lifted for the hand-off keeps its pins until it fades (lib/fx/mapHandoff).
-      if (!handedOff(mapInstRef.current)) MARKERS.forEach(({ marker }) => marker.remove());
+      MARKERS.forEach(({ marker }) => marker.remove());
       MARKERS.clear();
       if (tempPinRef.current) { tempPinRef.current.remove(); tempPinRef.current = null; }
       mbRef.current = null;
       if (mapInstRef.current) {
-        // A lifted map belongs to the hand-off back to the day; it removes it.
-        if (!handedOff(mapInstRef.current)) mapInstRef.current.remove();
+        mapInstRef.current.remove();
         mapInstRef.current = null;
       }
     };
@@ -1006,19 +995,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
           />
         ) : (
           <>
-            <Link
-              href={`/trips/${trip.id}`}
-              aria-label="Back"
-              className={`${MAP_DISC} left-3 top-3`}
-              style={MAP_DISC_STYLE}
-              onClick={(e) => {
-                // Phone: this map shrinks back onto the day's map card (lib/fx/mapHandoff).
-                if (isDesktop || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                const map = mapInstRef.current as HandoffMap | null;
-                if (!map || !mapContainerRef.current || !wantsMotion()) return;
-                startToDay(map, mapContainerRef.current);
-              }}
-            >
+            <Link href={`/trips/${trip.id}`} aria-label="Back" className={`${MAP_DISC} left-3 top-3`} style={MAP_DISC_STYLE}>
               {/* 44px to the finger round the 36px disc (16 Nov 2026, phone sweep). */}
               <span aria-hidden="true" data-testid="map-back-target" className="absolute -inset-1" />
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
