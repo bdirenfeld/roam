@@ -13,7 +13,9 @@ import TravellersSection, { type Person } from "@/components/trip/TravellersSect
 import PartyPicker from "@/components/trip/PartyPicker";
 import { partyFrom, agesFrom, partySize as sizeOf } from "@/lib/party";
 import EntrySection from "./EntrySection";
-import BookingsSection from "./BookingsSection";
+import ReplanRow from "./ReplanRow";
+import { replanHref, type ReplanMode } from "@/lib/plan/replan";
+import { isPhone } from "@/lib/device";
 import CopyJourneySheet from "./CopyJourneySheet";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
 import SettingsGlyph, { Face } from "./SettingsGlyph";
@@ -122,6 +124,15 @@ export default function TripSettingsClient({
     if (onDismiss) onDismiss();
     else router.back();
   }, [onDismiss, onSaved, router]);
+
+  // Replan this journey: save anything pending, close, and plan it where
+  // "Plan it for me" does (lib/plan/replan).
+  const replan = useCallback(async (mode: ReplanMode) => {
+    await flushRef.current();
+    const href = replanHref(trip.id, { phone: isPhone(navigator.userAgent, null), mode });
+    if (overlay && onDismiss) onDismiss();
+    router.push(href);
+  }, [overlay, onDismiss, router, trip.id]);
 
   // Archive / restore / delete all end the same way: there is no longer a
   // sensible "back" for this journey, so land on the journeys list.
@@ -703,16 +714,8 @@ export default function TripSettingsClient({
               <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
             </button>
             <PartyPicker party={party} onChange={setParty} labelClass="text-gray-400" glyph={<SettingsGlyph name="people" />} />
-          </div>
-
-          {TRAVELLERS_ENABLED && (
-            <TravellersSection tripId={trip.id} initialPeople={initialPeople} />
-          )}
-
-          {/* Its plans: what's booked, and what the passports need. The cruise switch
-              went (9 Dec 2026): a journey is a cruise from the day it is made. */}
-          <div className={`${GROUP} mt-3.5`}>
-            <BookingsSection tripId={trip.id} days={days} endDate={trip.end_date} glyph={<SettingsGlyph name="flight" />} />
+            {/* Visas joined this box, and the upload row went: Bookings has upload
+                (Brennan, 20 Dec 2026, simpler Settings). */}
             <EntrySection
               tripId={trip.id}
               destination={trip.destination}
@@ -720,7 +723,12 @@ export default function TripSettingsClient({
               defaultOpen={scrollTo === "entry"}
               glyph={<SettingsGlyph name="badge" />}
             />
+            {isOwner && <ReplanRow glyph={<SettingsGlyph name="replan" />} onPick={(m) => void replan(m)} />}
           </div>
+
+          {TRAVELLERS_ENABLED && (
+            <TravellersSection tripId={trip.id} initialPeople={initialPeople} />
+          )}
 
           {/* Its people, one block: who has it, Invite by email on its own row, the link.
               id anchors the Plan menu's "Share itinerary" deep link (#share). */}
@@ -746,7 +754,8 @@ export default function TripSettingsClient({
               })()}
               {(sharePeople.length < FOLD_AT || peopleOpen) && (
                 <>
-                  {isOwner && (
+                  {/* "You · Owner" only once someone else is on it: alone, it said nothing (20 Dec 2026). */}
+                  {isOwner && sharePeople.length > 0 && (
                     <div className="flex items-center px-4 min-h-[52px] py-2">
                       <span className="w-6 mr-3.5 flex justify-center"><Face letter="Y" colour="#3B5B7A" /></span>
                       <span className="flex-1 text-[15px] text-[#1A1A2E]">You</span>

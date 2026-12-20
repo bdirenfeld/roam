@@ -22,6 +22,7 @@ import { tripCities, daysOfCity, nearestCity } from "@/lib/trip/cities";
 import { isPhone } from "@/lib/device";
 import { PIN_COLORS } from "@/lib/mapPins";
 import { createDays } from "@/lib/plan/startHere";
+import { replanChanges, type ReplanMode } from "@/lib/plan/replan";
 
 /**
  * "Plan my trip" (28 Sep 2026): the journey's saved places become the plan
@@ -39,8 +40,11 @@ import { createDays } from "@/lib/plan/startHere";
  * base (lib/plan/createTrip, Google only for cost), then plans as above. Undo
  * takes those saved places off too. The map no longer has a Plan my trip chip.
  */
+// A card as a row to insert again (Undo).
+const rowOf = (c: Card) => ({ id: c.id, day_id: c.day_id, trip_id: c.trip_id, start_time: c.start_time, end_time: c.end_time, position: c.position, status: c.status, source_url: c.source_url, details: c.details, ai_generated: c.ai_generated, confirmed: c.confirmed, place_id: c.place_id });
+
 export default function PlanMyTripSheet({
-  trip, days, cards, onClose, onDrafted, create = false,
+  trip, days, cards, onClose, onDrafted, create = false, replan = null,
 }: {
   trip: Trip;
   days: Day[];
@@ -51,6 +55,8 @@ export default function PlanMyTripSheet({
   onDrafted: (created: Card[]) => void;
   /** Create my trip: make the first draft on open, fetching Google's picks if the saved places leave days free. */
   create?: boolean;
+  /** Replan this journey (Settings, 20 Dec 2026): clear first (lib/plan/replan), then plan as Create. */
+  replan?: ReplanMode | null;
 }) {
   useEscapeKey(onClose);
   const { toast } = useToast();
@@ -106,9 +112,9 @@ export default function PlanMyTripSheet({
 
   // Google's picks for the free days, saved on the journey's map like Find's
   // Save does (components/plan/FindSheet), so the planner can place them.
-  const fetchPicks = async (need: { todo: number; food: number }, around?: { lat: number; lng: number; label: string }): Promise<Card[]> => {
+  const fetchPicks = async (need: { todo: number; food: number }, around?: { lat: number; lng: number; label: string }, from: Card[] = cards): Promise<Card[]> => {
     // A multi-city journey asks around each city in turn (lib/trip/cities).
-    const base = around ? { ...around, days: 0, counts: {}, sights: [] } : findBases(cards, trip)[0];
+    const base = around ? { ...around, days: 0, counts: {}, sights: [] } : findBases(from, trip)[0];
     if (!base) return [];
     const ask = async (subType: string, label: string): Promise<FindResult[]> => {
       const r = await fetch("/api/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(findRequest(trip.id, { ...base, label }, subType, "google")) }).catch(() => null);
@@ -127,7 +133,7 @@ export default function PlanMyTripSheet({
     const food = need.food ? await ask("restaurant", label) : [];
     // A country: centre the draft where its sights are, not its empty middle (draftCentre).
     const centre = draftCentre([...todo, ...food], base, need.todo + need.food);
-    const onTrip = new Set(cards.map((c) => c.place?.google_place_id).filter((x): x is string => !!x));
+    const onTrip = new Set(from.map((c) => c.place?.google_place_id).filter((x): x is string => !!x));
     const groups = [{ kind: { type: "activity", sub_type: "self_directed" }, picks: pickPlaces(todo, onTrip, need.todo, centre) }];
     // A long stay needs more than one search gives: museums, parks, then tours (MORE_TODO_KINDS).
     let got = groups[0].picks.length;
@@ -164,6 +170,35 @@ export default function PlanMyTripSheet({
     return out;
   };
 
+  // Replan (lib/plan/replan): Plan it for me's cards come off, and on Start from
+  // scratch the person's own places go back to saved pins. Returns what the
+  // journey holds now, and how to put it all back (Undo, or a plan that fails).
+  const cardsAtOpen = cards;
+  async function clearForReplan(mode: ReplanMode): Promise<{ cards: Card[]; restore: () => Promise<void> } | null> {
+    const { remove, unschedule } = replanChanges(cards, mode);
+    const supabase = createClient();
+    if (remove.length) {
+      const { error } = await supabase.from("cards").delete().in("id", remove.map((c) => c.id));
+      if (error) return null;
+    }
+    if (unschedule.length) {
+      const { error } = await supabase.from("cards").update({ day_id: null, start_time: null, end_time: null, status: "interested" }).in("id", unschedule.map((c) => c.id));
+      if (error) {
+        if (remove.length) await supabase.from("cards").insert(remove.map(rowOf));
+        return null;
+      }
+    }
+    if (remove.length) window.dispatchEvent(new CustomEvent("roam:draft-removed", { detail: remove.map((c) => c.id) }));
+    const gone = new Set(remove.map((c) => c.id));
+    const loose = new Set(unschedule.map((c) => c.id));
+    const now = cards.filter((c) => !gone.has(c.id)).map((c) => (loose.has(c.id) ? ({ ...c, day_id: null, start_time: null, end_time: null, status: "interested" } as unknown as Card) : c));
+    const restore = async () => {
+      if (remove.length) await supabase.from("cards").insert(remove.map(rowOf));
+      for (const c of unschedule) await supabase.from("cards").update({ day_id: c.day_id, start_time: c.start_time, end_time: c.end_time, position: c.position, status: c.status }).eq("id", c.id);
+    };
+    return { cards: now, restore };
+  }
+
   // Create my trip: as soon as the sheet knows who is going.
   const started = useRef(false);
   useEffect(() => {
@@ -172,7 +207,17 @@ export default function PlanMyTripSheet({
     void (async () => {
       setBusy(true);
       let added: Card[] = [];
+      // Replan: clear what the choice says, then plan from what is left.
+      let cards = cardsAtOpen;
+      let restore: (() => Promise<void>) | undefined;
+      const giveBack = async () => { if (restore) { await restore(); router.refresh(); } };
       try {
+        if (replan) {
+          const cleared = await clearForReplan(replan);
+          if (!cleared) { toast({ message: "Couldn't replan it. Try again." }); onClose(); return; }
+          cards = cleared.cards;
+          restore = cleared.restore;
+        }
         // Several cities: each city's days are planned around that city (lib/trip/cities).
         const cities = tripCities(trip);
         if (cities) {
@@ -189,7 +234,7 @@ export default function PlanMyTripSheet({
             const open = createDays(cDays, cCards, kids, openEnd).length;
             if (!open) continue;
             const before = planRoom(trip.id, cCards, cDays, { kids, regions: previewDraft(cCards, cDays, kids, openEnd).suggested, openEnd });
-            const got = await fetchPicks(picksNeeded(open, before.days, kids), { lat: city.lat, lng: city.lng, label: city.name });
+            const got = await fetchPicks(picksNeeded(open, before.days, kids), { lat: city.lat, lng: city.lng, label: city.name }, pool);
             added = [...added, ...got];
             pool.push(...got);
             const cPool = [...cCards, ...got];
@@ -198,31 +243,34 @@ export default function PlanMyTripSheet({
           }
           if (!rows.length) {
             if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
+            await giveBack();
             toast({ message: added.length ? "Couldn't fit those places on your days." : "Every day is planned. Enjoy it." });
             onClose();
             return;
           }
-          await land(rows, cities.map((c) => c.name), added, pool);
+          await land(rows, cities.map((c) => c.name), added, pool, restore);
           return;
         }
         // The days the planner could still fill, with the real ages now: none, nothing to fetch.
         const open = createDays(days, cards, kids).length;
-        if (open === 0) { toast({ message: "Every day is planned. Enjoy it." }); onClose(); return; }
+        if (open === 0) { await giveBack(); toast({ message: "Every day is planned. Enjoy it." }); onClose(); return; }
         const before = planRoom(trip.id, cards, days, { kids, regions: previewDraft(cards, days, kids).suggested });
-        added = await fetchPicks(picksNeeded(open, before.days, kids));
+        added = await fetchPicks(picksNeeded(open, before.days, kids), undefined, cards);
         const pool = [...cards, ...added];
         const draft = previewDraft(pool, days, kids);
         const room = planRoom(trip.id, pool, days, { kids, regions: draft.suggested });
         if (room.rows.length === 0) {
           if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
+          await giveBack();
           toast({ message: `Couldn't find well-rated places near ${trip.destination ?? "here"}.` });
           onClose();
           return;
         }
         const chosenIds = new Set(draft.suggested);
-        await land(room.rows, draft.regions.filter((r) => chosenIds.has(r.id)).map((r) => r.label), added, pool);
+        await land(room.rows, draft.regions.filter((r) => chosenIds.has(r.id)).map((r) => r.label), added, pool, restore);
       } catch {
         if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
+        await giveBack();
         toast({ message: "Couldn't create it. Try again." });
         onClose();
       } finally {
@@ -235,12 +283,13 @@ export default function PlanMyTripSheet({
   // The draft's cards go in, then the ending, notes, travel and Undo. Shared by
   // Plan the trip and Create my trip; `added` is what Create my trip saved from
   // Google, handed up with the draft and taken off by Undo.
-  async function land(rows: typeof picked.rows, regionLabels: string[], added: Card[], pool: Card[]) {
+  async function land(rows: typeof picked.rows, regionLabels: string[], added: Card[], pool: Card[], restore?: () => Promise<void>) {
     const withIds = rows.map((r) => ({ ...r, id: crypto.randomUUID() }));
     const supabase = createClient();
     const { error } = await supabase.from("cards").insert(withIds);
     if (error) {
       if (added.length) await supabase.from("cards").delete().in("id", added.map((c) => c.id));
+      if (restore) { await restore(); router.refresh(); }
       toast({ message: "Couldn't plan it. Try again." });
       if (create) onClose();
       return;
@@ -288,8 +337,11 @@ export default function PlanMyTripSheet({
       undo: async () => {
         const ids = [...withIds.map((w) => w.id), ...travel, ...added.map((c) => c.id)];
         const r = await supabase.from("cards").delete().in("id", ids);
-        if (r.error) toast({ message: "Couldn't undo. Try again." });
-        else { window.dispatchEvent(new CustomEvent("roam:draft-removed", { detail: ids })); router.refresh(); }
+        if (r.error) { toast({ message: "Couldn't undo. Try again." }); return; }
+        window.dispatchEvent(new CustomEvent("roam:draft-removed", { detail: ids }));
+        // A replan's Undo also puts back what it cleared (lib/plan/replan).
+        if (restore) await restore();
+        router.refresh();
       },
     });
     onClose();
@@ -309,7 +361,7 @@ export default function PlanMyTripSheet({
     toast({
       message: `Removed ${gone.length} ${gone.length === 1 ? "place" : "places"} Plan my trip added`,
       undo: async () => {
-        const rows = gone.map((c) => ({ id: c.id, day_id: c.day_id, trip_id: c.trip_id, start_time: c.start_time, end_time: c.end_time, position: c.position, status: c.status, source_url: c.source_url, details: c.details, ai_generated: c.ai_generated, confirmed: c.confirmed, place_id: c.place_id }));
+        const rows = gone.map(rowOf);
         const r = await supabase.from("cards").insert(rows);
         if (r.error) toast({ message: "Couldn't undo. Try again." }); else { onDrafted(gone); router.refresh(); }
       },

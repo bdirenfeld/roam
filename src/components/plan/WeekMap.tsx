@@ -49,6 +49,7 @@ import type { StayCandidate } from "@/types/database";
 import type { CardType } from "@/types/database";
 import { framePins } from "@/lib/map/framePins";
 import { takeCreateFlag } from "@/lib/plan/createOnce";
+import { replanMode, type ReplanMode } from "@/lib/plan/replan";
 import { setMapProjector, clearMapProjector, mapboxProjector } from "@/lib/fx/pinDrop";
 
 /** The pins a frame should hold: a flight pin far from every stop (Toronto on Tuscany) draws but is left out. */
@@ -122,6 +123,8 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
   // on the map view"); Start here's Create my trip on the empty days opens it in create mode.
   const [planOpen, setPlanOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  // Replan this journey (Settings): what to clear before planning (lib/plan/replan).
+  const [replan, setReplan] = useState<ReplanMode | null>(null);
   // Find (29 Sep 2026): places for what a base is short of.
   const [findOpen, setFindOpen] = useState(false);
   const findPinRef = useRef<{ remove: () => void } | null>(null);
@@ -140,8 +143,10 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
     // A new journey's "Plan it for me" (19 Dec 2026) lands here with ?create=1. Taken
     // off the address at once, so a reload does not plan it again.
     if (!readOnly && takeCreateFlag(trip.id, window.location.search, window.sessionStorage)) {
+      setReplan(replanMode(window.location.search));
       const u = new URL(window.location.href);
       u.searchParams.delete("create");
+      u.searchParams.delete("replan");
       window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
       create();
     }
@@ -673,7 +678,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
       </div>
       {planOpen && onDraftCreated && (
         // Its Undo is the sheet's own "Journey planned · Undo" (19 Dec 2026).
-        <PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={() => { setPlanOpen(false); setCreating(false); }} onDrafted={onDraftCreated} create={creating} />
+        <PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={() => { setPlanOpen(false); setCreating(false); setReplan(null); }} onDrafted={onDraftCreated} create={creating} replan={creating ? replan : null} />
       )}
       {findOpen && (findDocked ? findSheet : createPortal(findSheet, document.body))}
       {showStays && onCloseStays && (

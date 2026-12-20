@@ -245,11 +245,12 @@ export default function AppMenu({
               {/* Share and Settings were two rows opening the same screen —
                   sharing lives in one block inside Settings. One row now, opened
                   at the Share block; the settings are just above it. That puts
-                  the menu back at six rows (audit, 23 Sep 2026). */}
+                  the menu back at six rows (audit, 23 Sep 2026). It opens at the
+                  TOP now, not the Share block: landing part-way down looked
+                  broken (Brennan, 20 Dec 2026). */}
               {owner && (
                 <TripSettingsLink
                   tripId={tripId}
-                  section="share"
                   trip={trip}
                   days={days}
                   role="menuitem"

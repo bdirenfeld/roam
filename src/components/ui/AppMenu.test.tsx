@@ -10,10 +10,10 @@ import type { ReactNode } from "react";
  * Ideas — their own empty page — inside someone else's journey.
  */
 
-type LinkProps = { children: ReactNode; ariaLabel?: string; role?: string };
+type LinkProps = { children: ReactNode; ariaLabel?: string; role?: string; section?: string };
 vi.mock("@/components/overlays/AppOverlays", () => {
-  const Row = ({ children, ariaLabel, role }: LinkProps) => (
-    <a role={role} aria-label={ariaLabel}>{children}</a>
+  const Row = ({ children, ariaLabel, role, section }: LinkProps) => (
+    <a role={role} aria-label={ariaLabel} data-section={section}>{children}</a>
   );
   return {
     EstimateLink: Row,
@@ -71,6 +71,12 @@ describe("the journey menu", () => {
     rows(false);
     const settings = screen.getAllByRole("menuitem").find((el) => el.textContent?.trim() === "Settings")!;
     expect(settings.querySelector('[data-icon="gear"]')).not.toBeNull();
+  });
+
+  it("Settings opens at the top, not part-way down at Share (20 Dec 2026)", () => {
+    rows(false);
+    const settings = screen.getAllByRole("menuitem").find((el) => el.textContent?.trim() === "Settings")!;
+    expect(settings.getAttribute("data-section")).toBeNull();
   });
 
   it("is Notes, Bookings and Help for a guest — no planner's Ideas", () => {

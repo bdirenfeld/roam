@@ -14,11 +14,16 @@ import type { Card, Day, Trip } from "@/types/database";
 
 const inserted: Record<string, unknown>[][] = [];
 const deleted: string[][] = [];
+const updated: { values: Record<string, unknown>; ids: string[] }[] = [];
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     from: () => ({
       insert: (rows: Record<string, unknown>[]) => { inserted.push(rows); return Promise.resolve({ error: null }); },
       delete: () => ({ in: (_k: string, ids: string[]) => { deleted.push(ids); return Promise.resolve({ error: null }); } }),
+      update: (values: Record<string, unknown>) => ({
+        in: (_k: string, ids: string[]) => { updated.push({ values, ids }); return Promise.resolve({ error: null }); },
+        eq: (_k: string, id: string) => { updated.push({ values, ids: [id] }); return Promise.resolve({ error: null }); },
+      }),
       select: () => ({ eq: () => Promise.resolve({ data: [] }) }),
     }),
   }),
@@ -40,7 +45,7 @@ const days = Array.from({ length: 14 }, (_, i) => ({ id: `d${i + 1}`, trip_id: "
 // As in the database: five travelling, no ages saved.
 const trip = { id: "t1", title: "Japan", destination: "Japan", party_ages: null, party_size: 5, start_date: "2028-04-02" } as unknown as Trip;
 
-afterEach(() => { cleanup(); inserted.length = 0; deleted.length = 0; toasts.length = 0; });
+afterEach(() => { cleanup(); inserted.length = 0; deleted.length = 0; updated.length = 0; toasts.length = 0; });
 
 describe("Plan my trip sheet", () => {
   it("lists the regions with the days each needs, and ticks what fits", () => {
@@ -285,6 +290,42 @@ describe("Create my trip", () => {
     const gone = new Set(deleted.flat());
     for (const r of [...saved, ...draft]) expect(gone.has(r.id as string)).toBe(true);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("Replan, Start from scratch: clears the plan, plans it fresh with the person's own place, and Undo puts it all back (20 Dec 2026)", async () => {
+    const asked: { url: string; body: Record<string, unknown> }[] = [];
+    stubGoogle(asked);
+    const place = (i: number) => ({ ...cards[i].place!, type: "activity", lat: 35.01 + i * 0.001, lng: 135.77, hours: null });
+    const appCard = { ...cards[0], id: "app1", day_id: "d2", status: "in_itinerary", start_time: "10:00:00", end_time: "12:00:00", details: { plan: { day: "d2", start: "10:00:00" } }, place: place(0) };
+    const mine = { ...cards[1], id: "mine1", day_id: "d3", status: "in_itinerary", start_time: "11:00:00", end_time: "13:00:00", details: {}, place: place(1) };
+    const onClose = vi.fn();
+    render(<PlanMyTripSheet trip={kyoto} days={week} cards={[appCard, mine] as unknown as Card[]} onClose={onClose} onDrafted={vi.fn()} create replan="scratch" />);
+    await act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+    vi.unstubAllGlobals();
+    // Cleared first: Plan it for me's card off, the person's own back to a saved pin.
+    expect(deleted[0]).toEqual(["app1"]);
+    expect(updated[0]).toEqual({ values: { day_id: null, start_time: null, end_time: null, status: "interested" }, ids: ["mine1"] });
+    // Then planned fresh: the person's own place is on a day again.
+    const draft = inserted.flat().filter((r) => r.day_id);
+    expect(draft.some((r) => r.place_id === mine.place_id)).toBe(true);
+    // Undo: the new plan off, the old card back, the person's place back on its day and time.
+    const undo = (toasts.find((t) => t.message === "Journey planned") as unknown as { undo: () => Promise<void> }).undo;
+    await act(async () => { await undo(); });
+    for (const r of draft) expect(deleted.flat()).toContain(r.id as string);
+    expect(inserted.flat().some((r) => r.id === "app1" && r.day_id === "d2")).toBe(true);
+    expect(updated.at(-1)).toEqual({ values: { day_id: "d3", start_time: "11:00:00", end_time: "13:00:00", position: 0, status: "in_itinerary" }, ids: ["mine1"] });
+  });
+
+  it("Replan, Keep my places: only Plan it for me's untouched cards come off", async () => {
+    stubGoogle([]);
+    const place = (i: number) => ({ ...cards[i].place!, type: "activity", lat: 35.01 + i * 0.001, lng: 135.77, hours: null });
+    const appCard = { ...cards[0], id: "app1", day_id: "d2", status: "in_itinerary", start_time: "10:00:00", end_time: "12:00:00", details: { plan: { day: "d2", start: "10:00:00" } }, place: place(0) };
+    const mine = { ...cards[1], id: "mine1", day_id: "d3", status: "in_itinerary", start_time: "11:00:00", end_time: "13:00:00", details: {}, place: place(1) };
+    render(<PlanMyTripSheet trip={kyoto} days={week} cards={[appCard, mine] as unknown as Card[]} onClose={vi.fn()} onDrafted={vi.fn()} create replan="keep" />);
+    await act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)); });
+    vi.unstubAllGlobals();
+    expect(deleted[0]).toEqual(["app1"]);
+    expect(updated.filter((u) => u.ids.includes("mine1"))).toEqual([]);
   });
 
   it("every day already planned: fetches nothing, says so, and closes", async () => {
