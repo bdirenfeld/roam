@@ -11,6 +11,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import WorldFx from "./WorldFx";
 import { fitZoom, detailMinZoom } from "@/lib/world/globe";
+import { dropKeyframes, pinMarkup, withoutDropping, DROP_MS, ARRIVE_TIMEOUT_MS } from "@/lib/world/dropPin";
 import TripCard from "@/components/ui/TripCard";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
@@ -99,6 +100,9 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
   const token = useRef<string>("");
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("mapbox-gl").Map | null>(null);
+  const mbRef = useRef<typeof import("mapbox-gl").default | null>(null);
+  // The pin falling onto a place just saved (lib/world/dropPin): left out of the layer meanwhile.
+  const [dropping, setDropping] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   const pins = useMemo(() => worldPins(trips, wishlist, home, been), [trips, wishlist, home, been]);
@@ -116,6 +120,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     import("mapbox-gl").then(async (m) => {
       if (gone || !box.current) return;
       const mapboxgl = m.default;
+      mbRef.current = mapboxgl;
       mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
       let fit = fitZoom(box.current.clientWidth, box.current.clientHeight);
       map = new mapboxgl.Map({
@@ -176,14 +181,14 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     const src = map.getSource("pins") as import("mapbox-gl").GeoJSONSource | undefined;
     src?.setData({
       type: "FeatureCollection",
-      features: shownPins(pins, kinds, subs).map((p) => ({
+      features: withoutDropping(shownPins(pins, kinds, subs), dropping).map((p) => ({
         type: "Feature",
         properties: { key: p.key, kind: p.kind, icon: `pin-${p.kind}${p.hollow ? "-hollow" : ""}`, label: p.kind === "booked" || p.key === selected ? p.name : "" },
         geometry: { type: "Point", coordinates: [p.lng, p.lat] },
       })),
     });
     map.setLayoutProperty("pins", "icon-size", selected ? ["case", ["==", ["get", "key"], selected], 1.5, 1] : 1);
-  }, [ready, pins, kinds, subs, selected]);
+  }, [ready, pins, kinds, subs, selected, dropping]);
 
   // A place card sits above its pin: bring the pin into the lower part of the view, then anchor.
   const anchorCard = useCallback((p: WorldPin) => {
@@ -197,6 +202,31 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     const h = el.clientHeight;
     map.once("moveend", toAnchor);
     map.easeTo({ center: [p.lng, p.lat], offset: [0, Math.round(h * 0.18)], zoom: Math.max(map.getZoom(), 3.4), duration: 600 });
+  }, []);
+
+  // A place just saved: the map moves to where its card will sit, the pin drops onto the
+  // place, and the card opens once it has landed (lib/world/dropPin). Less motion: just the card.
+  const dropThenOpen = useCallback((key: string, lng: number, lat: number) => {
+    const map = mapRef.current, mb = mbRef.current, el = box.current;
+    const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!map || !mb || !el || still) { setSelected(key); return; }
+    setDropping(key);
+    let fell = false;
+    const fall = () => {
+      if (fell) return;
+      fell = true;
+      const pin = document.createElement("div");
+      pin.style.cssText = "width:26px;height:32px;pointer-events:none;";
+      pin.innerHTML = pinMarkup(COLOR.wish, ICON.wish);
+      const marker = new mb.Marker({ element: pin, anchor: "bottom" }).setLngLat([lng, lat]).addTo(map);
+      const inner = pin.firstElementChild as SVGElement | null;
+      const done = () => { marker.remove(); setDropping(null); setSelected(key); };
+      const anim = inner?.animate?.(dropKeyframes(), { duration: DROP_MS, easing: "cubic-bezier(.55,0,1,.45)", fill: "forwards" });
+      if (anim) anim.onfinish = done; else done();
+    };
+    map.once("moveend", fall);
+    window.setTimeout(fall, ARRIVE_TIMEOUT_MS);
+    map.easeTo({ center: [lng, lat], offset: [0, Math.round(el.clientHeight * 0.18)], zoom: Math.max(map.getZoom(), 3.4), duration: 600 });
   }, []);
 
   // Every card, a place's or a journey's, opens on its pin, phone and computer alike (10 Dec 2026:
@@ -261,7 +291,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         });
       }
       setQuery("");
-      setSelected(`wish:${saved.id}`);
+      dropThenOpen(`wish:${saved.id}`, place.lng, place.lat);
       toast({
         message: "Saved to your wishlist.",
         undo: async () => {
