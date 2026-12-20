@@ -10,7 +10,7 @@ import Link from "next/link";
 import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import WorldFx from "./WorldFx";
-import { fitZoom } from "@/lib/world/globe";
+import { fitZoom, detailMinZoom } from "@/lib/world/globe";
 import TripCard from "@/components/ui/TripCard";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
@@ -135,9 +135,10 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         // A plain ground around the globe instead of space and stars; the fog starts far past the
         // globe (its range tops out at 20), so pins and land keep their colour at world zoom.
         map.setFog({ color: GROUND, "high-color": GROUND, "space-color": GROUND, "horizon-blend": 0.02, "star-intensity": 0, range: [15, 20] } as never);
-        // Countries and coastlines only: no place names, roads or rail under the pins.
+        // Countries and coastlines on the globe; names and roads come in as he zooms (lib/world/globe).
         for (const l of map.getStyle()?.layers ?? []) {
-          if (l.type === "symbol" || /road|bridge|tunnel|rail|aeroway/.test(l.id)) map.setLayoutProperty(l.id, "visibility", "none");
+          const from = detailMinZoom(l as { id: string; type: string; minzoom?: number });
+          if (from != null) map.setLayerZoomRange(l.id, from, (l as { maxzoom?: number }).maxzoom ?? 24);
         }
         for (const k of KINDS) if (!map.hasImage(`pin-${k}`)) map.addImage(`pin-${k}`, await pinImage(k), { pixelRatio: 2 });
         if (!map.hasImage("pin-been-hollow")) map.addImage("pin-been-hollow", await pinImage("been", true), { pixelRatio: 2 });
