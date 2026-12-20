@@ -122,3 +122,14 @@ describe("Start here on the phone's day", { timeout: 30000 }, () => {
     expect(screen.queryByRole("button", { name: /Upload (a )?bookings?/ })).toBeNull();
   });
 });
+
+describe("Undo of a plan on the phone's day (19 Dec 2026)", () => {
+  it("its places leave the day at once, without a reload", () => {
+    const place = { id: "p1", title: "Palm Springs Air Museum", type: "activity", sub_type: "self_directed", lat: 33.83, lng: -116.5, address: "745 N Gene Autry Trail" };
+    const card = { id: "c1", trip_id: "t1", day_id: "d2", status: "in_itinerary", position: 0, start_time: "14:00:00", end_time: "17:00:00", details: {}, place_id: "p1", place } as unknown as Card;
+    render(<DayViewClient trip={trip} days={days} dayWithCards={{ ...dayOf("d2"), cards: [card] }} hotelCards={[]} initialNotes={null} />);
+    expect(screen.getAllByText("Palm Springs Air Museum").length).toBeGreaterThan(0);
+    act(() => { window.dispatchEvent(new CustomEvent("roam:draft-removed", { detail: ["c1"] })); });
+    expect(screen.queryByText("Palm Springs Air Museum")).toBeNull();
+  });
+});

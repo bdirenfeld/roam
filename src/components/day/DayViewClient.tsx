@@ -384,6 +384,16 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     window.addEventListener("roam:open-bookings", onOpen);
     return () => window.removeEventListener("roam:open-bookings", onOpen);
   }, []);
+  // "Journey planned · Undo" (19 Dec 2026): the plan's cards leave this screen at once.
+  // router.refresh alone left them showing until a reload (Brennan, Phoenix on his phone).
+  useEffect(() => {
+    const onGone = (e: Event) => {
+      const ids = new Set((e as CustomEvent<string[]>).detail ?? []);
+      if (ids.size) setLocalCards((prev) => prev.filter((c) => !ids.has(c.id)));
+    };
+    window.addEventListener("roam:draft-removed", onGone);
+    return () => window.removeEventListener("roam:draft-removed", onGone);
+  }, []);
   // Journeys' booking marks on a phone land here with ?bookings=1 (25 Nov
   // 2026): open Bookings once and drop the flag (lib/booking/marks).
   useEffect(() => {
@@ -628,7 +638,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   // What the day would call itself with nothing typed. Same function the Plan
   // board uses, so the two screens cannot disagree about one day.
   const autoTitle = autoDayTitle(
-    dayWithCards,
+    { ...dayWithCards, cards: localCards },
     currentIndex === 0,
     currentIndex === days.length - 1,
   );

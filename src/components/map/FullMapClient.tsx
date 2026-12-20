@@ -149,6 +149,16 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
   const [anchorPos, setAnchorPos] = useState<{ x: number; y: number } | null>(null);
 
   const [localCards, setLocalCards]     = useState<Card[]>(cards);
+  // "Journey planned · Undo" (19 Dec 2026): the plan's cards leave this screen at once.
+  // router.refresh alone left them showing until a reload (Brennan, Phoenix on his phone).
+  useEffect(() => {
+    const onGone = (e: Event) => {
+      const ids = new Set((e as CustomEvent<string[]>).detail ?? []);
+      if (ids.size) setLocalCards((prev) => prev.filter((c) => !ids.has(c.id)));
+    };
+    window.addEventListener("roam:draft-removed", onGone);
+    return () => window.removeEventListener("roam:draft-removed", onGone);
+  }, []);
   const { toast } = useToast();
 
   // ── Bookings — the same row and flow the Agenda and the Plan have, so the

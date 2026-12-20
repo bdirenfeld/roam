@@ -17,7 +17,7 @@ describe("the doors to Plan my trip", () => {
     expect(week).not.toMatch(/>\s*Plan my trip\s*</);
     expect(read("src/components/plan/WeekBoard.tsx")).toMatch(/onPlan=\{\(\) => window\.dispatchEvent\(new Event\("roam:create-trip"\)\)\}/);
     const map = read("src/components/map/FullMapClient.tsx");
-    expect(map).toMatch(/searchParams\.get\("create"\) === "1"/);
+    expect(map).toMatch(/takeCreateFlag\(trip\.id/);
     expect(map).not.toMatch(/>\s*Plan my trip\s*</);
     expect(map).toMatch(/<PlanMyTripSheet/);
     expect(read("src/components/day/DayViewClient.tsx")).toMatch(/map\?create=1/);
