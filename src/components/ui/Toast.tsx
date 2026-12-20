@@ -106,6 +106,9 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+/** A staying toast ignores taps elsewhere this long: the Plan it for me ending runs about 5.3 s. */
+export const STAY_GRACE_MS = 6000;
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [current, setCurrent] = useState<(ToastOptions & { key: number }) | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -145,6 +148,23 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (stayOn && pathname && !pathname.startsWith(stayOn)) close();
   }, [stayOn, pathname, close]);
+
+  // ...and once the person taps anything else (20 Dec 2026, Brennan: it "just
+  // sticks around, doesn't go away"). Not during the first STAY_GRACE_MS: a tap
+  // then skips the ending (components/fx/PlanEndFx) and must not lose Undo.
+  useEffect(() => {
+    if (!stayOn) return;
+    let armed = false;
+    const t = setTimeout(() => { armed = true; }, STAY_GRACE_MS);
+    const onTap = (e: PointerEvent) => {
+      if (!armed) return;
+      const el = e.target as Element | null;
+      if (el?.closest?.('[data-testid="toast-lane"]')) return;
+      close();
+    };
+    document.addEventListener("pointerdown", onTap, true);
+    return () => { clearTimeout(t); document.removeEventListener("pointerdown", onTap, true); };
+  }, [stayOn, current, close]);
 
   const toast = useCallback((opts: ToastOptions) => {
     if (opts.wait && showingRef.current) {

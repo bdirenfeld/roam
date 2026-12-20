@@ -20,6 +20,7 @@ import CopyJourneySheet from "@/components/trip/CopyJourneySheet";
 import type { Trip } from "@/types/database";
 import { SAMPLE_NAME, SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
 import { useTripSettings } from "@/components/overlays/AppOverlays";
+import ConfirmDelete from "@/components/ui/ConfirmDelete";
 
 interface Props {
   trip: Trip;
@@ -224,45 +225,7 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
 
       {/* Delete confirmation — same sheet pattern as Past journeys */}
       {confirmDelete && (
-        <>
-          <div
-            className="fixed inset-0 bg-black/40 z-[60]"
-            onClick={() => !deleting && setConfirmDelete(false)}
-          />
-          <div
-            className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-[60] max-w-mobile mx-auto flex flex-col"
-            style={{ maxHeight: "85vh" }}
-          >
-            <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-              <div className="w-9 h-1 bg-gray-200 rounded-full" />
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 pt-3">
-              <h2 className="text-[22px] text-gray-900 mb-2 font-display">
-                Delete &ldquo;{trip.title}&rdquo;?
-              </h2>
-              <p className="text-[14px] text-gray-500 leading-relaxed">
-                This can’t be undone.
-              </p>
-            </div>
-            <div className="flex-shrink-0 px-5 pt-4 pb-10 space-y-2.5">
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="w-full py-3.5 rounded-full bg-[#1A1A2E] text-white text-[15px] font-semibold disabled:opacity-50 active:scale-[0.99] transition-all"
-              >
-                {deleting ? "Deleting…" : "Delete"}
-              </button>
-              <button
-                onClick={() => setConfirmDelete(false)}
-                disabled={deleting}
-                className="w-full py-3.5 rounded-full text-[15px] font-medium text-gray-500 active:scale-[0.99] transition-all disabled:opacity-40"
-                style={{ background: "white", border: "0.5px solid rgba(0,0,0,0.10)" }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </>
+        <ConfirmDelete title={trip.title} onConfirm={handleDelete} onCancel={() => setConfirmDelete(false)} busy={deleting} />
       )}
     </>
   );

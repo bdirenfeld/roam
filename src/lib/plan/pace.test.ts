@@ -20,15 +20,15 @@ describe("the pace of a trip", () => {
     expect(p.nearOnly.size).toBe(0);
     expect(p.maxRun).toBe(Infinity);
   });
-  it("a week: an easy first day, days 1 and 2 near home", () => {
+  it("a week: an easy first day, days 1 and 2 near home, and the going-home day", () => {
     const p = paceDays(days(6), true);
     expect(p.days[0].free).toBe(0.5);
-    expect(Array.from(p.nearOnly)).toEqual(["d1", "d2"]);
+    expect(Array.from(p.nearOnly)).toEqual(["d1", "d2", "d6"]);
   });
   it("long: settle in on day 1, day 2 near home, four busy days in a row with kids, five without", () => {
     const p = paceDays(days(9), true);
     expect(p.days[0].free).toBe(0);
-    expect(Array.from(p.nearOnly)).toEqual(["d2"]);
+    expect(Array.from(p.nearOnly)).toEqual(["d2", "d9"]);
     expect(p.maxRun).toBe(4);
     expect(paceDays(days(9), false).maxRun).toBe(5);
     // Costa Rica: days 2–5 busy, one off, then 7–9.
@@ -53,8 +53,9 @@ describe("placeGroups keeps to the pace", () => {
     const p = paceDays(days(9).map((d) => ({ ...d, free: 1 })), true);
     const { placed, unplaced } = placeGroups(grouping(eight), p.days, { start: home, nearOnly: p.nearOnly, maxRun: p.maxRun });
     const on = new Set(placed.map((x) => x.dayId));
-    expect(Array.from(on).sort()).toEqual(["d2", "d3", "d4", "d5", "d7", "d8", "d9"]);
-    expect(unplaced.length).toBe(1);
+    // d9 is the going-home day: half a day, too short for a whole place here.
+    expect(Array.from(on).sort()).toEqual(["d2", "d3", "d4", "d5", "d7", "d8"]);
+    expect(unplaced.length).toBe(2);
   });
 
   it("a weekend puts the farthest place on the first day it fits", () => {
@@ -77,5 +78,23 @@ describe("the first night's dinner", () => {
     expect(firstNightDinner([r("cafe", 10.31, 4.9, { subType: "coffee" })], home, null)).toBeNull();
     expect(firstNightDinner([r("ok", 10.31, 4.2)], home, null)).toBeNull();
     expect(firstNightDinner([r("ocho", 10.31, 4.6)], null, null)).toBeNull();
+  });
+});
+
+describe("the going-home day (20 Dec 2026, Lisbon 14 nights had Sintra on it)", () => {
+  const days = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `d${i + 1}`, date: `2027-09-${String(i + 1).padStart(2, "0")}`, free: 1 }));
+  it("a long trip's last day is near home and half a day", () => {
+    const p = paceDays(days(15), true);
+    expect(p.nearOnly.has("d15")).toBe(true);
+    expect(p.days[14].free).toBe(0.5);
+  });
+  it("a week too", () => {
+    const p = paceDays(days(6), false);
+    expect(p.nearOnly.has("d6")).toBe(true);
+  });
+  it("a weekend keeps no pace rules: the last day can still hold the far place", () => {
+    const p = paceDays(days(3), false);
+    expect(p.nearOnly.has("d3")).toBe(false);
+    expect(p.days[2].free).toBe(1);
   });
 });

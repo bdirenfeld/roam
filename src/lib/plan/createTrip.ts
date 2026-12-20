@@ -14,8 +14,16 @@
 
 /** Places a free day takes in a first draft: three with children or seniors (the gentle pace), four otherwise. */
 export const PER_DAY = { gentle: 3, normal: 4 } as const;
-/** Google returns 20 results a search; a draft never asks for more than that. */
+/** Google returns 20 results a search; one kind of search never gives more. */
 export const MAX_PICKS = 20;
+/**
+ * A long stay needs more than one search can give: 14 nights in Lisbon is about
+ * 50 things to do, and with 20 the second week ran thin (20 Dec 2026). After
+ * "things to do", these are searched in turn until the free days are covered.
+ */
+export const MORE_TODO_KINDS = ["museum", "park", "guided"] as const;
+/** The most things to do one draft fetches: every kind searched once. */
+export const MAX_TODO = MAX_PICKS * (1 + MORE_TODO_KINDS.length);
 /** Below this, a Google result is not good enough to put on someone's trip unasked. */
 export const MIN_RATING = 4.2;
 export const MIN_REVIEWS = 50;
@@ -34,7 +42,7 @@ export const MAX_KM = 30;
 export function picksNeeded(free: number, used: number, gentle: boolean): { todo: number; food: number } {
   const left = Math.max(0, free - used);
   if (left < 0.5) return { todo: 0, food: 0 };
-  const todo = Math.min(MAX_PICKS, Math.ceil(left * (gentle ? PER_DAY.gentle : PER_DAY.normal)));
+  const todo = Math.min(MAX_TODO, Math.ceil(left * (gentle ? PER_DAY.gentle : PER_DAY.normal)));
   // One meal out a free day; the planner puts each near that day's places (lib/plan/mealsOnDays).
   const food = Math.min(MAX_PICKS, Math.ceil(left));
   return { todo, food };
@@ -74,4 +82,33 @@ function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: numbe
 
 function score(r: GoogleResult): number {
   return (r.rating ?? 0) * Math.log10((r.reviews ?? 0) + 10);
+}
+
+/**
+ * The names to search, narrowest first (20 Dec 2026). A suggestion like
+ * "Madagascar, Yaoundé, Cameroon" (a neighbourhood) finds nothing on Google;
+ * each try drops the leading part, as the cover search does (lib/coverQueries).
+ */
+export function widerLabels(label: string): string[] {
+  const parts = label.split(",").map((p) => p.trim()).filter(Boolean);
+  return parts.map((_, i) => parts.slice(i).join(", "));
+}
+
+/**
+ * Where the first draft is centred (20 Dec 2026). Normally the base. When the
+ * destination is bigger than a day's reach (a country, "Madagascar"), Google's
+ * results sit far from its middle and none pass MAX_KM; then the draft is
+ * centred on the result with the most other results within MAX_KM, the place
+ * most of the sights are, instead of planning nothing.
+ */
+export function draftCentre<T extends GoogleResult>(results: T[], base: { lat: number; lng: number }, want: number): { lat: number; lng: number } {
+  const pts = results.filter((r): r is T & { lat: number; lng: number } => r.lat != null && r.lng != null);
+  const nearBase = pts.filter((p) => kmBetween(base, p) <= MAX_KM).length;
+  if (nearBase >= Math.min(want, 3) || !pts.length) return base;
+  let best = pts[0], bestN = -1;
+  for (const p of pts) {
+    const n = pts.filter((q) => kmBetween(p, q) <= MAX_KM).length;
+    if (n > bestN) { best = p; bestN = n; }
+  }
+  return bestN > nearBase ? { lat: best.lat, lng: best.lng } : base;
 }

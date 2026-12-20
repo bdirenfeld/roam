@@ -16,7 +16,9 @@ import { planEndWords } from "@/lib/planEnd/words";
 import { findBases } from "@/lib/find/gaps";
 import { findRequest } from "@/lib/find/request";
 import type { FindResult } from "@/lib/find/merge";
-import { picksNeeded, pickPlaces } from "@/lib/plan/createTrip";
+import { picksNeeded, pickPlaces, widerLabels, draftCentre, MORE_TODO_KINDS } from "@/lib/plan/createTrip";
+import { dropPins } from "@/lib/fx/pinDrop";
+import { PIN_COLORS } from "@/lib/mapPins";
 import { createDays } from "@/lib/plan/startHere";
 
 /**
@@ -105,18 +107,36 @@ export default function PlanMyTripSheet({
   const fetchPicks = async (need: { todo: number; food: number }): Promise<Card[]> => {
     const base = findBases(cards, trip)[0];
     if (!base) return [];
-    const ask = async (subType: string): Promise<FindResult[]> => {
-      const r = await fetch("/api/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(findRequest(trip.id, base, subType, "google")) }).catch(() => null);
+    const ask = async (subType: string, label: string): Promise<FindResult[]> => {
+      const r = await fetch("/api/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(findRequest(trip.id, { ...base, label }, subType, "google")) }).catch(() => null);
       if (!r || !r.ok) return [];
       const j = await r.json().catch(() => null) as { results?: FindResult[] } | null;
       return j?.results ?? [];
     };
-    const [todo, food] = await Promise.all([need.todo ? ask("self_directed") : [], need.food ? ask("restaurant") : []]);
+    // A neighbourhood name can find nothing: try broader names (lib/plan/createTrip widerLabels).
+    let label = base.label ?? "";
+    let todo: FindResult[] = [];
+    for (const l of widerLabels(label)) {
+      todo = need.todo ? await ask("self_directed", l) : [];
+      label = l;
+      if (todo.length || !need.todo) break;
+    }
+    const food = need.food ? await ask("restaurant", label) : [];
+    // A country: centre the draft where its sights are, not its empty middle (draftCentre).
+    const centre = draftCentre([...todo, ...food], base, need.todo + need.food);
     const onTrip = new Set(cards.map((c) => c.place?.google_place_id).filter((x): x is string => !!x));
-    const groups = [
-      { kind: { type: "activity", sub_type: "self_directed" }, picks: pickPlaces(todo, onTrip, need.todo, base) },
-      { kind: { type: "food", sub_type: "restaurant" }, picks: pickPlaces(food, onTrip, need.food, base) },
-    ];
+    const groups = [{ kind: { type: "activity", sub_type: "self_directed" }, picks: pickPlaces(todo, onTrip, need.todo, centre) }];
+    // A long stay needs more than one search gives: museums, parks, then tours (MORE_TODO_KINDS).
+    let got = groups[0].picks.length;
+    const taken = new Set(onTrip); groups[0].picks.forEach((x) => taken.add(x.placeId));
+    for (const kind of MORE_TODO_KINDS) {
+      if (got >= need.todo) break;
+      const picks = pickPlaces(await ask(kind, label), taken, need.todo - got, centre);
+      picks.forEach((x) => taken.add(x.placeId));
+      got += picks.length;
+      groups.push({ kind: { type: "activity", sub_type: kind }, picks });
+    }
+    groups.push({ kind: { type: "food", sub_type: "restaurant" }, picks: pickPlaces(food, onTrip, need.food, centre) });
     const out: Card[] = [];
     for (const { kind, picks } of groups) {
       if (!picks.length) continue;
@@ -160,7 +180,7 @@ export default function PlanMyTripSheet({
         const room = planRoom(trip.id, pool, days, { kids, regions: draft.suggested });
         if (room.rows.length === 0) {
           if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
-          toast({ message: "Couldn't find places for your days. Try again." });
+          toast({ message: `Couldn't find well-rated places near ${trip.destination ?? "here"}.` });
           onClose();
           return;
         }
@@ -193,9 +213,10 @@ export default function PlanMyTripSheet({
     const placeOf = new Map(pool.filter((c) => c.place_id && c.place).map((c) => [c.place_id as string, c.place!]));
     const created = withIds.map((r) => ({ ...r, list_id: null, created_at: new Date().toISOString(), place: placeOf.get(r.place_id) ?? null })) as unknown as Card[];
     onDrafted([...added, ...created]);
-    // The ending (18 Dec 2026, Brennan): the trip, its dates and the areas
-    // just planned, played over the app once the cards are in.
-    playPlanEnd(planEndWords(trip, regionLabels));
+    // The pins drop onto their days (lib/fx/pinDrop, 20 Dec 2026), then the
+    // ending (18 Dec 2026): the trip, its dates and the areas just planned.
+    void dropPins(created.map((c) => ({ id: c.id, lat: c.place?.lat ?? null, lng: c.place?.lng ?? null, color: PIN_COLORS[(c.place?.type ?? "activity") as keyof typeof PIN_COLORS] ?? PIN_COLORS.activity })))
+      .then(() => playPlanEnd(planEndWords(trip, regionLabels)));
     // Each card's Intent and Know before you go, for every planned day at once
     // (hooks/useCardNotes): screens showing the cards fold the notes in.
     void requestNotes(trip.id, withIds.map((w) => w.id));

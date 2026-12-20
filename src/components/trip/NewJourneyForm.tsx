@@ -202,11 +202,17 @@ export default function NewJourneyForm({
     let cancelled = false;
     (async () => {
       const supabase = createClient();
+      // The journey this person made last, not the one that starts latest, and never an
+      // archived one or a journey someone shared with them (20 Dec 2026).
+      const user = (await supabase.auth.getSession()).data.session?.user;
+      if (!user) return;
       const { data } = await supabase
         .from("trips")
         .select("party_size, party_ages, start_date")
+        .eq("user_id", user.id)
+        .is("archived_at", null)
         .not("party_size", "is", null)
-        .order("start_date", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
       const last = data as { party_size?: number | null; party_ages?: number[] | null; start_date?: string | null } | null;

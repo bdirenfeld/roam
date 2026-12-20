@@ -31,6 +31,7 @@ import { TRAVELLERS_ENABLED } from "@/lib/featureFlags";
 import { revokeWarning, revokeToast } from "@/lib/shareCopy";
 import type { Trip, Day } from "@/types/database";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import ConfirmDelete from "@/components/ui/ConfirmDelete";
 
 
 interface Props {
@@ -200,7 +201,6 @@ export default function TripSettingsClient({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // Their grab handles pull, and a pull closes only them, never Settings (9 Dec 2026).
   const dateDrag = useSheetDrag(() => setShowDatePicker(false));
-  const deleteDrag = useSheetDrag(() => setShowDeleteConfirm(false));
   const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
@@ -857,49 +857,7 @@ export default function TripSettingsClient({
 
       {/* ── Delete confirmation sheet ── */}
       {showDeleteConfirm && (
-        <div {...NESTED_SHEET_ATTR}>
-          <div
-            className="fixed inset-0 bg-black/40 z-[90]"
-            onClick={() => setShowDeleteConfirm(false)}
-          />
-          <div
-            ref={deleteDrag.sheetRef}
-            onTouchStart={deleteDrag.onTouchStart}
-            onTouchMove={deleteDrag.onTouchMove}
-            onTouchEnd={deleteDrag.onTouchEnd}
-            onTouchCancel={deleteDrag.onTouchCancel}
-            className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl z-[90] max-w-mobile mx-auto flex flex-col"
-            style={{ maxHeight: "85%" }}
-          >
-            <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
-              <div className="w-9 h-1 bg-gray-200 rounded-full" />
-            </div>
-            <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-3">
-              <h2 className="text-[22px] text-gray-900 mb-2 font-display italic">
-                Delete &ldquo;{trip.title}&rdquo;?
-              </h2>
-              <p className="text-[14px] text-gray-500 leading-relaxed">
-                This can’t be undone.
-              </p>
-            </div>
-            <div className="flex-shrink-0 px-5 pt-4 pb-10 space-y-2.5">
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="w-full py-3.5 rounded-full bg-[#1A1A2E] text-white text-[15px] font-semibold disabled:opacity-50 active:scale-[0.99] transition-all"
-              >
-                {deleting ? "Deleting…" : "Delete"}
-              </button>
-              <button
-                onClick={() => setShowDeleteConfirm(false)}
-                className="w-full py-3.5 rounded-full text-[15px] font-medium text-gray-500 active:scale-[0.99] transition-all"
-                style={{ background: "white", border: "0.5px solid rgba(0,0,0,0.10)" }}
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDelete title={trip.title} onConfirm={handleDelete} onCancel={() => setShowDeleteConfirm(false)} busy={deleting} layer={90} nested />
       )}
 
       {/* ── Date range picker sheet ── */}

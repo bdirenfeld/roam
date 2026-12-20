@@ -13,6 +13,8 @@ import AdminViewBanner from "@/components/ui/AdminViewBanner";
 import HelpHost from "@/components/help/HelpHost";
 import DailyFx from "@/components/fx/DailyFx";
 import PlanEndFx from "@/components/fx/PlanEndFx";
+import StayCurrent from "@/components/ui/StayCurrent";
+import PinDropFx from "@/components/fx/PinDropFx";
 
 export default function AppLayout({
   children,
@@ -59,6 +61,8 @@ export default function AppLayout({
         {/* The moment Plan my trip finishes: one of six short endings with
             the trip's name, dates and areas (components/fx/PlanEndFx.tsx). */}
         <PlanEndFx />
+        <StayCurrent />
+        <PinDropFx />
        </JourneyGuidanceProvider></ToastProvider>
       </AppOverlaysProvider>
     </GlobalSearchProvider>

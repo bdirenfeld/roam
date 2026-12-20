@@ -11,6 +11,7 @@ import { legStarts } from "@/lib/map/legLayer";
 import { stackGroups, STACK_FACTOR, pileZoom } from "@/lib/map/stackGroups";
 import Link from "next/link";
 import { MapTrifold } from "@phosphor-icons/react";
+import { setMapProjector, clearMapProjector, mapboxProjector } from "@/lib/fx/pinDrop";
 
 interface Props {
   cards: Card[];
@@ -247,6 +248,8 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
         logoPosition: "bottom-right",
       });
       mapInstanceRef.current = map;
+      // Where this map draws a place, so a planned card's pin starts there (lib/fx/pinDrop).
+      setMapProjector(map, mapboxProjector(map));
 
       map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
 
@@ -520,6 +523,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
       cancelled = true;
       markerInner.clear();
       if (mapInstanceRef.current) {
+        clearMapProjector(mapInstanceRef.current);
         (mapInstanceRef.current as { remove: () => void }).remove();
         mapInstanceRef.current = null;
       }

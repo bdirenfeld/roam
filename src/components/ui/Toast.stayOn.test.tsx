@@ -7,7 +7,7 @@ import { render, screen, fireEvent, act, cleanup } from "@testing-library/react"
 let pathname = "/trips/t1/map";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
 
-import { ToastProvider, useToast, type ToastOptions } from "./Toast";
+import { ToastProvider, useToast, STAY_GRACE_MS, type ToastOptions } from "./Toast";
 
 function Host({ opts, other }: { opts: ToastOptions; other?: ToastOptions }) {
   const { toast } = useToast();
@@ -58,5 +58,21 @@ describe("a toast that stays (stayOn)", () => {
     fireEvent.click(screen.getByText("other"));
     expect(screen.getByRole("status").textContent).toContain("Deleted Uffizi Gallery");
     expect(screen.getByRole("status").textContent).not.toContain("Journey planned");
+  });
+});
+
+// Brennan, 20 Dec 2026: the bar "just sticks around, doesn't go away".
+describe("a staying toast goes on a tap elsewhere, once the ending has had its time", () => {
+  it("a tap during the ending keeps Undo; a tap after it closes the bar; a tap on the bar does not", () => {
+    vi.useFakeTimers();
+    render(app({ message: "Journey planned", undo: () => {}, stayOn: "/trips/t1" }));
+    fireEvent.click(screen.getByText("show"));
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("status")).not.toBeNull();
+    act(() => { vi.advanceTimersByTime(STAY_GRACE_MS + 10); });
+    fireEvent.pointerDown(screen.getByRole("status"));
+    expect(screen.queryByRole("status")).not.toBeNull();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

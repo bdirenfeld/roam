@@ -9,6 +9,7 @@
  *
  *   up to 4 days  no pace rules; the farthest place goes on the first full day
  *   5–7 days      an easy first day and a day near home, day trips from day 3
+ *   (5+ days: the going-home day is near home and half a day at most)
  *   8+ days       the first day is for settling in (dinner near home is fine:
  *                 "especially if it's close and really good"), day 2 near
  *                 home, day trips from day 3
@@ -55,6 +56,9 @@ export function paceDays(days: DraftDay[], kids: boolean): Paced {
     if (i === 0 && pace === "long") return { ...d, free: 0 };
     if (i === 0) { nearOnly.add(d.id); return { ...d, free: Math.min(d.free, 0.5) }; }
     if (i === 1) nearOnly.add(d.id);
+    // The going-home day: near home and half a day at most, never a day trip
+    // (a 14-night Lisbon draft put Sintra on it, 20 Dec 2026).
+    if (i === days.length - 1) { nearOnly.add(d.id); return { ...d, free: Math.min(d.free, 0.5) }; }
     return d;
   });
   return { pace, days: out, nearOnly, maxRun, farFirst: false, breaksNeeded: breaksFor(out, maxRun) };

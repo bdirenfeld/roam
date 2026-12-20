@@ -3097,3 +3097,13 @@ Featurebase injects two `role="dialog"` iframes and the phone's install banner (
 - The empty-days card (StartHere) says "Plan it for me" too, and fills only the empty days.
 - A plan ends with ONE toast on every screen: "Journey planned" + Undo with `stayOn: /trips/<id>`. That's a toast with no timer: it goes on Undo, when another toast replaces it, or when the address leaves the journey. The week's own tray (count, Where to stay, ×) is gone. Where to stay stays in the ⋯ menu.
 - Keep the Cruise row on the new-journey form. Since 9 Dec it's the only place to mark a cruise.
+
+## Fixes that stay fixed (20 Dec 2026)
+Brennan: "fix the situation so it doesn't persist, not just do these point solutions." Each of these lives in one shared place with a guard test:
+- **Delete confirmations**: only `components/ui/ConfirmDelete` (small card). `ConfirmDelete.test.tsx` fails if any other component writes "can't be undone".
+- **Covers**: `lib/coverPick` skips Unsplash photos of people, vehicles and rooms (Palm Springs got a DeLorean shoot). Every cover goes through it.
+- **Open apps stay current**: `components/ui/StayCurrent` + `/api/version` (`NEXT_PUBLIC_BUILD` from `VERCEL_GIT_COMMIT_SHA` in next.config). An open app reloads onto a newer deploy when it comes back to the front or changes screen. Before this his phone ran pre-fix code for an hour after a push.
+- **Plan it for me, any destination**: `lib/plan/createTrip` `widerLabels` (a neighbourhood name finds nothing → broader names) and `draftCentre` (a country → centre where its sights cluster). Long stays search museums, parks, then tours past the 20-result cap (`MORE_TODO_KINDS`). `lib/plan/pace`: the going-home day is near home and half a day (5+ day trips).
+- **Pin drop**: `lib/fx/pinDrop` + `components/fx/PinDropFx` (app layout). Any element with `data-card-id` gets its pin flown in from the map (maps call `setMapProjector`) or dropped from above. Plan it for me drops pins, then plays the ending.
+- **"Journey planned · Undo"** closes on a tap anywhere else after `STAY_GRACE_MS` (6 s, so skipping the ending keeps Undo).
+- New-journey Travellers default: the person's most recently made, unarchived journey.

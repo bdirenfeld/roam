@@ -49,6 +49,7 @@ import type { StayCandidate } from "@/types/database";
 import type { CardType } from "@/types/database";
 import { framePins } from "@/lib/map/framePins";
 import { takeCreateFlag } from "@/lib/plan/createOnce";
+import { setMapProjector, clearMapProjector, mapboxProjector } from "@/lib/fx/pinDrop";
 
 /** The pins a frame should hold: a flight pin far from every stop (Toronto on Tuscany) draws but is left out. */
 const framedCoords = (cs: Card[]): [number, number][] =>
@@ -364,6 +365,8 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         logoPosition: "bottom-right",
       });
       mapRef.current = map;
+      // Where this map draws a place, so a planned card's pin starts there (lib/fx/pinDrop).
+      setMapProjector(map, mapboxProjector(map));
       map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
       // Frame the journey's pins, and frame them again when the map changes size until someone or
       // something else moves it (1 Dec 2026): inside the front page's demo the map loaded before its
@@ -394,7 +397,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         framed = true;
       });
     });
-    return () => { cancelled = true; if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; } };
+    return () => { cancelled = true; if (mapRef.current) { clearMapProjector(mapRef.current); mapRef.current.remove(); mapRef.current = null; } };
   }, [trip.destination_lat, trip.destination_lng, anchorFor]);
 
   // ── pins follow the cards ───────────────────────────────────
