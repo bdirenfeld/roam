@@ -986,7 +986,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   // first day, for Upload a booking and Find places.
   const [tripEnded, setTripEnded] = useState(false);
   useEffect(() => { setTripEnded(!!trip.end_date && trip.end_date < new Date().toLocaleDateString("en-CA")); }, [trip.end_date]);
-  const open = useMemo(() => createDays(days, days.flatMap((d) => d.cards), planKids(trip)), [days, trip]);
+  const open = useMemo(() => createDays(days, days.flatMap((d) => d.cards), planKids(trip), tripCities(trip)), [days, trip]);
   const canCreate = open.length > 0 && !tripEnded;
   const weekHasStops = shown.some((d) => d.cards.some((c) => c.status === "in_itinerary" && (c.place?.type === "activity" || c.place?.type === "food")));
   const startDayId = (canCreate ? shown.find((d) => open.includes(d.id))?.id : undefined) ?? shown[0]?.id;

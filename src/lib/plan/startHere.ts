@@ -35,6 +35,7 @@
  */
 
 import type { Card, Day } from "@/types/database";
+import { daysOfCity, type TripCity } from "@/lib/trip/cities";
 import { draftDays } from "./draftRows";
 import { paceDays } from "./pace";
 
@@ -73,7 +74,19 @@ function isPlannedStop(c: StartCard): boolean {
  * will, nothing is left and the row goes, though a rest day is still empty.
  * Without the travellers' ages hosts pass kids false; the sheet checks again with them.
  */
-export function createDays(days: Pick<Day, "id" | "date" | "day_number">[], cards: Card[], kids: boolean, openEnd = false): string[] {
+export function createDays(days: Pick<Day, "id" | "date" | "day_number">[], cards: Card[], kids: boolean, openEnd: boolean | TripCity[] | null = false): string[] {
+  // A multi-city journey (lib/trip/cities): each city's days by its own rules,
+  // so the move day is that city's arrival, as Plan it for me plans it.
+  if (Array.isArray(openEnd)) {
+    const cities = openEnd;
+    return cities.flatMap((_, i) => {
+      const cDays = daysOfCity(days, cities, i);
+      const ids = new Set(cDays.map((d) => d.id));
+      const openEnd = i < cities.length - 1;
+      return createDays(cDays, cards.filter((c) => !c.day_id || ids.has(c.day_id)), kids, openEnd);
+    });
+  }
+  openEnd = !!openEnd;
   const scheduled = cards.filter((c) => c.status === "in_itinerary" && c.day_id);
   const paced = paceDays(draftDays(days, scheduled, openEnd), kids, openEnd);
   const open: string[] = [];

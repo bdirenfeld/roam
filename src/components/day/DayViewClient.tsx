@@ -348,7 +348,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   // once under way the phone is for being on the trip, and its own cards (under way, welcome home) show.
   const tripStarted = !!trip.start_date && startCards !== null && trip.start_date <= new Date().toLocaleDateString("en-CA");
   const dayPlanned = (startCards ?? []).some((c) => c.day_id === dayWithCards.id && c.status === "in_itinerary" && c.place?.type === "activity");
-  const canCreate = !tripStarted && startCards !== null && !dayPlanned && createDays(days, startCards as unknown as Card[], planKids(trip)).length > 0;
+  const canCreate = !tripStarted && startCards !== null && !dayPlanned && createDays(days, startCards as unknown as Card[], planKids(trip), tripCities(trip)).length > 0;
   const startShown = !example && startCards !== null && (() => { const s = startSteps(startCards, { firstDay, create: canCreate }); return s.upload || s.find || s.plan; })();
   // Video 4 (2 Oct 2026): "Your trip's started" on the phone's day while the
   // journey is under way, by the PHONE's date (after mount: the server is UTC).
