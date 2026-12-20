@@ -16,7 +16,7 @@ import { findBases } from "@/lib/find/gaps";
 import { findRequest } from "@/lib/find/request";
 import type { FindResult } from "@/lib/find/merge";
 import { picksNeeded, pickPlaces, widerLabels, draftCentre, MORE_TODO_KINDS } from "@/lib/plan/createTrip";
-import { dropPins } from "@/lib/fx/pinDrop";
+import { dropPins, pauseBeforeEnd } from "@/lib/fx/pinDrop";
 import { PIN_COLORS } from "@/lib/mapPins";
 import { createDays } from "@/lib/plan/startHere";
 
@@ -215,6 +215,7 @@ export default function PlanMyTripSheet({
     // The pins drop onto their days (lib/fx/pinDrop, 20 Dec 2026), then the
     // ending (18 Dec 2026): the trip, its dates and the areas just planned.
     void dropPins(created.map((c) => ({ id: c.id, lat: c.place?.lat ?? null, lng: c.place?.lng ?? null, color: PIN_COLORS[(c.place?.type ?? "activity") as keyof typeof PIN_COLORS] ?? PIN_COLORS.activity })))
+      .then(() => pauseBeforeEnd())
       .then(() => playPlanEnd(planEndWords(trip, regionLabels)));
     // Each card's Intent and Know before you go, for every planned day at once
     // (hooks/useCardNotes): screens showing the cards fold the notes in.

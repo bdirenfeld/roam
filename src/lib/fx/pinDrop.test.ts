@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { staggerMs, startPoint, dropKeyframes, setMapProjector, clearMapProjector, projectOnMap, dropPins } from "./pinDrop";
 
 const slot = { left: 100, top: 400, width: 200, height: 60 };
@@ -41,5 +41,20 @@ describe("the pin drop (20 Dec 2026)", () => {
     const t = Date.now();
     await dropPins([{ id: "c1", lat: 1, lng: 2, color: "#000" }]);
     expect(Date.now() - t).toBeLessThan(100);
+  });
+});
+
+describe("pause before the ending (20 Dec 2026)", () => {
+  it("waits END_PAUSE_MS, at least a second, before resolving", async () => {
+    const { pauseBeforeEnd, END_PAUSE_MS } = await import("./pinDrop");
+    expect(END_PAUSE_MS).toBeGreaterThanOrEqual(1000);
+    vi.useFakeTimers();
+    let done = false;
+    void pauseBeforeEnd().then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(END_PAUSE_MS - 50);
+    expect(done).toBe(false);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(done).toBe(true);
+    vi.useRealTimers();
   });
 });

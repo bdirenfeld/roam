@@ -13,8 +13,8 @@ describe("PartyPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     expect(screen.getByText("Adults")).toBeTruthy();
     expect(screen.getByText("Seniors")).toBeTruthy();
-    expect((screen.getByLabelText("Kid 1's age") as HTMLSelectElement).value).toBe("10");
-    expect((screen.getByLabelText("Kid 3's age") as HTMLSelectElement).value).toBe("5");
+    expect(screen.getByLabelText("Kid 1's age").textContent).toContain("10 yrs");
+    expect(screen.getByLabelText("Kid 3's age").textContent).toContain("5 yrs");
   });
 
   it("adds a kid with an age to set, changes an age, adds a senior", () => {
@@ -23,7 +23,8 @@ describe("PartyPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     fireEvent.click(screen.getByLabelText("More kids"));
     expect(onChange).toHaveBeenLastCalledWith({ adults: 2, seniors: 0, kids: [10, 8] });
-    fireEvent.change(screen.getByLabelText("Kid 1's age"), { target: { value: "11" } });
+    fireEvent.click(screen.getByLabelText("Kid 1's age"));
+    fireEvent.click(screen.getByRole("option", { name: "11 yrs" }));
     expect(onChange).toHaveBeenLastCalledWith({ adults: 2, seniors: 0, kids: [11] });
     fireEvent.click(screen.getByLabelText("More seniors"));
     expect(onChange).toHaveBeenLastCalledWith({ adults: 2, seniors: 1, kids: [10] });
@@ -35,6 +36,19 @@ describe("PartyPicker", () => {
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     expect((screen.getByLabelText("Fewer adults") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByLabelText("Kid 1's age")).toBeNull();
+  });
+
+  it("a kid's age opens a short list under it, not the phone's full-screen picker (Brennan, 20 Dec 2026)", () => {
+    render(<PartyPicker party={{ adults: 2, seniors: 0, kids: [8] }} onChange={vi.fn()} labelClass="" />);
+    fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
+    expect(document.querySelector("select")).toBeNull();
+    expect(screen.queryByTestId("age-list")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Kid 1's age"));
+    const list = screen.getByTestId("age-list");
+    expect(list.className).toContain("absolute");
+    expect(list.className).toMatch(/max-h-\[\d+px\]/);
+    fireEvent.click(screen.getByRole("option", { name: "3 yrs" }));
+    expect(screen.queryByTestId("age-list")).toBeNull();
   });
 
   it("4 adults and nobody else can go down to 3 (Don, Nov 2026: the minus was greyed out)", () => {

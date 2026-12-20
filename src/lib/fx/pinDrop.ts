@@ -21,6 +21,12 @@ export const PIN_DROP_EVENT = "roam:pins-drop";
 export const FLIGHT_MS = 760;
 /** How long the effect waits for a card's slot to appear (the phone opens the day after saving). */
 export const WAIT_FOR_SLOT_MS = 3500;
+/** A breath between the last pin landing and the ending (20 Dec 2026, Brennan: "a bit more of a delay"). */
+export const END_PAUSE_MS = 1400;
+/** Resolves after the pause, so the plan is seen on its days before the ending covers it. */
+export function pauseBeforeEnd(ms = END_PAUSE_MS): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
 /** The whole drop never holds the ending back longer than this. */
 export const MAX_TOTAL_MS = 4500;
 

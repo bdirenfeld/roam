@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { partySize, partyLine, type Party } from "@/lib/party";
 import Pieces from "@/components/ui/Pieces";
+import AgeSelect from "./AgeSelect";
 
 /**
  * Who is travelling: adults, kids with their ages, seniors (30 Sep 2026,
@@ -85,17 +86,12 @@ export default function PartyPicker({ party, onChange, labelClass, glyph }: { pa
         {party.kids.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5 pl-[76px] -mt-1">
             {party.kids.map((age, i) => (
-              <select
+              <AgeSelect
                 key={i}
                 value={age}
-                onChange={(e) => onChange({ ...party, kids: party.kids.map((a, k) => (k === i ? Number(e.target.value) : a)) })}
-                aria-label={`Kid ${i + 1}'s age`}
-                className="h-7 rounded-full bg-gray-100 px-2.5 text-[12.5px] text-[#1A1A2E] tabular-nums outline-none"
-              >
-                {Array.from({ length: 18 }, (_, a) => (
-                  <option key={a} value={a}>{a === 0 ? "Under 1" : `${a} yr${a === 1 ? "" : "s"}`}</option>
-                ))}
-              </select>
+                onChange={(n) => onChange({ ...party, kids: party.kids.map((a, k) => (k === i ? n : a)) })}
+                label={`Kid ${i + 1}'s age`}
+              />
             ))}
           </div>
         )}

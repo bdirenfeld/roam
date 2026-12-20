@@ -34,7 +34,7 @@ import type { OpenWindow, TravelWindowRow } from "@/lib/yearView/openWindows";
 import { isHouseholdOwner } from "@/lib/household";
 import PartyPicker from "@/components/trip/PartyPicker";
 import { partyFrom, agesFrom, ageForward, partySize as sizeOf, type Party } from "@/lib/party";
-import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import { useMonthSlide } from "@/hooks/useMonthSlide";
 import { tripDates } from "@/lib/tripDates";
 import { canCreateJourney, type Entitlement, isPaymentRequired } from "@/lib/paywall/allowance";
 import JourneyPaywall from "@/components/trip/JourneyPaywall";
@@ -545,7 +545,8 @@ export default function NewJourneyForm({
     else setCalMonth((m) => m + 1);
   };  // Swipe the month left or right; the arrows stay (6 Oct 2026, Brennan:
   // "scroll left and right without using the arrows").
-  const monthSwipe = useSwipeNavigation({ onSwipeLeft: nextMonth, onSwipeRight: prevMonth });
+  // The month slides with the finger and on the arrows (hooks/useMonthSlide, 20 Dec 2026).
+  const monthSlide = useMonthSlide({ onNext: nextMonth, onPrev: prevMonth });
 
 
   // One tap fills the range and moves the calendar to it
@@ -1057,7 +1058,7 @@ export default function NewJourneyForm({
               {/* Month navigation */}
               <div className="flex items-center justify-between mb-4">
                 <button
-                  onClick={prevMonth}
+                  onClick={monthSlide.prev}
                   className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-700 transition-colors"
                   aria-label="Previous month"
                 >
@@ -1067,7 +1068,7 @@ export default function NewJourneyForm({
                   {MONTHS[calMonth]} {calYear}
                 </span>
                 <button
-                  onClick={nextMonth}
+                  onClick={monthSlide.next}
                   className="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-700 transition-colors"
                   aria-label="Next month"
                 >
@@ -1088,7 +1089,8 @@ export default function NewJourneyForm({
               </div>
 
               {/* Calendar grid */}
-              <div className="grid grid-cols-7" data-testid="month-grid" {...monthSwipe}>
+              <div ref={monthSlide.box} className="overflow-hidden">
+              <div className="grid grid-cols-7" data-testid="month-grid" style={monthSlide.style} {...monthSlide.handlers}>
                 {calCells.map((dateStr, i) => {
                   if (!dateStr) return <div key={`e-${i}`} className="h-9" />;
                   const dayNum = parseInt(dateStr.split("-")[2]);
@@ -1123,6 +1125,7 @@ export default function NewJourneyForm({
                     </div>
                   );
                 })}
+              </div>
               </div>
 
               {/* Verdict — is this range any good? */}
