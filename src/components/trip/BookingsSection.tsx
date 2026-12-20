@@ -19,7 +19,7 @@ import DocumentsSheet from "@/components/plan/DocumentsSheet";
 import { useBookingUpload } from "./useBookingUpload";
 
 const INK = "#1A1A2E";
-const CAPTION = "rgba(26,26,46,0.62)";
+const ACTION = "#B0541F";
 const FAINT = "rgba(26,26,46,0.5)";
 
 /** glyph: Settings' look (9 Dec 2026) — an icon where the grey caps label was, no row rule of its own. */
@@ -39,39 +39,29 @@ export default function BookingsSection({ tripId, days, endDate, glyph }: { trip
   const upload = useBookingUpload({ tripId, days, onAdded: () => { void load(); }, onOpen: () => setShowDocs(false) });
 
   const empty = lines !== null && lines.length === 0;
+  // One plain row like its siblings (Brennan, 20 Dec 2026): "Bookings", and on
+  // the right either an orange "Upload" (nothing booked yet: the one thing to
+  // do) or the grey counts. The whole row is the tap: Upload, or open Bookings.
+  const tint = empty ? ACTION : FAINT;
   return (
     <div id="bookings">
       {upload.element}
-      <div
-        role={empty ? undefined : "button"}
-        tabIndex={empty ? undefined : 0}
-        onClick={empty ? undefined : () => setShowDocs(true)}
-        onKeyDown={empty ? undefined : (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setShowDocs(true); } }}
-        className={`w-full flex items-center text-left ${glyph ? "px-4 min-h-[52px] py-2" : "px-5 py-[14px] border-b border-black/5"} ${empty ? "" : "cursor-pointer"}`}
+      <button
+        type="button"
+        onClick={empty ? upload.pick : () => setShowDocs(true)}
+        disabled={lines === null || upload.reading}
+        className="w-full flex items-center text-left px-4 min-h-[52px] py-2"
         data-testid="bookings-row"
       >
-        {glyph ?? <span className="text-[10px] uppercase tracking-widest text-gray-400 w-20 flex-shrink-0 self-start mt-[3px]">Bookings</span>}
-        <span className="flex-1 min-w-0">
-          {lines === null ? <span className="text-[14px]" style={{ color: FAINT }}> </span>
-            : empty ? (
-              <>
-                <span className="block text-[14px]" style={{ color: INK }}>No flight or hotel yet</span>
-                <span className="block text-[12.5px] mt-0.5" style={{ color: CAPTION }}>Upload a confirmation and Roam puts them on your days.</span>
-              </>
-            ) : (
-              // One line of counts (9 Dec 2026, lib/bookings/summary bookingCounts).
-              <span className={`block ${glyph ? "text-[15px]" : "text-[14px]"} leading-snug truncate`} style={{ color: INK }}>
-                {bookingCounts(lines)}
-              </span>
-            )}
-        </span>
-        {empty ? (
-          <button type="button" onClick={upload.pick} disabled={upload.reading}
-            className="ml-3 flex-shrink-0 rounded-full px-4 py-1.5 text-[13px] font-semibold text-white disabled:opacity-60" style={{ background: INK }}>
-            {upload.reading ? "Reading…" : "Upload"}
-          </button>
-        ) : lines !== null && <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: FAINT }}>›</span>}
-      </div>
+        {glyph}
+        <span className="flex-1 text-[15px]" style={{ color: INK }}>Bookings</span>
+        {lines !== null && (
+          <span className={`ml-2 truncate ${empty ? "text-[14px] font-semibold" : "text-[13px]"}`} style={{ color: tint }}>
+            {upload.reading ? "Reading…" : empty ? "Upload" : bookingCounts(lines)}
+          </span>
+        )}
+        <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: tint }}>›</span>
+      </button>
       {showDocs && <DocumentsSheet tripId={tripId} onClose={() => setShowDocs(false)} reading={upload.reading} readingLabel={upload.readingLabel} onImport={upload.pick} onAddByHand={() => { setShowDocs(false); upload.addByHand(); }} />}
     </div>
   );

@@ -18,10 +18,14 @@ const days = Array.from({ length: 12 }, (_, i) => ({ id: `d${i}`, trip_id: "t", 
 afterEach(() => { cleanup(); rows = []; });
 
 describe("the Bookings row", () => {
-  it("with nothing booked, says so and offers Upload", async () => {
+  it("with nothing booked, one row: Bookings and an orange Upload (20 Dec 2026)", async () => {
     render(<BookingsSection tripId="t" days={days} endDate="2027-09-04" />);
-    await waitFor(() => expect(screen.getByText("No flight or hotel yet")).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Upload" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Upload")).toBeTruthy());
+    const row = screen.getByTestId("bookings-row");
+    expect(row.tagName).toBe("BUTTON");
+    expect(row.textContent).toContain("Bookings");
+    expect(screen.queryByText("No flight or hotel yet")).toBeNull();
+    expect((screen.getByText("Upload") as HTMLElement).style.color).toBe("rgb(176, 84, 31)");
   });
 
   it("with a flight there and back and a villa, one line each, and the row opens Bookings", async () => {
@@ -34,7 +38,8 @@ describe("the Bookings row", () => {
     // One line of counts (9 Dec 2026); the names and dates are in Bookings, a tap away.
     await waitFor(() => expect(screen.getByTestId("bookings-row").textContent).toContain("2 flights · 1 hotel"));
     expect(screen.getByTestId("bookings-row").textContent).not.toContain("Villa Zambaldi");
-    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
-    expect(screen.getByTestId("bookings-row").getAttribute("role")).toBe("button");
+    expect(screen.queryByText("Upload")).toBeNull();
+    expect(screen.getByTestId("bookings-row").tagName).toBe("BUTTON");
+    expect(screen.getByTestId("bookings-row").textContent).toContain("Bookings");
   });
 });

@@ -3,11 +3,9 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 
 /**
- * Settings, simpler, with "Replan this journey" (20 Dec 2026, Brennan's mock):
- * the upload row went (Bookings has it), Visas joined dates and travellers,
- * "You · Owner" shows only once someone else is on it, and the Replan row opens
- * a small menu, Keep my places / Start from scratch, that plans it where
- * "Plan it for me" does.
+ * "Replan this journey" (20 Dec 2026): one row added to Settings, under dates
+ * and travellers, opening Keep my places / Start from scratch. Nothing else in
+ * Settings changed (Brennan reversed the simpler-Settings change the same day).
  */
 
 const push = vi.fn();
@@ -28,6 +26,7 @@ vi.mock("@/lib/share-actions", () => ({
   loadShareState: vi.fn(() => Promise.resolve({ shareAvailable: true, shareToken: null, guests: [], invites: [] })),
 }));
 vi.mock("./EntrySection", () => ({ default: () => <div>Visas & entry</div> }));
+vi.mock("./BookingsSection", () => ({ default: () => <div>Bookings box</div> }));
 vi.mock("@/components/trip/TravellersSection", () => ({ default: () => null }));
 
 import TripSettingsClient from "./TripSettingsClient";
@@ -47,18 +46,14 @@ async function open() {
   await act(async () => {});
 }
 
-describe("simpler Settings", () => {
-  it("has no upload row, and Visas sits in the first box with Replan", async () => {
+describe("Settings is otherwise as it was (20 Dec 2026)", () => {
+  it("keeps the bookings box, Visas in it, and the owner row; Replan sits under dates and travellers", async () => {
     await open();
-    expect(screen.queryByText("No flight or hotel yet")).toBeNull();
+    expect(screen.getByText("Bookings box")).toBeTruthy();
+    expect(screen.getByText("Owner")).toBeTruthy();
     const first = screen.getByTestId("settings-group");
-    expect(first.textContent).toContain("Visas & entry");
     expect(first.textContent).toContain("Replan this journey");
-  });
-
-  it("shows no 'You · Owner' row while no one else is on the journey", async () => {
-    await open();
-    expect(screen.queryByText("Owner")).toBeNull();
+    expect(first.textContent).not.toContain("Visas & entry");
   });
 });
 
