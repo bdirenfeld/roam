@@ -31,9 +31,9 @@ export function pauseBeforeEnd(ms = END_PAUSE_MS): Promise<void> {
 export const MAX_TOTAL_MS = 4500;
 
 /** The gap between pins: a few pins one by one, many pins quicker, the whole drop about 1.2 s. */
-export function staggerMs(n: number): number {
+export function staggerMs(n: number, spread = 1200): number {
   if (n <= 1) return 0;
-  return Math.max(40, Math.min(140, Math.round(1200 / n)));
+  return Math.max(spread >= 1200 ? 40 : 20, Math.min(140, Math.round(spread / n)));
 }
 
 /** Where a pin starts: its spot on the map when that is on screen, else just above its slot. */
@@ -83,14 +83,17 @@ let players = 0;
 /** PinDropFx says it is on screen; without it, dropPins resolves at once instead of holding the ending. */
 export function pinDropPlayer(on: boolean): void { players += on ? 1 : -1; }
 
+/** How fast one drop plays: the phone's day walk (lib/fx/dayWalk) plays each day quicker. */
+export interface DropPace { flightMs?: number; spreadMs?: number }
+
 /** Plays the drop (components/fx/PinDropFx) and resolves when it is done, or after MAX_TOTAL_MS. */
-export function dropPins(items: PinDropItem[]): Promise<void> {
+export function dropPins(items: PinDropItem[], pace: DropPace = {}): Promise<void> {
   if (typeof window === "undefined" || !items.length || players <= 0) return Promise.resolve();
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return Promise.resolve();
   return new Promise((resolve) => {
     let done = false;
     const finish = () => { if (!done) { done = true; resolve(); } };
     window.setTimeout(finish, MAX_TOTAL_MS);
-    window.dispatchEvent(new CustomEvent(PIN_DROP_EVENT, { detail: { items, done: finish } }));
+    window.dispatchEvent(new CustomEvent(PIN_DROP_EVENT, { detail: { items, done: finish, pace } }));
   });
 }

@@ -27,7 +27,9 @@ export function useMonthSlide({ onNext, onPrev, threshold = 50 }: { onNext: () =
     const w = box.current?.offsetWidth || 320;
     setAnimate(false);
     setX(dir * w + from);
-    requestAnimationFrame(() => requestAnimationFrame(() => { setAnimate(true); setX(0); }));
+    // A timer, not animation frames: frames can stall in a background tab and
+    // would leave the month off to the side (seen in the preview pane, 20 Dec 2026).
+    setTimeout(() => { setAnimate(true); setX(0); }, 30);
   }, [onNext, onPrev]);
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {

@@ -17,6 +17,8 @@ import { findRequest } from "@/lib/find/request";
 import type { FindResult } from "@/lib/find/merge";
 import { picksNeeded, pickPlaces, widerLabels, draftCentre, MORE_TODO_KINDS } from "@/lib/plan/createTrip";
 import { dropPins, pauseBeforeEnd } from "@/lib/fx/pinDrop";
+import { walkSteps, saveWalk } from "@/lib/fx/dayWalk";
+import { isPhone } from "@/lib/device";
 import { PIN_COLORS } from "@/lib/mapPins";
 import { createDays } from "@/lib/plan/startHere";
 
@@ -214,9 +216,20 @@ export default function PlanMyTripSheet({
     onDrafted([...added, ...created]);
     // The pins drop onto their days (lib/fx/pinDrop, 20 Dec 2026), then the
     // ending (18 Dec 2026): the trip, its dates and the areas just planned.
-    void dropPins(created.map((c) => ({ id: c.id, lat: c.place?.lat ?? null, lng: c.place?.lng ?? null, color: PIN_COLORS[(c.place?.type ?? "activity") as keyof typeof PIN_COLORS] ?? PIN_COLORS.activity })))
-      .then(() => pauseBeforeEnd())
-      .then(() => playPlanEnd(planEndWords(trip, regionLabels)));
+    const drops = created.map((c) => ({ id: c.id, dayId: c.day_id, lat: c.place?.lat ?? null, lng: c.place?.lng ?? null, color: PIN_COLORS[(c.place?.type ?? "activity") as keyof typeof PIN_COLORS] ?? PIN_COLORS.activity }));
+    const words = planEndWords(trip, regionLabels);
+    // On a phone only one day is on screen, so Roam walks through the planned
+    // days, each one's pins dropping in (lib/fx/dayWalk, components/fx/DayWalk).
+    const steps = isPhone(navigator.userAgent, null) ? walkSteps(days, drops) : [];
+    if (steps.length) {
+      saveWalk({ tripId: trip.id, steps, words, at: Date.now() });
+      router.refresh();
+      router.push(`/trips/${trip.id}/days/${steps[0].dayId}`);
+    } else {
+      void dropPins(drops)
+        .then(() => pauseBeforeEnd())
+        .then(() => playPlanEnd(words));
+    }
     // Each card's Intent and Know before you go, for every planned day at once
     // (hooks/useCardNotes): screens showing the cards fold the notes in.
     void requestNotes(trip.id, withIds.map((w) => w.id));

@@ -11,7 +11,7 @@
 import { useEffect } from "react";
 import {
   PIN_DROP_EVENT, FLIGHT_MS, WAIT_FOR_SLOT_MS, staggerMs, startPoint, dropKeyframes, projectOnMap, pinDropPlayer,
-  type PinDropItem,
+  type PinDropItem, type DropPace,
 } from "@/lib/fx/pinDrop";
 
 function onScreen(el: HTMLElement): DOMRect | null {
@@ -40,13 +40,13 @@ export default function PinDropFx() {
   useEffect(() => {
     pinDropPlayer(true);
     const on = async (e: Event) => {
-      const { items, done } = (e as CustomEvent<{ items: PinDropItem[]; done: () => void }>).detail;
+      const { items, done, pace = {} } = (e as CustomEvent<{ items: PinDropItem[]; done: () => void; pace?: DropPace }>).detail;
       const slots = await waitForSlots(items.map((i) => i.id));
       // A moment for the screen to settle after it opened (the phone's day).
       await new Promise((r) => setTimeout(r, 150));
       const flying = items.filter((i) => slots.has(i.id));
       if (!flying.length) { done(); return; }
-      const gap = staggerMs(flying.length);
+      const gap = staggerMs(flying.length, pace.spreadMs);
       const view = { width: window.innerWidth, height: window.innerHeight };
       let left = flying.length;
       flying.forEach((item, n) => {
@@ -62,7 +62,7 @@ export default function PinDropFx() {
         document.body.appendChild(ghost);
         el.style.visibility = "hidden";
         const a = ghost.animate(dropKeyframes(from, { left: r.left, top: r.top, width: r.width, height: r.height }, item.color, css.borderRadius || "8px", bg), {
-          duration: FLIGHT_MS, delay: n * gap, easing: "cubic-bezier(.4,0,.2,1)", fill: "both",
+          duration: pace.flightMs ?? FLIGHT_MS, delay: n * gap, easing: "cubic-bezier(.4,0,.2,1)", fill: "both",
         });
         const land = () => { el.style.visibility = ""; ghost.remove(); if (--left === 0) done(); };
         a.onfinish = land;

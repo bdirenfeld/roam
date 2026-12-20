@@ -1,5 +1,6 @@
 "use client";
 import { otherStayNights } from "@/lib/stays/stayPick";
+import DayWalk from "@/components/fx/DayWalk";
 import { useGuidanceScreen, useWalkthrough } from "@/components/onboarding/JourneyGuidanceContext";
 import { isTravelLeg } from "@/lib/travel/leg";
 
@@ -944,6 +945,8 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
 
   return (
     <div className="flex flex-col h-dvh md:block md:h-auto">
+      {/* The phone walk after Plan it for me (components/fx/DayWalk). */}
+      {!readOnly && <DayWalk tripId={trip.id} dayId={dayWithCards.id} />}
       {/* Mobile-only trip header — h-[58px] is constant; the subtitle row always reserves its height */}
       {/* Sticky, not just flex-shrink-0. It sits in an h-dvh column so it
           should never scroll — but something outside that column does the
