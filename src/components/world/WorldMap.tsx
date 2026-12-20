@@ -14,7 +14,7 @@ import { fitZoom, detailMinZoom } from "@/lib/world/globe";
 import TripCard from "@/components/ui/TripCard";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
-import { fetchClimate, compactAddress } from "@/lib/wishlist/climate";
+import { compactAddress } from "@/lib/wishlist/climate";
 import { fetchPredictions, predMain, predSecondary, type Prediction } from "@/lib/places/predictions";
 import { countByKind, shownPins, subCounts, worldPins, type PinKind, type WorldPin } from "@/lib/world/pins";
 import { googleSummary } from "@/lib/world/googleFacts";
@@ -242,10 +242,9 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
       const already = wishlist.find((w) => w.place_id === placeId || (w.lat != null && w.lng != null && Math.abs(w.lat - place.lat) < 0.05 && Math.abs(w.lng - place.lng) < 0.05));
       if (already) { setQuery(""); setSelected(`wish:${already.id}`); return; }
       const name = place.title || predMain(p);
-      const climate = await fetchClimate(place.lat, place.lng).catch(() => null);
       const { data: row, error } = await supabase.from("wishlist_destinations").insert({
         user_id: userId, name, location: compactAddress(place.address ?? "", name), lat: place.lat, lng: place.lng,
-        drive_hours: null, budget: null, best_time: null, why: null, source: "app", climate, place_id: placeId,
+        drive_hours: null, budget: null, best_time: null, why: null, source: "app", climate: null, place_id: placeId,
       }).select("id, name, location, lat, lng, why, place_id, about").single();
       if (error || !row) throw error ?? new Error("insert");
       const saved = { ...(row as Omit<WishWithPlace, "place">), place: place as Place };
