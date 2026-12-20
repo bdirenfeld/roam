@@ -45,8 +45,10 @@ describe("PartyPicker", () => {
     expect(screen.queryByTestId("age-list")).toBeNull();
     fireEvent.click(screen.getByLabelText("Kid 1's age"));
     const list = screen.getByTestId("age-list");
-    expect(list.className).toContain("absolute");
-    expect(list.className).toMatch(/max-h-\[\d+px\]/);
+    // On the page itself, so a card with rounded, clipped corners (Settings) cannot cut it off.
+    expect(list.parentElement).toBe(document.body);
+    expect(list.className).toContain("fixed");
+    expect(parseInt(list.style.maxHeight)).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("option", { name: "3 yrs" }));
     expect(screen.queryByTestId("age-list")).toBeNull();
   });

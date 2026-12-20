@@ -35,7 +35,7 @@ export default function ConfirmDelete({
         role="alertdialog"
         aria-modal="true"
         aria-label={`Delete ${title}?`}
-        className={`fixed left-3 right-3 ${z} mx-auto max-w-[340px] rounded-2xl bg-white p-4 shadow-xl md:left-1/2 md:right-auto md:top-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] md:bottom-auto`}
+        className={`fixed left-3 right-3 ${z} mx-auto max-w-[340px] rounded-2xl bg-white p-4 text-center shadow-xl md:left-1/2 md:right-auto md:top-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 bottom-[calc(env(safe-area-inset-bottom,0px)+12px)] md:bottom-auto`}
       >
         <p className="text-[16px] font-semibold leading-snug text-gray-900">Delete &ldquo;{title}&rdquo;?</p>
         <p className="mt-1 text-[13px] text-gray-500">This can’t be undone.</p>

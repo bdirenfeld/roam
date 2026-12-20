@@ -15,6 +15,11 @@ describe("the one delete box", () => {
     expect(box.innerHTML).not.toMatch(/text-\[22px\]|py-3\.5|w-full/);
   });
 
+  it("its words are centred (Brennan, 20 Dec 2026)", () => {
+    render(<ConfirmDelete title="Paris" onConfirm={() => {}} onCancel={() => {}} />);
+    expect(screen.getAllByRole("alertdialog").at(-1)!.className).toContain("text-center");
+  });
+
   it("Delete deletes, Cancel and tapping outside close", () => {
     const yes = vi.fn(), no = vi.fn();
     const { container } = render(<ConfirmDelete title="Test" onConfirm={yes} onCancel={no} />);
