@@ -11,6 +11,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import WorldFx from "./WorldFx";
 import { fitZoom, detailMinZoom } from "@/lib/world/globe";
+import { ringKeyframes, ringTimings, RING_STYLE, RING_TOTAL_MS } from "@/lib/world/saveRing";
 import TripCard from "@/components/ui/TripCard";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
@@ -99,6 +100,9 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
   const token = useRef<string>("");
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("mapbox-gl").Map | null>(null);
+  const mbRef = useRef<typeof import("mapbox-gl").default | null>(null);
+  // A place just saved from search: its pin's foot rings once its card opens (lib/world/saveRing).
+  const ringNext = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
 
   const pins = useMemo(() => worldPins(trips, wishlist, home, been), [trips, wishlist, home, been]);
@@ -116,6 +120,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     import("mapbox-gl").then(async (m) => {
       if (gone || !box.current) return;
       const mapboxgl = m.default;
+      mbRef.current = mapboxgl;
       mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
       let fit = fitZoom(box.current.clientWidth, box.current.clientHeight);
       map = new mapboxgl.Map({
@@ -185,6 +190,28 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     map.setLayoutProperty("pins", "icon-size", selected ? ["case", ["==", ["get", "key"], selected], 1.5, 1] : 1);
   }, [ready, pins, kinds, subs, selected]);
 
+  // Two light rings ripple out from a pin's foot, under a copy of the selected pin so they never
+  // cross it (the map's own pin is drawn on the canvas, beneath any marker). Less motion: none.
+  const ringAt = useCallback((lng: number, lat: number) => {
+    const map = mapRef.current, mb = mbRef.current;
+    if (!map || !mb || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const el = document.createElement("div");
+    el.style.cssText = "width:0;height:0;pointer-events:none;";
+    const rings = ringTimings().map((t) => {
+      const r = document.createElement("div");
+      r.style.cssText = RING_STYLE;
+      el.appendChild(r);
+      return { r, t };
+    });
+    const pin = document.createElement("div");
+    pin.style.cssText = "position:absolute;left:-19.5px;top:-48px;width:39px;height:48px;pointer-events:none;";
+    pin.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="39" height="48" viewBox="0 0 26 32"><path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="${COLOR.wish}" stroke="white" stroke-width="1.6"/><g transform="translate(6.4 6.2) scale(0.55)">${ICON.wish}</g></svg>`;
+    el.appendChild(pin);
+    const marker = new mb.Marker({ element: el, anchor: "center" }).setLngLat([lng, lat]).addTo(map);
+    for (const { r, t } of rings) r.animate?.(ringKeyframes(), { ...t, easing: "ease-out" });
+    window.setTimeout(() => marker.remove(), RING_TOTAL_MS + 50);
+  }, []);
+
   // A place card sits above its pin: bring the pin into the lower part of the view, then anchor.
   const anchorCard = useCallback((p: WorldPin) => {
     const map = mapRef.current, el = box.current;
@@ -193,11 +220,12 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
       const pt = map.project([p.lng, p.lat]);
       const r = el.getBoundingClientRect();
       setAnchor({ x: r.left + pt.x, y: r.top + pt.y - 22 });
+      if (ringNext.current === p.key) { ringNext.current = null; ringAt(p.lng, p.lat); }
     };
     const h = el.clientHeight;
     map.once("moveend", toAnchor);
     map.easeTo({ center: [p.lng, p.lat], offset: [0, Math.round(h * 0.18)], zoom: Math.max(map.getZoom(), 3.4), duration: 600 });
-  }, []);
+  }, [ringAt]);
 
   // Every card, a place's or a journey's, opens on its pin, phone and computer alike (10 Dec 2026:
   // the phone's journey card sat at the foot of the screen, unlike everything else).
@@ -260,6 +288,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         });
       }
       setQuery("");
+      ringNext.current = `wish:${saved.id}`;
       setSelected(`wish:${saved.id}`);
       toast({
         message: "Saved to your wishlist.",
