@@ -2,6 +2,9 @@
 // Roam — Database Types
 // ============================================================
 
+/** One city of a multi-city journey: it starts the day the one before ends (the move day). */
+export interface TripCity { name: string; lat: number; lng: number; start: string; end: string }
+
 export type CardType = 'logistics' | 'activity' | 'food'
 export type CardStatus = 'interested' | 'on_map' | 'in_itinerary' | 'cut'
 export type TripStatus = 'planning' | 'active' | 'completed'
@@ -43,6 +46,8 @@ export interface Trip {
   accommodation_address: string | null
   /** Nights per base, set by the owner, keyed by the base's label. Null = the brief's own split. */
   stay_nights: Record<string, number> | null
+  /** Multi-city journeys (lib/trip/cities): null for one city. */
+  cities?: TripCity[] | null
   /** To book ticks (Bookings sheet, 6 Oct 2026): flights / stays / car → "booked" | "skip". Migration 016. */
   booking_checklist?: Record<string, string> | null
   status: TripStatus

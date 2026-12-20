@@ -47,7 +47,7 @@ export interface Paced {
 }
 
 /** Apply the trip's pace to the days Plan my trip may fill. */
-export function paceDays(days: DraftDay[], kids: boolean): Paced {
+export function paceDays(days: DraftDay[], kids: boolean, openEnd = false): Paced {
   const pace = paceOf(days.length);
   const nearOnly = new Set<string>();
   if (pace === "weekend") return { pace, days, nearOnly, maxRun: Infinity, farFirst: true, breaksNeeded: 0 };
@@ -58,7 +58,7 @@ export function paceDays(days: DraftDay[], kids: boolean): Paced {
     if (i === 1) nearOnly.add(d.id);
     // The going-home day: near home and half a day at most, never a day trip
     // (a 14-night Lisbon draft put Sintra on it, 20 Dec 2026).
-    if (i === days.length - 1) { nearOnly.add(d.id); return { ...d, free: Math.min(d.free, 0.5) }; }
+    if (i === days.length - 1 && !openEnd) { nearOnly.add(d.id); return { ...d, free: Math.min(d.free, 0.5) }; }
     return d;
   });
   return { pace, days: out, nearOnly, maxRun, farFirst: false, breaksNeeded: breaksFor(out, maxRun) };

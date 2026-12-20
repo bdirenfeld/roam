@@ -35,6 +35,8 @@ import { isHouseholdOwner } from "@/lib/household";
 import PartyPicker from "@/components/trip/PartyPicker";
 import { partyFrom, agesFrom, ageForward, partySize as sizeOf, type Party } from "@/lib/party";
 import { useMonthSlide } from "@/hooks/useMonthSlide";
+import ExtraCity from "./ExtraCity";
+import { checkCities } from "@/lib/trip/cities";
 import { tripDates } from "@/lib/tripDates";
 import { canCreateJourney, type Entitlement, isPaymentRequired } from "@/lib/paywall/allowance";
 import JourneyPaywall from "@/components/trip/JourneyPaywall";
@@ -189,6 +191,26 @@ export default function NewJourneyForm({
   const [endDate,       setEndDate]       = useState(seededDates?.end ?? "");
   // Adults, kids with ages, seniors (lib/party). Starts from the last journey.
   const [party,         setParty]         = useState<Party>({ adults: 1, seniors: 0, kids: [] });
+  // More cities (20 Dec 2026, Brennan's mock): each starts the day the one
+  // before ends, so only its last day is picked (lib/trip/cities).
+  const [extra, setExtra] = useState<{ name: string; lat: number | null; lng: number | null; end: string }[]>([]);
+  const [cityPick, setCityPick] = useState<number | null>(null);
+  const cityStart = useCallback((k: number) => (k === 0 ? endDate : extra[k - 1]?.end ?? ""), [endDate, extra]);
+  const tripEnd = extra.length ? extra[extra.length - 1].end || endDate : endDate;
+  // A city whose last day is no longer after its start (an earlier city moved) loses its dates.
+  useEffect(() => {
+    setExtra((prev) => {
+      let from = endDate, changed = false;
+      const next = prev.map((c) => {
+        const ok = !c.end || (!!from && c.end > from);
+        if (!ok) changed = true;
+        const out = ok ? c : { ...c, end: "" };
+        from = out.end;
+        return out;
+      });
+      return changed ? next : prev;
+    });
+  }, [endDate, extra]);
   // A cruise is decided when the journey is planned (Brennan, 27 Sep 2026),
   // so it is asked here; Settings changes it later. It follows the name
   // ("… cruise") until the row itself is tapped.
@@ -533,6 +555,21 @@ export default function NewJourneyForm({
     setPickStart(startDate || null);
     setPickEnd(endDate || null);
     setPickPhase("start");
+    setCityPick(null);
+    setShowDatePicker(true);
+  };
+
+  // A later city's dates: the same calendar, its first day fixed, one tap for the last.
+  const openCityPicker = (k: number) => {
+    const from = cityStart(k);
+    if (!from) return;
+    const d = new Date((extra[k].end || from) + "T00:00:00");
+    setCalYear(d.getFullYear());
+    setCalMonth(d.getMonth());
+    setPickStart(from);
+    setPickEnd(extra[k].end || null);
+    setPickPhase("end");
+    setCityPick(k);
     setShowDatePicker(true);
   };
 
@@ -559,6 +596,7 @@ export default function NewJourneyForm({
   };
 
   const handleDayClick = (dateStr: string) => {
+    if (cityPick !== null) { if (pickStart && dateStr > pickStart) setPickEnd(dateStr); return; }
     if (pickPhase === "start") {
       setPickStart(dateStr);
       setPickEnd(null);
@@ -579,6 +617,13 @@ export default function NewJourneyForm({
   };
 
   const handleDateDone = () => {
+    if (cityPick !== null) {
+      const k = cityPick;
+      if (pickEnd) setExtra((prev) => prev.map((c, i) => (i === k ? { ...c, end: pickEnd } : c)));
+      setCityPick(null);
+      setShowDatePicker(false);
+      return;
+    }
     if (pickStart) setStartDate(pickStart);
     if (pickEnd) setEndDate(pickEnd);
     else if (pickStart) setEndDate(pickStart);
@@ -606,7 +651,9 @@ export default function NewJourneyForm({
     ? `${fmtDate(pickStart)} → …`
     : "Select start date";
 
-  const isValid = !!destination && !!tripName.trim() && !!startDate && !!endDate && endDate >= startDate;
+  const extraDone = extra.every((c) => c.lat != null && c.lng != null && !!c.end);
+  const isValid = !!destination && !!tripName.trim() && !!startDate && !!endDate && endDate >= startDate && extraDone;
+  const canAddCity = !practiceDestinations && !!destination && !!startDate && !!endDate && endDate > startDate && extraDone && extra.length < 6;
 
   // planForMe (19 Dec 2026, Brennan): "Plan it for me" opens the journey with its
   // days being filled (the phone's map, the computer's week, both ?create=1, which
@@ -635,7 +682,14 @@ export default function NewJourneyForm({
       destination_lat: destination.lat,
       destination_lng: destination.lng,
       start_date:      startDate,
-      end_date:        endDate,
+      end_date:        tripEnd,
+      // Several cities, in order (lib/trip/cities); null for one.
+      cities: extra.length && destination
+        ? checkCities([
+            { name: destination.name, lat: destination.lat, lng: destination.lng, start: startDate, end: endDate },
+            ...extra.map((c, k) => ({ name: c.name, lat: c.lat as number, lng: c.lng as number, start: cityStart(k), end: c.end })),
+          ])
+        : null,
       party_size:      sizeOf(party),
       party_ages:      agesFrom(party, null),
       cruise,
@@ -653,7 +707,7 @@ export default function NewJourneyForm({
 
     // tripDates counts in UTC: local midnights lost the last day across the
     // spring clock change (6 Oct 2026).
-    const days = tripDates(startDate, endDate).map((date, i) => ({
+    const days = tripDates(startDate, tripEnd).map((date, i) => ({
       id:         crypto.randomUUID(),
       trip_id:    tripId,
       date,
@@ -711,7 +765,7 @@ export default function NewJourneyForm({
     if (seed?.then) router.push(`${seed.then}&into=${tripId}`);
     else if (onCreated) onCreated(tripId, landing);
     else router.push(landing);
-  }, [isValid, saving, destination, tripName, startDate, endDate, party, cruise, coverUrl, inviteEmails, router, onCreated, toast, seed?.then]);
+  }, [isValid, saving, destination, tripName, startDate, endDate, tripEnd, extra, cityStart, party, cruise, coverUrl, inviteEmails, router, onCreated, toast, seed?.then]);
 
   return (
     <div className={overlay ? "flex-1 min-h-0 flex flex-col bg-white" : "flex flex-col min-h-dvh bg-white"}>
@@ -880,6 +934,28 @@ export default function NewJourneyForm({
             )}
           </button>
 
+          {extra.map((c, k) => (
+            <ExtraCity
+              key={k}
+              index={k}
+              start={cityStart(k)}
+              value={c}
+              onPlace={(p) => setExtra((prev) => prev.map((x, i) => (i === k ? { ...x, name: p?.name ?? x.name, lat: p?.lat ?? null, lng: p?.lng ?? null } : x)))}
+              onDates={() => openCityPicker(k)}
+              onRemove={() => setExtra((prev) => prev.filter((_, i) => i !== k))}
+            />
+          ))}
+          {canAddCity && (
+            <button
+              type="button"
+              onClick={() => setExtra((prev) => [...prev, { name: "", lat: null, lng: null, end: "" }])}
+              className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left text-[14px]"
+              style={{ color: "#B0541F" }}
+            >
+              <span className="w-20 flex-shrink-0" />+ Add a city
+            </button>
+          )}
+
           <PartyPicker party={party} onChange={(p) => { partyTouched.current = true; setParty(p); }} labelClass="text-[#1A1A2E]" />
 
           {/* Cruise — the ship is the stay: the Budget prices a fare, and
@@ -974,13 +1050,20 @@ export default function NewJourneyForm({
 
             {/* Sheet title */}
             <p className="text-center font-display italic text-base text-gray-900 pb-3 flex-shrink-0">
-              Select dates
+              {cityPick !== null ? `Dates in ${(extra[cityPick]?.name ?? "").split(",")[0]}` : "Select dates"}
             </p>
+            {/* The cities before this one, shaded on the calendar. */}
+            {cityPick !== null && (
+              <p className="text-center text-[11px] pb-2 -mt-1 flex-shrink-0" style={{ color: "rgba(26,26,46,0.6)" }} data-testid="city-key">
+                <span aria-hidden className="inline-block w-2.5 h-2.5 rounded-sm align-[-1px] mr-1.5" style={{ background: "rgba(13,148,136,0.18)" }} />
+                {[destination?.name ?? "", ...extra.slice(0, cityPick).map((c) => c.name)].map((n) => n.split(",")[0]).join(" · ")}
+              </p>
+            )}
 
             <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-2">
               {/* Quick windows — every school break, long weekend and saved
                   ideal window in the rolling year with no journey on it. */}
-              {quickWindows.length > 0 && (
+              {quickWindows.length > 0 && cityPick === null && (
                 <div className="relative mb-3">
                   <div
                     ref={chipScrollerRef}
@@ -1100,12 +1183,15 @@ export default function NewJourneyForm({
                   const inRange    = !!(pickStart && pickEnd && dateStr > pickStart && dateStr < pickEnd);
                   // A new journey can't start on a day already gone: those
                   // days show but don't take a tap, and today wears a ring.
-                  const isPast  = dateStr < todayStr;
+                  // A later city: days before it are the cities already chosen, shaded, and take no tap.
+                  const isEarlier = cityPick !== null && !!pickStart && dateStr >= startDate && dateStr < pickStart;
+                  const isPast  = dateStr < todayStr || (cityPick !== null && !!pickStart && dateStr < pickStart);
                   const isToday = dateStr === todayStr;
                   return (
                     <div
                       key={dateStr}
                       className={`relative h-9 flex items-center justify-center ${inRange ? "bg-[#1A1A2E]/10" : ""}`}
+                      style={isEarlier ? { background: "rgba(13,148,136,0.18)" } : undefined}
                     >
                       <button
                         onClick={() => handleDayClick(dateStr)}
@@ -1129,7 +1215,7 @@ export default function NewJourneyForm({
               </div>
 
               {/* Verdict — is this range any good? */}
-              {verdict && (
+              {verdict && cityPick === null && (
                 <div
                   className="mt-3 rounded-lg px-2.5 py-2 text-[11px] leading-[1.5]"
                   style={{

@@ -142,3 +142,38 @@ describe("Plan it for me or I'll plan it myself (19 Dec 2026)", { timeout: 20000
     expect(screen.queryByRole("button", { name: "Plan it for me" })).toBeNull();
   });
 });
+
+describe("more than one city (20 Dec 2026)", { timeout: 20000 }, () => {
+  it("+ Add a city: its dates start the day the last city ends, and you tap only the day you leave", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({
+      predictions: [{ description: "Florence, Italy", place_id: "gF", structured_formatting: { main_text: "Florence", secondary_text: "Italy" } }],
+      result: { geometry: { location: { lat: 43.77, lng: 11.25 } } },
+    }) })));
+    const seed = { destDisplay: "Rome, Italy", destLat: 41.9, destLng: 12.5, start: "2027-07-03", end: "2027-07-07" };
+    await act(async () => { render(<NewJourneyForm variant="overlay" onDismiss={vi.fn()} seed={seed as never} />); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "+ Add a city" })); });
+    const input = screen.getByLabelText("City 2");
+    await act(async () => { fireEvent.change(input, { target: { value: "Flor" } }); });
+    await waitFor(() => expect(screen.getByText("Florence")).toBeTruthy(), { timeout: 2000 });
+    await act(async () => { fireEvent.click(screen.getByText("Florence")); });
+    const dates = screen.getByRole("button", { name: "Dates in city 2" }) as HTMLButtonElement;
+    await waitFor(() => expect(dates.disabled).toBe(false));
+    // No new journey can be made while a city has no dates.
+    expect((screen.getByRole("button", { name: "Plan it for me" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { fireEvent.click(dates); });
+    expect(screen.getByText("Dates in Florence")).toBeTruthy();
+    expect(screen.getByTestId("city-key").textContent).toContain("Rome");
+    expect((screen.getByRole("button", { name: "5" }) as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "10" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Done" })); });
+    expect(dates.textContent).toContain("Jul 7 → Jul 10");
+    expect(dates.textContent).toContain("3 nights");
+    expect(screen.getByRole("button", { name: "+ Add a city" })).toBeTruthy();
+  });
+
+  it("one city: no extra rows, the form is as it was", async () => {
+    await act(async () => { render(<NewJourneyForm variant="overlay" onDismiss={vi.fn()} />); });
+    expect(screen.queryByLabelText("City 2")).toBeNull();
+    expect(screen.queryByRole("button", { name: "+ Add a city" })).toBeNull();
+  });
+});

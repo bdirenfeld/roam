@@ -1,0 +1,110 @@
+"use client";
+
+/**
+ * One more city on a new journey (20 Dec 2026, Brennan's multi-city mock):
+ * the same Destination and Dates rows as the first city. Its dates open the
+ * same calendar, which starts it the day the city before ends (lib/trip/cities).
+ */
+import { useEffect, useRef, useState } from "react";
+
+export interface ExtraCityValue { name: string; lat: number; lng: number; end: string }
+
+interface Prediction { description: string; place_id: string; structured_formatting?: { main_text?: string; secondary_text?: string } }
+
+const fmt = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+export default function ExtraCity({
+  index, start, value, onPlace, onDates, onRemove,
+}: {
+  index: number;
+  /** The day this city starts: the day the one before ends. */
+  start: string;
+  value: { name: string; lat: number | null; lng: number | null; end: string };
+  onPlace: (p: { name: string; lat: number; lng: number } | null) => void;
+  onDates: () => void;
+  onRemove: () => void;
+}) {
+  const [input, setInput] = useState(value.name);
+  const [list, setList] = useState<Prediction[]>([]);
+  const [busy, setBusy] = useState(false);
+  const picked = useRef(value.name);
+  const token = useRef(typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Math.random()));
+  const placed = value.lat != null && value.lng != null && value.name === input;
+
+  useEffect(() => {
+    if (input.length < 2 || input === picked.current) { setList([]); return; }
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/places/autocomplete?input=${encodeURIComponent(input)}&sessiontoken=${token.current}&types=(cities)`);
+        const j = await r.json() as { predictions?: Prediction[] };
+        setList((j.predictions ?? []).slice(0, 5));
+      } catch { setList([]); }
+    }, 300);
+    return () => clearTimeout(t);
+  }, [input]);
+
+  const choose = async (p: Prediction) => {
+    picked.current = p.description;
+    setInput(p.description);
+    setList([]);
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/places/details?place_id=${encodeURIComponent(p.place_id)}&sessiontoken=${token.current}`);
+      const j = await r.json() as { result?: { geometry?: { location?: { lat: number; lng: number } } } };
+      const loc = j.result?.geometry?.location;
+      if (loc) onPlace({ name: p.description, lat: loc.lat, lng: loc.lng });
+      token.current = crypto.randomUUID();
+    } catch { /* ignore */ } finally { setBusy(false); }
+  };
+
+  const nights = value.end ? Math.round((Date.parse(value.end) - Date.parse(start)) / 86400000) : null;
+
+  return (
+    <div data-testid={`city-${index + 2}`}>
+      <div className="flex items-center px-5 py-[14px] border-b border-black/5 relative">
+        <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">Destination</span>
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => { setInput(e.target.value); if (value.lat != null) onPlace(null); }}
+          onBlur={() => { if (!placed && !busy && list[0]) void choose(list[0]); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && list[0]) { e.preventDefault(); void choose(list[0]); } }}
+          placeholder="Next city"
+          aria-label={`City ${index + 2}`}
+          autoComplete="off"
+          className="flex-1 min-w-0 text-[14px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.4)]"
+        />
+        <button type="button" onClick={onRemove} aria-label={`Remove city ${index + 2}`} className="ml-2 w-6 h-6 flex items-center justify-center text-[16px] leading-none flex-shrink-0" style={{ color: "rgba(26,26,46,0.4)" }}>×</button>
+        {list.length > 0 && (
+          <div className="absolute left-0 right-0 top-full z-20 bg-white rounded-xl shadow-sheet border border-gray-100 overflow-hidden mx-3">
+            {list.map((s) => (
+              <button
+                key={s.place_id}
+                type="button"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={() => void choose(s)}
+                className="w-full text-left px-4 py-3 border-b border-gray-50 last:border-0"
+              >
+                <p className="text-[13px] font-semibold text-gray-900 leading-tight">{s.structured_formatting?.main_text ?? s.description.split(",")[0]}</p>
+                {s.structured_formatting?.secondary_text && <p className="text-[11px] text-gray-400 mt-0.5">{s.structured_formatting.secondary_text}</p>}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={onDates}
+        disabled={!placed}
+        aria-label={`Dates in city ${index + 2}`}
+        className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left disabled:opacity-50"
+      >
+        <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">Dates</span>
+        <span className={`flex-1 text-[14px] ${value.end ? "text-[#1A1A2E]" : "text-[rgba(26,26,46,0.4)]"}`}>
+          {value.end ? `${fmt(start)} → ${fmt(value.end)}` : "Select dates"}
+        </span>
+        {nights !== null && <span className="text-[11px] text-gray-400 flex-shrink-0">{nights} night{nights !== 1 ? "s" : ""}</span>}
+      </button>
+    </div>
+  );
+}

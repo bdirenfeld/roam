@@ -57,7 +57,7 @@ export const LATE_BAR = 21 * 60;
  * a flight is saved — Japan has none, and its first draft put a full day at
  * DisneySea on the day they land (29 Sep 2026).
  */
-export function draftDays(days: Pick<Day, "id" | "date" | "day_number">[], scheduled: Card[]): DraftDay[] {
+export function draftDays(days: Pick<Day, "id" | "date" | "day_number">[], scheduled: Card[], openEnd = false): DraftDay[] {
   const ordered = [...days].sort((a, b) => a.day_number - b.day_number);
   // Days on a cruise ship take nothing from the planner (./cruiseDays).
   const atSea = cruiseDayIds(ordered, scheduled);
@@ -67,10 +67,12 @@ export function draftDays(days: Pick<Day, "id" | "date" | "day_number">[], sched
     const taken = on.some((c) => c.place?.type === "activity" || (!c.place && !!cardTimes(c).start));
     // An airport counts as a flight however it was saved (./airports).
     const flight = on.some((c) => FLIGHT.has(c.place?.sub_type ?? "") || isAirport(c));
-    const edge = ordered.length > 2 && (i === 0 || i === ordered.length - 1);
+    // openEnd: one city of several, whose last day is a full day there, not
+    // the day home (lib/trip/cities, 20 Dec 2026). Its first day is the move.
+    const edge = ordered.length > 2 && (i === 0 || (!openEnd && i === ordered.length - 1));
     const free = taken ? 0 : flight || edge ? 0.5 : 1;
     // A morning departure or an afternoon landing leaves nothing to plan.
-    return { id: d.id, date: d.date, free: freeWithin(dayBounds(on, { first: i === 0, last: i === ordered.length - 1 }), free) };
+    return { id: d.id, date: d.date, free: freeWithin(dayBounds(on, { first: i === 0, last: !openEnd && i === ordered.length - 1 }), free) };
   });
 }
 
@@ -159,10 +161,10 @@ export function spreadGroups(pins: Pin[], kids: boolean, free: number): Grouping
   return grouping;
 }
 
-export function previewDraft(cards: Card[], days: Pick<Day, "id" | "date" | "day_number">[], kids: boolean): DraftPreview {
+export function previewDraft(cards: Card[], days: Pick<Day, "id" | "date" | "day_number">[], kids: boolean, openEnd = false): DraftPreview {
   const pins = pinsToPlan(cards, days);
   const scheduled = cards.filter((c) => c.status === "in_itinerary" && c.day_id);
-  const paced = paceDays(draftDays(days, scheduled), kids);
+  const paced = paceDays(draftDays(days, scheduled, openEnd), kids, openEnd);
   const free = freeDays(paced.days) - paced.breaksNeeded;
   const grouping = spreadGroups(pins, kids, free);
   const regions = grouping.regions.filter((r) => r.days > 0).map((r) => {
@@ -202,11 +204,11 @@ export function buildDraft(
   tripId: string,
   cards: Card[],
   days: Pick<Day, "id" | "date" | "day_number">[],
-  opts: { kids: boolean; regions?: number[] },
+  opts: { kids: boolean; regions?: number[]; openEnd?: boolean },
 ): { rows: DraftRow[]; dayIds: string[]; leftOut: number; meals: { placed: MealPlaced[]; left: MealLeft[] } } {
-  const { grouping } = previewDraft(cards, days, opts.kids);
+  const { grouping } = previewDraft(cards, days, opts.kids, opts.openEnd);
   const scheduled = cards.filter((c) => c.status === "in_itinerary" && c.day_id);
-  const paced = paceDays(draftDays(days, scheduled), opts.kids);
+  const paced = paceDays(draftDays(days, scheduled, opts.openEnd), opts.kids, opts.openEnd);
   const dd = paced.days;
   const dayIds = dd.map((d) => d.id);
   const hotel = scheduled.find((c) => (c.place?.sub_type === "hotel" || c.place?.sub_type === "accommodation") && c.place.lat != null);
@@ -221,7 +223,7 @@ export function buildDraft(
   for (const p of placed) {
     const on = scheduled.filter((c) => c.day_id === p.dayId);
     const i = dayIds.indexOf(p.dayId);
-    const edge: DayEdge = { first: i === 0, last: i === dayIds.length - 1 };
+    const edge: DayEdge = { first: i === 0, last: !opts.openEnd && i === dayIds.length - 1 };
     const picked = [...p.group.items, ...p.group.meals].map((pin) => byId.get(pin.id)).filter((c): c is Card => !!c);
     const { toAdd, times } = planBatch(picked, on, stayAnchor(dayIds, scheduled, p.dayId), { edge });
     // The planner's order, then real lengths and opening hours (./retime).
@@ -341,7 +343,7 @@ export function buildDraft(
     const busy = [
       ...on.flatMap((c) => { const t = cardTimes(c); return t.start ? [{ start: toMin(t.start), end: t.end ? toMin(t.end) : toMin(t.start) + 60 }] : []; }),
       ...mine.flatMap((r) => (r.start_time ? [{ start: toMin(r.start_time), end: r.end_time ? toMin(r.end_time) : toMin(r.start_time) + 60 }] : [])),
-      ...boundBlocks(dayBounds(on, { first: i === 0, last: i === dd.length - 1 })),
+      ...boundBlocks(dayBounds(on, { first: i === 0, last: !opts.openEnd && i === dd.length - 1 })),
     ];
     const food = [
       ...on.filter((c) => c.place?.type === "food").map((c) => slotOfTime(c.start_time ? toMin(c.start_time) : null, c.place!.sub_type)),
@@ -393,9 +395,9 @@ export function planRoom(
   tripId: string,
   cards: Card[],
   days: Pick<Day, "id" | "date" | "day_number">[],
-  opts: { kids: boolean; regions?: number[] },
+  opts: { kids: boolean; regions?: number[]; openEnd?: boolean },
 ): PlanRoom {
-  const { free } = previewDraft(cards, days, opts.kids);
+  const { free } = previewDraft(cards, days, opts.kids, opts.openEnd);
   const saved = pinsToPlan(cards, days).length + datedEvents(cards, days).length;
   const { rows, dayIds, meals } = buildDraft(tripId, cards, days, opts);
   return { free, saved, fits: rows.length, days: dayIds.length, rows, meals };

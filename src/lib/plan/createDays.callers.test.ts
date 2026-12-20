@@ -22,7 +22,7 @@ describe("every screen asks createDays the same way", () => {
       const src = fs.readFileSync(f, "utf8");
       src.split("\n").forEach((line, i) => {
         if (!line.includes("createDays(") || /function createDays/.test(line)) return;
-        if (!/planKids\(|, kids\)/.test(line)) bad.push(`${path.relative(process.cwd(), f)}:${i + 1}: ${line.trim()}`);
+        if (!/planKids\(|, kids(, openEnd)?\)/.test(line)) bad.push(`${path.relative(process.cwd(), f)}:${i + 1}: ${line.trim()}`);
       });
     }
     expect(bad, "ask createDays with planKids(trip), as the sheet does").toEqual([]);

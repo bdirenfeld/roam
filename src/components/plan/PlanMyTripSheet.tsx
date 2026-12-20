@@ -18,6 +18,7 @@ import type { FindResult } from "@/lib/find/merge";
 import { picksNeeded, pickPlaces, widerLabels, draftCentre, MORE_TODO_KINDS } from "@/lib/plan/createTrip";
 import { dropPins, pauseBeforeEnd } from "@/lib/fx/pinDrop";
 import { walkSteps, saveWalk } from "@/lib/fx/dayWalk";
+import { tripCities, daysOfCity, nearestCity } from "@/lib/trip/cities";
 import { isPhone } from "@/lib/device";
 import { PIN_COLORS } from "@/lib/mapPins";
 import { createDays } from "@/lib/plan/startHere";
@@ -105,8 +106,9 @@ export default function PlanMyTripSheet({
 
   // Google's picks for the free days, saved on the journey's map like Find's
   // Save does (components/plan/FindSheet), so the planner can place them.
-  const fetchPicks = async (need: { todo: number; food: number }): Promise<Card[]> => {
-    const base = findBases(cards, trip)[0];
+  const fetchPicks = async (need: { todo: number; food: number }, around?: { lat: number; lng: number; label: string }): Promise<Card[]> => {
+    // A multi-city journey asks around each city in turn (lib/trip/cities).
+    const base = around ? { ...around, days: 0, counts: {}, sights: [] } : findBases(cards, trip)[0];
     if (!base) return [];
     const ask = async (subType: string, label: string): Promise<FindResult[]> => {
       const r = await fetch("/api/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(findRequest(trip.id, { ...base, label }, subType, "google")) }).catch(() => null);
@@ -171,6 +173,38 @@ export default function PlanMyTripSheet({
       setBusy(true);
       let added: Card[] = [];
       try {
+        // Several cities: each city's days are planned around that city (lib/trip/cities).
+        const cities = tripCities(trip);
+        if (cities) {
+          const rows: (typeof picked.rows)[number][] = [];
+          const pool: Card[] = [...cards];
+          for (let ci = 0; ci < cities.length; ci++) {
+            const city = cities[ci];
+            const cDays = daysOfCity(days, cities, ci);
+            const openEnd = ci < cities.length - 1;
+            const ids = new Set(cDays.map((d) => d.id));
+            // This city's cards: those on its days, and saved places nearest to it.
+            const mine = (list: Card[]) => list.filter((c) => (c.day_id ? ids.has(c.day_id) : c.place?.lat != null && c.place?.lng != null && nearestCity(cities, { lat: c.place.lat, lng: c.place.lng }) === ci));
+            const cCards = mine(pool);
+            const open = createDays(cDays, cCards, kids, openEnd).length;
+            if (!open) continue;
+            const before = planRoom(trip.id, cCards, cDays, { kids, regions: previewDraft(cCards, cDays, kids, openEnd).suggested, openEnd });
+            const got = await fetchPicks(picksNeeded(open, before.days, kids), { lat: city.lat, lng: city.lng, label: city.name });
+            added = [...added, ...got];
+            pool.push(...got);
+            const cPool = [...cCards, ...got];
+            const draft = previewDraft(cPool, cDays, kids, openEnd);
+            rows.push(...planRoom(trip.id, cPool, cDays, { kids, regions: draft.suggested, openEnd }).rows);
+          }
+          if (!rows.length) {
+            if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
+            toast({ message: added.length ? "Couldn't fit those places on your days." : "Every day is planned. Enjoy it." });
+            onClose();
+            return;
+          }
+          await land(rows, cities.map((c) => c.name), added, pool);
+          return;
+        }
         // The days the planner could still fill, with the real ages now: none, nothing to fetch.
         const open = createDays(days, cards, kids).length;
         if (open === 0) { toast({ message: "Every day is planned. Enjoy it." }); onClose(); return; }

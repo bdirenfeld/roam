@@ -1,6 +1,7 @@
 "use client";
 import { otherStayNights } from "@/lib/stays/stayPick";
 import DayWalk from "@/components/fx/DayWalk";
+import { tripCities } from "@/lib/trip/cities";
 import { useGuidanceScreen, useWalkthrough } from "@/components/onboarding/JourneyGuidanceContext";
 import { isTravelLeg } from "@/lib/travel/leg";
 
@@ -1069,6 +1070,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
         onDaySelect={handleDaySelect}
         onDayLongPress={readOnly ? undefined : (d) => { setPhoneRenaming(false); setDayMenu(d); }}
         outlook={weatherExpanded ? weatherByDate : null}
+        cities={tripCities(trip)}
       />
       {phoneCal !== null && (
         <PhoneDayCalendar

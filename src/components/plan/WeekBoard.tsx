@@ -1,5 +1,6 @@
 "use client";
 import { shipSpans, shipSpanSource } from "@/lib/plan/cruiseDays";
+import { cityBand, tripCities } from "@/lib/trip/cities";
 import { flightBands, layoverBands } from "@/lib/week/flightTime";
 import { lengthLabel } from "@/lib/flights/airportZones";
 import { homeBands, homePlan, savedDrive, homeCode, homeRole } from "@/lib/flights/homeLegs";
@@ -1186,13 +1187,15 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
                     <button className="w-full text-left px-2.5 py-[7px] rounded-md hover:bg-[#F3EFE4]" onClick={() => { setHeaderMenu(null); void rearrangeEverything(d.id); }}>Re-plan the whole day</button>
                   </div>
                 )}
+                {/* A multi-city journey: the city's colour along the top, its name on its first day (lib/trip/cities). */}
+                {cityBand(tripCities(trip), d.date) && <span aria-hidden data-testid="week-city" className="absolute left-0 right-0 top-0 h-[3px]" style={{ background: cityBand(tripCities(trip), d.date)!.color, opacity: 0.55 }} />}
                 {focusIdx === i ? (
                   <div className="text-[15px] font-semibold leading-tight flex items-baseline gap-2">
                     {new Date(d.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
                     <span className="text-[11px] font-normal text-activity/50">{d.cards.length} {d.cards.length === 1 ? "plan" : "plans"} · Esc for the week</span>
                   </div>
                 ) : (
-                  <div className="text-[13px] font-semibold leading-tight">{dow(d.date)}<span className="ml-1.5 text-[11px] font-medium text-activity/40">{dayLabel(d.date)}</span></div>
+                  <div className="text-[13px] font-semibold leading-tight">{dow(d.date)}<span className="ml-1.5 text-[11px] font-medium text-activity/40">{dayLabel(d.date)}</span>{cityBand(tripCities(trip), d.date)?.label && <span data-testid="week-city-name" className="ml-1.5 text-[11px] font-medium" style={{ color: cityBand(tripCities(trip), d.date)!.color }}>{cityBand(tripCities(trip), d.date)!.label}</span>}</div>
                 )}
                 {renamingDay === d.id ? (
                   <input

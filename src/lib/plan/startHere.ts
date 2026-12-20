@@ -73,9 +73,9 @@ function isPlannedStop(c: StartCard): boolean {
  * will, nothing is left and the row goes, though a rest day is still empty.
  * Without the travellers' ages hosts pass kids false; the sheet checks again with them.
  */
-export function createDays(days: Pick<Day, "id" | "date" | "day_number">[], cards: Card[], kids: boolean): string[] {
+export function createDays(days: Pick<Day, "id" | "date" | "day_number">[], cards: Card[], kids: boolean, openEnd = false): string[] {
   const scheduled = cards.filter((c) => c.status === "in_itinerary" && c.day_id);
-  const paced = paceDays(draftDays(days, scheduled), kids);
+  const paced = paceDays(draftDays(days, scheduled, openEnd), kids, openEnd);
   const open: string[] = [];
   let run = 0;
   for (const d of paced.days) {
