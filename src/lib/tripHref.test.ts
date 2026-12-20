@@ -25,8 +25,8 @@ describe("the Journeys page links through tripHref", () => {
 
 describe("newJourneyHref (19 Dec 2026)", () => {
   it("Plan it for me: the phone's map or the computer's week, making the draft", () => {
-    expect(newJourneyHref("t1", { phone: true, planForMe: true, firstDayId: "d1" })).toBe("/trips/t1/map?create=1");
-    expect(newJourneyHref("t1", { phone: false, planForMe: true, firstDayId: "d1" })).toBe("/trips/t1/plan?create=1");
+    expect(newJourneyHref("t1", { phone: true, planForMe: true, firstDayId: "d1", tap: "x" })).toBe("/trips/t1/map?create=x");
+    expect(newJourneyHref("t1", { phone: false, planForMe: true, firstDayId: "d1", tap: "x" })).toBe("/trips/t1/plan?create=x");
   });
   it("I'll plan it myself: Day 1 on a phone, the week on a computer, nothing made", () => {
     expect(newJourneyHref("t1", { phone: true, planForMe: false, firstDayId: "d1" })).toBe("/trips/t1/days/d1");

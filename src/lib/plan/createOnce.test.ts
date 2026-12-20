@@ -1,21 +1,24 @@
 import { describe, it, expect } from "vitest";
-import { takeCreateFlag } from "./createOnce";
+import { takeCreateFlag, createTap } from "./createOnce";
 
 const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }; };
 
-describe("Plan it for me's ?create=1 plans once per journey (19 Dec 2026)", () => {
+describe("Plan it for me's ?create=<tap> plans once per tap (19 Dec 2026)", () => {
   it("plans the first time", () => {
-    expect(takeCreateFlag("t1", "?create=1", mem())).toBe(true);
+    expect(takeCreateFlag("t1", "?create=a1", mem())).toBe(true);
   });
-  it("not again when Undo's refresh or Back brings the address back", () => {
+  it("not again when Undo's refresh or Back brings the same address back", () => {
     const s = mem();
-    takeCreateFlag("t1", "?create=1", s);
-    expect(takeCreateFlag("t1", "?create=1", s)).toBe(false);
+    takeCreateFlag("t1", "?create=a1", s);
+    expect(takeCreateFlag("t1", "?create=a1", s)).toBe(false);
   });
-  it("another journey still plans; no flag never plans", () => {
+  it("a new tap on the same journey after Undo plans again", () => {
     const s = mem();
-    takeCreateFlag("t1", "?create=1", s);
-    expect(takeCreateFlag("t2", "?create=1", s)).toBe(true);
-    expect(takeCreateFlag("t3", "", s)).toBe(false);
+    takeCreateFlag("t1", "?create=a1", s);
+    expect(takeCreateFlag("t1", "?create=a2", s)).toBe(true);
+  });
+  it("no flag never plans; each tap gets its own value", () => {
+    expect(takeCreateFlag("t3", "", mem())).toBe(false);
+    expect(createTap()).toMatch(/^[0-9a-z]+$/);
   });
 });

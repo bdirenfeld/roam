@@ -20,7 +20,7 @@ describe("the doors to Plan my trip", () => {
     expect(map).toMatch(/takeCreateFlag\(trip\.id/);
     expect(map).not.toMatch(/>\s*Plan my trip\s*</);
     expect(map).toMatch(/<PlanMyTripSheet/);
-    expect(read("src/components/day/DayViewClient.tsx")).toMatch(/map\?create=1/);
+    expect(read("src/components/day/DayViewClient.tsx")).toMatch(/map\?create=\$\{createTap\(\)\}/);
   });
   it("a plan ends with one \"Journey planned · Undo\" that stays on the journey; Where to stay is in the ⋯ menu (19 Dec 2026)", () => {
     const sheet = read("src/components/plan/PlanMyTripSheet.tsx");

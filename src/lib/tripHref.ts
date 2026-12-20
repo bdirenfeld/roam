@@ -1,3 +1,4 @@
+import { createTap } from "@/lib/plan/createOnce";
 /**
  * Where a link to a journey should point, so it lands there in one step
  * (29 Sep 2026). On a computer an owner plans on the week; links used to go
@@ -18,7 +19,7 @@ export function tripHref(tripId: string, o: { phone: boolean; owner: boolean; op
  * ?create=1 (they make the draft, play the ending, and leave "Journey planned ·
  * Undo"). "I'll plan it myself", or a journey with no days, opens as tripHref does.
  */
-export function newJourneyHref(tripId: string, o: { phone: boolean; planForMe: boolean; firstDayId?: string | null }): string {
-  if (o.planForMe && o.firstDayId) return o.phone ? `/trips/${tripId}/map?create=1` : `/trips/${tripId}/plan?create=1`;
+export function newJourneyHref(tripId: string, o: { phone: boolean; planForMe: boolean; firstDayId?: string | null; tap?: string }): string {
+  if (o.planForMe && o.firstDayId) return o.phone ? `/trips/${tripId}/map?create=${o.tap ?? createTap()}` : `/trips/${tripId}/plan?create=${o.tap ?? createTap()}`;
   return tripHref(tripId, { phone: o.phone, owner: true, openDayId: o.firstDayId });
 }

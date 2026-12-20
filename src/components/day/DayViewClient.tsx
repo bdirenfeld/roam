@@ -87,6 +87,7 @@ import {
   HourlyStrip,
 } from "@/lib/weather";
 import WeatherSubtitle from "@/components/day/WeatherSubtitle";
+import { createTap } from "@/lib/plan/createOnce";
 
 // ── Weather expansion (hourly + 7-day) ────────────────────────────────────
 function WeatherExpansion({
@@ -1306,7 +1307,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
                 <StartHere cards={startCards!} firstDay={firstDay} place={trip.destination ?? ""} reading={upload.reading} readingLabel={upload.readingLabel} several
                   onUpload={upload.pick}
                   onFind={() => router.push(`/trips/${trip.id}/map?find=1`)}
-                  onPlan={() => router.push(`/trips/${trip.id}/map?create=1`)}
+                  onPlan={() => router.push(`/trips/${trip.id}/map?create=${createTap()}`)}
                   create={canCreate} />
               </div>
             )}
