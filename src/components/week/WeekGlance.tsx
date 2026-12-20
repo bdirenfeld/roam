@@ -189,7 +189,8 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
   const press = useRef<{ timer: number; x: number; y: number; lastX: number; lastY: number; pan: boolean } | null>(null);
   const eatClick = useRef(false);
   const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null);
-  useEffect(() => { if (!note) return; const t = window.setTimeout(() => setNote(null), 4000); return () => window.clearTimeout(t); }, [note]);
+  // As long as the app's own toasts stay (ui/Toast): 6 s with Undo, 3 s without.
+  useEffect(() => { if (!note) return; const t = window.setTimeout(() => setNote(null), note.undo ? 6000 : 3000); return () => window.clearTimeout(t); }, [note]);
   const live = useRef({ colW, pph, from, to, topH, n: 0, glance: glance as GlanceDay[] | null, days, cardUpdated });
   live.current = { colW, pph, from, to, topH, n: glance?.length ?? 0, glance, days, cardUpdated };
   const scroller = useRef<HTMLDivElement | null>(null);

@@ -36,7 +36,7 @@ import Overlay from "@/components/ui/Overlay";
 import type { Person } from "@/components/trip/TravellersSection";
 import { createClient } from "@/lib/supabase/client";
 import { rememberNotes, recallNotes } from "@/lib/offline/notesCache";
-import { isTripGuest } from "@/lib/trip-access-client";
+import { tripRole } from "@/lib/trip-access-client";
 import { buildNewJourneyHref } from "@/lib/newJourneySeed";
 import type { NewJourneySeed } from "@/lib/newJourneySeed";
 import { loadEstimate } from "@/lib/budget/load";
@@ -486,16 +486,19 @@ function TripSettingsBody({
   const [people, setPeople] = useState<Person[] | null>(null);
   const [share, setShare] = useState<ShareState | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [owner, setOwner] = useState<boolean | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const supabase = createClient();
 
-    // Settings is owner-only — the page redirects a guest, and every trigger
-    // is already hidden from one. This is the same guard for the overlay.
-    isTripGuest(tripId).then((guest) => {
-      if (!cancelled && guest) setBlocked("Only the journey's owner can change its settings.");
-    });
+    // Settings is the owner's and a co-host's — the page redirects a guest, and
+    // every trigger is already hidden from one. This is the same guard for the overlay.
+    tripRole(tripId).then((role) => {
+      if (cancelled) return;
+      if (role === "guest") setBlocked("Only the journey's owner can change its settings.");
+      else setOwner(role === "owner");
+    }).catch(() => { if (!cancelled) setOwner(false); });
 
     if (!seed.trip) {
       supabase
@@ -559,7 +562,7 @@ function TripSettingsBody({
     );
   }
 
-  if (!trip || !days || !people || !share) {
+  if (!trip || !days || !people || !share || owner === null) {
     return (
       <SettingsFrame onClose={onClose}>
         <p className="px-5 py-10 text-center text-[13px] text-gray-400">Loading…</p>
@@ -576,6 +579,7 @@ function TripSettingsBody({
       initialGuests={share.guests}
       initialInvites={share.invites}
       shareAvailable={share.shareAvailable}
+      owner={owner ?? undefined}
       variant="overlay"
       onDismiss={onClose}
       // Saving rewrites trips and days; the screen underneath was server

@@ -11,7 +11,7 @@ import { render, screen, act } from "@testing-library/react";
 
 const state = vi.hoisted(() => ({ path: "/trips/t1/plan", guest: false }));
 vi.mock("next/navigation", () => ({ usePathname: () => state.path, useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock("@/lib/trip-access-client", () => ({ isTripGuest: () => Promise.resolve(state.guest) }));
+vi.mock("@/lib/trip-access-client", () => ({ isTripGuest: () => Promise.resolve(state.guest), tripRole: () => Promise.resolve(state.guest ? "guest" : "owner") }));
 vi.mock("@/lib/auth-actions", () => ({ signOut: vi.fn() }));
 vi.mock("@phosphor-icons/react", () => { const I = () => null; return { UserCircle: I, Calendar: I, Columns: I, MapPin: I, Plus: I, Files: I }; });
 vi.mock("@/components/trip/SharedWithFaces", () => ({ default: () => null }));

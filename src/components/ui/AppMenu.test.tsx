@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import type { ReactNode } from "react";
 
 /**
@@ -36,6 +36,9 @@ vi.mock("@/hooks/useHowToVideos", () => ({
   useHowToVideos: () => ({ ready: true, available: vids.available, seen: {}, markSeen: vids.markSeen }),
 }));
 
+const who = vi.hoisted(() => ({ role: "owner" }));
+vi.mock("@/lib/trip-access-client", () => ({ tripRole: () => Promise.resolve(who.role) }));
+
 import AppMenu from "./AppMenu";
 import { JourneyGuidanceContext } from "@/components/onboarding/JourneyGuidanceContext";
 
@@ -56,6 +59,15 @@ describe("the journey menu", () => {
     fireEvent.click(screen.getByLabelText("More options"));
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent?.trim())).toEqual(["Budget", "Notes", "Bookings", "Settings", "Help"]);
     vids.available = {};
+  });
+
+  it("a co-host gets it all but Budget, which is kept per person (20 Dec 2026)", async () => {
+    who.role = "cohost";
+    render(<AppMenu variant="mobile" tripId="t1" extra={bookings} triggerClassName="" />);
+    await act(async () => {});
+    fireEvent.click(screen.getByLabelText("More options"));
+    expect(screen.getAllByRole("menuitem").map((el) => el.textContent?.trim())).toEqual(["Notes", "Bookings", "Settings", "Help"]);
+    who.role = "owner";
   });
 
   it("the public sample has Help too: its videos work there (30 Nov 2026)", () => {

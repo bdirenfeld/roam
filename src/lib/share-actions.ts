@@ -24,6 +24,14 @@ async function assertOwner(tripId: string): Promise<void> {
   if (access !== "owner") throw new Error("Not allowed");
 }
 
+async function assertOwnerOrCohost(tripId: string): Promise<void> {
+  const supabase = await createClient();
+  const user = await getAuthUser(supabase);
+  if (!user) throw new Error("Not signed in");
+  const access = await getTripAccess(supabase, tripId, user.id);
+  if (access !== "owner" && access !== "cohost") throw new Error("Not allowed");
+}
+
 // URL-safe, collision-resistant enough for a UNIQUE column; short enough to
 // share. Hex from a v4 uuid keeps it dependency-free.
 function generateToken(): string {
@@ -91,7 +99,8 @@ export interface ShareState {
  * every mutation in this file uses.
  */
 export async function loadShareState(tripId: string): Promise<ShareState> {
-  await assertOwner(tripId);
+  // A co-host sees who it is shared with (the faces, Settings' list); only the owner changes it.
+  await assertOwnerOrCohost(tripId);
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return { shareAvailable: false, shareToken: null, guests: [], invites: [] };

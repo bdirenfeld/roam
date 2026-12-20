@@ -22,7 +22,8 @@ export default async function TripSettingsPage({ params }: Props) {
   const user = await getAuthUser(supabase);
   // The admin view edits the plan only (migration 019), never budgets or settings.
   const access = await getTripAccess(supabase, tripId, user?.id);
-  if (access === "guest" || access === "admin" || access === "cohost") {
+  // A co-host (Can edit) gets in too, 20 Dec 2026; sharing and Delete stay the owner's (TripSettingsClient).
+  if (access === "guest" || access === "admin") {
     redirect(`/trips/${tripId}`);
   }
 
@@ -78,6 +79,7 @@ export default async function TripSettingsPage({ params }: Props) {
       initialShareToken={shareToken}
       initialGuests={guests}
       shareAvailable={shareAvailable}
+      owner={access === "owner"}
     />
   );
 }

@@ -64,6 +64,8 @@ interface Props {
   scrollTo?: "share" | "notes" | "entry" | null;
   /** Who has been emailed, before the share state loads (the phone preview passes it). */
   initialInvites?: { email: string; sentAt: string; acceptedAt: string | null }[];
+  /** Known by the host: the owner (true) or a co-host (false). Unknown, the session decides. */
+  owner?: boolean;
 }
 
 function fmtDate(dateStr: string): string {
@@ -101,11 +103,13 @@ export default function TripSettingsClient({
   onLeft,
   scrollTo = null,
   initialInvites,
+  owner,
 }: Props) {
   const router = useRouter();
   // Copy to new dates is the owner's alone (7 Oct 2026); a cohost reaches
   // Settings too. The stored session, no round trip.
-  const [isOwner, setIsOwner] = useState(false);
+  // Sharing and Delete are the owner's too (20 Dec 2026). The host says which when it knows, so the owner's rows don't arrive late.
+  const [isOwner, setIsOwner] = useState(owner ?? false);
   const [copying, setCopying] = useState(false);
   useEffect(() => {
     let off = false;
@@ -790,6 +794,12 @@ export default function TripSettingsClient({
                           <button type="button" onClick={() => dropGuest(p.userId!)} className="h-11 px-2 text-[14px]" style={{ color: "#A8372B" }}>Remove</button>
                           <button type="button" onClick={() => setConfirmRemove(null)} className="h-11 px-1 text-[14px]" style={{ color: "rgba(26,26,46,0.62)" }}>Keep</button>
                         </>
+                      ) : p.userId && !isOwner ? (
+                        // A co-host sees who has it and what they can do; changing that is the owner's.
+                        <span className="flex-1 min-w-0 flex flex-col justify-center min-h-[44px]">
+                          <span className="truncate text-[15px] text-[#1A1A2E]">{p.label}</span>
+                          <span className="truncate text-[12.5px]" style={{ color: p.canEdit ? "#1A1A2E" : "rgba(26,26,46,0.5)" }}>{p.canEdit ? "Can make changes" : "View only"}</span>
+                        </span>
                       ) : p.userId ? (
                         <>
                           {/* Tapping the name still offers Remove; the switch beside it is Can edit, and
@@ -819,7 +829,9 @@ export default function TripSettingsClient({
               )}
 
               {/* Inviting is adding to the list: a dotted + and the words, so the email box
-                  reads as sharing (Brennan, 9 Dec 2026: "no one will understand" a bare box). */}
+                  reads as sharing (Brennan, 9 Dec 2026: "no one will understand" a bare box).
+                  Inviting, the link and the rows below are the owner's (a co-host's server calls are refused). */}
+              {isOwner && (<>
               <form onSubmit={sendShare} className="flex items-center px-4 min-h-[52px] py-1">
                 <span aria-hidden="true" className="w-6 h-6 mr-3.5 flex-shrink-0 rounded-full flex items-center justify-center text-[16px] leading-none"
                   style={{ border: "1.5px dashed rgba(26,26,46,0.35)", color: "rgba(26,26,46,0.55)" }}>+</span>
@@ -868,10 +880,12 @@ export default function TripSettingsClient({
                   </span>
                 )}
               </div>
+              </>)}
             </div>
           )}
 
-          {/* Housekeeping, as plain rows; Delete last and red. Archived journeys offer Restore. */}
+          {/* Housekeeping, as plain rows; Delete last and red. Archived journeys offer Restore. The owner's alone. */}
+          {isOwner && (
           <div className={`${GROUP} mt-3.5`}>
             {isOwner && (
               <button onClick={() => setCopying(true)} className="w-full flex items-center justify-between px-4 min-h-[52px] text-left text-[15px] text-[#1A1A2E]">
@@ -886,6 +900,7 @@ export default function TripSettingsClient({
               Delete journey
             </button>
           </div>
+          )}
         </div>
 
       </div>{/* end scrollable */}

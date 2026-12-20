@@ -46,7 +46,7 @@ afterEach(() => { cleanup(); vi.useRealTimers(); });
 function open(props: Record<string, unknown> = {}) {
   return render(
     <TripSettingsClient trip={trip} days={days} initialPeople={[]} initialShareToken={null}
-      initialGuests={[]} shareAvailable={false} variant="overlay" {...props} />,
+      initialGuests={[]} shareAvailable={false} variant="overlay" owner {...props} />,
   );
 }
 
@@ -154,5 +154,23 @@ describe("the Can edit switch", () => {
     expect(sa.setGuestCanEdit).toHaveBeenCalledWith("t1", "u-isha", true);
     expect(screen.getByRole("switch", { name: "Isha Seth can edit" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("Can make changes")).toBeTruthy();
+  });
+
+  it("a co-host sees who has it and what each can do, but not the controls (20 Dec 2026)", async () => {
+    const sa = await import("@/lib/share-actions");
+    const isha = { userId: "u-isha", name: "Isha Seth", email: "i@x.co", avatarUrl: null, canEdit: true };
+    vi.mocked(sa.loadShareState).mockResolvedValue({ shareAvailable: true, shareToken: "tok", guests: [isha], invites: [] });
+    open({ shareAvailable: true, initialGuests: [isha], initialShareToken: "tok", owner: false });
+    await act(async () => {});
+    expect(screen.getByText("Isha Seth")).toBeTruthy();
+    expect(screen.getByText("Can make changes")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByLabelText("Remove Isha Seth")).toBeNull();
+    expect(screen.queryByPlaceholderText("Invite by email")).toBeNull();
+    expect(screen.queryByText("Copy link")).toBeNull();
+    expect(screen.queryByText("Delete journey")).toBeNull();
+    expect(screen.queryByText("Archive this journey")).toBeNull();
+    // The journey itself is theirs to change: its dates are still there.
+    expect(screen.getByRole("button", { name: /^Dates/ })).toBeTruthy();
   });
 });

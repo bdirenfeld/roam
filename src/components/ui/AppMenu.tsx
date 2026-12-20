@@ -17,6 +17,7 @@ import {
   useJourneyNotes,
 } from "@/components/overlays/AppOverlays";
 import type { Trip, Day } from "@/types/database";
+import { tripRole } from "@/lib/trip-access-client";
 
 const INK = "#1A1A2E";
 const CAPTION = "rgba(26,26,46,0.62)";
@@ -73,6 +74,15 @@ export default function AppMenu({
   const notes = useJourneyNotes();
   const [helpOpen, setHelpOpen] = useState(false);
   const unread = useHelpUnread();
+  // A co-host can change the plan and Settings, but Budget is kept per person
+  // (trip_budgets), so theirs would be a blank one of their own: not offered.
+  const [cohost, setCohost] = useState(false);
+  useEffect(() => {
+    if (!tripId || guest) return;
+    let off = false;
+    tripRole(tripId).then((r) => { if (!off) setCohost(r === "cohost"); }).catch(() => {});
+    return () => { off = true; };
+  }, [tripId, guest]);
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
@@ -94,7 +104,7 @@ export default function AppMenu({
   // top-right, so the menu must open there, not make the thumb travel.
   // The public sample shows Help too (30 Nov 2026): its videos and walkthroughs work there, and
   // writing to us says it needs an account (demo/DemoClient).
-  const ownerItems = tripId ? (guest ? 1 : 3) + (extra?.length ?? 0) + 1 : 1;
+  const ownerItems = tripId ? (guest ? 1 : cohost ? 2 : 3) + (extra?.length ?? 0) + 1 : 1;
   const tileCols = Math.min(3, Math.max(1, ownerItems));
 
   // Tiles on the desktop too (Brennan, 25 Sep 2026): the same two rows.
@@ -192,7 +202,7 @@ export default function AppMenu({
         >
           {tripId && (
             <>
-              {owner && (
+              {owner && !cohost && (
                 <EstimateLink
                   tripId={tripId}
                   role="menuitem"

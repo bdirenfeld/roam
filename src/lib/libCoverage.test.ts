@@ -49,7 +49,6 @@ const GRANDFATHERED = new Set([
   "supabase/admin.ts",
   "supabase/client.ts",
   "supabase/server.ts",
-  "trip-access-client.ts",
   "tripArchive.ts",
   "tripRecency.ts",
   "unsplash.ts",
