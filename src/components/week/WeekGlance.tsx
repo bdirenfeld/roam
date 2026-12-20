@@ -5,8 +5,11 @@
  *
  * Turn the phone on its side on a day and the whole week covers the screen: days across, 8 am to
  * 10 pm down, every stop readable, drives as dotted lines, ship time pale blue, flights grey. It is
- * a view, not a planner: a tap opens that card (on its own day) and turning back upright returns.
- * The rules live in lib/week/glance; this only measures the phone and draws.
+ * a view first: a tap opens that card (on its own day) and turning back upright returns.
+ * Since 20 Dec 2026 it edits too, for anyone who can change the trip: hold a stop half a second and
+ * it lifts and follows the finger, across days; the open card's top and bottom edges carry handles
+ * that change when it starts and ends (lib/week/glanceDrag). A quick swipe that starts on a stop
+ * still scrolls the week. The rules live in lib/week/glance; this only measures the phone and draws.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -18,6 +21,10 @@ import { cardTitle } from "@/lib/cardTitle";
 import { getMaterialIconHTML, getGlyphHTML } from "@/lib/mapPins";
 import CardBottomSheet from "@/components/cards/CardBottomSheet";
 import { fmt12, toMin } from "@/lib/week/layout";
+import { queuedUpdate } from "@/lib/offline/queuedWrite";
+import { dayForCard, onlyOnLine } from "@/lib/plan/eventDays";
+import { pointAt, glanceMoved, glanceResized, glanceWrite, glanceLine, HOLD_MS, SLOP_PX, type GlanceGeometry } from "@/lib/week/glanceDrag";
+import type { GlanceStop } from "@/lib/week/glance";
 
 // The computer week's colours (WeekBoard): ship blue and its ink, the flight grey and its ink.
 const SHIP_BLUE = "#EAF2FB";
@@ -98,6 +105,10 @@ export interface WeekGlanceProps {
 // no icons, hours as plain numbers, travel a hairline that says where to.
 const SOFT: Record<string, string> = { activity: "#0D9488", food: "#7C3AED", logistics: "#475569", note: "#A16207" };
 
+type Edge = "move" | "top" | "bottom";
+/** A stop being moved or resized: where it started, and where it is now. */
+interface Drag { card: Card; name: string; kind: string; booked: boolean; edge: Edge; stop: { start: number; end: number }; open: boolean; grab: number; day: number; t: { start: number; end: number }; x: number; y: number }
+
 export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onOpenCard, onDayCardUpdate, onDayCardDelete, tripDestination, partySize = null, readOnly = false, enabled, cards: given, forceOpen = false }: WeekGlanceProps) {
   const sideways = useSideways(enabled && !forceOpen);
   const [mounted, setMounted] = useState(false);
@@ -140,8 +151,12 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
   const all = useMemo(() => {
     const base = given ?? fetched;
     if (!base) return null;
-    const merged = [...base.filter((c) => c.day_id !== dayId), ...dayCards.filter((c) => c.status !== "cut")];
-    return merged.map((c) => (c.id in edits && c.day_id !== dayId ? edits[c.id] : c)).filter((c): c is Card => !!c);
+    const onDay = dayCards.filter((c) => c.status !== "cut" && !(c.id in edits && edits[c.id]?.day_id !== dayId));
+    const here = new Set(onDay.map((c) => c.id));
+    // A card moved off this day leaves the Day view's list, and one moved onto it may not have
+    // joined it yet: either way the edit is what to draw.
+    const edited = Object.values(edits).filter((c): c is Card => !!c && !here.has(c.id));
+    return [...base.filter((c) => c.day_id !== dayId && !(c.id in edits) && !here.has(c.id)), ...onDay, ...edited];
   }, [given, fetched, dayCards, dayId, edits]);
   const cardUpdated = (c: Card, wasOn: string | null) => {
     setEdits((e) => ({ ...e, [c.id]: c }));
@@ -166,8 +181,134 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
   const topH = HEAD_H + (glance?.some((g) => g.allDay.length) ? ALLDAY_H : 0);
   const pph = Math.max(MIN_PPH, (h - topH) / (to - from));
 
-  // Open on the day you were on.
+  // ── moving and resizing (20 Dec 2026) ───────────────────────────
+  const editable = !readOnly;
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  dragRef.current = drag;
+  const press = useRef<{ timer: number; x: number; y: number; lastX: number; lastY: number; pan: boolean } | null>(null);
+  const eatClick = useRef(false);
+  const [note, setNote] = useState<{ text: string; undo?: () => void } | null>(null);
+  useEffect(() => { if (!note) return; const t = window.setTimeout(() => setNote(null), 4000); return () => window.clearTimeout(t); }, [note]);
+  const live = useRef({ colW, pph, from, to, topH, n: 0, glance: glance as GlanceDay[] | null, days, cardUpdated });
+  live.current = { colW, pph, from, to, topH, n: glance?.length ?? 0, glance, days, cardUpdated };
   const scroller = useRef<HTMLDivElement | null>(null);
+  const geo = (): GlanceGeometry => {
+    const L = live.current, sc = scroller.current;
+    const r = sc?.getBoundingClientRect();
+    return { left: r?.left ?? 0, top: r?.top ?? 0, scrollLeft: sc?.scrollLeft ?? 0, scrollTop: sc?.scrollTop ?? 0, gutter: GUTTER_W, topH: L.topH, colW: L.colW, pph: L.pph, from: L.from, days: L.n };
+  };
+  const follow = (x: number, y: number) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const at = pointAt(x, y, geo());
+    const { from: f, to: z } = live.current;
+    const t = d.edge === "move" ? glanceMoved(d.stop, d.grab, at.min, f, z) : glanceResized(d.edge, d.stop, at.min, f, z);
+    const next = { ...d, t, day: d.edge === "move" ? at.day : d.day, x, y };
+    dragRef.current = next;
+    setDrag(next);
+  };
+  const drop = async (d: Drag) => {
+    const L = live.current;
+    const g = L.glance?.[d.day];
+    if (!g) return;
+    let target = g.day, moved = false, dates: string[] = [];
+    if (d.edge === "move") ({ day: target, moved, dates } = dayForCard(d.card, L.days, g.day));
+    const next = glanceWrite(target.id, d.t, d.open, d.edge);
+    const was = cardTimes(d.card);
+    const same = next.day_id === d.card.day_id && toMin(next.start_time) === (was.start ? toMin(was.start) : -1)
+      && (next.end_time ? toMin(next.end_time) : null) === (was.end ? toMin(was.end) : null);
+    if (same) return;
+    const before = { day_id: d.card.day_id, start_time: d.card.start_time, end_time: d.card.end_time };
+    L.cardUpdated({ ...d.card, ...next }, d.card.day_id);
+    const { error } = await queuedUpdate("cards", { id: d.card.id }, next);
+    if (error) { live.current.cardUpdated(d.card, next.day_id); setNote({ text: "Couldn't move it. Try again." }); return; }
+    setNote({
+      text: moved ? onlyOnLine(cardTitle(d.card), target.date, dates) : glanceLine(d.edge, d.name, target.date, L.days.map((x) => x.date), d.t),
+      undo: async () => {
+        setNote(null);
+        live.current.cardUpdated(d.card, next.day_id);
+        const r = await queuedUpdate("cards", { id: d.card.id }, before);
+        if (r.error) setNote({ text: "Couldn't undo. Try again." });
+      },
+    });
+  };
+  const startDrag = (s: GlanceStop, dayIdx: number, edge: Edge, x: number, y: number) => {
+    const at = pointAt(x, y, geo());
+    const d: Drag = { card: s.card, name: s.name, kind: s.kind, booked: s.card.confirmed === true, edge, stop: { start: s.start, end: s.end }, open: s.open, grab: at.min - s.start, day: dayIdx, t: { start: s.start, end: s.end }, x, y };
+    dragRef.current = d;
+    setDrag(d);
+  };
+  // A finger on a stop: held still, it lifts; moved first, it scrolls the week by hand (the stop
+  // takes the touch so the browser can't, or the hold never comes: the first mock, 20 Dec 2026).
+  const onStopDown = (e: React.PointerEvent, s: GlanceStop, dayIdx: number) => {
+    eatClick.current = false;
+    if (!editable || e.button !== 0) return;
+    const x = e.clientX, y = e.clientY;
+    const timer = window.setTimeout(() => {
+      const p = press.current;
+      if (!p || p.pan) return;
+      press.current = null;
+      eatClick.current = true;
+      navigator.vibrate?.(15);
+      startDrag(s, dayIdx, "move", p.lastX, p.lastY);
+    }, HOLD_MS);
+    press.current = { timer, x, y, lastX: x, lastY: y, pan: false };
+  };
+  const onHandleDown = (e: React.PointerEvent, s: GlanceStop, dayIdx: number, edge: "top" | "bottom") => {
+    if (!editable) return;
+    e.stopPropagation();
+    e.preventDefault();
+    eatClick.current = true;
+    startDrag(s, dayIdx, edge, e.clientX, e.clientY);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const move = (e: PointerEvent) => {
+      const p = press.current;
+      if (p) {
+        if (!p.pan && Math.hypot(e.clientX - p.x, e.clientY - p.y) > SLOP_PX) { window.clearTimeout(p.timer); p.pan = true; eatClick.current = true; }
+        if (p.pan && scroller.current) { scroller.current.scrollLeft -= e.clientX - p.lastX; scroller.current.scrollTop -= e.clientY - p.lastY; }
+        p.lastX = e.clientX; p.lastY = e.clientY;
+        return;
+      }
+      if (dragRef.current) { e.preventDefault(); follow(e.clientX, e.clientY); }
+    };
+    const up = (e: PointerEvent) => {
+      const p = press.current;
+      if (p) { window.clearTimeout(p.timer); press.current = null; }
+      const d = dragRef.current;
+      if (!d) return;
+      dragRef.current = null;
+      setDrag(null);
+      if (e.type === "pointerup") void drop(d);
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
+    // follow/drop read refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  // Held at the edge of the screen, the week scrolls on so a stop can go to a day out of sight.
+  const dragging = !!drag;
+  useEffect(() => {
+    if (!dragging) return;
+    let raf = 0;
+    const tick = () => {
+      const d = dragRef.current, sc = scroller.current;
+      if (d && sc && d.edge === "move") {
+        const step = d.x > window.innerWidth - 36 ? 10 : d.x < GUTTER_W + 24 ? -10 : 0;
+        if (step && sc.scrollLeft + step >= 0 && sc.scrollLeft + step <= sc.scrollWidth - sc.clientWidth) { sc.scrollLeft += step; follow(d.x, d.y); }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragging]);
+
+  // Open on the day you were on.
   const placedOnce = useRef(false);
   useEffect(() => { if (!open) placedOnce.current = false; }, [open]);
   useEffect(() => {
@@ -246,9 +387,11 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
                   <div key={hr} className="absolute right-2 text-[9.5px] font-medium tabular-nums leading-none whitespace-nowrap" style={{ top: y(hr * 60), transform: "translateY(-50%)", color: "rgba(26,26,46,0.38)" }}>{hr % 12 || 12}</div>
                 ))}
               </div>
-              {glance.map((g) => (
+              {glance.map((g, di) => (
                 <div key={g.day.id} className="flex-none relative" style={{ width: colW }}>
-                  <Column g={g} pph={pph} from={from} to={to} hours={hours} y={y} cpl={cpl} onOpen={pick(g)} pickedId={picked?.card.id ?? null} />
+                  <Column g={g} pph={pph} from={from} to={to} hours={hours} y={y} cpl={cpl} onOpen={pick(g)} pickedId={picked?.card.id ?? null}
+                    editable={editable} draggingId={drag?.card.id ?? null} eatClick={eatClick}
+                    onStopDown={(e, s) => onStopDown(e, s, di)} onHandleDown={(e, s, edge) => onHandleDown(e, s, di, edge)} />
                   {g.day.date === today && nowMin >= from * 60 && nowMin <= to * 60 && (
                     <div data-testid="glance-now" aria-hidden="true" className="absolute left-0 right-0 z-[3] pointer-events-none" style={{ top: y(nowMin) }}>
                       <span className="absolute -left-[4px] -top-[4px] w-2 h-2 rounded-full" style={{ background: "#D93F3F" }} />
@@ -259,8 +402,17 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
               ))}
             </div>
           )}
+
+          {drag && glance && <Lifted drag={drag} left={GUTTER_W + drag.day * colW} top={topH} colW={colW} y={y} pph={pph} glance={glance} />}
         </div>
       </div>
+
+      {note && (
+        <div role="status" className="absolute left-1/2 -translate-x-1/2 bottom-3 z-[7] flex items-center gap-3 rounded-full px-3.5 py-2 text-[12px] text-white whitespace-nowrap shadow-lg" style={{ background: INK }}>
+          <span>{note.text}</span>
+          {note.undo && <button type="button" onClick={note.undo} className="font-semibold opacity-90">Undo</button>}
+        </div>
+      )}
 
       {picked && (
         <CardBottomSheet
@@ -279,6 +431,31 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
       )}
     </div>,
     document.body,
+  );
+}
+
+/** The stop under the finger: where it will land, with the day and time it will get. */
+function Lifted({ drag, left, top, colW, y, pph, glance }: { drag: Drag; left: number; top: number; colW: number; y: (m: number) => number; pph: number; glance: GlanceDay[] }) {
+  const colour = SOFT[drag.kind] ?? SOFT.note;
+  const t = top + y(drag.t.start);
+  const ht = Math.max(14, ((drag.t.end - drag.t.start) / 60) * pph - 2);
+  const date = new Date(glance[drag.day].day.date + "T00:00:00");
+  const tip = drag.edge === "move" ? `${WEEKDAYS[date.getDay()]} ${date.getDate()} · ${fmt12(drag.t.start)}` : `${fmt12(drag.t.start)} – ${fmt12(drag.t.end)}`;
+  return (
+    <>
+      <div data-testid="glance-lifted" aria-hidden="true" className="absolute z-[6] rounded-[2px] overflow-hidden pl-[7px] pr-1 pt-[2px] text-[10px] leading-[12px] pointer-events-none"
+        style={{
+          left: left + 12, width: colW - 15, top: t + 1, height: ht,
+          background: `color-mix(in srgb, ${colour} ${drag.booked ? 19 : 13}%, white)`,
+          color: `color-mix(in srgb, ${colour} 75%, black)`,
+          fontWeight: drag.booked ? 600 : 500,
+          boxShadow: [`inset 3px 0 0 ${colour}`, drag.edge === "move" ? "0 8px 22px rgba(0,0,0,0.25)" : `0 0 0 2px ${INK}`].join(", "),
+          transform: drag.edge === "move" ? "scale(1.04)" : undefined,
+        }}>
+        <span className="block truncate">{drag.name}</span>
+      </div>
+      <div className="absolute z-[7] rounded-full px-2 py-[3px] text-[11px] text-white whitespace-nowrap pointer-events-none" style={{ left: left + 12, top: Math.max(top + 2, t - 22), background: INK }}>{tip}</div>
+    </>
   );
 }
 
@@ -331,7 +508,11 @@ function AllDayRow({ glance, colW, onOpen }: { glance: GlanceDay[]; colW: number
   );
 }
 
-function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId }: { g: GlanceDay; pph: number; from: number; to: number; hours: number[]; y: (m: number) => number; cpl: number; onOpen: (c: Card | null) => void; pickedId: string | null }) {
+function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId, editable = false, draggingId = null, eatClick, onStopDown, onHandleDown }: {
+  g: GlanceDay; pph: number; from: number; to: number; hours: number[]; y: (m: number) => number; cpl: number; onOpen: (c: Card | null) => void; pickedId: string | null;
+  editable?: boolean; draggingId?: string | null; eatClick?: { current: boolean };
+  onStopDown?: (e: React.PointerEvent, s: GlanceStop) => void; onHandleDown?: (e: React.PointerEvent, s: GlanceStop, edge: "top" | "bottom") => void;
+}) {
   const placed = stackStops(g.stops, pph, from, { line: LINE, charsPerLine: cpl });
   const clip = (a: number, z: number) => { const t = y(Math.max(a, from * 60)); return { top: t, height: Math.max(0, y(Math.min(z, to * 60)) - t) }; };
   const flow = placed.filter((p) => !p.stop.inset);
@@ -418,7 +599,9 @@ function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId }: { g: Glan
             type="button"
             key={s.card.id}
             data-glance-card={s.card.id}
-            onClick={() => onOpen(s.card)}
+            onPointerDown={editable ? (e) => onStopDown?.(e, s) : undefined}
+            onClick={() => { if (eatClick?.current) { eatClick.current = false; return; } onOpen(s.card); }}
+            onContextMenu={editable ? (e) => e.preventDefault() : undefined}
             className="absolute rounded-[2px] overflow-hidden text-left pl-[7px] pr-1 active:brightness-95"
             style={{
               top: top + 1, height: height - 2,
@@ -430,6 +613,8 @@ function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId }: { g: Glan
               color: `color-mix(in srgb, ${SOFT[s.kind] ?? SOFT.note} 75%, black)`,
               display: nameLines > 1 || showTime ? "block" : "flex",
               alignItems: kids ? "flex-start" : "center",
+              opacity: draggingId === s.card.id ? 0.35 : undefined,
+              ...(editable ? { touchAction: "none", WebkitTouchCallout: "none" } as React.CSSProperties : null),
             }}
           >
             <span className="flex items-start gap-[4px] min-w-0 text-[10px] leading-[12px]" style={{ fontWeight: booked ? 600 : 500 }}>
@@ -444,6 +629,18 @@ function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId }: { g: Glan
           </button>
         );
       })}
+      {editable && placed.filter((p) => p.stop.card.id === pickedId && draggingId !== pickedId).map(({ stop: s, top, height }) => (
+        (["top", "bottom"] as const).map((edge) => (
+          <div key={`${s.card.id}${edge}`} data-glance-handle={edge} role="presentation"
+            onPointerDown={(e) => onHandleDown?.(e, s, edge)}
+            className="absolute z-[4] flex justify-center"
+            style={{ left: s.inset ? 22 : 12, right: s.inset ? 7 : 3, top: (edge === "top" ? top + 1 : top + height - 1) - 11, height: 22, touchAction: "none" }}>
+            <span className="relative" style={{ width: 44, height: 22 }}>
+              <span className="absolute left-[9px] right-[9px] top-[8px] h-[6px] rounded-[3px]" style={{ background: INK }} />
+            </span>
+          </div>
+        ))
+      ))}
     </div>
   );
 }
