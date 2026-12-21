@@ -46,7 +46,7 @@ export default async function DayPage({ params, searchParams }: Props) {
       .select(`
         *,
         place:places (
-          id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_t0:photo_cache->t0
+          id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_count, photo_t0:photo_cache->t0, types:details->types
         ),
         card_attachments ( id )
       `)
@@ -66,7 +66,7 @@ export default async function DayPage({ params, searchParams }: Props) {
       .select(`
         *,
         place:places!inner (
-          id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_t0:photo_cache->t0
+          id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_count, photo_t0:photo_cache->t0, types:details->types
         )
       `)
       .eq("trip_id", tripId)

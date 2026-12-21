@@ -147,6 +147,15 @@ async function savedTripHome(url) {
   return null;
 }
 
+// ── Any trip opened on this phone, with no signal (20 Dec 2026) ───────────
+// The trips are kept by the app itself (lib/offline/tripStore), not as pages. So with
+// no signal and no saved page, the app's own front page is opened at the address asked
+// for, and it draws the trip from its copy (components/offline/LocalScreens).
+const APP_PATH = /^\/(?:trips(?:\/[^/]+\/(?:map|plan|days\/[^/]+))?)?\/?$/;
+async function appFrame(url) {
+  return APP_PATH.test(url.pathname) ? caches.match(`${self.location.origin}/trips`) : undefined;
+}
+
 function isPageLike(request, url) {
   if (url.origin !== self.location.origin) return false;
   if (request.mode === "navigate") return true;
@@ -243,6 +252,8 @@ self.addEventListener("fetch", (event) => {
           if (request.mode === "navigate") {
             const home = await savedTripHome(url).catch(() => null);
             if (home) return home;
+            const frame = await appFrame(url);
+            if (frame) return frame;
             const offline = await caches.match("/offline.html");
             if (offline) return offline;
           }

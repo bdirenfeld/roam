@@ -15,6 +15,7 @@ import DailyFx from "@/components/fx/DailyFx";
 import PlanEndFx from "@/components/fx/PlanEndFx";
 import StayCurrent from "@/components/ui/StayCurrent";
 import PinDropFx from "@/components/fx/PinDropFx";
+import LocalRouter, { LocalScreens } from "@/components/offline/LocalScreens";
 
 export default function AppLayout({
   children,
@@ -28,6 +29,9 @@ export default function AppLayout({
     // drives the same overlay rather than each screen keeping its own.
     // Walkthrough registrations sit above everything, so the overlays' screens
     // (Budget, Notes, Settings) reach the guidance provider too.
+    // LocalRouter is outermost, so every link and menu below opens a screen from
+    // the phone's copy when it can (components/offline/LocalScreens).
+    <LocalRouter>
     <WalkthroughRegistry>
     <GlobalSearchProvider>
       {/* Plan a journey, Trip settings and Profile are mounted once here too,
@@ -42,7 +46,7 @@ export default function AppLayout({
         <div className="mobile-container flex flex-col bg-white md:bg-transparent md:!min-h-[calc(100dvh-64px)]">
           {/* No bottom bar since 24 Sep 2026: the day map carries a map disc and
               the Map's back arrow returns. So no bottom allowance either. */}
-          <main className="flex-1">{children}</main>
+          <main className="flex-1"><LocalScreens>{children}</LocalScreens></main>
         </div>
         {/* Mounted once, here: the queue is global, so the "will sync" pill is
             too. It also owns the replay wiring (online / focus). */}
@@ -67,5 +71,6 @@ export default function AppLayout({
       </AppOverlaysProvider>
     </GlobalSearchProvider>
     </WalkthroughRegistry>
+    </LocalRouter>
   );
 }

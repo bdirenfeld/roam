@@ -90,6 +90,15 @@ interface Props {
   mapAlways?: boolean;
   /** A floor for the hour height, so short cards have room for their full names (the front-page demo, 1 Dec 2026). The week scrolls instead. */
   minPxPerHour?: number;
+  /** The trip on this computer (components/plan/PlanHost). Without it (the demo) the week keeps to itself. */
+  copy?: WeekCopy;
+}
+export interface WeekCopy {
+  /** The week's and the saved pile's cards went from one list to another. */
+  onShown: (before: Card[], after: Card[]) => void;
+  onNamed: (dayId: string, theme: string | null) => void;
+  /** The week as the copy has it now. */
+  now: () => { days: DayWithCards[]; saved: Card[] };
 }
 
 /** On the ship (17 Nov 2026): the one place this blue appears. Bluer than the activity green's wash. */
@@ -134,7 +143,7 @@ type Drag =
   | { kind: "resize"; card: Card; y0: number; end0: number; moved: boolean }
   | { kind: "resizeStart"; card: Card; y0: number; moved: boolean };
 
-export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false, defaultMapWidth = 440, rememberMapWidth = true, mapAlways = false, minPxPerHour = 0 }: Props) {
+export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = false, defaultMapWidth = 440, rememberMapWidth = true, mapAlways = false, minPxPerHour = 0, copy }: Props) {
   const { toast } = useToast();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -201,6 +210,29 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   const justDraggedRef = useRef(false);
   const daysRef = useRef(days); daysRef.current = days;
   const [saved, setSaved] = useState<Card[]>(initialSaved);
+  // In step with the copy of the trip (lib/offline/tripSync), as the phone's day is: what is changed
+  // here goes into the copy first, then what the server or another person changed is taken from it.
+  const onScreen = useRef({ days, saved });
+  useEffect(() => {
+    const was = onScreen.current;
+    if (!copy || (was.days === days && was.saved === saved)) return;
+    onScreen.current = { days, saved };
+    copy.onShown([...was.days.flatMap((d) => d.cards), ...was.saved], [...days.flatMap((d) => d.cards), ...saved]);
+    for (const d of days) { const old = was.days.find((x) => x.id === d.id); if (old && (old.theme ?? null) !== (d.theme ?? null)) copy.onNamed(d.id, d.theme ?? null); }
+  }, [days, saved, copy]);
+  const handed = useRef({ initialDays, initialSaved });
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!copy || (handed.current.initialDays === initialDays && handed.current.initialSaved === initialSaved)) return;
+    // Not under a card being dragged: taken when it is let go.
+    if (dragRef.current) { const t = setTimeout(() => setLate((v) => !v), 400); return () => clearTimeout(t); }
+    handed.current = { initialDays, initialSaved };
+    // As the copy has them now: an edit made here since is in it already.
+    const now = copy.now();
+    onScreen.current = now;
+    setDays(now.days);
+    setSaved(now.saved);
+  }, [initialDays, initialSaved, copy, late]);
   // The empty hour's list (6 Oct 2026, taps audit): saved places, then Google.
   const tripCards = useMemo(() => [...days.flatMap((d) => d.cards), ...saved], [days, saved]);
   const suggest = useHourSuggest({

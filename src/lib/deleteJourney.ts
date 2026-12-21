@@ -1,4 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { dropTrip } from "@/lib/offline/tripSync";
+import { patchJourney } from "@/lib/offline/journeys";
+
+/** Off this phone's list and out of its copies at once. */
+function gone(tripId: string): null { dropTrip(tripId); patchJourney(tripId, null); return null; }
 
 /**
  * Hard-delete a journey: cards, then days, then the trip row.
@@ -29,8 +34,8 @@ export async function deleteJourney(
     // (Brennan, 20 Dec 2026: phone, then the desktop said "isn't yours").
     // That is what he asked for, so it counts as done.
     const still = await supabase.from("trips").select("id").eq("id", tripId).maybeSingle();
-    if (!still.error && !still.data) return null;
+    if (!still.error && !still.data) return gone(tripId);
     return "This journey isn't yours to delete.";
   }
-  return null;
+  return gone(tripId);
 }

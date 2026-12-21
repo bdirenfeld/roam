@@ -11,7 +11,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Trip, DayWithCards, ListWithCards, Card } from "@/types/database";
-import WeekBoard from "./WeekBoard";
+import WeekBoard, { type WeekCopy } from "./WeekBoard";
 import { narrowDayHref } from "@/lib/plan/narrowDay";
 import { useMemberJoinedToast } from "@/hooks/useMemberJoinedToast";
 import { useEveOfDepartureToast } from "@/hooks/useEveOfDepartureToast";
@@ -25,6 +25,8 @@ interface Props {
   initialNotes: string | null;
   /** A guest (or the admin view): the week to read. A phone guest is sent to the day by the routes. */
   readOnly?: boolean;
+  /** The trip on this computer (components/plan/PlanHost). */
+  copy?: WeekCopy;
 }
 
 export default function PlanSwitch(props: Props) {
@@ -51,5 +53,5 @@ export default function PlanSwitch(props: Props) {
     return () => mq.removeEventListener("change", apply);
   }, [props.readOnly, props.trip.id, props.initialDays, searchParams, router]);
   if (leaving) return null;
-  return <WeekBoard trip={props.trip} initialDays={props.initialDays} initialSaved={props.initialSaved} readOnly={props.readOnly} />;
+  return <WeekBoard trip={props.trip} initialDays={props.initialDays} initialSaved={props.initialSaved} readOnly={props.readOnly} copy={props.copy} />;
 }

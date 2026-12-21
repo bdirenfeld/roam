@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isHouseholdOwner, HOUSEHOLD_OWNER_ID } from "./household";
 
@@ -23,6 +23,14 @@ describe("isHouseholdOwner", () => {
 describe("family dates stay on the server", () => {
   const src = (p: string) => readFileSync(path.resolve(__dirname, "..", p), "utf8");
 
+  it("only the Journeys page's server code imports them: nothing the browser loads does", () => {
+    const files = readdirSync(path.resolve(__dirname, ".."), { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\./.test(f)).map((f) => f.replace(/\\/g, "/"));
+    const users = files.filter((f) => /import\s+(?!type\b)[^;]*yearView\/familyDates/.test(src(f)));
+    expect(src("app/api/journeys/route.ts")).toMatch(/familyDates: isHouseholdOwner\(user\.id\) \? FAMILY_DATES : null/);
+    expect(users.sort()).toEqual(["app/(app)/trips/page.tsx", "app/api/journeys/route.ts"]);
+    expect(src("app/(app)/trips/page.tsx")).not.toMatch(/^["']use client/);
+  });
+
   it("YearView (a client component) does not import them", () => {
     // `import type` is erased at build time and ships nothing; a value import ships the list.
     expect(src("components/trips/YearView.tsx")).not.toMatch(/import\s+(?!type\b)[^;]*yearView\/familyDates/);
@@ -30,7 +38,7 @@ describe("family dates stay on the server", () => {
 
   it("the Journeys page gates Your year on the household owner", () => {
     const page = src("app/(app)/trips/page.tsx");
-    expect(page).toMatch(/isHouseholdOwner\(/);
-    expect(page).toMatch(/familyDates=\{FAMILY_DATES\}/);
+    expect(page).toMatch(/familyDates: isHouseholdOwner\(user\?\.id\) \? FAMILY_DATES : null/);
+    expect(src("components/trips/JourneysView.tsx")).toMatch(/data\.familyDates && \(/);
   });
 });

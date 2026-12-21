@@ -24,6 +24,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
@@ -33,7 +34,6 @@ import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
 import { useRouter } from "next/navigation";
 import Overlay from "@/components/ui/Overlay";
-import type { Person } from "@/components/trip/TravellersSection";
 import { createClient } from "@/lib/supabase/client";
 import { rememberNotes, recallNotes } from "@/lib/offline/notesCache";
 import { tripRole } from "@/lib/trip-access-client";
@@ -41,9 +41,8 @@ import { buildNewJourneyHref } from "@/lib/newJourneySeed";
 import type { NewJourneySeed } from "@/lib/newJourneySeed";
 import { loadEstimate } from "@/lib/budget/load";
 import type { EstimateData } from "@/lib/budget/load";
-import { loadShareState } from "@/lib/share-actions";
-import { landingDemoShare } from "@/lib/landingDemoClient";
-import type { ShareState } from "@/lib/share-actions";
+import { askSettings, settingsHere, type SettingsState } from "@/lib/offline/settingsCopy";
+import { wholeHere } from "@/lib/offline/tripSync";
 import type { Day, Trip } from "@/types/database";
 
 export type { NewJourneySeed };
@@ -481,12 +480,17 @@ function TripSettingsBody({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [trip, setTrip] = useState<Trip | null>(seed.trip ?? null);
-  const [days, setDays] = useState<Day[] | null>(seed.days ?? null);
-  const [people, setPeople] = useState<Person[] | null>(null);
-  const [share, setShare] = useState<ShareState | null>(null);
+  // What is on this phone opens Settings at once and with no signal (20 Dec 2026).
+  const [here] = useState(() => { const t = wholeHere(tripId); return t && !t.readOnly ? t : null; });
+  const [trip, setTrip] = useState<Trip | null>(here?.copy.trip ?? seed.trip ?? null);
+  const [days, setDays] = useState<Day[] | null>(here?.copy.days ?? seed.days ?? null);
+  const [state, setState] = useState<SettingsState | null>(() => (here ? settingsHere(tripId) : null));
   const [blocked, setBlocked] = useState<string | null>(null);
-  const [owner, setOwner] = useState<boolean | null>(null);
+  const [owner, setOwner] = useState<boolean | null>(here?.owner ?? null);
+  // The server's answer replaces what is shown only while nobody has touched it: the
+  // screen keeps its own state from what it opened with.
+  const touched = useRef(false);
+  const [take, setTake] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -500,7 +504,7 @@ function TripSettingsBody({
       else setOwner(role === "owner");
     }).catch(() => { if (!cancelled) setOwner(false); });
 
-    if (!seed.trip) {
+    if (!seed.trip && !here) {
       supabase
         .from("trips")
         .select("*")
@@ -513,7 +517,7 @@ function TripSettingsBody({
         });
     }
 
-    if (!seed.days) {
+    if (!seed.days && !here) {
       supabase
         .from("days")
         .select("*")
@@ -524,30 +528,19 @@ function TripSettingsBody({
         });
     }
 
-    supabase
-      .from("people")
-      .select("id, name, birthdate, notes, position")
-      .eq("trip_id", tripId)
-      .order("position", { ascending: true })
-      .then(({ data }) => {
-        if (!cancelled) setPeople((data ?? []) as Person[]);
-      });
-
-    // Service-role read — the share token's siblings and a guest's user row
-    // are not readable by the owner under RLS. Failing it hides the Share
-    // section rather than the whole screen.
-    // The front page demo hands its examples' sharing over (lib/landingDemoClient); everyone else asks the server.
-    const demo = landingDemoShare(tripId);
-    (demo ? Promise.resolve(demo) : loadShareState(tripId))
-      .then((s) => {
-        if (!cancelled) setShare(s);
-      })
-      .catch(() => {
-        if (!cancelled) setShare({ shareAvailable: false, shareToken: null, guests: [], invites: [] });
-      });
+    // Travellers and sharing (lib/offline/settingsCopy). Sharing goes through the server: the
+    // share token's siblings and a guest's user row are not readable by the owner under RLS.
+    const had = here ? settingsHere(tripId) : null;
+    askSettings(tripId).then((now) => {
+      if (cancelled || !now || JSON.stringify(now) === JSON.stringify(had)) return;
+      if (had) { if (touched.current) return; setTake((n) => n + 1); }
+      setState(now);
+    }).catch(() => { if (!cancelled && !had) setState({ people: [], share: { shareAvailable: false, shareToken: null, guests: [], invites: [] } }); });
 
     return () => {
       cancelled = true;
+      // Travellers added or an invite sent while it was open: here for next time.
+      if (touched.current) void askSettings(tripId).catch(() => undefined);
     };
     // `seed` is read once, at mount; the body remounts per open (see the
     // nonce key above), so it can never go stale.
@@ -562,7 +555,7 @@ function TripSettingsBody({
     );
   }
 
-  if (!trip || !days || !people || !share || owner === null) {
+  if (!trip || !days || !state || owner === null) {
     return (
       <SettingsFrame onClose={onClose}>
         <p className="px-5 py-10 text-center text-[13px] text-gray-400">Loading…</p>
@@ -570,8 +563,11 @@ function TripSettingsBody({
     );
   }
 
+  const { people, share } = state;
   return (
+    <div className="contents" onInputCapture={() => { touched.current = true; }} onClickCapture={() => { touched.current = true; }}>
     <TripSettingsClient
+      key={take}
       trip={trip}
       days={days}
       initialPeople={people}
@@ -596,6 +592,7 @@ function TripSettingsBody({
       }}
       scrollTo={section}
     />
+    </div>
   );
 }
 

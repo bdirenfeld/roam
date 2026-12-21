@@ -27,8 +27,12 @@ describe("loadTrip", () => {
     expect(await loadTrip(db({ ...good, cards: { data: Array.from({ length: 1000 }, (_, i) => ({ id: String(i) })) } }), "t")).toBeNull();
     expect(await loadTrip(db({ ...good, days: { data: [] } }), "t")).toBeNull();
   });
-  it("asks for the same facts about a place as the day page", () => {
+  it("asks for the same facts about a place as every page that fills the copy", () => {
     const fields = (f: string) => /place:places\s*\(([^)]*)\)/.exec(readFileSync(f, "utf8"))![1].split(",").map((s) => s.trim()).filter(Boolean).sort();
-    expect(fields("src/lib/offline/loadTrip.ts")).toEqual(fields("src/app/(app)/trips/[tripId]/days/[dayId]/page.tsx"));
+    for (const p of ["days/[dayId]", "map", "plan"]) {
+      const f = `src/app/(app)/trips/[tripId]/${p}/page.tsx`;
+      expect(fields("src/lib/offline/loadTrip.ts"), p).toEqual(fields(f));
+      expect(readFileSync(f, "utf8"), p).toMatch(/card_attachments \( id \)/);
+    }
   });
 });

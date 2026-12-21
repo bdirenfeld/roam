@@ -119,7 +119,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
   useEffect(() => {
     const map = mapInstanceRef.current as { resize: () => void } | null;
     if (!map) return;
-    const t = setTimeout(() => { map.resize(); restackRef.current(); }, 30);
+    const t = setTimeout(() => { if (mapInstanceRef.current !== map) return; map.resize(); restackRef.current(); }, 30);
     return () => clearTimeout(t);
   }, [expanded]);
 
@@ -514,7 +514,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
         }
 
 
-        requestAnimationFrame(() => { map.resize(); restack(); });
+        requestAnimationFrame(() => { if (mapInstanceRef.current !== map) return; map.resize(); restack(); }); // left already: the map is gone
       });
     });
 

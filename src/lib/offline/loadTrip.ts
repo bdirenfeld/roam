@@ -17,7 +17,7 @@ export async function loadTrip(supabase: SupabaseClient, tripId: string): Promis
     supabase.from("days").select("*").eq("trip_id", tripId).order("day_number"),
     supabase
       .from("cards")
-      .select("*, place:places (id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_t0:photo_cache->t0), card_attachments ( id )")
+      .select("*, place:places (id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_count, photo_t0:photo_cache->t0, types:details->types), card_attachments ( id )")
       .eq("trip_id", tripId)
       .neq("status", "cut")
       .not("archived", "is", true)

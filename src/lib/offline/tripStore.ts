@@ -1,4 +1,5 @@
 import type { SavedCopy } from "./tripCopy";
+import type { Journeys } from "./journeys";
 
 /**
  * Where a trip's copy waits between visits (20 Dec 2026, phone-first): the
@@ -10,6 +11,8 @@ import type { SavedCopy } from "./tripCopy";
  */
 const DB = "roam-trips";
 const STORE = "copies";
+/** The list of journeys, one entry per person (step 2). */
+const LISTS = "lists";
 /** Older trips are dropped past this many, so the phone never fills up. */
 export const KEEP = 12;
 
@@ -19,16 +22,23 @@ const done = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess =
 
 async function open(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return null;
-  const req = indexedDB.open(DB, 1);
-  req.onupgradeneeded = () => { req.result.createObjectStore(STORE, { keyPath: "key" }); };
-  return done(req);
+  const req = indexedDB.open(DB, 2);
+  req.onupgradeneeded = () => {
+    const db = req.result;
+    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "key" });
+    if (!db.objectStoreNames.contains(LISTS)) db.createObjectStore(LISTS, { keyPath: "user" });
+  };
+  const db = await done(req);
+  // A newer version of the app in another tab may need to change the store.
+  db.onversionchange = () => db.close();
+  return db;
 }
 
-async function using<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => Promise<T>): Promise<T | null> {
+async function using<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => Promise<T>, store = STORE): Promise<T | null> {
   let db: IDBDatabase | null = null;
   try {
     db = await open();
-    return db ? await work(db.transaction(STORE, mode).objectStore(STORE)) : null;
+    return db ? await work(db.transaction(store, mode).objectStore(store)) : null;
   } catch {
     return null;
   } finally {
@@ -39,6 +49,12 @@ async function using<T>(mode: IDBTransactionMode, work: (s: IDBObjectStore) => P
 export async function readCopy(user: string, tripId: string): Promise<SavedCopy | null> {
   const e = await using("readonly", (s) => done(s.get(`${user}:${tripId}`) as IDBRequest<Entry | undefined>));
   return e?.copy ?? null;
+}
+
+/** Every trip this person has kept here, for the first tap after opening the app. */
+export async function readAllCopies(user: string): Promise<SavedCopy[]> {
+  const all = await using("readonly", (s) => done(s.getAll() as IDBRequest<Entry[]>));
+  return (all ?? []).filter((e) => e.user === user).map((e) => e.copy);
 }
 
 export async function saveCopy(user: string, tripId: string, copy: SavedCopy): Promise<void> {
@@ -63,4 +79,14 @@ export async function forgetCopy(user: string, tripId: string): Promise<void> {
 /** Signing out takes the trips off the phone. */
 export async function forgetAllCopies(): Promise<void> {
   await using("readwrite", (s) => done(s.clear()));
+  await using("readwrite", (s) => done(s.clear()), LISTS);
+}
+
+export interface SavedList { data: Journeys; at: number }
+export async function readList(user: string): Promise<SavedList | null> {
+  const e = await using("readonly", (s) => done(s.get(user) as IDBRequest<{ list: SavedList } | undefined>), LISTS);
+  return e?.list ?? null;
+}
+export async function saveList(user: string, list: SavedList): Promise<void> {
+  await using("readwrite", async (s) => { await done(s.clear()); await done(s.put({ user, list })); }, LISTS);
 }

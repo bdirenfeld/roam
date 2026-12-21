@@ -56,7 +56,8 @@ vi.mock("@/components/search/GlobalSearch", () => ({ useGlobalSearch: () => ({ o
 vi.mock("@/hooks/useCardNotes", () => ({ useCardNotes: () => ({}), withNotes: (c: unknown) => c }));
 
 
-import DayHost, { __forgetCopies } from "./DayHost";
+import DayHost from "./DayHost";
+import { __forgetCopies } from "@/lib/offline/tripSync";
 
 const iso = (n: number) => "2030-04-" + String(n + 1).padStart(2, "0");
 const trip = { id: "t1", title: "Japan", destination: "Tokyo, Japan", destination_lat: 35.6, destination_lng: 139.7, start_date: iso(0), end_date: iso(9), user_id: "u1", notes: null } as unknown as Trip;

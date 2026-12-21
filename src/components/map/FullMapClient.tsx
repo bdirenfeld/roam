@@ -66,6 +66,13 @@ interface Props {
   userAvatarUrl?: string | null;
   /** Guest view — no place search/add, no pin editing/delete, no sidebar. */
   readOnly?: boolean;
+  /** The trip on this phone (components/map/MapHost). Without it (the demo) the map keeps to itself. */
+  copy?: {
+    /** The map's stops went from one list to another. */
+    onShown: (before: Card[], after: Card[]) => void;
+    /** The stops as the copy has them now. */
+    now: () => Card[];
+  };
 }
 
 // Sub-types whose visibility is controlled by the sidebar toggles. Derived
@@ -105,6 +112,12 @@ function isRealPlace(card: Card): boolean {
   );
 }
 
+/** Everything a pin's look depends on. */
+function pinFace(c: Card): string {
+  const p = c.place;
+  return JSON.stringify([p?.lat, p?.lng, p?.type, p?.title, iconSubType(c), c.status, !!(c.details as { recommended_by?: unknown } | null)?.recommended_by, isRealPlace(c)]);
+}
+
 function makeInitialSubTypes(): Set<string> {
   return new Set(CONTROLLED_SUB_TYPES);
 }
@@ -122,7 +135,7 @@ const CHIP_TARGET = "absolute -inset-x-1 -top-1 -bottom-3";
 
 // userAvatarUrl stays in Props for the page that passes it; the avatar disc
 // it fed left with the one header (consistency sweep, Sep 2026).
-export default function FullMapClient({ trip, days, cards, readOnly = false }: Props) {
+export default function FullMapClient({ trip, days, cards, readOnly = false, copy }: Props) {
   const [planOpen, setPlanOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   // Replan this journey (Settings): what to clear before planning (lib/plan/replan).
@@ -684,12 +697,42 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
   // Additions only: removals here already go through the map's own handlers.
   const localIdsRef = useRef<Set<string>>(new Set(cards.map((c) => c.id)));
   useEffect(() => { localIdsRef.current = new Set(localCards.map((c) => c.id)); }, [localCards]);
+  // On the phone's copy (20 Dec 2026) every change is taken, not only additions: moved, edited,
+  // removed. This screen's own edits go into the copy first, then the copy is read back.
+  const onScreen = useRef(localCards);
   useEffect(() => {
+    if (onScreen.current === localCards) return;
+    const before = onScreen.current;
+    onScreen.current = localCards;
+    copy?.onShown(before, localCards);
+  }, [localCards, copy]);
+  const handed = useRef(cards);
+  useEffect(() => {
+    if (!copy || handed.current === cards) return;
+    handed.current = cards;
+    const list = copy.now();
+    const was = new Map(onScreen.current.map((c) => [c.id, c]));
+    onScreen.current = list;
+    setLocalCards(list);
+    const now = new Set(list.map((c) => c.id));
+    was.forEach((_, id) => { if (now.has(id)) return; const m = MARKERS.get(id); if (m) { m.marker.remove(); MARKERS.delete(id); } });
+    for (const c of list) {
+      const old = was.get(c.id);
+      if (old === c) continue;
+      const m = MARKERS.get(c.id);
+      // The pin looks the same: only what a tap opens changes, so a chosen pin stays chosen.
+      if (m && old && pinFace(old) === pinFace(c)) { m.cardRef.current = c; continue; }
+      if (m) { m.marker.remove(); MARKERS.delete(c.id); }
+      addPinToMap(c);
+    }
+  }, [cards, copy, addPinToMap]);
+  useEffect(() => {
+    if (copy) return;
     const fresh = cards.filter((c) => !localIdsRef.current.has(c.id));
     if (!fresh.length) return;
     fresh.forEach((c) => addPinToMap(c));
     setLocalCards((prev) => [...prev, ...fresh.filter((c) => !prev.some((p) => p.id === c.id))]);
-  }, [cards, addPinToMap]);
+  }, [cards, addPinToMap, copy]);
 
   function handlePlaceCardCreated(card: Card) {
     // Read before the new pin lands: an empty map's first place is named as
@@ -856,7 +899,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false }: P
         MARKERS.clear();
 
         type Resolved = { card: Card; lat: number; lng: number };
-        const mappable: Resolved[] = cards.flatMap((c) => {
+        const mappable: Resolved[] = onScreen.current.flatMap((c) => {
           if (!isRealPlace(c)) return [];
           return [{ card: c, lat: c.place!.lat!, lng: c.place!.lng! }];
         });

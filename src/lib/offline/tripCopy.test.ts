@@ -126,4 +126,60 @@ describe("the trip on the phone", () => {
     expect(c.stays().map((x) => x.id)).toEqual(["h"]);
     expect(c.flights().map((x) => x.id)).toEqual(["f"]);
   });
+
+  it("the saved copy wins over an older page the phone had kept, never over an edit made here", () => {
+    const c = new TripCopy(trip, days);
+    c.seed("d1", rows(card("a", "d1"), card("gone", "d1"), card("e", "d1")), T, free);
+    change(c, "d1", "e", { start_time: "08:00" }, T + 5);
+    c.restore({ ...rows(card("a", "d1", { start_time: "15:00" }), card("e", "d1")), trip: { ...trip, title: "Japan 2027" }, at: T + 50 });
+    expect(time(c, "d1", "a")).toBe("15:00");
+    expect(time(c, "d1", "e")).toBe("08:00");
+    expect(c.dayCards("d1").map((x) => x.id).sort()).toEqual(["a", "e"]);
+    expect(c.trip.title).toBe("Japan 2027");
+  });
+
+  it("a fresh page shows a stop whose edit is still waiting for signal, with the edit on it", () => {
+    const c = new TripCopy(trip, days);
+    c.seed("d1", rows(card("a", "d1", { start_time: "12:00" })), T, () => true);
+    expect(time(c, "d1", "a")).toBe("12:00");
+  });
+
+  it("the map and the week: an edit, a removal and an addition there are on the day", () => {
+    const c = copyOf(card("a", "d1"), card("b", "d2"), card("s", "d1", { status: "interested", place_id: "p", place: { lat: 1, lng: 2 } }));
+    const view = [...c.week().flatMap((d) => d.cards), ...c.pile()];
+    expect(view.map((x) => x.id)).toEqual(["a", "b", "s"]);
+    expect(view[2].day_id).toBeNull();
+    c.shownAll(view, [{ ...view[0], start_time: "09:00" }, view[2], card("n", "d2")], T + 10);
+    expect(time(c, "d1", "a")).toBe("09:00");
+    expect(c.dayCards("d2").map((x) => x.id)).toEqual(["n"]);
+    c.merge(rows(card("a", "d1"), card("b", "d2")), T + 20, free);
+    expect(time(c, "d1", "a")).toBe("09:00");          // held
+    expect(c.dayCards("d2").map((x) => x.id)).toEqual(["n"]); // b stays off
+  });
+
+  it("a saved place shown without its day is not an edit: the server's word on it is still taken", () => {
+    const s = card("s", "d1", { status: "interested", place_id: "p", place: { lat: 1, lng: 2 } });
+    const c = copyOf(s);
+    const view = c.pile();
+    c.shownAll(view, [...view], T + 10);
+    c.shownAll([], view, T + 10);
+    c.merge(rows(), T + 20, free);
+    expect(c.pile()).toEqual([]);
+  });
+
+  it("someone else's removal is not read back as this screen's own", () => {
+    const c = copyOf(card("a", "d1"));
+    const before = c.mapCards();
+    c.merge(rows(card("a", "d1", { start_time: "11:00" })), T + 5, free);
+    c.shownAll(before, [], T + 6); // the screen dropped the old row while the server had a newer one
+    expect(time(c, "d1", "a")).toBe("11:00");
+  });
+
+  it("a page holding part of the trip does not pass for the whole", () => {
+    const c = new TripCopy(trip, days);
+    c.seedMany(rows(card("a", "d1")), T, free, (x) => x.status === "in_itinerary", false);
+    expect(c.has("d2")).toBe(false);
+    c.seedMany(rows(card("a", "d1")), T, free, () => true, true);
+    expect(c.has("d2")).toBe(true);
+  });
 });

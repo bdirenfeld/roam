@@ -1,0 +1,103 @@
+"use client";
+
+import { unlimited } from "@/lib/paywall/allowance";
+import AppHeader from "@/components/ui/AppHeader";
+import TripCard from "@/components/ui/TripCard";
+import FirstScreen from "@/components/trips/FirstScreen";
+import PastJourneysList from "@/components/trip/PastJourneysList";
+import YearView from "@/components/trips/YearView";
+import CollapsibleSection from "@/components/trip/CollapsibleSection";
+import { onlySample } from "@/lib/sampleTrip/plan";
+import type { Arranged } from "@/lib/trips/arrange";
+import type { Journeys } from "@/lib/offline/journeys";
+import type { Trip } from "@/types/database";
+
+/** The Journeys page, drawn from its data alone: the server's on a first visit, the phone's after that. */
+export default function JourneysView({ data, arranged, phone }: { data: Journeys; arranged: Arranged; phone: boolean }) {
+  const { trips, userId, profile } = data;
+  const { upcoming, past, archived, hrefs, openDays } = arranged;
+  // Until there is a journey besides the example, the first screen shows.
+  const firstSample: Trip | null = trips.find((t) => t.user_id === userId) ?? null;
+  // The year strip only means anything once a journey has real dates.
+  const hasDatedTrips = trips.some((t) => t.start_date && t.end_date);
+
+  return (
+    <div>
+      <AppHeader avatarUrl={profile?.avatar_url} showNewTrip showWorld />
+
+      {/* Desktop bounded column; mobile passes through */}
+      <div className="md:max-w-[1100px] md:mx-auto md:px-14 md:pt-10 md:pb-12">
+
+        {/* No page heading. Both headers already say Journeys immediately
+            above this, and repeating it cost a line for nothing. */}
+
+
+        {/* pt-3 on a phone: the header's rule sat directly on the first
+            journey's cover with nothing between them. Desktop already had its
+            own air from md:pt-10 above. */}
+        <div className="px-4 pt-3 pb-6 md:px-0 md:pt-0 md:pb-0 md:mt-2">
+          {!onlySample(trips) ? (
+            <>
+              {/* Upcoming — stacked on mobile, 2-up grid on desktop */}
+              {upcoming.length > 0 && (
+                <div className="space-y-3 mb-8 md:space-y-0 md:grid md:grid-cols-2 md:gap-7 md:mb-14">
+                  {upcoming.map((trip: Trip) => (
+                    <TripCard key={trip.id} trip={trip} href={hrefs[trip.id]} owner={trip.user_id === userId} marks={data.marks[trip.id]} phone={phone} marksPhoneDayId={openDays[trip.id] ?? null} />
+                  ))}
+                </div>
+              )}
+
+              {/* Your year sits with the journeys it describes, below them
+                  rather than above — it answers "when should we go", which is
+                  a question you sit down to ask, not something you pass on the
+                  way in. Only once a journey has real dates. */}
+              {/* Your year is drawn from Brennan's household — his family's
+                  birthdays and his kids' school calendar — so it is his alone.
+                  Everyone else would see his children's names and dates. */}
+              {hasDatedTrips && data.familyDates && (
+                <div className="-mx-4 md:mx-0">
+                  <YearView
+                    familyDates={data.familyDates}
+                    trips={trips.map((t: Trip) => ({
+                      id: t.id,
+                      title: t.title,
+                      destination: t.destination,
+                      start_date: t.start_date,
+                      end_date: t.end_date,
+                      archived: t.archived === true,
+                      destination_lat: t.destination_lat,
+                      destination_lng: t.destination_lng,
+                      href: hrefs[t.id],
+                    }))}
+                  />
+                </div>
+              )}
+
+              {/* Past journeys — folded away by default. Date-past rows are
+                  delete-only; there's nothing to restore. */}
+              {past.length > 0 && (
+                <CollapsibleSection
+                  label="Past journeys"
+                  className="mt-7 mb-3 md:mt-10"
+                >
+                  <PastJourneysList trips={past} hrefByTrip={hrefs} userId={userId || null} />
+                </CollapsibleSection>
+              )}
+
+              {/* Archived — shelved on purpose, whatever their dates. Only
+                  rendered when something is archived. Restore puts a future
+                  trip back in Upcoming; a date-past one lands in Past above. */}
+              {archived.length > 0 && (
+                <CollapsibleSection label="Archived">
+                  <PastJourneysList trips={archived} hrefByTrip={hrefs} userId={userId || null} />
+                </CollapsibleSection>
+              )}
+            </>
+          ) : (
+            <FirstScreen sample={firstSample} sampleHref={firstSample ? hrefs[firstSample.id] : undefined} free={!unlimited(profile)} />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

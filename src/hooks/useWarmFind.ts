@@ -23,11 +23,7 @@ export function useWarmFind(trip: Pick<Trip, "id" | "end_date"> & Partial<Trip>,
     const today = new Date().toISOString().slice(0, 10);
     const key = `roam:find-warm:${trip.id}`;
     try { if (window.localStorage.getItem(key) === today) return; } catch { /* storage blocked */ }
-    const bases = findBases(cards, trip as Trip);
-    const jobs = warmPlan(bases, FIND_CATEGORIES.map((c) => c.subType), trip.end_date ?? null, today);
-    if (!jobs.length) return;
-    STARTED.add(trip.id);
-    try { window.localStorage.setItem(key, today); } catch { /* storage blocked */ }
+    let jobs: ReturnType<typeof warmPlan> = [];
     let next = 0;
     const worker = async () => {
       while (next < jobs.length) {
@@ -37,14 +33,20 @@ export function useWarmFind(trip: Pick<Trip, "id" | "end_date"> & Partial<Trip>,
         } catch { /* the sheet will ask again */ }
       }
     };
-    // After the page has settled, so it never competes with what is on screen.
-    const t = window.setTimeout(() => { for (let i = 0; i < CONCURRENCY; i++) void worker(); }, 4000);
-    // Left before it began: let the next visit start it. Once begun, it runs on
+    // After the page has settled, so it never competes with what is on screen. Working
+    // out the bases too (20 Dec 2026): on a 70-stop trip that alone held the map back
+    // about 1.6 s on a slow phone.
+    const t = window.setTimeout(() => {
+      if (STARTED.has(trip.id)) return;
+      jobs = warmPlan(findBases(cards, trip as Trip), FIND_CATEGORIES.map((c) => c.subType), trip.end_date ?? null, today);
+      if (!jobs.length) return;
+      STARTED.add(trip.id);
+      try { window.localStorage.setItem(key, today); } catch { /* storage blocked */ }
+      for (let i = 0; i < CONCURRENCY; i++) void worker();
+    }, 4000);
+    // Left before it began: the next visit starts it. Once begun, it runs on
     // in the background while the page is open.
-    return () => {
-      window.clearTimeout(t);
-      if (next === 0) { STARTED.delete(trip.id); try { window.localStorage.removeItem(key); } catch { /* storage blocked */ } }
-    };
+    return () => window.clearTimeout(t);
     // Once per journey: cards change as the person works, the bases do not need to follow.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.id, enabled]);

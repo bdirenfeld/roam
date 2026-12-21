@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import FullMapClient from "@/components/map/FullMapClient";
+import MapHost from "@/components/map/MapHost";
+import { withAttachmentCount } from "@/lib/attachmentCount";
 import { getTripAccess, canEditPlan } from "@/lib/trip-access";
 import type { Trip, Day, Card } from "@/types/database";
 import { getAuthUser } from "@/lib/supabase/authUser";
@@ -16,6 +17,7 @@ export default async function TripMapPage({ params }: Props) {
   // Guests get a read-only map: no place search/add, no pin editing, no sidebar.
   const readOnly = !canEditPlan(await getTripAccess(supabase, tripId, user?.id));
 
+  const servedAt = Date.now();
   const [
     { data: trip },
     { data: days },
@@ -29,8 +31,9 @@ export default async function TripMapPage({ params }: Props) {
       .select(`
         *,
         place:places (
-          id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_t0:photo_cache->t0, types:details->types
-        )
+          id, title, type, sub_type, lat, lng, address, google_place_id, cover_image_url, rating, price_level, website, phone, hours, loved, loved_at, photo_count, photo_t0:photo_cache->t0, types:details->types
+        ),
+        card_attachments ( id )
       `)
       .eq("trip_id", tripId)
       .neq("status", "cut")
@@ -45,10 +48,11 @@ export default async function TripMapPage({ params }: Props) {
   if (!trip) redirect("/trips");
 
   return (
-    <FullMapClient
+    <MapHost
+      servedAt={servedAt}
       trip={trip as Trip}
       days={(days ?? []) as Day[]}
-      cards={(cards ?? []) as Card[]}
+      cards={(cards ?? []).map(withAttachmentCount) as Card[]}
       userAvatarUrl={profile?.avatar_url}
       readOnly={readOnly}
     />

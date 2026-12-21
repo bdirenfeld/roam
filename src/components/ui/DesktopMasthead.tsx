@@ -17,7 +17,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { resolveDefaultDay } from "@/lib/resolveDefaultDay";
 import { signOut } from "@/lib/auth-actions";
-import { forgetAllCopies } from "@/lib/offline/tripStore";
+import { forgetEverything } from "@/lib/offline/tripSync";
 import { isTripGuest } from "@/lib/trip-access-client";
 import { groupTrips, type SwitcherTrip } from "@/lib/tripSwitcher";
 
@@ -543,7 +543,7 @@ export default function DesktopMasthead({ previewPath }: { previewPath?: string 
               Help and messages
             </button>
             <AdminDoor style={{ display: "block", padding: "11px 16px", fontSize: 13, color: INK, textDecoration: "none" }} />
-            <form action={signOut} onSubmit={() => { void forgetAllCopies(); }}>
+            <form action={signOut} onSubmit={() => { void forgetEverything(); }}>
               <button
                 type="submit"
                 role="menuitem"

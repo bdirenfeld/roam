@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Trip } from "@/types/database";
+import { patchJourney } from "@/lib/offline/journeys";
 
 /**
  * Archive or restore a journey — the single write path shared by every
@@ -14,13 +16,15 @@ export async function setTripArchived(
   tripId: string,
   archived: boolean,
 ): Promise<string | null> {
+  const at = archived ? new Date().toISOString() : null;
   const { data, error } = await supabase
     .from("trips")
-    .update({ archived, archived_at: archived ? new Date().toISOString() : null })
+    .update({ archived, archived_at: at })
     .eq("id", tripId)
     .select("id");
 
   if (error) return error.message;
   if (!data || data.length === 0) return "no journey row was updated";
+  patchJourney(tripId, { archived, archived_at: at } as Partial<Trip>);
   return null;
 }

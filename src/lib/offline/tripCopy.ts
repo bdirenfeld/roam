@@ -1,11 +1,12 @@
-import type { Card, Day, Trip } from "@/types/database";
+import type { Card, Day, DayWithCards, Trip } from "@/types/database";
+import { savedPile, sourceOf, weekDays } from "./views";
 
 /**
  * One trip, whole, on the phone (20 Dec 2026, phone-first).
  *
  * Every day tap used to wait for the server to draw the next day. The day
  * screen now draws from this copy and the server only corrects it. Pure: no
- * network and no storage here (components/day/DayHost does both), so the one
+ * network and no storage here (lib/offline/tripSync does both), so the one
  * rule that matters can be tested on its own:
  *
  *   A row changed on this phone wins over the server until the server has had
@@ -21,7 +22,13 @@ import type { Card, Day, Trip } from "@/types/database";
 export const HOLD_MS = 10_000;
 
 export interface TripRows { trip: Trip; days: Day[]; cards: Card[] }
-export interface SavedCopy extends TripRows { at: number }
+export interface SavedCopy extends TripRows {
+  at: number;
+  /** May only look. Missing on copies saved before 20 Dec 2026 (step 2). */
+  readOnly?: boolean;
+  /** What Settings last showed: travellers and sharing (lib/offline/settingsCopy). */
+  settings?: unknown;
+}
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 const live = (c: Card) => c.status !== "cut" && !(c as { archived?: boolean | null }).archived;
@@ -37,6 +44,8 @@ export class TripCopy {
   /** Goes up on every change that a screen should hear about. */
   version = 0;
 
+  /** When the newest page in here was made: one the phone had kept can be older than the saved copy. */
+  private seededAt = 0;
   private rows = new Map<string, Card>();
   /** Rows changed or removed on this phone, and when. */
   private edited = new Map<string, { at: number; until: number }>();
@@ -60,6 +69,14 @@ export class TripCopy {
   }
   /** Hotels and ports, as the day page's own query asks for them. */
   stays(): Card[] { return this.ofKind(["hotel", "port"]); }
+  /** Every stop and saved place, as the map page's own query orders them. */
+  mapCards(): Card[] {
+    const day = (c: Card) => c.day_id ?? "\uffff";
+    return Array.from(this.rows.values()).filter(live).sort((a, b) => (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : byPosition(a, b)));
+  }
+  /** The computer's week, and the saved places beside it. */
+  week(): DayWithCards[] { return weekDays(this.days, Array.from(this.rows.values()).filter(live).sort(byPosition)); }
+  pile(): Card[] { return savedPile(Array.from(this.rows.values()).filter(live)); }
   flights(): Card[] { return this.ofKind(["flight_arrival", "flight_departure"]); }
   private ofKind(kinds: string[]): Card[] {
     return Array.from(this.rows.values()).filter((c) => live(c) && kinds.includes(c.place?.sub_type ?? ""));
@@ -70,7 +87,21 @@ export class TripCopy {
     if (servedAt < this.at) return;
     const head = this.takeHead(rows, servedAt);
     const cards = this.take(rows.cards, servedAt, waiting, (c) => c.day_id === dayId && c.status === "in_itinerary");
+    this.seededAt = Math.max(this.seededAt, servedAt);
     if (head || cards) this.version++; // called while drawing, so nobody is told: they are about to read it
+  }
+
+  /**
+   * What the map or the week brought with it: the stops `covers` says it asked for,
+   * and the whole trip when that is all of them.
+   */
+  seedMany(rows: TripRows, servedAt: number, waiting: (id: string) => boolean, covers: (c: Card) => boolean, whole: boolean): void {
+    if (servedAt < this.at) return;
+    const head = this.takeHead(rows, servedAt);
+    const cards = this.take(rows.cards, servedAt, waiting, covers);
+    this.seededAt = Math.max(this.seededAt, servedAt);
+    if (whole) { if (!this.whole) this.version++; this.whole = true; this.at = servedAt; }
+    if (head || cards) this.version++;
   }
 
   /** The whole trip from the server. True when anything on it changed. */
@@ -85,10 +116,16 @@ export class TripCopy {
     return moved;
   }
 
-  /** The copy saved last time, under anything newer already here. */
+  /** The copy saved last time: under a newer page, over an older one, never over an edit made here. */
   restore(saved: SavedCopy): void {
     if (this.whole) return;
-    for (const c of saved.cards) if (!this.rows.has(c.id) && !this.edited.has(c.id)) this.rows.set(c.id, c);
+    const newer = saved.at > this.seededAt;
+    if (newer) {
+      this.takeHead(saved, saved.at);
+      const kept = new Set(saved.cards.map((c) => c.id));
+      for (const id of Array.from(this.rows.keys())) if (!kept.has(id) && !this.edited.has(id)) this.rows.delete(id);
+    }
+    for (const c of saved.cards) if ((newer || !this.rows.has(c.id)) && !this.edited.has(c.id)) this.rows.set(c.id, c);
     this.whole = true;
     this.at = Math.max(this.at, saved.at);
     this.changed();
@@ -120,8 +157,10 @@ export class TripCopy {
     const sent = new Set<string>();
     for (const c of cards) {
       sent.add(c.id);
-      if (mine(c.id)) continue;
       const had = this.rows.get(c.id);
+      // Held back for an edit made here. A row this copy has never had (a fresh
+      // page, the edit still waiting for signal) is taken: the caller laid the edit over it.
+      if (mine(c.id) && (had || this.edited.has(c.id))) continue;
       // The same object when nothing changed, so a screen can tell by identity.
       if (had && same(had, c)) continue;
       this.rows.set(c.id, c);
@@ -149,6 +188,19 @@ export class TripCopy {
       this.put(c, now);
     }
     for (const c of before) if (!ids.has(c.id) && this.rows.get(c.id)?.day_id === dayId) this.remove(c.id, now);
+  }
+
+  /** The same for a screen that shows the whole trip (the map, the week). */
+  shownAll(before: Card[], after: Card[], now: number): void {
+    const was = new Map(before.map((c) => [c.id, c]));
+    const ids = new Set<string>();
+    for (const c of after) {
+      ids.add(c.id);
+      if (was.get(c.id) === c || this.rows.get(c.id) === sourceOf(c)) continue;
+      this.put(c, now);
+    }
+    // Still in the copy as the very row that left the screen: taken off here. A newer one is the server's.
+    for (const c of before) if (!ids.has(c.id) && this.rows.get(c.id) === sourceOf(c)) this.remove(c.id, now);
   }
 
   /** A card this phone put on, or moved to, another day. */

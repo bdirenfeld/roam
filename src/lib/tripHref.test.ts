@@ -16,8 +16,9 @@ describe("the Journeys page links through tripHref", () => {
   // The bug lived between the links and the redirects; read the links.
   const read = (p: string) => readFileSync(path.resolve(__dirname, "..", p), "utf8");
   it("cards, the year and the past and archived lists use the one rule", () => {
-    expect(read("app/(app)/trips/page.tsx")).toMatch(/tripHref\(/);
-    for (const f of ["components/ui/TripCard.tsx", "components/trip/PastJourneysList.tsx", "components/trips/YearView.tsx"]) {
+    expect(read("app/(app)/trips/page.tsx")).toMatch(/arrange\(data, phone\)/);
+    expect(read("lib/trips/arrange.ts")).toMatch(/tripHref\(/);
+    for (const f of ["components/trips/JourneysView.tsx", "components/ui/TripCard.tsx", "components/trip/PastJourneysList.tsx", "components/trips/YearView.tsx"]) {
       expect(read(f), f).not.toMatch(/\/days\/\$\{/);
     }
   });

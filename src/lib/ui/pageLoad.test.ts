@@ -9,7 +9,7 @@ import { readFileSync } from "fs";
  * section is opened.
  */
 const year = readFileSync("src/components/trips/YearView.tsx", "utf8");
-const page = readFileSync("src/app/(app)/trips/page.tsx", "utf8");
+const page = readFileSync("src/components/trips/JourneysView.tsx", "utf8");
 
 describe("the Journeys page does no lookups it does not need", () => {
   it("uses the journey's saved coordinates before asking Google", () => {
