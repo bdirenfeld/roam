@@ -93,7 +93,8 @@ export default function OfflineQueueIndicator() {
   // Client state is preserved across a refresh, so nothing on screen jumps.
   useEffect(() => {
     const pendingNow = state.pending.length > 0;
-    if (hadPending.current && !pendingNow) router.refresh();
+    // A day drawn from the phone's copy asks for itself (components/day/DayHost).
+    if (hadPending.current && !pendingNow && window.dispatchEvent(new Event("roam:synced", { cancelable: true }))) router.refresh();
     hadPending.current = pendingNow;
   }, [state.pending.length, router]);
 

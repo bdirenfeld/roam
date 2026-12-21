@@ -17,6 +17,7 @@ import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import ProfileClient from "@/components/profile/ProfileClient";
 import { signOut } from "@/lib/auth-actions";
+import { forgetAllCopies } from "@/lib/offline/tripStore";
 
 export interface ProfileData {
   userId: string;
@@ -186,7 +187,7 @@ export default function ProfileForm({ initial = null, variant = "page", onDismis
               <span className="relative">Help<HelpDot className="top-0 -right-3" /></span>
             </button>
             {/* Sign out is an action, so it is a button (26 Nov 2026), not a row that goes somewhere. */}
-            <form action={signOut} className={overlay ? "mt-2" : "mt-8"}>
+            <form action={signOut} onSubmit={() => { void forgetAllCopies(); }} className={overlay ? "mt-2" : "mt-8"}>
               <button type="submit" data-testid="profile-sign-out" className="w-full min-h-[48px] rounded-full text-[15px] font-medium text-[#1A1A2E] active:opacity-70" style={{ boxShadow: "inset 0 0 0 1.5px rgba(26,26,46,0.25)" }}>
                 Sign out
               </button>

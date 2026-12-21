@@ -3,12 +3,14 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { siteUrl } from "@/lib/siteUrl";
 
-// NEXT_PUBLIC_SITE_URL should be set in Vercel env vars (e.g. https://roam-roan.vercel.app).
-// Fall back to VERCEL_URL (auto-provided by Vercel, no protocol) for preview deployments,
-// then localhost for local dev.
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+// The live address, a branch's own test address, or localhost (lib/siteUrl).
+const SITE_URL = siteUrl({
+  NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+  VERCEL_ENV: process.env.VERCEL_ENV,
+  VERCEL_BRANCH_URL: process.env.VERCEL_BRANCH_URL,
+});
 
 /**
  * A page waiting for sign-in: the connector's approval (app/oauth/authorize, 28 Nov 2026) or a trip

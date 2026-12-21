@@ -3107,3 +3107,11 @@ Brennan: "fix the situation so it doesn't persist, not just do these point solut
 - **Pin drop**: `lib/fx/pinDrop` + `components/fx/PinDropFx` (app layout). Any element with `data-card-id` gets its pin flown in from the map (maps call `setMapProjector`) or dropped from above. Plan it for me drops pins, then plays the ending.
 - **"Journey planned · Undo"** closes on a tap anywhere else after `STAY_GRACE_MS` (6 s, so skipping the ending keeps Undo).
 - New-journey Travellers default: the person's most recently made, unarchived journey.
+
+## The trip lives on the phone (20 Dec 2026, branch phone-first)
+The day screen draws every day from a copy of the whole trip on the phone; the server draws only the first day opened and corrects the rest in the background.
+- `components/day/DayHost` wraps DayViewClient on the day route: holds the copy, swaps days with `history.pushState` (no server render), refreshes after writes, on return to the app and on a tap when older than 15 s. DayViewClient without its `copy` prop (the demo) works as before.
+- `lib/offline/tripCopy` decides whose version of a stop wins: this phone's until the server has had time to hear about it (`wrote` from queuedWrite, or HOLD_MS), then the server's. Every card write must go through `queuedWrite`, or it holds only HOLD_MS. `lib/offline/tripStore` keeps copies in IndexedDB, wiped at sign-out.
+- After a day swap Next still thinks the first day is open. So never call `router.refresh()` from the day screen: it rebuilds the screen and shuts an open card. Use `refreshDay`.
+- `loadTrip`'s card select must match the day page's select, or a day changes shape when the copy arrives.
+- A preview's sign-in returns to the branch's own address (`lib/siteUrl`), which must be in Supabase's Redirect URLs.

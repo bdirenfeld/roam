@@ -20,6 +20,7 @@
 // offline, deliberately.
 
 import { createClient } from "@/lib/supabase/client";
+import { tellWrote } from "./wrote";
 import {
   drain,
   enqueue,
@@ -85,9 +86,10 @@ export async function queuedUpdate(
     return { queued: true, error: null };
   }
 
+  const startedAt = Date.now();
   try {
     const { error } = await runUpdate(table, match, payload);
-    if (!error) return { queued: false, error: null };
+    if (!error) { tellWrote(table, match, startedAt); return { queued: false, error: null }; }
     if (isTransportFailure(error)) {
       enqueue(table, "update", match, payload);
       return { queued: true, error: null };
@@ -146,9 +148,10 @@ export async function queuedInsert(
     enqueue(table, "insert", match, payload as Record<string, unknown>);
     return { queued: true, error: null };
   }
+  const startedAt = Date.now();
   try {
     const { error } = await runInsert(table, payload);
-    if (!error) return { queued: false, error: null };
+    if (!error) { tellWrote(table, match, startedAt); return { queued: false, error: null }; }
     if (isTransportFailure(error)) {
       enqueue(table, "insert", match, payload as Record<string, unknown>);
       return { queued: true, error: null };
@@ -179,9 +182,10 @@ export async function queuedDelete(
     enqueue(table, "delete", match, {});
     return { queued: true, error: null };
   }
+  const startedAt = Date.now();
   try {
     const { error } = await runDelete(table, match);
-    if (!error) return { queued: false, error: null };
+    if (!error) { tellWrote(table, match, startedAt); return { queued: false, error: null }; }
     if (isTransportFailure(error)) {
       enqueue(table, "delete", match, {});
       return { queued: true, error: null };
@@ -211,7 +215,7 @@ const executor: Executor = async (entry: QueuedWrite) => {
       const q = supabase.from(entry.table).delete().match(entry.match);
       ({ error } = await (signal ? q.abortSignal(signal) : q));
     }
-    if (!error) return { ok: true };
+    if (!error) { tellWrote(entry.table, entry.match, entry.updatedAt); return { ok: true }; }
     if (isTransportFailure(error)) {
       return { ok: false, permanent: false, message: String((error as { message?: string }).message ?? error) };
     }

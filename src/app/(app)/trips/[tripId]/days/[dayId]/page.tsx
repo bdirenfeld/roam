@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import DayViewClient from "@/components/day/DayViewClient";
+import DayHost from "@/components/day/DayHost";
 import { getTripAccess, canEditPlan } from "@/lib/trip-access";
 import { withAttachmentCount } from "@/lib/attachmentCount";
 import type { Card, DayWithCards, Trip, Day } from "@/types/database";
@@ -30,6 +30,7 @@ export default async function DayPage({ params, searchParams }: Props) {
   const h = await headers();
   const phone = isPhone(h.get("user-agent"), h.get("sec-ch-ua-mobile"));
   if (access !== "none" && !phone && !narrow) redirect(`/trips/${tripId}/plan?day=${dayId}`);
+  const servedAt = Date.now();
   // Parallel fetch — trip, all days, cards for today, hotel cards for all days
   const [
     { data: trip },
@@ -98,7 +99,8 @@ export default async function DayPage({ params, searchParams }: Props) {
   };
 
   return (
-    <DayViewClient
+    <DayHost
+      servedAt={servedAt}
       trip={trip as Trip}
       days={(days ?? []) as Day[]}
       dayWithCards={dayWithCards}

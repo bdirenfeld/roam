@@ -194,6 +194,24 @@ interface Props {
   phone?: boolean;
   /** A finished example (the front page demo, 1 Dec 2026): no first-journey prompts (Start here, its video). */
   example?: boolean;
+  /** The trip on this phone (components/day/DayHost). Without it, days come from the server as before. */
+  copy?: DayCopy;
+}
+export interface DayCopy {
+  /** Goes to a day from the phone's copy. False: not in it, ask the server. */
+  go: (dayId: string, query?: string) => boolean;
+  /** This day was drawn from the copy, so nothing needs to fade in. */
+  instant: boolean;
+  /** The day's stops on this screen went from one list to another. */
+  onShown: (before: Card[], after: Card[]) => void;
+  /** The day's stops as the copy has them now. */
+  now: () => Card[];
+  /** A stop put on, or moved to, another day. */
+  onElsewhere: (cards: Card[]) => void;
+  onNamed: (theme: string | null) => void;
+  onNotes: (notes: string | null) => void;
+  /** Ask the server again without redrawing the screen. */
+  refresh: () => void;
 }
 
 // ── ··· menu ──────────────────────────────────────────────────────────────
@@ -208,7 +226,7 @@ function formatDayTitle(dateStr: string): string {
   return `${dayName}, ${dayNum} ${monthName}`;
 }
 
-export default function DayViewClient({ trip, days, dayWithCards, hotelCards: stayAndPortCards, flightCards = [], initialNotes, readOnly = false, phone = false, example = false }: Props) {
+export default function DayViewClient({ trip, days, dayWithCards, hotelCards: stayAndPortCards, flightCards = [], initialNotes, readOnly = false, phone = false, example = false, copy }: Props) {
   // The page sends hotels and ports in one query; ports only feed the overnight carry-over.
   const hotelCards = useMemo(() => stayAndPortCards.filter((c) => !isPortCard(c)), [stayAndPortCards]);
   // A port that docked on an earlier day and leaves today: its All aboard row closes today (17–18 Nov 2026).
@@ -218,6 +236,9 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     return !!docked && portDayRole(c, docked, dayWithCards.date) === "leaves";
   }), [stayAndPortCards, days, dayWithCards.date]);
   const router = useRouter();
+  // On the phone's copy a page refresh would rebuild this screen and shut an open card.
+  const copyRefresh = copy?.refresh;
+  const refreshDay = useCallback(() => { if (copyRefresh) copyRefresh(); else router.refresh(); }, [copyRefresh, router]);
   const supabase = createClient();
   const [selectedCard, setSelectedCard] = useState<Card | null>(null);
   // ONE ordering rule for the agenda, applied to the initial server list and
@@ -234,6 +255,23 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   const [localCards, setLocalCards] = useState<Card[]>(() =>
     applyOverlayAll("cards", [...dayWithCards.cards]).sort(agendaOrder)
   );
+  // Keep the phone's copy in step with what is on screen, and take what the server corrected in it.
+  // Only a day whose rows really changed arrives as a new array (lib/offline/tripCopy keeps identity).
+  // The order matters: this screen's own edit goes into the copy first, then the copy is read back.
+  const onShown = copy?.onShown, copyNow = copy?.now;
+  const onScreen = useRef(localCards);
+  useEffect(() => {
+    if (onScreen.current === localCards) return;
+    const before = onScreen.current;
+    onScreen.current = localCards;
+    onShown?.(before, localCards);
+  }, [localCards, onShown]);
+  const handed = useRef(dayWithCards.cards);
+  useEffect(() => {
+    if (!copyNow || handed.current === dayWithCards.cards) return;
+    handed.current = dayWithCards.cards;
+    setLocalCards(applyOverlayAll("cards", copyNow()).sort(agendaOrder));
+  }, [dayWithCards.cards, copyNow]);
   // A card that lands on this day gets its Intent and Know before you go (hooks/useCardNotes); never for a guest.
   useCardNotes(trip.id, localCards, !readOnly, (notes) => setLocalCards((prev) => prev.map((c) => withNotes(c, notes))));
   // Search where this day is, not the journey's one destination: a cruise's
@@ -282,10 +320,10 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     // "3 places given a time", not "Tue arranged" (7 Oct 2026, re-audit).
     toast({
       message: givenTimesLine(updates.length, unplaced.length),
-      undo: async () => { apply(before); for (const b of before) await queuedUpdate("cards", { id: b.id }, { start_time: b.start_time, end_time: b.end_time }); router.refresh(); },
+      undo: async () => { apply(before); for (const b of before) await queuedUpdate("cards", { id: b.id }, { start_time: b.start_time, end_time: b.end_time }); refreshDay(); },
     });
-    router.refresh();
-  }, [supabase, trip.destination_lat, trip.destination_lng, dayWithCards.id, toast, router]);
+    refreshDay();
+  }, [supabase, trip.destination_lat, trip.destination_lng, dayWithCards.id, toast, refreshDay]);
   const [editingTitle, setEditingTitle] = useState(false);
   useEffect(() => {
     setDayTitle(dayWithCards.theme ?? "");
@@ -297,14 +335,16 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     setEditingTitle(false);
     if ((theme ?? "") === previous) return;
     setDayTitle(theme ?? "");
+    copy?.onNamed(theme);
     const { error } = await supabase.from("days").update({ theme }).eq("id", dayWithCards.id);
     if (error) {
       setDayTitle(previous);
+      copy?.onNamed(previous || null);
       toast({ message: "Couldn't save the day's title. Try again." });
       return;
     }
-    router.refresh();
-  }, [dayTitle, supabase, dayWithCards.id, toast, router]);
+    refreshDay();
+  }, [dayTitle, supabase, dayWithCards.id, toast, refreshDay, copy]);
 
   // ── Import a booking / Documents — here because the Agenda is the tab
   // you're on when a confirmation arrives (Brennan, Sep 2026). The shared
@@ -316,6 +356,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     tripId: trip.id,
     days: days.map((d) => (d.id === dayWithCards.id ? { ...d, cards: localCards } : d)),
     onAdded: (cards, deletedIds) => {
+      copy?.onElsewhere(cards.filter((c) => c.day_id !== dayWithCards.id));
       setLocalCards((prev) => {
         const kept = deletedIds.length ? prev.filter((c) => !deletedIds.includes(c.id)) : prev;
         const mine = cards.filter((c) => c.day_id === dayWithCards.id && !kept.some((k) => k.id === c.id));
@@ -426,12 +467,14 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     return next;
   });
 
+  const onElsewhere = copy?.onElsewhere;
   const handleCardUpdate = useCallback(
     (updated: Card) => {
       // "Move to day" reports the card with its new day_id — it leaves this
       // day's timeline. (An error rollback reports it back with this day's id,
       // so the not-in-list branch re-adds it.)
       if (updated.day_id && updated.day_id !== dayWithCards.id) {
+        onElsewhere?.([updated]);
         setLocalCards((prev) => prev.filter((c) => c.id !== updated.id));
         setSelectedCard(null);
         setIsCardOpen(false);
@@ -445,7 +488,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
       );
       setSelectedCard((prev) => (prev?.id === updated.id ? updated : prev));
     },
-    [dayWithCards.id]
+    [dayWithCards.id, onElsewhere]
   );
 
   // Delete is instant (the sheet asks nothing); the six-second Undo in the
@@ -487,12 +530,12 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   // same-day copy), splice it in rather than silently dropping it.
   const handleCardCopied = useCallback(
     (card: Card) => {
-      if (card.day_id !== dayWithCards.id) return;
+      if (card.day_id !== dayWithCards.id) { onElsewhere?.([card]); return; }
       setLocalCards((prev) =>
         prev.some((c) => c.id === card.id) ? prev : [...prev, card].sort(agendaOrder)
       );
     },
-    [dayWithCards.id]
+    [dayWithCards.id, onElsewhere]
   );
 
   // The face's Booked pill used to un-book here on one tap, with no toast or
@@ -568,7 +611,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   }, [trip.id, dayWithCards.date, weatherByDate]);
 
   // ── Day cross-fade ─────────────────────────────────────────────────────
-  const [contentVisible, setContentVisible] = useState(false);
+  const [contentVisible, setContentVisible] = useState(copy?.instant ?? false);
   const navTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -663,6 +706,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   // the rest of the week around it too, once idle, so a tap on any nearby date
   // in the strip is already loaded (lib/day/warmDays).
   useEffect(() => {
+    if (copy) return; // the whole trip is on the phone, or on its way there in one request
     const full = { kind: "full" } as unknown as Parameters<typeof router.prefetch>[1];
     const warm = (id: string) => router.prefetch(`/trips/${trip.id}/days/${id}`, full);
     const { now, idle } = daysToWarm(days, dayWithCards.id);
@@ -676,28 +720,31 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayWithCards.id]);
 
+  const go = copy?.go;
   const handleDaySelect = useCallback(
     (day: Day) => {
+      if (day.id === dayWithCards.id) return;
       if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
+      if (go?.(day.id)) return;
       setContentVisible(false);
       // Ask for the day at once (20 Dec 2026, speed): it used to wait 150 ms for
       // the fade before even starting. The fade still plays while it arrives.
       router.push(`/trips/${trip.id}/days/${day.id}`);
     },
-    [router, trip.id]
+    [router, trip.id, go, dayWithCards.id]
   );
 
   const goToPrevDay = useCallback(() => {
-    if (!prevDay) return;
+    if (!prevDay || go?.(prevDay.id)) return;
     setSwipeDir("right");
     router.push(`/trips/${trip.id}/days/${prevDay.id}`);
-  }, [prevDay, router, trip.id]);
+  }, [prevDay, router, trip.id, go]);
 
   const goToNextDay = useCallback(() => {
-    if (!nextDay) return;
+    if (!nextDay || go?.(nextDay.id)) return;
     setSwipeDir("left");
     router.push(`/trips/${trip.id}/days/${nextDay.id}`);
-  }, [nextDay, router, trip.id]);
+  }, [nextDay, router, trip.id, go]);
 
   const swipeHandlers = useSwipeNavigation({
     onSwipeLeft: goToNextDay,
@@ -1362,7 +1409,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
           tripId={trip.id}
           initialNotes={notes}
           readOnly={readOnly}
-          onNotesChange={setNotes}
+          onNotesChange={(n) => { setNotes(n); copy?.onNotes(n); }}
           onClose={() => setShowNotes(false)}
         />
       )}
@@ -1377,7 +1424,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
         dayCards={localCards}
         onOpenCard={(c) => {
           if (c.day_id === dayWithCards.id) { const own = localCards.find((x) => x.id === c.id); if (own) handleCardTap(own); return; }
-          if (c.day_id) router.push(`/trips/${trip.id}/days/${c.day_id}?card=${c.id}`);
+          if (c.day_id && !copy?.go(c.day_id, `?card=${c.id}`)) router.push(`/trips/${trip.id}/days/${c.day_id}?card=${c.id}`);
         }}
         onDayCardUpdate={handleCardUpdate}
         onDayCardDelete={handleCardDelete}
