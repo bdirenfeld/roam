@@ -40,6 +40,36 @@ describe("a trip kept right while it is on screen", () => {
     expect(s.looked).toBe(looked);
   });
 
+  it("two people change the same stop within seconds: the later one shows here too", async () => {
+    const sync = seedMap(rows(card("a")), false, 999_000);
+    const off = sync.attach(() => {});
+    await settle();
+    sync.copy.shownAll(sync.copy.mapCards(), [card("a", { start_time: "12:00" })], Date.now());
+    s.rows = rows(card("a", { start_time: "12:30" })); s.mark = "12:30";
+    await sync.refresh();
+    expect(at("a")).toBe("12:00"); // still held for the edit made here
+    await vi.advanceTimersByTimeAsync(LOOK_MS);
+    expect(at("a")).toBe("12:30");
+    const asked = s.asked;
+    await vi.advanceTimersByTimeAsync(LOOK_MS * 2);
+    expect(s.asked).toBe(asked);
+    off();
+  });
+
+  it("a stop changed here and taken off by someone else goes", async () => {
+    s.rows = rows(card("a"), card("b"));
+    const sync = seedMap(s.rows as never, false, 999_000);
+    const off = sync.attach(() => {});
+    await settle();
+    sync.copy.shownAll(sync.copy.mapCards(), [card("a", { start_time: "12:00" }), sync.copy.mapCards()[1]], Date.now());
+    s.rows = rows(card("b")); s.mark = "10:00";
+    await sync.refresh();
+    expect(at("a")).toBe("12:00");
+    await vi.advanceTimersByTimeAsync(LOOK_MS);
+    expect(at("a")).toBeUndefined();
+    off();
+  });
+
   it("the map's page is the whole trip; the week's is not", () => {
     seedWeek(rows(card("a")), false, 999_000);
     expect(wholeHere("t")).toBeUndefined();
@@ -93,6 +123,16 @@ describe("a trip kept right while it is on screen", () => {
     const off = seedMap(rows(card("a")), false, 999_000).attach(() => {});
     await settle(); await vi.advanceTimersByTimeAsync(600);
     expect(s.saved).toEqual([]);
+    off();
+  });
+
+  it("the admin view may still edit after the trip is asked for again", async () => {
+    document.cookie = "roam_admin_trip=66fbb62d-ab1b-4bd4-a6aa-df4ffd3b80cf";
+    s.rows = { ...rows(card("a")), trip: { ...trip, user_id: "a-tester" } };
+    const sync = seedMap(s.rows as never, false, 999_000);
+    const off = sync.attach(() => {});
+    await settle(); await sync.refresh();
+    expect(sync.readOnly).toBe(false);
     off();
   });
 

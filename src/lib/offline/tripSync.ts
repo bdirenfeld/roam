@@ -19,6 +19,8 @@ export const FRESH_MS = 15_000;
 /** While a trip is on screen: how often to ask whether anyone changed it. */
 export const LOOK_MS = 15_000;
 const AFTER_WRITE_MS = 600;
+/** Never equal to a real mark (those are JSON). */
+const HELD = "held";
 const SAVE_MS = 500;
 /** The database answers with at most this many rows; a longer trip stays with the server. */
 const MAX_ROWS = 1000;
@@ -70,8 +72,11 @@ export class TripSync {
       }
       if (!rows) return;
       if (readOnly !== null) this.readOnly = readOnly;
-      this.mark = markOf(rows as unknown as Parameters<typeof markOf>[0]);
+      const mark = markOf(rows as unknown as Parameters<typeof markOf>[0]);
       this.copy.merge({ ...rows, cards: withUnsent(rows.cards) }, startedAt, waitingNow());
+      // Two people changed the same stop within seconds: this answer was held back for the
+      // edit made here, so the next look must ask again or the other's change never shows.
+      this.mark = this.copy.held ? HELD : mark;
       this.save();
     } catch {
       // No answer: the copy stands, and the next tap asks again.
@@ -83,6 +88,8 @@ export class TripSync {
 
   /** The owner and a co-host may change the plan; anyone else reads (lib/trip-access). null: no answer. */
   private async askReadOnly(): Promise<boolean | null> {
+    // The admin view may edit without being a member (lib/trip-access): the page's own answer stands.
+    if (viewingAsAdmin()) return null;
     if (!me || this.copy.trip.user_id === me) return me ? false : null;
     const { data, error } = await createClient().from("trip_members").select("role").eq("trip_id", this.id).eq("user_id", me).maybeSingle();
     return error ? null : (data as { role?: string } | null)?.role !== "cohost";

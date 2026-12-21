@@ -43,6 +43,8 @@ export class TripCopy {
   at = 0;
   /** Goes up on every change that a screen should hear about. */
   version = 0;
+  /** The last answer had something newer or older than an edit made here, and was not believed about it yet. */
+  held = false;
 
   /** When the newest page in here was made: one the phone had kept can be older than the saved copy. */
   private seededAt = 0;
@@ -107,6 +109,7 @@ export class TripCopy {
   /** The whole trip from the server. True when anything on it changed. */
   merge(rows: TripRows, startedAt: number, waiting: (id: string) => boolean): boolean {
     if (startedAt < this.at) return false;
+    this.held = false;
     let moved = !this.whole;
     if (this.takeHead(rows, startedAt)) moved = true;
     if (this.take(rows.cards, startedAt, waiting, () => true)) moved = true;
@@ -160,14 +163,15 @@ export class TripCopy {
       const had = this.rows.get(c.id);
       // Held back for an edit made here. A row this copy has never had (a fresh
       // page, the edit still waiting for signal) is taken: the caller laid the edit over it.
-      if (mine(c.id) && (had || this.edited.has(c.id))) continue;
+      if (mine(c.id) && (had || this.edited.has(c.id))) { if (!had || !same(had, c)) this.held = true; continue; }
       // The same object when nothing changed, so a screen can tell by identity.
       if (had && same(had, c)) continue;
       this.rows.set(c.id, c);
       moved = true;
     }
     for (const c of Array.from(this.rows.values())) {
-      if (sent.has(c.id) || !covers(c) || mine(c.id)) continue;
+      if (sent.has(c.id) || !covers(c)) continue;
+      if (mine(c.id)) { this.held = true; continue; }
       this.rows.delete(c.id);
       moved = true;
     }
