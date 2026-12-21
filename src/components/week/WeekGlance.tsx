@@ -21,6 +21,8 @@ import { cardTitle } from "@/lib/cardTitle";
 import { getMaterialIconHTML, getGlyphHTML } from "@/lib/mapPins";
 import CardBottomSheet from "@/components/cards/CardBottomSheet";
 import { fmt12, toMin } from "@/lib/week/layout";
+import { homeBands, homeRole, savedDrive } from "@/lib/flights/homeLegs";
+import { measureHomeDrive, type useHome } from "@/components/cards/HomeLeg";
 import { queuedUpdate } from "@/lib/offline/queuedWrite";
 import { dayForCard, onlyOnLine } from "@/lib/plan/eventDays";
 import { pointAt, glanceMoved, glanceResized, glanceWrite, glanceLine, HOLD_MS, SLOP_PX, type GlanceGeometry } from "@/lib/week/glanceDrag";
@@ -93,6 +95,8 @@ export interface WeekGlanceProps {
   tripDestination?: string;
   partySize?: number | null;
   readOnly?: boolean;
+  /** Home and its airport, yours only: "Leave home 12:10 PM" before a flight, as on the day (21 Dec 2026). */
+  home?: ReturnType<typeof useHome>;
   /** The phone's Day view only. */
   enabled: boolean;
   /** Preview and tests: the journey's cards, and shown without turning anything. */
@@ -105,11 +109,12 @@ export interface WeekGlanceProps {
 // no icons, hours as plain numbers, travel a hairline that says where to.
 const SOFT: Record<string, string> = { activity: "#0D9488", food: "#7C3AED", logistics: "#475569", note: "#A16207" };
 
+type Strip = NonNullable<ReturnType<ReturnType<typeof homeBands<Card>>["get"]>>[number];
 type Edge = "move" | "top" | "bottom";
 /** A stop being moved or resized: where it started, and where it is now. */
 interface Drag { card: Card; name: string; kind: string; booked: boolean; edge: Edge; stop: { start: number; end: number }; open: boolean; grab: number; day: number; t: { start: number; end: number }; x: number; y: number }
 
-export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onOpenCard, onDayCardUpdate, onDayCardDelete, tripDestination, partySize = null, readOnly = false, enabled, cards: given, forceOpen = false }: WeekGlanceProps) {
+export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onOpenCard, onDayCardUpdate, onDayCardDelete, tripDestination, partySize = null, readOnly = false, home = null, enabled, cards: given, forceOpen = false }: WeekGlanceProps) {
   const sideways = useSideways(enabled && !forceOpen);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -172,12 +177,34 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
   const vp = useViewport(open);
   const glance = useMemo(() => (all ? glanceDays(days, all, tripEnd) : null), [all, days, tripEnd]);
 
+  // Before each flight: the drive from home, then the time at the airport (lib/flights/homeLegs, the Day view's strips).
+  const strips = useMemo(() => homeBands(days, all ?? [], home?.airport ?? null, home?.key ?? null, 0, 23), [days, all, home]);
+  // A flight whose day has not been opened yet has no drive saved: worked out here once, as the Day view does for its own.
+  const drivesAsked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!open || !home || readOnly || given) return;
+    for (const c of all ?? []) {
+      if (c.day_id === dayId || drivesAsked.current.has(c.id)) continue;
+      if (homeRole(c.details, home.airport) !== "leaving" || savedDrive(c.details, home.key) != null) continue;
+      const date = days.find((d) => d.id === c.day_id)?.date;
+      if (!date) continue;
+      drivesAsked.current.add(c.id);
+      void measureHomeDrive(c, home, date).then(async (d) => {
+        if (!d) return;
+        const details = { ...(c.details as Record<string, unknown>), home_drive: d };
+        const { error } = await queuedUpdate("cards", { id: c.id }, { details });
+        if (!error) setEdits((e) => (c.id in e ? e : { ...e, [c.id]: { ...c, details: details as Card["details"] } }));
+      });
+    }
+  }, [open, home, readOnly, given, all, days, dayId]);
+
   const w = vp.w || (typeof window !== "undefined" ? window.innerWidth : 800);
   const h = vp.h || (typeof window !== "undefined" ? window.innerHeight : 380);
   // Four days on screen (9 Dec 2026: seven was too tight; "I don't mind scrolling up and down if it
   // means things are more zoomed in"). Every day of the journey is in one strip that scrolls sideways.
   const colW = Math.max(150, (w - GUTTER_W - 12) / DAYS_ON_SCREEN);
-  const { from, to } = glanceHours(glance ?? []);
+  const shown = glanceHours(glance ?? []);
+  const from = Math.min(shown.from, ...Array.from(strips.values()).flat().map((s) => Math.floor(s.from / 60))), to = shown.to;
   const topH = HEAD_H + (glance?.some((g) => g.allDay.length) ? ALLDAY_H : 0);
   const pph = Math.max(MIN_PPH, (h - topH) / (to - from));
 
@@ -390,7 +417,7 @@ export default function WeekGlance({ tripId, tripEnd, days, dayId, dayCards, onO
               </div>
               {glance.map((g, di) => (
                 <div key={g.day.id} className="flex-none relative" style={{ width: colW }}>
-                  <Column g={g} pph={pph} from={from} to={to} hours={hours} y={y} cpl={cpl} onOpen={pick(g)} pickedId={picked?.card.id ?? null}
+                  <Column g={g} strips={strips.get(g.day.id)} pph={pph} from={from} to={to} hours={hours} y={y} cpl={cpl} onOpen={pick(g)} pickedId={picked?.card.id ?? null}
                     editable={editable} draggingId={drag?.card.id ?? null} eatClick={eatClick}
                     onStopDown={(e, s) => onStopDown(e, s, di)} onHandleDown={(e, s, edge) => onHandleDown(e, s, di, edge)} />
                   {g.day.date === today && nowMin >= from * 60 && nowMin <= to * 60 && (
@@ -509,8 +536,8 @@ function AllDayRow({ glance, colW, onOpen }: { glance: GlanceDay[]; colW: number
   );
 }
 
-function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId, editable = false, draggingId = null, eatClick, onStopDown, onHandleDown }: {
-  g: GlanceDay; pph: number; from: number; to: number; hours: number[]; y: (m: number) => number; cpl: number; onOpen: (c: Card | null) => void; pickedId: string | null;
+function Column({ g, strips = [], pph, from, to, hours, y, cpl, onOpen, pickedId, editable = false, draggingId = null, eatClick, onStopDown, onHandleDown }: {
+  g: GlanceDay; strips?: Strip[]; pph: number; from: number; to: number; hours: number[]; y: (m: number) => number; cpl: number; onOpen: (c: Card | null) => void; pickedId: string | null;
   editable?: boolean; draggingId?: string | null; eatClick?: { current: boolean };
   onStopDown?: (e: React.PointerEvent, s: GlanceStop) => void; onHandleDown?: (e: React.PointerEvent, s: GlanceStop, edge: "top" | "bottom") => void;
 }) {
@@ -518,15 +545,23 @@ function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId, editable = 
   const clip = (a: number, z: number) => { const t = y(Math.max(a, from * 60)); return { top: t, height: Math.max(0, y(Math.min(z, to * 60)) - t) }; };
   const flow = placed.filter((p) => !p.stop.inset);
   // A label never sits under a stop: it moves below the stop it would hide behind, or is left off.
+  // Nor on the "Leave home" and airport lines, which are placed first.
+  const taken: { top: number; height: number }[] = [];
   const labelTop = (want: number, h: number): number | null => {
     let t = want;
-    for (let n = 0; n < 3; n++) {
-      const hit = flow.find((p) => t < p.top + p.height && p.top < t + h);
+    for (let n = 0; n < 4; n++) {
+      const hit = [...flow, ...taken].find((p) => t < p.top + p.height && p.top < t + h);
       if (!hit) return t;
       t = hit.top + hit.height + 1;
     }
     return null;
   };
+  const flightLines = [...strips].sort((a, b) => a.from - b.from).map((s) => {
+    const box = clip(s.from, s.to);
+    const lt = s.label ? labelTop(box.top + 1, 13) : null;
+    if (lt !== null) taken.push({ top: lt, height: 13 });
+    return { s, box, lt };
+  });
   // The day calendar's look (9 Dec 2026, Brennan: "turning it sideways should kind of have a similar
   // look and feel" to the phone's day view, DayGrid): filled blocks with no outlines, booked a shade
   // deeper with a slim bar, the card's icon before its name, travel a slim dashed strip, hour lines
@@ -559,6 +594,19 @@ function Column({ g, pph, from, to, hours, y, cpl, onOpen, pickedId, editable = 
             </span>
           )}
         </button>
+      ))}
+      {/* Before a flight: "Leave home 12:10 PM", then the time at the airport, in the day view's colours. */}
+      {flightLines.map(({ s, box }) => {
+        return (
+          <button type="button" key={`h${s.card.id}${s.kind}${s.from}`} data-testid="glance-strip" data-kind={s.kind} onClick={() => onOpen(s.card)} aria-label={s.label ?? undefined}
+            className="absolute left-0 right-0 text-left"
+            style={{ ...box, height: Math.max(box.height, 14), ...(s.kind === "drive" ? { background: "#EEF3F8", boxShadow: "inset 3px 0 0 #9DB5D3" } : { background: "repeating-linear-gradient(135deg, #F7F7F9 0 6px, #EFEFF3 6px 8px)" }) }}>
+          </button>
+        );
+      })}
+      {/* Their words go over both, so a line moved clear of a stop is not under the next stripe. */}
+      {flightLines.map(({ s, lt }) => s.label && lt !== null && (
+        <span key={`l${s.card.id}${s.kind}${s.from}`} data-testid="glance-strip-label" className="absolute left-2 right-0.5 truncate text-[9.5px] font-medium leading-[12px] pointer-events-none" style={{ top: lt, color: "rgba(26,26,46,0.6)" }}>{s.kind === "drive" ? "🚗 " : ""}{s.label}</span>
       ))}
       {/* Travel: the day view's slim dashed strip; a label only when long or going home. */}
       {g.legs.map((l) => {

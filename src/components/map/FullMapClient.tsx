@@ -5,7 +5,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { stackOrder, restack } from "@/lib/map/pinStack";
 import { dayChip, spansMonths } from "@/lib/dayChip";
 import { startZoomFor } from "@/lib/places/regions";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import MapPinPopup from "./MapPinPopup";
 import { popupPanY } from "@/lib/map/popupRoom";
@@ -39,7 +39,7 @@ import { takenOffMapToast } from "@/lib/takenOff";
 import { createClient } from "@/lib/supabase/client";
 import { scheduleCardOnDay } from "@/lib/scheduleCard";
 import { planPutOnDay, singlePutLine, alreadyLine, batchPutLine } from "@/lib/map/putOnDay";
-import { pinsWaitForIcons } from "@/lib/map/keptMap";
+import { coverWithDayMap, leaveBigMap, pinsWaitForIcons } from "@/lib/map/keptMap";
 import { legLines, iconSubType, isTravelLeg } from "@/lib/travel/leg";
 import { drawLegs, legStarts } from "@/lib/map/legLayer";
 import { tapFilter } from "@/lib/map/tapFilter";
@@ -127,6 +127,7 @@ function makeInitialSubTypes(): Set<string> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type MarkerEntry = { marker: any; type: CardType; cardRef: { current: Card } };
 const MARKERS = new Map<string, MarkerEntry>();
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /** The map's bottom chips (Filter, Plan my trip, Find places), 28px drawn and
  *  44 to the finger (6 Oct 2026, taps audit): 4px each side (half the 8px
@@ -819,6 +820,19 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   }, [addPinToMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
+  // From a day, its map stays on screen until this one has drawn; going back, this
+  // one's picture does the same for the day's (21 Dec 2026, lib/map/keptMap).
+  const openOver = useRef<ReturnType<typeof coverWithDayMap>>(null);
+  useBeforePaint(() => {
+    const el = mapContainerRef.current;
+    if (!hasToken || !el) return;
+    openOver.current = coverWithDayMap(el);
+    return () => {
+      if (mapInstRef.current) leaveBigMap({ map: mapInstRef.current, el, markers: Array.from(MARKERS.values()).map((m) => m.marker) });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ── Map initialisation (runs once) ───────────────────────────
   useEffect(() => {
     if (!hasToken || !mapContainerRef.current) return;
@@ -846,8 +860,11 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
         zoom: startZoomFor(trip.destination, 13),
         attributionControl: false,
         logoPosition: "bottom-right",
+        // Its picture is copied from this canvas on the way back to a day.
+        preserveDrawingBuffer: true,
       });
       mapInstRef.current = map;
+      openOver.current?.(map);
 
       map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
       map.addControl(new mb.NavigationControl({ showCompass: false }), "bottom-right");

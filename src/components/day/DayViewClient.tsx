@@ -1431,6 +1431,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
         tripDestination={trip.destination}
         partySize={trip.party_size}
         readOnly={readOnly}
+        home={myHome}
       />
 
       {/* Card detail bottom sheet */}

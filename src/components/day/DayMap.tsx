@@ -11,7 +11,7 @@ import { legStarts } from "@/lib/map/legLayer";
 import { stackGroups, STACK_FACTOR, pileZoom } from "@/lib/map/stackGroups";
 import Link from "next/link";
 import { MapTrifold } from "@phosphor-icons/react";
-import { holdPicture, parkMap, pinsWaitForIcons, revealMap, takeParked, type KeptMap } from "@/lib/map/keptMap";
+import { coverDayBox, holdPicture, openDayMap, parkMap, pinsWaitForIcons, revealMap, takeParked, type KeptMap } from "@/lib/map/keptMap";
 import { setMapProjector, clearMapProjector, mapboxProjector } from "@/lib/fx/pinDrop";
 
 interface Props {
@@ -199,6 +199,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
   };
   useEffect(() => { if (!expanded) setDockOpen(false); }, [expanded]);
 
+  const coverRef = useRef<HTMLElement | null>(null);
   // ── The map itself ─────────────────────────────────────────────
   // One map for every day (21 Dec 2026, lib/map/keptMap): the day before
   // leaves it parked and this day picks it up in the same frame.
@@ -214,7 +215,9 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
   useBeforePaint(() => {
     if (!hasToken || !mapRef.current) return;
     const kept = takeParked();
-    if (kept) { attach(kept); kept.map.resize(); }
+    // The journey map's picture, if that is where we came from (dropped if the day's own map is still here).
+    coverRef.current = coverDayBox(mapRef.current);
+    if (kept) { coverRef.current?.remove(); coverRef.current = null; attach(kept); kept.map.resize(); }
     return () => {
       const mine = keptRef.current;
       if (!mine) return;
@@ -257,6 +260,8 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
       const kept: KeptMap = { map, mb, el, markers: [] };
       pinsWaitForIcons(el);
       attach(kept);
+      openDayMap(kept, coverRef.current);
+      coverRef.current = null;
 
       map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
 
@@ -607,7 +612,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
           // Phone: a rounded card on the list's 16px margins, not a full-width band
           // between two rules (Brennan, 15 Nov 2026: the strip, map and list
           // "don't seem to flow into each other").
-          : "relative h-48 min-h-[12rem] flex-shrink-0 overflow-hidden mx-4 mt-1 rounded-2xl md:mx-0 md:mt-0 md:h-[620px] md:border md:border-[rgba(26,26,46,0.12)]"
+          : "relative bg-[#F3F4F6] h-48 min-h-[12rem] flex-shrink-0 overflow-hidden mx-4 mt-1 rounded-2xl md:mx-0 md:mt-0 md:h-[620px] md:border md:border-[rgba(26,26,46,0.12)]"
       }
     >
       <div ref={mapRef} className="absolute inset-0" />

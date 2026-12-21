@@ -2962,6 +2962,7 @@ Tapping the weather line on the phone day screen opens one row, not a panel: `Ph
   Trigger is `(orientation: landscape) and (max-height: 520px)`, only when `phone && !example`.
   It fetches the journey's `in_itinerary` cards the first time it opens (the Day view loads
   only today's); today's edited `localCards` win. Portal to body at z-[95].
+- Before a flight it says when to leave home and when to be at the airport, as the day card does (21 Dec 2026). `WeekGlance` needs `home`; the words are placed first and move clear of stops and of each other. A missing home drive is worked out once per flight and saved, never for a guest.
 - View only. A tap opens the card: same day → `handleCardTap`; other day →
   `/trips/{id}/days/{dayId}?card={id}`. Opening hides the week until the phone is turned upright.
 - Rules are `lib/week/glance` (tested on real Tuscany + Dad's cruise, `lib/week/fixtures/glance.json`):
@@ -3130,3 +3131,4 @@ The day screen draws every day from a copy of the whole trip on the phone; the s
 - `DayMap` redraws pins only when `drawnFrom` changes: a new pin input (a field a pin or the frame reads) must be added there or it will not show.
 - Day, trip and week maps call `fitBounds` right after the map is made, not on `load` (which waits for every tile). Never pass `bounds` to the constructor. Pins are drawn at once; `[data-pins-wait]` hides them only until the icon font is in.
 - `mapReady` / `ready` on the trip and week maps still mean loaded, because travel lines need the style.
+- Between screens too (his ask, same day): `coverWithDayMap` holds the day's map in place over a soft blur of itself until the journey map has drawn; `leaveBigMap` + `coverDayBox` make the day's box a window on the journey map on the way back; `openDayMap` fades the first map in over a grey box. `NEW_MAP_MAX_MS` (2.5 s) caps each wait. Fades only, no glide.

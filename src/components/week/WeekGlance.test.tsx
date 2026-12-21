@@ -115,3 +115,26 @@ describe("the sideways week: hold to move, handles to resize", () => {
     expect(document.querySelector("[data-glance-handle]")).toBeNull();
   });
 });
+
+describe("before a flight (21 Dec 2026)", () => {
+  const flight = { ...card("fly", "d2", "Toronto Pearson", "09:00:00", "17:00:00"), details: { origin_airport: "Toronto Pearson (YYZ)", arriving_at: "Pisa (PSA)", home_drive: { from: "43.770,-79.410", mins: 35, traffic: true } },
+    place: { id: "pfly", title: "Toronto Pearson", type: "logistics", sub_type: "flight_departure" } } as unknown as Card;
+  const home = { airport: "YYZ", key: "43.770,-79.410" } as never;
+  it("says when to leave home and when to be at the airport, and the hours reach back to show it", () => {
+    render(<WeekGlance tripId="t" tripEnd="2028-04-05" days={days} dayId="d1" dayCards={[]} onOpenCard={() => {}} enabled forceOpen cards={[...cards, flight]} home={home} />);
+    const strips = screen.getAllByTestId("glance-strip");
+    expect(screen.getAllByTestId("glance-strip-label").map((s) => s.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Leave home 5:25 AM"), expect.stringContaining("At the airport · 3 h before")]));
+    expect(parseFloat(strips.find((s) => s.dataset.kind === "drive")!.style.top)).toBeGreaterThanOrEqual(0);
+  });
+  it("a guest, with no home, is not told when to leave", () => {
+    render(<WeekGlance tripId="t" tripEnd="2028-04-05" days={days} dayId="d1" dayCards={[]} onOpenCard={() => {}} enabled forceOpen cards={[...cards, flight]} />);
+    expect(screen.queryByText(/Leave home/)).toBeNull();
+  });
+  it("the two lines never land on each other, even with stops in the way", () => {
+    const busy = [card("x", "d2", "Breakfast", "05:30:00", "06:30:00"), flight];
+    render(<WeekGlance tripId="t" tripEnd="2028-04-05" days={days} dayId="d1" dayCards={[]} onOpenCard={() => {}} enabled forceOpen cards={busy} home={home} />);
+    const at = screen.getAllByTestId("glance-strip-label").map((s) => parseFloat(s.style.top));
+    expect(at).toHaveLength(2);
+    expect(Math.abs(at[0] - at[1])).toBeGreaterThanOrEqual(13);
+  });
+});
