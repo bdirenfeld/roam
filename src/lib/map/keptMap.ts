@@ -27,16 +27,14 @@ export const PARK_MS = 1500;
 export const HOLD_MAX_MS = 900;
 export const FADE_MS = 180;
 
-let parked: { kept: KeptMap; timer: ReturnType<typeof setTimeout>; box: DOMRect; radius: string } | null = null;
+let parked: { kept: KeptMap; timer: ReturnType<typeof setTimeout>; box: DOMRect } | null = null;
 
 export function parkMap(kept: KeptMap): void {
   if (parked) { clearTimeout(parked.timer); parked.kept.map.remove(); }
-  // Where it was on the screen, for the journey map's fade (coverWithDayMap).
+  // Its shape on the screen, for the journey map's fade (coverWithDayMap).
   const box = kept.el.getBoundingClientRect();
-  let radius = "";
-  for (let e = kept.el.parentElement, n = 0; e && n < 3 && !parseFloat(radius); e = e.parentElement, n++) radius = getComputedStyle(e).borderRadius;
   kept.el.remove();
-  parked = { kept, box, radius, timer: setTimeout(() => { parked = null; kept.map.remove(); }, PARK_MS) };
+  parked = { kept, box, timer: setTimeout(() => { parked = null; kept.map.remove(); }, PARK_MS) };
 }
 
 export function takeParked(): KeptMap | null {
@@ -62,7 +60,7 @@ export function pinsWaitForIcons(el: HTMLElement): void {
 }
 
 /** The map and its pins as they are now, as a plain picture. */
-function picture(kept: KeptMap): HTMLElement {
+function picture(kept: Pick<KeptMap, "map" | "markers">): HTMLElement {
   const src = kept.map.getCanvas() as HTMLCanvasElement;
   const pic = document.createElement("div");
   pic.setAttribute("data-map-still", "1");
@@ -100,25 +98,25 @@ function fadeIn(box: HTMLElement, pic: HTMLElement | null, maxMs: number): (map:
 }
 
 /**
- * The map button on a day (21 Dec 2026, "a similar effect"): the day's map stays
- * where it was while the journey map draws unseen, then one fades into the other.
+ * The map button on a day (21 Dec 2026, "a similar effect"): the whole screen is the
+ * day's map, large and soft, while the journey map draws unseen, then one fades into
+ * the other. Never the day's map sharp in its old place on top: Brennan saw "this
+ * rectangle" and it looked broken.
  * Call before the first paint, with the journey map's box; null when no day map
  * has just left the screen. Hand the returned call the new map.
  */
 export function coverWithDayMap(box: HTMLElement): ((map: KeptMap["map"]) => void) | null {
   if (!parked || !parked.kept.framed || !parked.box.width || !box.parentElement) return null;
-  const { kept, box: at, radius } = parked;
-  // Round it, the same map large and soft, so the screen is never white while the journey map draws.
+  const { kept, box: at } = parked;
   const pic = document.createElement("div");
+  pic.setAttribute("data-map-still", "1");
   pic.style.cssText = "position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#EEF0EC;";
   const src = kept.map.getCanvas() as HTMLCanvasElement;
   const soft = document.createElement("canvas");
   soft.width = 96; soft.height = Math.max(1, Math.round((96 * at.height) / at.width));
-  soft.style.cssText = "position:absolute;inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(18px);opacity:0.75;";
+  soft.style.cssText = "position:absolute;inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(18px);";
   try { soft.getContext("2d")?.drawImage(src, 0, 0, soft.width, soft.height); } catch { /* the plain ground shows */ }
-  const sharp = picture(kept);
-  pic.append(soft, sharp);
-  sharp.style.cssText = `position:fixed;left:${at.left}px;top:${at.top}px;width:${at.width}px;height:${at.height}px;border-radius:${radius};overflow:hidden;pointer-events:none;`;
+  pic.append(soft);
   box.after(pic);
   return fadeIn(box, pic, NEW_MAP_MAX_MS);
 }
@@ -126,16 +124,17 @@ export function coverWithDayMap(box: HTMLElement): ((map: KeptMap["map"]) => voi
 let big: { pic: HTMLElement; box: DOMRect; timer: ReturnType<typeof setTimeout> } | null = null;
 
 /** The journey map is leaving: keep its picture for the day it may be going back to. */
-export function leaveBigMap(kept: Pick<KeptMap, "map" | "markers" | "el">): void {
+export function leaveBigMap(kept: Pick<KeptMap, "map" | "el">): void {
   const box = kept.el.getBoundingClientRect();
   if (!box.width) return;
   if (big) clearTimeout(big.timer);
-  big = { pic: picture(kept as KeptMap), box, timer: setTimeout(() => { big = null; }, PARK_MS) };
+  // No pins: the whole trip's, squeezed into the day's box, looked like a broken day map.
+  big = { pic: picture({ map: kept.map, markers: [] }), box, timer: setTimeout(() => { big = null; }, PARK_MS) };
 }
 
 /**
  * A day's first map. Back from the journey map, the day's box is a window onto
- * that map, nothing moving, until the day's own has drawn. From anywhere else
+ * that map, soft and without its pins, until the day's own has drawn. From anywhere else
  * (the main screen) there is no map to hold, so it fades in once drawn.
  */
 export function coverDayBox(box: HTMLElement): HTMLElement | null {
@@ -146,7 +145,7 @@ export function coverDayBox(box: HTMLElement): HTMLElement | null {
   const here = box.getBoundingClientRect();
   const view = document.createElement("div");
   view.style.cssText = "position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none;";
-  pic.style.cssText = `position:absolute;left:${at.left - here.left}px;top:${at.top - here.top}px;width:${at.width}px;height:${at.height}px;`;
+  pic.style.cssText = `position:absolute;left:${at.left - here.left}px;top:${at.top - here.top}px;width:${at.width}px;height:${at.height}px;filter:blur(14px);`;
   view.appendChild(pic);
   box.appendChild(view);
   return view;

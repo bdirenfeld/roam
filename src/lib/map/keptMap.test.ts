@@ -92,19 +92,22 @@ describe("between the day's map and the journey map", () => {
 
   const sized = (el: HTMLElement, left: number, top: number, width: number, height: number) => { el.getBoundingClientRect = () => ({ left, top, width, height }) as DOMRect; };
 
-  it("day to journey map: the day's map stays put until the journey map has drawn, then they swap", () => {
+  it("day to journey map: the screen is the day's map, soft, until the journey map has drawn, then they swap", () => {
     const day = fake(); sized(day.el, 16, 122, 358, 192); day.framed = true;
     parkMap(day);
     const area = document.createElement("div"), box = document.createElement("div"); area.appendChild(box);
     const watch = coverWithDayMap(box)!;
     const pic = area.querySelector<HTMLElement>("[data-map-still]")!;
-    expect([pic.style.left, pic.style.top, pic.style.width]).toEqual(["16px", "122px", "358px"]);
-    expect(pic.querySelectorAll("i")).toHaveLength(1);
+    // The whole screen, soft; no sharp little map in its old place, no pins ("this rectangle").
+    expect(pic.style.cssText).toContain("inset: 0");
+    expect(pic.children).toHaveLength(1);
+    expect((pic.firstElementChild as HTMLElement).style.filter).toContain("blur");
+    expect(area.querySelectorAll("i")).toHaveLength(0);
     expect(box.style.opacity).toBe("0");
     const next = fake(); watch(next.map); next.fire();
     expect(box.style.opacity).toBe("0"); // not drawn yet
     next.loaded = true; next.fire();
-    expect([box.style.opacity, pic.parentElement!.style.opacity]).toEqual(["1", "0"]);
+    expect([box.style.opacity, pic.style.opacity]).toEqual(["1", "0"]);
     vi.advanceTimersByTime(FADE_MS + 50);
     expect(area.querySelector("[data-map-still]")).toBeNull();
     expect(box.style.opacity).toBe("");
@@ -116,13 +119,15 @@ describe("between the day's map and the journey map", () => {
     expect(box.style.opacity).toBe("");
   });
 
-  it("back to the day: its box is a window on the journey map, in place, until the day's has drawn", () => {
+  it("back to the day: its box is a soft window on the journey map, no pins, until the day's has drawn", () => {
     const j = fake(); sized(j.el, 0, 0, 390, 844);
     leaveBigMap(j);
     const box = document.createElement("div"); sized(box, 16, 122, 358, 192);
     const cover = coverDayBox(box)!;
     const pic = box.querySelector<HTMLElement>("[data-map-still]")!;
     expect([pic.style.left, pic.style.top, pic.style.width, pic.style.height]).toEqual(["-16px", "-122px", "390px", "844px"]);
+    expect(pic.style.filter).toContain("blur");
+    expect(pic.querySelectorAll("i")).toHaveLength(0);
     const day = fake(); openDayMap(day, cover); day.fire();
     expect(day.el.style.opacity).toBe("0");
     day.loaded = true; day.fire();

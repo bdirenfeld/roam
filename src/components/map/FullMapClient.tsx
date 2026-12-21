@@ -820,15 +820,15 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   }, [addPinToMap]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
-  // From a day, its map stays on screen until this one has drawn; going back, this
-  // one's picture does the same for the day's (21 Dec 2026, lib/map/keptMap).
+  // From a day, its map fills the screen, soft, until this one has drawn; going back,
+  // this one's does the same for the day's box (21 Dec 2026, lib/map/keptMap).
   const openOver = useRef<ReturnType<typeof coverWithDayMap>>(null);
   useBeforePaint(() => {
     const el = mapContainerRef.current;
     if (!hasToken || !el) return;
     openOver.current = coverWithDayMap(el);
     return () => {
-      if (mapInstRef.current) leaveBigMap({ map: mapInstRef.current, el, markers: Array.from(MARKERS.values()).map((m) => m.marker) });
+      if (mapInstRef.current) leaveBigMap({ map: mapInstRef.current, el });
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
