@@ -9,6 +9,8 @@ import { HELP_EVENT, HELP_SHEET_EVENT, setHelpUnread } from "@/lib/help/unread";
 import { initMessenger, messengerStatus, openMessenger } from "@/lib/help/messenger";
 
 const EVERY = 5 * 60 * 1000;
+/** How long after the app opens the Help messenger starts, so it doesn't slow the first screen. */
+export const HELP_START_DELAY_MS = 3000;
 
 export default function HelpHost() {
   const [open, setOpen] = useState(false);
@@ -26,7 +28,12 @@ export default function HelpHost() {
     // (their past conversations first), or Roam's own chat. Never a guess.
     const show = () => { void openMessenger("messages").then((ok) => { if (!ok) setOpen(true); }); };
     // Roam's own dot is only for Roam's own chat; the messenger keeps the dot itself.
-    void initMessenger().then((ok) => { if (!ok) check(); });
+    // Started once the screen has loaded (20 Dec 2026, speed): its script and four
+    // calls used to compete with the app's own first screen. A door opened before
+    // then starts it at once (openMessenger), so nothing waits longer than before.
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const start = () => { void initMessenger().then((ok) => { if (!ok) check(); }); };
+    const later = window.setTimeout(() => { if (w.requestIdleCallback) w.requestIdleCallback(start, { timeout: 3000 }); else start(); }, HELP_START_DELAY_MS);
     // Back from Walkthroughs: the sheet itself, so the messages and videos are one tap away again.
     const sheet = () => setOpen(true);
     window.addEventListener(HELP_SHEET_EVENT, sheet);
@@ -39,6 +46,7 @@ export default function HelpHost() {
       window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     }
     return () => {
+      window.clearTimeout(later);
       window.removeEventListener(HELP_SHEET_EVENT, sheet);
       window.removeEventListener(HELP_EVENT, show);
       document.removeEventListener("visibilitychange", check);

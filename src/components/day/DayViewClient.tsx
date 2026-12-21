@@ -26,6 +26,7 @@ import { localDateKey } from "@/lib/dailyFx/pick";
 import Link from "next/link";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import DayStrip from "@/components/day/DayStrip";
+import { daysToWarm } from "@/lib/day/warmDays";
 import PhoneForecast from "@/components/day/PhoneForecast";
 import { keepForecastOpen, forecastStaysOpen } from "@/lib/weather/forecastOpen";
 import EntryLine from "./EntryLine";
@@ -655,14 +656,23 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   const prevDay = currentIndex > 0 ? days[currentIndex - 1] : null;
   const nextDay = currentIndex < days.length - 1 ? days[currentIndex + 1] : null;
 
-  // Warm the days either side, in FULL (3 Oct 2026, speed). A plain prefetch
+  // Warm the days around this one, in FULL (3 Oct 2026, speed). A plain prefetch
   // of a route with loading.tsx only fetches the skeleton, so every day switch
   // on the phone still waited on the server. "full" fetches the day's data
-  // too; next.config's staleTimes keeps it usable for a minute.
+  // too; next.config's staleTimes keeps it usable for a minute. Since 20 Dec 2026
+  // the rest of the week around it too, once idle, so a tap on any nearby date
+  // in the strip is already loaded (lib/day/warmDays).
   useEffect(() => {
     const full = { kind: "full" } as unknown as Parameters<typeof router.prefetch>[1];
-    if (prevDay) router.prefetch(`/trips/${trip.id}/days/${prevDay.id}`, full);
-    if (nextDay) router.prefetch(`/trips/${trip.id}/days/${nextDay.id}`, full);
+    const warm = (id: string) => router.prefetch(`/trips/${trip.id}/days/${id}`, full);
+    const { now, idle } = daysToWarm(days, dayWithCards.id);
+    now.forEach(warm);
+    if (!idle.length) return;
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    const go = () => idle.forEach(warm);
+    if (w.requestIdleCallback) { const h = w.requestIdleCallback(go, { timeout: 2000 }); return () => w.cancelIdleCallback?.(h); }
+    const t = setTimeout(go, 1200);
+    return () => clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dayWithCards.id]);
 
@@ -670,9 +680,9 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     (day: Day) => {
       if (navTimeoutRef.current) clearTimeout(navTimeoutRef.current);
       setContentVisible(false);
-      navTimeoutRef.current = setTimeout(() => {
-        router.push(`/trips/${trip.id}/days/${day.id}`);
-      }, 150);
+      // Ask for the day at once (20 Dec 2026, speed): it used to wait 150 ms for
+      // the fade before even starting. The fade still plays while it arrives.
+      router.push(`/trips/${trip.id}/days/${day.id}`);
     },
     [router, trip.id]
   );

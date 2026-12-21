@@ -7,11 +7,12 @@ import { join } from "path";
 // skeleton and every switch waits on the server; and next.config must keep a
 // full prefetch usable for a while.
 describe("the phone day warms its neighbours", () => {
-  it("prefetches the previous and next day with kind full", () => {
+  it("prefetches the days around it with kind full", () => {
     const src = readFileSync(join(__dirname, "DayViewClient.tsx"), "utf8");
     expect(src).toMatch(/kind: "full"/);
-    expect(src).toMatch(/router\.prefetch\(`\/trips\/\$\{trip\.id\}\/days\/\$\{prevDay\.id\}`, full\)/);
-    expect(src).toMatch(/router\.prefetch\(`\/trips\/\$\{trip\.id\}\/days\/\$\{nextDay\.id\}`, full\)/);
+    // Since 20 Dec 2026 the whole week around the day (lib/day/warmDays; behaviour in DayViewClient.speed.test.tsx), still in full.
+    expect(src).toMatch(/router\.prefetch\(`\/trips\/\$\{trip\.id\}\/days\/\$\{id\}`, full\)/);
+    expect(src).toMatch(/daysToWarm\(days, dayWithCards\.id\)/);
   });
 
   it("next.config keeps a full prefetch for 60 s", () => {
