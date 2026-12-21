@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { rememberDayTheme, useDayTheme } from "@/components/day/useDayTheme";
-import type { DayTheme } from "@/lib/day/dayTheme";
 
 interface Props {
   userId: string;
@@ -26,42 +24,6 @@ async function locateHome(address: string): Promise<{ lat: number; lng: number }
   } catch {
     return null;
   }
-}
-
-/**
- * Profile > Theme (21 Dec 2026): the colour of the top of the day view, Navy or White
- * (lib/day/dayTheme). Phone only, where the day view has that top. Saved on this
- * device at once and on the account, so it follows to another phone.
- */
-function ThemeRow({ userId }: { userId: string }) {
-  const theme = useDayTheme();
-  const pick = async (t: DayTheme) => {
-    if (t === theme) return;
-    rememberDayTheme(t);
-    // Awaited: a Supabase builder sends nothing until something awaits it.
-    await createClient().from("users").update({ day_theme: t }).eq("id", userId);
-  };
-  return (
-    <div data-testid="theme-row" className="md:hidden flex items-center justify-between gap-4 py-2 border-b border-[rgba(26,26,46,0.08)]">
-      <span className="text-[14px] text-[rgba(26,26,46,0.62)]">Theme</span>
-      <span role="radiogroup" aria-label="Theme" className="flex rounded-full p-[2px] bg-[#F2F3F5]">
-        {(["navy", "white"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={theme === t}
-            onClick={() => void pick(t)}
-            className="relative px-[13px] py-[5px] rounded-full text-[13px] font-medium transition-colors"
-            style={theme === t ? { background: "#1A1A2E", color: "#fff" } : { color: "#5B5E6B" }}
-          >
-            <span aria-hidden="true" data-testid="theme-target" className="absolute -inset-y-[7px] inset-x-0" />
-            {t === "navy" ? "Navy" : "White"}
-          </button>
-        ))}
-      </span>
-    </div>
-  );
 }
 
 export default function ProfileClient({
@@ -159,7 +121,6 @@ export default function ProfileClient({
               </span>
             ))}
           </button>
-          <ThemeRow userId={userId} />
         </div>
       ) : (
         <div className="space-y-4">

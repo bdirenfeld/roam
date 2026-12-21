@@ -15,8 +15,6 @@ export interface User {
   name: string | null
   email: string
   home_airport: string | null
-  /** Profile > Theme, the top of the phone day view (migration 038). */
-  day_theme?: "navy" | "white"
   home_country: string | null
   passport_country: string | null
   /** Home, for the drive to and from the airport (migration 020, 19 Nov 2026). Only the owner reads it. */

@@ -11,12 +11,10 @@ describe("the phone day header says the month", () => {
     expect(monthTitle("nonsense")).toBe("");
   });
 
-  // The month moved to the day bar under the map (21 Dec 2026), at its left, the List/Day
-  // switch at the far right of the same bar.
-  it("the day bar under the map shows it, at its left", () => {
+  it("the header shows it, and keeps clear of the List/Day switch", () => {
     const src = readFileSync(join(__dirname, "..", "..", "components", "day", "DayViewClient.tsx"), "utf8");
     expect(src).toMatch(/\{monthTitle\(dayWithCards\.date\)\}/);
-    const bar = src.slice(src.indexOf("<div data-day-bar"));
-    expect(bar.indexOf("{monthTitle(dayWithCards.date)}")).toBeLessThan(bar.indexOf('data-testid="day-view-toggle"'));
+    // The centred title area stops short of the back arrow and the two 44px buttons on the right.
+    expect(src).toMatch(/absolute inset-y-0 inset-x-\[96px\] flex flex-col items-center justify-center/);
   });
 });

@@ -9,51 +9,47 @@
 
 import { WeatherIcon, type DayWeather } from "@/lib/weather";
 import { forecastRow } from "@/lib/weather/forecastRow";
-import { dayTone, type DayTone } from "@/lib/day/dayTheme";
 
 export default function PhoneForecast({
   id,
   expanded,
   weather,
   nowHour,
-  tone = dayTone("white"),
 }: {
   id: string;
   expanded: boolean;
   weather: DayWeather | null;
   /** The phone's hour when the day on screen is today, else null. */
   nowHour: number | null;
-  /** Inside the top of the day view it takes the Theme (lib/day/dayTheme). */
-  tone?: DayTone;
 }) {
   const row = weather ? forecastRow(weather, nowHour) : null;
   return (
     <div
       id={id}
-      className="overflow-hidden transition-[max-height] duration-300 ease-out"
-      style={{ maxHeight: expanded ? "120px" : "0px", background: tone.bg }}
+      className="overflow-hidden transition-[max-height] duration-300 ease-out bg-white"
+      style={{ maxHeight: expanded ? "120px" : "0px" }}
     >
       {row && (
         <div
           data-testid="phone-forecast"
           className="mx-4 mt-1 mb-2 rounded-[10px] px-[6px] py-[6px] grid grid-cols-8"
-          style={{ background: tone.wash }}
+          style={{ background: "rgba(26,26,46,0.03)" }}
         >
           {row.cells.map((c) => (
             <div
               key={c.label}
               data-now={c.now ? "true" : undefined}
               className="min-w-0 flex flex-col items-center rounded-[7px] py-[5px]"
-              style={{ background: c.now ? "rgba(196,98,45,0.16)" : undefined }}
+              style={{ background: c.now ? "rgba(196,98,45,0.12)" : undefined }}
             >
               <div
                 className="text-[9.5px] leading-none whitespace-nowrap"
-                style={c.now ? { color: tone.today, fontWeight: 700 } : { color: tone.dim }}
+                style={c.now ? { color: "#B0541F", fontWeight: 700 } : { color: "rgba(26,26,46,0.5)" }}
               >
                 {c.now ? "Now" : c.label}
               </div>
               {row.showSky && <div className="mt-[5px]"><WeatherIcon category={c.sky} size={14} /></div>}
-              <div className="text-[14px] leading-none mt-[6px]" style={{ color: tone.ink }}>
+              <div className="text-[14px] leading-none mt-[6px]" style={{ color: "#1A1A2E" }}>
                 {c.temp === null ? "–" : `${c.temp}°`}
               </div>
               {row.showRain && (

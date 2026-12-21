@@ -57,8 +57,6 @@ import { useEveOfDepartureToast } from "@/hooks/useEveOfDepartureToast";
 import { useSaveDaysOffline } from "@/hooks/useSaveDaysOffline";
 import { useSaveFilesOffline } from "@/hooks/useSaveFilesOffline";
 import { monthTitle } from "@/lib/day/monthTitle";
-import { dayTone } from "@/lib/day/dayTheme";
-import { useDayTheme } from "@/components/day/useDayTheme";
 import { formatTimeRange, formatTimeValue } from "@/lib/formatTime";
 import { agendaOrder } from "@/lib/agendaOrder";
 import dynamic from "next/dynamic";
@@ -460,8 +458,6 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
   // List or Day (28 Nov 2026, mock approved): one press switches; the icon is the view you are on.
   // Kept on this device, so the day opens the way you left it.
   const [dayView, setDayView] = useState<"list" | "day">("list");
-  const theme = useDayTheme();
-  const tone = dayTone(theme);
   useEffect(() => {
     try { if (localStorage.getItem(DAY_VIEW_KEY) === "day") setDayView("day"); } catch { /* storage blocked: the list */ }
   }, []);
@@ -1013,47 +1009,130 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
     <div className="flex flex-col h-dvh md:block md:h-auto">
       {/* The phone walk after Plan it for me (components/fx/DayWalk). */}
       {!readOnly && <DayWalk tripId={trip.id} dayId={dayWithCards.id} />}
-      {/* The top of the day on a phone (21 Dec 2026, his mock): back, the week's dates, the
-          menu, in the colour of Profile > Theme (lib/day/dayTheme). The hours open under the
-          dates in the same colour. Sticky: something outside this h-dvh column can scroll
-          on a phone, and the way back must not go with it. */}
-      <div data-day-header className="sticky top-0 z-30 flex-shrink-0 md:hidden" style={{ background: tone.bg, borderBottom: tone.line ? `1px solid ${tone.line}` : undefined }}>
-        <div className="flex items-center h-11">
-          <Link href="/" aria-label="Back to home" className="flex items-center justify-center w-11 h-11 flex-shrink-0" style={{ color: tone.ink }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="15 18 9 12 15 6" />
-            </svg>
-          </Link>
-          <DayStrip
-            days={days}
-            activeDayId={dayWithCards.id}
-            tripId={trip.id}
-            onDaySelect={handleDaySelect}
-            onDayLongPress={readOnly ? undefined : (d) => { setPhoneRenaming(false); setDayMenu(d); }}
-            tone={tone}
-          />
-          <AppMenu
-            variant="mobile"
-            tripId={trip.id}
-            trip={trip}
-            days={days}
-            guest={readOnly}
-            extra={agendaMenuExtra}
-            triggerClassName={`flex items-center justify-center w-11 h-11 flex-shrink-0 ${theme === "navy" ? "text-white" : "text-[#1A1A2E]"}`}
-          />
+      {/* Mobile-only trip header — h-[58px] is constant; the subtitle row always reserves its height */}
+      {/* Sticky, not just flex-shrink-0. It sits in an h-dvh column so it
+          should never scroll — but something outside that column does the
+          scrolling on a phone, and the date and the way back went with it.
+          Pinning it explicitly holds regardless of which element moves. */}
+      <div data-day-header className="sticky top-0 z-30 relative flex items-center bg-white flex-shrink-0 h-[58px] md:hidden">
+        <Link
+          href="/"
+          className="flex items-center justify-center w-11 h-11 text-gray-500 hover:text-gray-800 transition-colors flex-shrink-0"
+          aria-label="Back to home"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </Link>
+        {/* Send this day (4 Dec 2026): the phone's own share sheet with the day as
+            plain text (lib/day/dayMessage). A small glyph beside the back arrow:
+            two 44px buttons a side, so the centred date keeps its 96px. */}
+        <button
+          type="button"
+          onClick={sendDay}
+          data-testid="send-day"
+          aria-label="Send this day"
+          className="flex items-center justify-center w-11 h-11 -ml-1 text-gray-500 hover:text-gray-800 transition-colors flex-shrink-0"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+            <polyline points="16 6 12 2 8 6" />
+            <line x1="12" y1="2" x2="12" y2="15" />
+          </svg>
+        </button>
+
+        {/* Center: date title + weather subtitle.
+            The title grows when no forecast will ever sit under it. Open-Meteo
+            only reaches about a fortnight out, so a 2027 journey is never
+            getting a weather line and the date can have the room. Decided from
+            the date, not from whether the fetch has landed — keying it on the
+            data would shrink the title the moment weather arrived. */}
+        {/* Kept 96px in from both sides (2 Dec 2026): the long date ran under the List/Day
+            switch and taps on the date hit it. 96 clears the two 44px buttons on the right;
+            the same on the left keeps it centred. */}
+        <div className="absolute inset-y-0 inset-x-[96px] flex flex-col items-center justify-center gap-[2px] pointer-events-none">
+          {/* The date opens the journey calendar (27 Sep 2026) — the phone's
+              door to any day, as the masthead dates are on a computer. */}
+          <button
+            type="button"
+            onClick={(e) => {
+              const bar = (e.currentTarget.closest("[data-day-header]") as HTMLElement | null)?.getBoundingClientRect();
+              keepForecastOpen(null);
+              setWeatherExpanded(false);
+              setPhoneCal((open) => (open === null ? Math.round(bar?.bottom ?? 58) : null));
+            }}
+            aria-expanded={phoneCal !== null}
+            aria-haspopup="dialog"
+            aria-label={`${formatDayTitle(dayWithCards.date)}. Open the calendar`}
+            className={`relative pointer-events-auto flex items-center gap-[5px] max-w-full px-2 py-px rounded-md font-display text-gray-900 ${
+              weatherReachable ? "text-[16px]" : "text-[18px]"
+            }`}
+            style={{ background: phoneCal !== null ? "rgba(26,26,46,0.06)" : "transparent" }}
+          >
+            {/* Taller targets for the date and the weather, drawn the same (6 Oct
+                2026, taps audit): each reaches the header's edge on its own
+                side, and they split the 2px between them, so neither takes
+                the other's tap. With no weather line the date grows both ways. */}
+            <span aria-hidden="true" data-testid="date-target" className={`absolute -left-2 right-0 -top-2 ${weatherReachable && dayWeather ? "-bottom-px" : weatherReachable ? "-bottom-[22px]" : "-bottom-2"}`} />
+            {/* The month only (2 Dec 2026): the day strip below already shows the day. */}
+            <span className="truncate">{monthTitle(dayWithCards.date)}</span>
+            <span
+              aria-hidden
+              className="text-[8px] transition-transform duration-200"
+              style={{ color: "rgba(26,26,46,0.4)", transform: phoneCal !== null ? "rotate(180deg)" : "none" }}
+            >
+              ▾
+            </span>
+          </button>
+          {/* The day's name used to sit here. Brennan, 24 Sep 2026: "remove the
+              name of the day so it's just the weather". */}
+          {weatherReachable && (
+            <WeatherSubtitle
+              weather={dayWeather}
+              expanded={weatherExpanded}
+              onToggle={() => { setPhoneCal(null); keepForecastOpen(weatherExpanded ? null : trip.id); setWeatherExpanded(!weatherExpanded); }}
+              controlsId="weather-expansion"
+              target="absolute -inset-x-2 -top-px -bottom-2"
+            />
+          )}
         </div>
-        <PhoneForecast
-          id="weather-expansion"
-          expanded={weatherExpanded}
-          weather={dayWeather}
-          nowHour={dayWithCards.date === localDateKey(new Date()) ? new Date().getHours() : null}
-          tone={tone}
+
+        <span className="flex-1" />
+        {/* List / Day, where search was (28 Nov 2026). One press switches; no menu, no
+            highlight, no toast: the icon is simply the view you are on. */}
+        <button
+          type="button"
+          onClick={toggleDayView}
+          data-testid="day-view-toggle"
+          aria-label={dayView === "list" ? "List view. Show as a day" : "Day view. Show as a list"}
+          className="flex items-center justify-center w-11 h-11 text-gray-500 hover:text-gray-800 transition-colors"
+        >
+          {dayView === "list" ? <ListViewIcon /> : <DayViewIcon />}
+        </button>
+        <AppMenu
+          variant="mobile"
+          tripId={trip.id}
+          trip={trip}
+          days={days}
+          guest={readOnly}
+          extra={agendaMenuExtra}
+          triggerClassName="flex items-center justify-center w-11 h-11 text-gray-500 hover:text-gray-800 transition-colors"
         />
       </div>
-      {/* Entry requirements on a computer; on a phone the line sits under the day bar. */}
-      <div className="hidden md:block">
-        <EntryLine trip={trip} days={days} dayDate={dayWithCards.date} readOnly={readOnly} countries={tripCountries(trip.destination, localCards.map((c) => c.place?.address))} />
-      </div>
+
+      {/* Entry requirements — one line, only while something is undone. */}
+      <EntryLine trip={trip} days={days} dayDate={dayWithCards.date} readOnly={readOnly} countries={tripCountries(trip.destination, localCards.map((c) => c.place?.address))} />
+
+      {/* Day strip — md:hidden lives inside DayStrip itself */}
+      <DayStrip
+        days={days}
+        activeDayId={dayWithCards.id}
+        tripId={trip.id}
+        onDaySelect={handleDaySelect}
+        onDayLongPress={readOnly ? undefined : (d) => { setPhoneRenaming(false); setDayMenu(d); }}
+        outlook={weatherExpanded ? weatherByDate : null}
+        cities={tripCities(trip)}
+      />
       {phoneCal !== null && (
         <PhoneDayCalendar
           tripId={trip.id}
@@ -1067,7 +1146,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
       )}
       {dayMenu && (
         <div className="md:hidden fixed inset-0 z-[70]" onClick={() => setDayMenu(null)}>
-          <div className="absolute left-3 right-3 top-[52px] bg-white rounded-xl p-1.5 text-[14px]" style={{ border: "1px solid rgba(26,26,46,0.10)", boxShadow: "0 16px 34px rgba(26,26,46,0.17)" }} onClick={(e) => e.stopPropagation()}>
+          <div className="absolute left-3 right-3 top-[124px] bg-white rounded-xl p-1.5 text-[14px]" style={{ border: "1px solid rgba(26,26,46,0.10)", boxShadow: "0 16px 34px rgba(26,26,46,0.17)" }} onClick={(e) => e.stopPropagation()}>
             <div className="px-3 pt-2 pb-1 text-[10.5px] uppercase tracking-wider" style={{ color: "rgba(26,26,46,0.40)" }}>
               {new Date(dayMenu.date + "T00:00:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
             </div>
@@ -1093,6 +1172,16 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
           />
         </div>
       )}
+
+      {/* Mobile-only weather expansion */}
+      <div className="md:hidden">
+        <PhoneForecast
+          id="weather-expansion"
+          expanded={weatherExpanded}
+          weather={dayWeather}
+          nowHour={dayWithCards.date === localDateKey(new Date()) ? new Date().getHours() : null}
+        />
+      </div>
 
       {/* Desktop-only editorial day header: chevron pager + Playfair date + Day N of M chip + settings */}
       <div className="hidden md:flex md:items-center md:gap-3.5 md:px-10 md:pt-8 md:pb-[18px] md:border-b md:border-[rgba(26,26,46,0.12)]">
@@ -1259,63 +1348,6 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
             onPinTap={handlePinTap}
             mapHref={`/trips/${trip.id}/map`}
           />
-          {/* The day bar (21 Dec 2026): the month opens the calendar right under it and a
-              second tap closes it; the weather opens the hours in the top; Share and List/Day
-              at the right. With no forecast yet, the month alone. */}
-          <div data-day-bar className="md:hidden flex items-center h-12 pl-4 pr-[5px] bg-white">
-            <button
-              type="button"
-              onClick={(e) => {
-                const bar = (e.currentTarget.closest("[data-day-bar]") as HTMLElement | null)?.getBoundingClientRect();
-                keepForecastOpen(null);
-                setWeatherExpanded(false);
-                setPhoneCal((open) => (open === null ? Math.round(bar?.bottom ?? 0) : null));
-              }}
-              aria-expanded={phoneCal !== null}
-              aria-haspopup="dialog"
-              aria-label={`${formatDayTitle(dayWithCards.date)}. Open the calendar`}
-              data-testid="date-target"
-              className="relative z-[71] h-11 pr-[5px] text-[14.5px] whitespace-nowrap"
-              style={{ color: phoneCal !== null ? "#1A1A2E" : "#6B6E7B", fontWeight: phoneCal !== null ? 600 : 500 }}
-            >
-              {monthTitle(dayWithCards.date)}
-            </button>
-            {weatherReachable && dayWeather && (
-              <WeatherSubtitle
-                bar
-                weather={dayWeather}
-                expanded={weatherExpanded}
-                onToggle={() => { setPhoneCal(null); keepForecastOpen(weatherExpanded ? null : trip.id); setWeatherExpanded(!weatherExpanded); }}
-                controlsId="weather-expansion"
-              />
-            )}
-            <span className="flex-1" />
-            <button
-              type="button"
-              onClick={sendDay}
-              data-testid="send-day"
-              aria-label="Send this day"
-              className="flex items-center justify-center w-11 h-11 flex-shrink-0 text-[#1A1A2E]"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
-                <polyline points="16 6 12 2 8 6" />
-                <line x1="12" y1="2" x2="12" y2="15" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onClick={toggleDayView}
-              data-testid="day-view-toggle"
-              aria-label={dayView === "list" ? "List view. Show as a day" : "Day view. Show as a list"}
-              className="flex items-center justify-center w-11 h-11 flex-shrink-0 text-[#1A1A2E]"
-            >
-              {dayView === "list" ? <ListViewIcon /> : <DayViewIcon />}
-            </button>
-          </div>
-          <div className="md:hidden">
-            <EntryLine trip={trip} days={days} dayDate={dayWithCards.date} readOnly={readOnly} countries={tripCountries(trip.destination, localCards.map((c) => c.place?.address))} />
-          </div>
         </div>
 
         {/* Timeline — desktop col 1 spanning rows. Mobile: natural flow below Map. */}

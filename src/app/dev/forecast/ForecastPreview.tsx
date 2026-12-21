@@ -79,7 +79,7 @@ export default function ForecastPreview({ which, closed }: { which: string; clos
         <p className="text-[16px] font-semibold" style={{ color: "#1A1A2E" }}>Monday 7 December</p>
         <p className="text-[12px]" style={{ color: "rgba(26,26,46,0.6)" }}>33° / 24° · {wet ? "rain from 2pm" : "clear"}</p>
       </div>
-      <DayStrip days={DAYS} activeDayId="d2" tripId="t" onDaySelect={() => {}} />
+      <DayStrip days={DAYS} activeDayId="d2" tripId="t" onDaySelect={() => {}} outlook={closed ? null : byDate} />
       <PhoneForecast id="weather-expansion" expanded={!closed} weather={byDate[DAYS[2].date]} nowHour={which === "today" ? 14 : null} />
       <div className="mx-4 h-44 rounded-2xl bg-slate-100" />
       {["Breakfast", "Gateway of India", "Lunch", "Museum"].map((row) => (

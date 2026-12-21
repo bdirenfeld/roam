@@ -4,14 +4,14 @@ import { getWeatherCategory, WeatherIcon, type DayWeather } from "@/lib/weather"
 import { conditionText, sunsetLabel } from "@/lib/weather/conditionText";
 
 /** The sunset mark: a sun going down behind a line. */
-function SunsetMark({ size = 12 }: { size?: number }) {
+function SunsetMark() {
   return (
     <svg
       data-testid="weather-sunset-mark"
       role="img"
       aria-label="Sunset"
-      width={size}
-      height={size}
+      width="12"
+      height="12"
       viewBox="0 0 24 24"
       fill="none"
       stroke="#B7791F"
@@ -36,7 +36,6 @@ export default function WeatherSubtitle({
   onToggle,
   controlsId,
   target,
-  bar = false,
 }: {
   weather: DayWeather | null;
   expanded: boolean;
@@ -44,39 +43,10 @@ export default function WeatherSubtitle({
   controlsId: string;
   /** Classes for an invisible, larger tap area (the phone header's). */
   target?: string;
-  /** Under the day map on a phone (21 Dec 2026): "☀ 32° · sunset 7:57", the size of the month beside it. */
-  bar?: boolean;
 }) {
   if (!weather) {
     // Reserve height so the header never resizes on data arrival
     return <div className="h-[13px]" />;
-  }
-
-  if (bar) {
-    const sunset = sunsetLabel(weather.sunset);
-    return (
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={expanded}
-        aria-controls={controlsId}
-        aria-label="Toggle weather forecast"
-        data-testid="weather-line"
-        className="relative flex items-center gap-[5px] h-11 min-w-0 text-[14.5px] font-medium tabular-nums whitespace-nowrap"
-        style={{ color: "#6B6E7B" }}
-      >
-        <span aria-hidden className="text-[#B9BBC3]">·</span>
-        <WeatherIcon category={getWeatherCategory(weather.condition_code)} size={17} />
-        <span>{weather.high_c}°</span>
-        {sunset && (
-          <>
-            <span aria-hidden className="text-[#B9BBC3]">·</span>
-            <SunsetMark size={16} />
-            <span data-testid="weather-sunset">{sunset}</span>
-          </>
-        )}
-      </button>
-    );
   }
 
   const phone = !!target;
