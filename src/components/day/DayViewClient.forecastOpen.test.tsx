@@ -95,13 +95,16 @@ describe("the phone forecast stays open from day to day", { timeout: 30000 }, ()
     expect(document.querySelector("[data-testid=strip-outlook]")).toBeNull();
   });
 
-  it("opened on one day, the next day comes up open, with the coming days under their dates", async () => {
+  // The daily highs under the dates went with the new top (21 Dec 2026): the hours open
+  // in the top itself, under the dates.
+  it("opened on one day, the next day comes up open, the hours in the top", async () => {
     await open("d1");
     toggle();
     expect(isOpen()).toBe(true);
     await open("d2");
     expect(isOpen()).toBe(true);
-    expect(document.querySelectorAll("[data-testid=strip-outlook]").length).toBe(3);
+    expect(document.querySelector("[data-day-header] #weather-expansion")).toBeTruthy();
+    expect(document.querySelector("[data-testid=strip-outlook]")).toBeNull();
   });
 
   it("closed by him, it stays closed on the next day", async () => {

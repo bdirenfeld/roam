@@ -72,7 +72,7 @@ const warmed = () => nav.prefetch.mock.calls.map((c) => String(c[0]).split("/").
 describe("day changes don't wait", { timeout: 30000 }, () => {
   it("a tap on a date in the strip asks for that day at once, not after the fade", async () => {
     await open("d5");
-    const byDate = Array.from(document.querySelectorAll("button.min-w-\\[40px\\]"));
+    const byDate = Array.from(document.querySelectorAll("[data-testid=strip-day-target]"));
     const target = byDate[7]; // the strip's eighth date, d8
     expect(target).toBeTruthy();
     fireEvent.click(target!);

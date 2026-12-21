@@ -82,7 +82,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const screen = (dayId = "d5", cards: Card[] = [A], servedAt = OLD) =>
   <DayHost trip={trip} days={days} dayWithCards={{ ...days.find((d) => d.id === dayId)!, cards } as unknown as DayWithCards} hotelCards={[]} flightCards={[]} initialNotes={null} phone servedAt={servedAt} />;
 const open = async (...a: Parameters<typeof screen>) => { let r!: ReturnType<typeof render>; await act(async () => { r = render(screen(...a)); }); return r; };
-const tap = (n: number) => fireEvent.click(document.querySelectorAll("button.min-w-\\[40px\\]")[n - 1]);
+const tap = (n: number) => fireEvent.click(document.querySelectorAll("[data-testid=strip-day-target]")[n - 1]);
 const text = () => document.body.textContent ?? "";
 
 describe("a day from the phone's copy", { timeout: 30000 }, () => {

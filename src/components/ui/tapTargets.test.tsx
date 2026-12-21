@@ -106,7 +106,9 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     expect(day).toMatch(/data-testid="date-target"/);
     // The weather line moved to its own file (7 Dec 2026); the phone header still hands it the target.
     expect(src("src/components/day/WeatherSubtitle.tsx")).toMatch(/data-testid="weather-target"/);
-    expect(day).toMatch(/target="absolute -inset-x-2 -top-px -bottom-2"/);
+    // The day bar under the map (21 Dec 2026): the month and the weather are each a full 44px tall.
+    expect(day).toMatch(/data-testid="date-target"\s+className="relative z-\[71\] h-11 /);
+    expect(src("src/components/day/WeatherSubtitle.tsx")).toMatch(/className="relative flex items-center gap-\[5px\] h-11 /);
     const week = src("src/components/plan/WeekBoard.tsx");
     expect(week).toMatch(/data-testid="week-prev-target" className="absolute -inset-y-3 -left-\[5px\] -right-px"/);
     expect(week).toMatch(/data-testid="week-next-target" className="absolute -inset-y-3 -left-px -right-\[5px\]"/);
@@ -126,11 +128,9 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     expect(time).toMatch(/data-testid="shorter-target" className="absolute inset-y-0 left-0 -right-3"/);
     expect(time).toMatch(/data-testid="longer-target" className="absolute inset-y-0 -left-3 right-0"/);
     expect(src("src/components/day/CardTimeline.tsx")).toMatch(/data-testid="give-times-target" className="absolute -inset-y-1 -inset-x-2"/);
-    // The strip scrolls sideways (it clips): 2px, inside its padding and a quarter of the gap.
-    expect(src("src/components/day/DayStrip.tsx")).toMatch(/data-testid="strip-day-target" className="absolute -inset-\[2px\]"/);
+    // The strip in the new top (21 Dec 2026): each date is itself a seventh wide and 44px tall.
+    expect(src("src/components/day/DayStrip.tsx")).toMatch(/data-testid="strip-day-target"\s+className="relative flex-shrink-0 basis-\[calc\(100%\/7\)\] h-11 /);
     expect(src("src/components/day/DayMap.tsx")).toMatch(/data-testid="map-disc-target" className="absolute -inset-1"/);
-    // The date keeps off the search disc on its right.
-    expect(src("src/components/day/DayViewClient.tsx")).toMatch(/data-testid="date-target" className=\{`absolute -left-2 right-0 -top-2 /);
     const sheet = src("src/components/cards/CardBottomSheet.tsx");
     expect(sheet).toMatch(/data-testid="type-pill-target" className="absolute -inset-x-1 -top-2 -bottom-3"/);
     expect(sheet).toMatch(/data-testid="sheet-time-target" className="absolute inset-x-0 -top-0\.5 -bottom-3\.5"/);

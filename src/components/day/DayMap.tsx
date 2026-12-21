@@ -609,10 +609,9 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
           // only a BASIS — without this it shrinks as the list below it grows, so
           // scrolling to the bottom of a day squeezed the map instead of scrolling
           // the list (Brennan, Sep 2026: "it pushes the map up").
-          // Phone: a rounded card on the list's 16px margins, not a full-width band
-          // between two rules (Brennan, 15 Nov 2026: the strip, map and list
-          // "don't seem to flow into each other").
-          : "relative bg-[#F3F4F6] h-48 min-h-[12rem] flex-shrink-0 overflow-hidden mx-4 mt-1 rounded-2xl md:mx-0 md:mt-0 md:h-[620px] md:border md:border-[rgba(26,26,46,0.12)]"
+          // Phone (21 Dec 2026, the new day view): full width under the top, the day
+          // bar under it. It was a rounded card on the list's 16px margins (15 Nov 2026).
+          : "relative bg-[#F3F4F6] h-[206px] flex-shrink-0 overflow-hidden md:rounded-2xl md:mt-0 md:h-[620px] md:border md:border-[rgba(26,26,46,0.12)]"
       }
     >
       <div ref={mapRef} className="absolute inset-0" />
