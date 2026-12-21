@@ -24,6 +24,8 @@ import { listedOnce } from "@/lib/booking/attachFile";
 interface Props {
   tripId:  string;
   onClose: () => void;
+  /** A row opened another screen. A host that sits on something else (Settings) closes that too. */
+  onLeave?: () => void;
   /** Opens the host's file picker — the same parse → preview → cards flow. */
   onImport?: () => void;
   /** Adds a booking by hand: the host's upload sheet, opened empty. */
@@ -51,7 +53,7 @@ type AttachmentRow = {
   cards: { details: Record<string, unknown> | null; places: { title: string | null; sub_type: string | null } | null } | null;
 };
 
-export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand, reading, readingLabel }: Props) {
+export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onImport, onAddByHand, reading, readingLabel }: Props) {
   const supabase = createClient();
   const { toast } = useToast();
   const listRef  = useRef<HTMLDivElement>(null);
@@ -244,7 +246,7 @@ export default function DocumentsSheet({ tripId, onClose, onImport, onAddByHand,
               nothing for anyone else, and says which it is. */}
           <ToBookSection
             tripId={tripId}
-            onLeave={onClose}
+            onLeave={onLeave}
             files={loading ? [] : files}
             onOpenFile={open}
             onImport={onImport}

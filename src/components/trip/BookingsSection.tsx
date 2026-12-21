@@ -22,8 +22,10 @@ const INK = "#1A1A2E";
 const ACTION = "#B0541F";
 const FAINT = "rgba(26,26,46,0.5)";
 
-/** glyph: Settings' look (9 Dec 2026) — an icon where the grey caps label was, no row rule of its own. */
-export default function BookingsSection({ tripId, days, endDate, glyph }: { tripId: string; days: Day[]; endDate: string; glyph?: ReactNode }) {
+/** onLeave: a Bookings row opened another screen, so Settings must get out of its way (21 Dec 2026: a tap on
+ *  Stays changed the day behind Settings and looked dead).
+ *  glyph: Settings' look (9 Dec 2026) — an icon where the grey caps label was, no row rule of its own. */
+export default function BookingsSection({ tripId, days, endDate, glyph, onLeave }: { tripId: string; days: Day[]; endDate: string; glyph?: ReactNode; onLeave?: () => void }) {
   const [lines, setLines] = useState<BookingLine[] | null>(null);
   const [showDocs, setShowDocs] = useState(false);
 
@@ -62,7 +64,7 @@ export default function BookingsSection({ tripId, days, endDate, glyph }: { trip
         )}
         <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: tint }}>›</span>
       </button>
-      {showDocs && <DocumentsSheet tripId={tripId} onClose={() => setShowDocs(false)} reading={upload.reading} readingLabel={upload.readingLabel} onImport={upload.pick} onAddByHand={() => { setShowDocs(false); upload.addByHand(); }} />}
+      {showDocs && <DocumentsSheet tripId={tripId} onClose={() => setShowDocs(false)} onLeave={() => { setShowDocs(false); onLeave?.(); }} reading={upload.reading} readingLabel={upload.readingLabel} onImport={upload.pick} onAddByHand={() => { setShowDocs(false); upload.addByHand(); }} />}
     </div>
   );
 }

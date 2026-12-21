@@ -742,7 +742,7 @@ export default function TripSettingsClient({
           {/* Its plans: what's booked, and what the passports need. The cruise switch
               went (9 Dec 2026): a journey is a cruise from the day it is made. */}
           <div className={`${GROUP} mt-3.5`}>
-            <BookingsSection tripId={trip.id} days={days} endDate={trip.end_date} glyph={<SettingsGlyph name="bag" />} />
+            <BookingsSection tripId={trip.id} days={days} endDate={trip.end_date} glyph={<SettingsGlyph name="bag" />} onLeave={onDismiss} />
             <EntrySection
               tripId={trip.id}
               destination={trip.destination}
