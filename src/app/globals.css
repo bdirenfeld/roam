@@ -239,3 +239,6 @@ body {
     max-width: 100%;
   }
 }
+
+/* A pin waits for its icon font, never shows the icon's name (lib/map/keptMap). */
+[data-pins-wait] .mapboxgl-marker { visibility: hidden; }

@@ -391,6 +391,9 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
       const ro = new ResizeObserver(() => { map.resize(); if (framed && !moved) frameJourney(); });
       ro.observe(containerRef.current!);
       map.once("remove", () => ro.disconnect());
+      // Framed before the first tile is asked for (21 Dec 2026): it used to open on the destination and jump.
+      frameJourney();
+      framed = true;
       map.addControl(new mb.NavigationControl({ showCompass: false }), "bottom-right");
       map.on("move", () => setSelected((s) => { if (s) setAnchor(anchorFor(s)); return s; }));
       map.on("style.load", () => { try { map.setFog(null); } catch { /* older styles have none */ } });
@@ -398,8 +401,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         try { await document.fonts.load('16px "Material Symbols Outlined"'); } catch { /* best effort */ }
         if (mapRef.current !== map) return;
         setReady(true);
-        frameJourney();
-        framed = true;
+        if (!moved) frameJourney();
       });
     });
     return () => { cancelled = true; if (mapRef.current) { clearMapProjector(mapRef.current); mapRef.current.remove(); mapRef.current = null; } };

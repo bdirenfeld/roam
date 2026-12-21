@@ -3122,3 +3122,11 @@ The day screen draws every day from a copy of the whole trip on the phone; the s
 - Nothing is kept for the admin view, and signing out calls `forgetEverything`.
 - Checking it in headless Chrome: set the phone user agent with `--user-agent`, not CDP. The service worker's requests ignore the CDP override, so the server sends the computer's links.
 - A preview's sign-in returns to the branch's own address (`lib/siteUrl`), which must be in Supabase's Redirect URLs.
+
+## One day map for the whole journey; every map opens on its pins (21 Dec 2026)
+
+- Brennan: the map "hiccups" between days, and "goes to like a map, then jerks to the map with the pins".
+- `lib/map/keptMap`: the day screen still remounts per day, but its map is parked on unmount and taken by the next day in the same frame. A still of the old map and pins covers it until the new tiles are drawn (900 ms at most), then fades. No glide or zoom on a day change (his 6 Oct ruling). `preserveDrawingBuffer` is on so the still can be copied.
+- `DayMap` redraws pins only when `drawnFrom` changes: a new pin input (a field a pin or the frame reads) must be added there or it will not show.
+- Day, trip and week maps call `fitBounds` right after the map is made, not on `load` (which waits for every tile). Never pass `bounds` to the constructor. Pins are drawn at once; `[data-pins-wait]` hides them only until the icon font is in.
+- `mapReady` / `ready` on the trip and week maps still mean loaded, because travel lines need the style.

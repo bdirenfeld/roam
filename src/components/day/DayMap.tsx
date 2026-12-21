@@ -1,7 +1,7 @@
 "use client";
 
 import "mapbox-gl/dist/mapbox-gl.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mapGoNow } from "@/lib/map/mapGoNow";
 import type { ReactNode } from "react";
 import type { Card } from "@/types/database";
@@ -11,6 +11,7 @@ import { legStarts } from "@/lib/map/legLayer";
 import { stackGroups, STACK_FACTOR, pileZoom } from "@/lib/map/stackGroups";
 import Link from "next/link";
 import { MapTrifold } from "@phosphor-icons/react";
+import { holdPicture, parkMap, pinsWaitForIcons, revealMap, takeParked, type KeptMap } from "@/lib/map/keptMap";
 import { setMapProjector, clearMapProjector, mapboxProjector } from "@/lib/fx/pinDrop";
 
 interface Props {
@@ -39,6 +40,9 @@ interface Props {
   mapHref?: string;
 }
 
+// The map must change hands before the browser paints; the server has nothing to lay out.
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 // One placed pin, with what the stacking pass needs to know about it.
 interface PinItem {
   cardId: string;
@@ -61,6 +65,8 @@ const PIN_FALLBACK_PX = 32;
 export default function DayMap({ cards, accommodationCard, centerLat, centerLng, startZoom = 13, onPinTap, pulsedCardId, expanded = false, onToggleExpand, dock, focus, mapHref }: Props) {
   const mapRef         = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
+  const keptRef        = useRef<KeptMap | null>(null);
+  const [ready, setReady] = useState(false);
   const pinsRef        = useRef<PinItem[]>([]);
   const restackRef     = useRef<() => void>(() => {});
   const expandedRef    = useRef(expanded);
@@ -193,9 +199,90 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
   };
   useEffect(() => { if (!expanded) setDockOpen(false); }, [expanded]);
 
-  // ── Map init ───────────────────────────────────────────────────
+  // ── The map itself ─────────────────────────────────────────────
+  // One map for every day (21 Dec 2026, lib/map/keptMap): the day before
+  // leaves it parked and this day picks it up in the same frame.
+  const attach = useCallback((kept: KeptMap) => {
+    mapRef.current!.appendChild(kept.el);
+    keptRef.current = kept;
+    mapInstanceRef.current = kept.map;
+    // Where this map draws a place, so a planned card's pin starts there (lib/fx/pinDrop).
+    setMapProjector(kept.map, mapboxProjector(kept.map));
+    setReady(true);
+  }, []);
+
+  useBeforePaint(() => {
+    if (!hasToken || !mapRef.current) return;
+    const kept = takeParked();
+    if (kept) { attach(kept); kept.map.resize(); }
+    return () => {
+      const mine = keptRef.current;
+      if (!mine) return;
+      clearMapProjector(mine.map);
+      keptRef.current = null;
+      mapInstanceRef.current = null;
+      parkMap(mine);
+    };
+  }, [hasToken, attach]);
+
   useEffect(() => {
-    if (!mapGo || !hasToken || !mapRef.current || mapInstanceRef.current) return;
+    if (!mapGo || !hasToken || keptRef.current) return;
+    // `cancelled` prevents a stale .then() callback (e.g. from a cleanup that
+    // fired while the dynamic import was still in-flight) from creating a
+    // map for a day that has gone — same pattern as FullMapClient.
+    let cancelled = false;
+    import("mapbox-gl").then((mapboxgl) => {
+      if (cancelled || !mapRef.current || keptRef.current) return;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const mb = mapboxgl.default as any;
+      mb.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
+
+      const el = document.createElement("div");
+      el.style.cssText = "position:absolute;inset:0;";
+      mapRef.current.appendChild(el);
+      const map = new mb.Map({
+        container: el,
+        style: "mapbox://styles/mapbox/streets-v12",
+        // Flat, no fog (29 Sep 2026: "zoom is choppy"). Mapbox 3 draws this
+        // style as a globe with fog, and every HTML pin then re-checks its
+        // fog opacity as the map moves. A city map looks the same flat.
+        projection: "mercator",
+        center: [centerLng, centerLat],
+        zoom: startZoom,
+        attributionControl: false,
+        logoPosition: "bottom-right",
+        // The still laid over a day change is copied from this canvas.
+        preserveDrawingBuffer: true,
+      });
+      const kept: KeptMap = { map, mb, el, markers: [] };
+      pinsWaitForIcons(el);
+      attach(kept);
+
+      map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
+
+      map.on("style.load", () => { try { map.setFog(null); } catch { /* older styles have none */ } });
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapGo]);
+
+  // ── The day's pins and frame ───────────────────────────────────
+  // Everything a pin or the frame is drawn from. A new time, or the server
+  // confirming what is already here, changes none of it and leaves the map alone.
+  const drawnFrom = useMemo(() => JSON.stringify([
+    cards.map((c) => {
+      const d = c.details as { recommended_by?: unknown; mode?: unknown; from?: { lat?: unknown; lng?: unknown } } | null;
+      return [c.id, c.status, c.place?.lat, c.place?.lng, c.place?.type, iconSubType(c), !!d?.recommended_by, isTravelLeg(c), d?.mode, d?.from?.lat, d?.from?.lng];
+    }),
+    legStarts(legLines(cards)),
+    accommodationCard ? [accommodationCard.id, accommodationCard.place?.lat, accommodationCard.place?.lng] : null,
+  ]), [cards, accommodationCard]);
+  const framedRef = useRef("");
+
+  useBeforePaint(() => {
+    const kept = keptRef.current;
+    if (!ready || !kept) return;
+    const { map, mb } = kept;
 
     // Resolve lat/lng from the linked place
     type Resolved = { card: Card; lat: number; lng: number };
@@ -211,325 +298,294 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
         return [];
       });
 
-    // `cancelled` prevents a stale .then() callback (e.g. from a cleanup that
-    // fired while the dynamic import was still in-flight) from creating a
-    // second map on the same container — same pattern as FullMapClient.
     // Travel legs over about an hour (7 Oct 2026, mock d13): a soft dashed
     // line from where the leg starts to its pin. The end keeps its numbered
     // pin; the start is a small dot, the mode a small disc at the middle.
     const legs = legLines(cards);
 
-    let cancelled = false;
     // Stations in the frame too, so you see where you arrive (12 Nov 2026).
     const stationCoords: [number, number][] = [];
     markerInnerRef.current.clear();
     pinsRef.current = [];
 
-    import("mapbox-gl").then((mapboxgl) => {
-      if (cancelled || !mapRef.current || mapInstanceRef.current) return;
+    // The pins of the day before go once their picture is taken, below.
+    const before = kept.markers;
+    const markers: KeptMap["markers"] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const put = (o: any, at: [number, number]) => { const m = new mb.Marker(o).setLngLat(at).addTo(map); markers.push(m); return m; };
 
-      // Clear any DOM left behind by a previous map.remove() call.
-      mapRef.current.innerHTML = "";
+    // A tap on a pile: always in, centred on it (lib/map/stackGroups
+    // pileZoom). Fitting it into the padding alone could zoom OUT (3 Oct 2026).
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const zoomToPile = (b: any) => {
+      const cam = map.cameraForBounds(b, { padding: fitPadding(), maxZoom: 17 }) as { zoom?: number } | undefined;
+      map.easeTo({ center: b.getCenter(), zoom: pileZoom(map.getZoom(), cam?.zoom), duration: 600 });
+    };
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const mb = mapboxgl.default as any;
-      mb.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
+    mappable.forEach(({ card, lat, lng }, i) => {
+      const cardDetails = card.details as Record<string, unknown> | null;
+      const { wrapper, inner } = makeMaterialPinElement(
+        card.place!.type, iconSubType(card), card.status, !!(cardDetails?.recommended_by), "#1A1A2E",
+      );
 
-      const map = new mb.Map({
-        container: mapRef.current!,
-        style: "mapbox://styles/mapbox/streets-v12",
-        // Flat, no fog (29 Sep 2026: "zoom is choppy"). Mapbox 3 draws this
-        // style as a globe with fog, and every HTML pin then re-checks its
-        // fog opacity as the map moves. A city map looks the same flat.
-        projection: "mercator",
-        center: [centerLng, centerLat],
-        zoom: startZoom,
-        attributionControl: false,
-        logoPosition: "bottom-right",
-      });
-      mapInstanceRef.current = map;
-      // Where this map draws a place, so a planned card's pin starts there (lib/fx/pinDrop).
-      setMapProjector(map, mapboxProjector(map));
+      // Store inner element so the pulse effect can animate it
+      markerInnerRef.current.set(card.id, inner);
 
-      map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
+      // The day number — an 18px disc with an 11px numeral in the app's
+      // ink, ringed like the numeral in the card's rail. (It was 14px with
+      // an 8px numeral: "the size of a full stop" — Brennan, Sep 2026.)
+      wrapper.style.overflow = "visible";
+      const badge = document.createElement("span");
+      badge.style.cssText =
+        "position:absolute;top:-7px;right:-8px;" +
+        "min-width:18px;height:18px;border-radius:9px;" +
+        "background:white;border:1.5px solid rgba(26,26,46,0.35);" +
+        "font-family:'DM Sans',Inter,system-ui,sans-serif;font-size:11px;font-weight:700;" +
+        "color:#1A1A2E;display:flex;align-items:center;justify-content:center;" +
+        "padding:0 4px;line-height:1;pointer-events:none;z-index:1;white-space:nowrap;";
+      badge.textContent = String(i + 1);
+      wrapper.appendChild(badge);
 
-      map.on("style.load", () => { try { map.setFog(null); } catch { /* older styles have none */ } });
-      map.on("load", async () => {
-        // Wait for Material Symbols font so icons render on first paint
-        try {
-          await document.fonts.load('16px "Material Symbols Outlined"');
-        } catch { /* best-effort */ }
+      // Home base, and also a stop today: the star joins the number rather
+      // than standing as a second pin on the same coordinates.
+      if (accommodationCard && card.id === accommodationCard.id) {
+        const homeStar = document.createElement("div");
+        homeStar.style.cssText =
+          "position:absolute;bottom:-3px;right:-3px;" +
+          "width:13px;height:13px;border-radius:50%;background:white;" +
+          "display:flex;align-items:center;justify-content:center;" +
+          "box-shadow:0 1px 2px rgba(0,0,0,0.25);" +
+          "font-size:8px;line-height:1;color:#F5A623;pointer-events:none;z-index:2;";
+        homeStar.textContent = "★";
+        wrapper.appendChild(homeStar);
+      }
 
-        // A tap on a pile: always in, centred on it (lib/map/stackGroups
-        // pileZoom). Fitting it into the padding alone could zoom OUT (3 Oct 2026).
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const zoomToPile = (b: any) => {
-          const cam = map.cameraForBounds(b, { padding: fitPadding(), maxZoom: 17 }) as { zoom?: number } | undefined;
-          map.easeTo({ center: b.getCenter(), zoom: pileZoom(map.getZoom(), cam?.zoom), duration: 600 });
-        };
+      const item: PinItem = { cardId: card.id, index: i, lng, lat, wrapper, badge, group: null };
+      pinsRef.current.push(item);
 
-        mappable.forEach(({ card, lat, lng }, i) => {
-          const cardDetails = card.details as Record<string, unknown> | null;
-          const { wrapper, inner } = makeMaterialPinElement(
-            card.place!.type, iconSubType(card), card.status, !!(cardDetails?.recommended_by), "#1A1A2E",
+      // Tap: a plain pin opens its card. A pin standing for several zooms
+      // in until they come apart (the host may also expand the map; the
+      // day view no longer does, 29 Sep 2026).
+      inner.style.cursor = "pointer";
+      inner.addEventListener("click", () => {
+        if (item.group) {
+          const b = item.group.reduce(
+            (acc, g) => acc.extend([g.lng, g.lat]),
+            new mb.LngLatBounds([item.lng, item.lat], [item.lng, item.lat]),
           );
+          if (!expandedRef.current && window.innerWidth < 768) onToggleExpandRef.current?.();
+          // 60ms lets the expand commit first, so the dock is the height
+          // fitPadding is about to assume.
+          setTimeout(() => zoomToPile(b), 60);
+          return;
+        }
+        onPinTapRef.current?.(card.id);
+      });
 
-          // Store inner element so the pulse effect can animate it
-          markerInnerRef.current.set(card.id, inner);
+      put({ element: wrapper, anchor: "center" }, [lng, lat]);
+    });
 
-          // The day number — an 18px disc with an 11px numeral in the app's
-          // ink, ringed like the numeral in the card's rail. (It was 14px with
-          // an 8px numeral: "the size of a full stop" — Brennan, Sep 2026.)
-          wrapper.style.overflow = "visible";
-          const badge = document.createElement("span");
-          badge.style.cssText =
-            "position:absolute;top:-7px;right:-8px;" +
-            "min-width:18px;height:18px;border-radius:9px;" +
-            "background:white;border:1.5px solid rgba(26,26,46,0.35);" +
-            "font-family:'DM Sans',Inter,system-ui,sans-serif;font-size:11px;font-weight:700;" +
-            "color:#1A1A2E;display:flex;align-items:center;justify-content:center;" +
-            "padding:0 4px;line-height:1;pointer-events:none;z-index:1;white-space:nowrap;";
-          badge.textContent = String(i + 1);
-          wrapper.appendChild(badge);
+    // ── Stacking ─────────────────────────────────────────────────
+    // Pins that would sit on each other at this zoom become one pin
+    // drawn exactly where they are, its badge listing every number it
+    // stands for ("2 · 3", or "2 – 4" for a run). Recomputed after every
+    // move, so a zoom in pulls them apart again. Positions are never
+    // nudged: a pin is always where its place is.
+    const restack = () => {
+      const items = pinsRef.current;
+      items.forEach((it) => { it.wrapper.style.display = ""; it.badge.textContent = it.index < 0 ? "★" : String(it.index + 1); it.group = null; });
+      const pinPx = (items.find((it) => it.index >= 0) ?? items[0])?.wrapper.getBoundingClientRect().width || PIN_FALLBACK_PX;
+      const pts = items.map((it) => ({ it, p: map.project([it.lng, it.lat]) as { x: number; y: number } }));
+      // Any overlap, chained (lib/map/stackGroups), so a tap on a pile always zooms.
+      for (const g of stackGroups(pts.map((x) => x.p), pinPx * STACK_FACTOR)) {
+        if (g.length < 2) continue;
+        const members = g.map((k) => pts[k].it).sort((x, y) => (x.index < 0 ? 1e9 : x.index) - (y.index < 0 ? 1e9 : y.index));
+        const nums = members.filter((m) => m.index >= 0).map((m) => m.index + 1);
+        const hasHotel = members.some((m) => m.index < 0);
+        const run = nums.every((n, k) => k === 0 || n === nums[k - 1] + 1);
+        const head = members[0];
+        const numLabel = nums.length >= 3 && run ? `${nums[0]} – ${nums[nums.length - 1]}` : nums.join(" · ");
+        head.badge.textContent = hasHotel ? (numLabel ? `${numLabel} · ★` : "★") : numLabel;
+        head.badge.style.color = "#1A1A2E";
+        head.group = members;
+        members.slice(1).forEach((m) => { m.wrapper.style.display = "none"; });
+      }
+    };
+    restackRef.current = restack;
+    map.on("moveend", restack);
 
-          // Home base, and also a stop today: the star joins the number rather
-          // than standing as a second pin on the same coordinates.
-          if (accommodationCard && card.id === accommodationCard.id) {
-            const homeStar = document.createElement("div");
-            homeStar.style.cssText =
-              "position:absolute;bottom:-3px;right:-3px;" +
-              "width:13px;height:13px;border-radius:50%;background:white;" +
-              "display:flex;align-items:center;justify-content:center;" +
-              "box-shadow:0 1px 2px rgba(0,0,0,0.25);" +
-              "font-size:8px;line-height:1;color:#F5A623;pointer-events:none;z-index:2;";
-            homeStar.textContent = "★";
-            wrapper.appendChild(homeStar);
+    // Accommodation hotel pin — matches main map hotel style, same size as regular pins, gold ★ badge
+    let accomCoord: [number, number] | null = null;
+    // Only when the hotel is NOT one of today's numbered stops. On check-in
+    // and check-out days it is, and the star is already on that pin.
+    const accomIsNumbered = !!accommodationCard
+      && cards.some((c) => c.id === accommodationCard.id);
+    if (accommodationCard && !accomIsNumbered) {
+      const ac = accommodationCard;
+      const acLat = ac.place?.lat ?? (ac.details as Record<string, unknown>)?.lat as number | undefined;
+      const acLng = ac.place?.lng ?? (ac.details as Record<string, unknown>)?.lng as number | undefined;
+      if (acLat != null && acLng != null) {
+        accomCoord = [acLng, acLat];
+
+        // Wrapper/inner split: Mapbox owns translate() on wrapper, scale lives on inner
+        const acWrapper = document.createElement("div");
+        acWrapper.style.cssText = "position:relative;width:32px;height:32px;";
+
+        const acInner = document.createElement("div");
+        acInner.style.cssText =
+          "width:32px;height:32px;" +
+          "border-radius:50%;" +
+          "background:#1A1A2E;" +          // uniform ink color for agenda mini-map
+          "border:2px solid white;" +
+          "display:flex;align-items:center;justify-content:center;" +
+          "box-shadow:0 2px 4px rgba(0,0,0,0.25);" +
+          "transition:transform 150ms ease;" +
+          "transform-origin:50% 50%;";
+
+        // Hotel icon — matches MATERIAL_ICONS.hotel = "hotel"
+        const acIcon = document.createElement("span");
+        acIcon.className = "material-symbols-outlined";
+        acIcon.style.cssText =
+          "color:white;" +
+          "font-size:16px;" +
+          "line-height:1;" +
+          "display:block;" +
+          "user-select:none;" +
+          "font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 20;";
+        acIcon.textContent = "hotel";
+
+        acInner.appendChild(acIcon);
+        acWrapper.appendChild(acInner);
+
+        // The hotel pin opens its card too — every pin on this map is tappable
+        acInner.style.cursor = "pointer";
+        const hotelItem: PinItem = { cardId: ac.id, index: -1, lng: acLng, lat: acLat, wrapper: acWrapper, badge: null as unknown as HTMLElement, group: null };
+        acInner.addEventListener("click", () => {
+          if (hotelItem.group) {
+            const b = hotelItem.group.reduce(
+              (acc, g) => acc.extend([g.lng, g.lat]),
+              new mb.LngLatBounds([hotelItem.lng, hotelItem.lat], [hotelItem.lng, hotelItem.lat]),
+            );
+            if (!expandedRef.current && window.innerWidth < 768) onToggleExpandRef.current?.();
+            // 60ms lets the expand commit first, so the dock is the height
+          // fitPadding is about to assume.
+          setTimeout(() => zoomToPile(b), 60);
+            return;
           }
-
-          const item: PinItem = { cardId: card.id, index: i, lng, lat, wrapper, badge, group: null };
-          pinsRef.current.push(item);
-
-          // Tap: a plain pin opens its card. A pin standing for several zooms
-          // in until they come apart (the host may also expand the map; the
-          // day view no longer does, 29 Sep 2026).
-          inner.style.cursor = "pointer";
-          inner.addEventListener("click", () => {
-            if (item.group) {
-              const b = item.group.reduce(
-                (acc, g) => acc.extend([g.lng, g.lat]),
-                new mb.LngLatBounds([item.lng, item.lat], [item.lng, item.lat]),
-              );
-              if (!expandedRef.current && window.innerWidth < 768) onToggleExpandRef.current?.();
-              // 60ms lets the expand commit first, so the dock is the height
-              // fitPadding is about to assume.
-              setTimeout(() => zoomToPile(b), 60);
-              return;
-            }
-            onPinTapRef.current?.(card.id);
-          });
-
-          new mb.Marker({ element: wrapper, anchor: "center" })
-            .setLngLat([lng, lat])
-            .addTo(map);
+          onPinTapRef.current?.(ac.id);
         });
 
-        // ── Stacking ─────────────────────────────────────────────────
-        // Pins that would sit on each other at this zoom become one pin
-        // drawn exactly where they are, its badge listing every number it
-        // stands for ("2 · 3", or "2 – 4" for a run). Recomputed after every
-        // move, so a zoom in pulls them apart again. Positions are never
-        // nudged: a pin is always where its place is.
-        const restack = () => {
-          const items = pinsRef.current;
-          items.forEach((it) => { it.wrapper.style.display = ""; it.badge.textContent = it.index < 0 ? "★" : String(it.index + 1); it.group = null; });
-          const pinPx = (items.find((it) => it.index >= 0) ?? items[0])?.wrapper.getBoundingClientRect().width || PIN_FALLBACK_PX;
-          const pts = items.map((it) => ({ it, p: map.project([it.lng, it.lat]) as { x: number; y: number } }));
-          // Any overlap, chained (lib/map/stackGroups), so a tap on a pile always zooms.
-          for (const g of stackGroups(pts.map((x) => x.p), pinPx * STACK_FACTOR)) {
-            if (g.length < 2) continue;
-            const members = g.map((k) => pts[k].it).sort((x, y) => (x.index < 0 ? 1e9 : x.index) - (y.index < 0 ? 1e9 : y.index));
-            const nums = members.filter((m) => m.index >= 0).map((m) => m.index + 1);
-            const hasHotel = members.some((m) => m.index < 0);
-            const run = nums.every((n, k) => k === 0 || n === nums[k - 1] + 1);
-            const head = members[0];
-            const numLabel = nums.length >= 3 && run ? `${nums[0]} – ${nums[nums.length - 1]}` : nums.join(" · ");
-            head.badge.textContent = hasHotel ? (numLabel ? `${numLabel} · ★` : "★") : numLabel;
-            head.badge.style.color = "#1A1A2E";
-            head.group = members;
-            members.slice(1).forEach((m) => { m.wrapper.style.display = "none"; });
-          }
-        };
-        restackRef.current = restack;
-        map.on("moveend", restack);
+        // Gold ★ badge — top-right corner, ~40% of pin size
+        const starBadge = document.createElement("div");
+        starBadge.style.cssText =
+          "position:absolute;top:-3px;right:-3px;" +
+          "width:13px;height:13px;" +
+          "border-radius:50%;" +
+          "background:white;" +
+          "display:flex;align-items:center;justify-content:center;" +
+          "box-shadow:0 1px 2px rgba(0,0,0,0.25);" +
+          "font-size:8px;line-height:1;" +
+          "color:#F5A623;" +
+          "pointer-events:none;";
+        starBadge.textContent = "★";
+        acWrapper.appendChild(starBadge);
 
-        // Accommodation hotel pin — matches main map hotel style, same size as regular pins, gold ★ badge
-        let accomCoord: [number, number] | null = null;
-        // Only when the hotel is NOT one of today's numbered stops. On check-in
-        // and check-out days it is, and the star is already on that pin.
-        const accomIsNumbered = !!accommodationCard
-          && cards.some((c) => c.id === accommodationCard.id);
-        if (accommodationCard && !accomIsNumbered) {
-          const ac = accommodationCard;
-          const acLat = ac.place?.lat ?? (ac.details as Record<string, unknown>)?.lat as number | undefined;
-          const acLng = ac.place?.lng ?? (ac.details as Record<string, unknown>)?.lng as number | undefined;
-          if (acLat != null && acLng != null) {
-            accomCoord = [acLng, acLat];
+        hotelItem.badge = starBadge;
+        pinsRef.current.push(hotelItem);
+        const accomMarker = put({ element: acWrapper, anchor: "center" }, accomCoord);
 
-            // Wrapper/inner split: Mapbox owns translate() on wrapper, scale lives on inner
-            const acWrapper = document.createElement("div");
-            acWrapper.style.cssText = "position:relative;width:32px;height:32px;";
+        // Raise z-index so accommodation pin renders above regular card pins
+        accomMarker.getElement().style.zIndex = "";
+      }
+    }
 
-            const acInner = document.createElement("div");
-            acInner.style.cssText =
-              "width:32px;height:32px;" +
-              "border-radius:50%;" +
-              "background:#1A1A2E;" +          // uniform ink color for agenda mini-map
-              "border:2px solid white;" +
-              "display:flex;align-items:center;justify-content:center;" +
-              "box-shadow:0 2px 4px rgba(0,0,0,0.25);" +
-              "transition:transform 150ms ease;" +
-              "transform-origin:50% 50%;";
-
-            // Hotel icon — matches MATERIAL_ICONS.hotel = "hotel"
-            const acIcon = document.createElement("span");
-            acIcon.className = "material-symbols-outlined";
-            acIcon.style.cssText =
-              "color:white;" +
-              "font-size:16px;" +
-              "line-height:1;" +
-              "display:block;" +
-              "user-select:none;" +
-              "font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 20;";
-            acIcon.textContent = "hotel";
-
-            acInner.appendChild(acIcon);
-            acWrapper.appendChild(acInner);
-
-            // The hotel pin opens its card too — every pin on this map is tappable
-            acInner.style.cursor = "pointer";
-            const hotelItem: PinItem = { cardId: ac.id, index: -1, lng: acLng, lat: acLat, wrapper: acWrapper, badge: null as unknown as HTMLElement, group: null };
-            acInner.addEventListener("click", () => {
-              if (hotelItem.group) {
-                const b = hotelItem.group.reduce(
-                  (acc, g) => acc.extend([g.lng, g.lat]),
-                  new mb.LngLatBounds([hotelItem.lng, hotelItem.lat], [hotelItem.lng, hotelItem.lat]),
-                );
-                if (!expandedRef.current && window.innerWidth < 768) onToggleExpandRef.current?.();
-                // 60ms lets the expand commit first, so the dock is the height
-              // fitPadding is about to assume.
-              setTimeout(() => zoomToPile(b), 60);
-                return;
-              }
-              onPinTapRef.current?.(ac.id);
-            });
-
-            // Gold ★ badge — top-right corner, ~40% of pin size
-            const starBadge = document.createElement("div");
-            starBadge.style.cssText =
-              "position:absolute;top:-3px;right:-3px;" +
-              "width:13px;height:13px;" +
-              "border-radius:50%;" +
-              "background:white;" +
-              "display:flex;align-items:center;justify-content:center;" +
-              "box-shadow:0 1px 2px rgba(0,0,0,0.25);" +
-              "font-size:8px;line-height:1;" +
-              "color:#F5A623;" +
-              "pointer-events:none;";
-            starBadge.textContent = "★";
-            acWrapper.appendChild(starBadge);
-
-            hotelItem.badge = starBadge;
-            pinsRef.current.push(hotelItem);
-            const accomMarker = new mb.Marker({ element: acWrapper, anchor: "center" })
-              .setLngLat(accomCoord)
-              .addTo(map);
-
-            // Raise z-index so accommodation pin renders above regular card pins
-            accomMarker.getElement().style.zIndex = "";
-          }
+    // ── Travel legs ──────────────────────────────────────────────
+    // Thin, low-opacity, dashed, in the transit pins' own colour (his
+    // tweak 3: "soft and quiet"). Drawn by lib/map/legLayer, shared with
+    // the journey Map (7 Oct 2026).
+    // Stations as small grey markers, no number, no line (Brennan, 12 Nov 2026: "without them
+    // it's hard to get a sense of where we need to go"). Both ends of every train, bus or ferry leg.
+    {
+      const seen = new Set<string>();
+      stationCoords.length = 0;
+      for (const c of cards) {
+        if (!isTravelLeg(c)) continue;
+        const mode = (c.details as { mode?: string } | null)?.mode;
+        if (mode !== "train" && mode !== "bus" && mode !== "ferry") continue;
+        const from = (c.details as { from?: { lat?: number; lng?: number } } | null)?.from;
+        const ends: [number, number][] = [];
+        if (c.place?.lat != null && c.place?.lng != null) ends.push([c.place.lng, c.place.lat]);
+        if (typeof from?.lat === "number" && typeof from?.lng === "number") ends.push([from.lng, from.lat]);
+        for (const [lng, lat] of ends) {
+          const k = lng.toFixed(3) + "," + lat.toFixed(3);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          const el = document.createElement("div");
+          el.setAttribute("data-station-pin", "1");
+          el.style.cssText = "width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(26,26,46,0.25),0 1px 2px rgba(0,0,0,0.12);display:flex;align-items:center;justify-content:center;pointer-events:none;";
+          const ic = document.createElement("span");
+          ic.className = "material-symbols-outlined";
+          ic.textContent = mode === "ferry" ? "directions_boat" : mode === "bus" ? "directions_bus" : "train";
+          ic.style.cssText = "font-size:13px;color:rgba(26,26,46,0.55);";
+          el.appendChild(ic);
+          stationCoords.push([lng, lat]);
+          // On top of a pin it sits ON the pin, small, like the approved mock (12 Nov 2026).
+          put({ element: el }, [lng, lat]);
         }
+      }
+    }
+    // No dashed travel lines on the day map either (Brennan, 12 Nov 2026: "distracting").
+    // The legs still set where the map looks when the day stays near the villa.
 
-        // ── Travel legs ──────────────────────────────────────────────
-        // Thin, low-opacity, dashed, in the transit pins' own colour (his
-        // tweak 3: "soft and quiet"). Drawn by lib/map/legLayer, shared with
-        // the journey Map (7 Oct 2026).
-        // Stations as small grey markers, no number, no line (Brennan, 12 Nov 2026: "without them
-        // it's hard to get a sense of where we need to go"). Both ends of every train, bus or ferry leg.
-        {
-          const seen = new Set<string>();
-          stationCoords.length = 0;
-          for (const c of cards) {
-            if (!isTravelLeg(c)) continue;
-            const mode = (c.details as { mode?: string } | null)?.mode;
-            if (mode !== "train" && mode !== "bus" && mode !== "ferry") continue;
-            const from = (c.details as { from?: { lat?: number; lng?: number } } | null)?.from;
-            const ends: [number, number][] = [];
-            if (c.place?.lat != null && c.place?.lng != null) ends.push([c.place.lng, c.place.lat]);
-            if (typeof from?.lat === "number" && typeof from?.lng === "number") ends.push([from.lng, from.lat]);
-            for (const [lng, lat] of ends) {
-              const k = lng.toFixed(3) + "," + lat.toFixed(3);
-              if (seen.has(k)) continue;
-              seen.add(k);
-              const el = document.createElement("div");
-              el.setAttribute("data-station-pin", "1");
-              el.style.cssText = "width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(26,26,46,0.25),0 1px 2px rgba(0,0,0,0.12);display:flex;align-items:center;justify-content:center;pointer-events:none;";
-              const ic = document.createElement("span");
-              ic.className = "material-symbols-outlined";
-              ic.textContent = mode === "ferry" ? "directions_boat" : mode === "bus" ? "directions_bus" : "train";
-              ic.style.cssText = "font-size:13px;color:rgba(26,26,46,0.55);";
-              el.appendChild(ic);
-              stationCoords.push([lng, lat]);
-              // On top of a pin it sits ON the pin, small, like the approved mock (12 Nov 2026).
-              new mb.Marker({ element: el }).setLngLat([lng, lat]).addTo(map);
-            }
-          }
-        }
-        // No dashed travel lines on the day map either (Brennan, 12 Nov 2026: "distracting").
-        // The legs still set where the map looks when the day stays near the villa.
+    // A day trip frames where you spend the day, not the drive there (12 Nov 2026):
+    // when every stop is over 15 km from the stay, the stay and the route stay out
+    // of the first frame; pinch out to see the route.
+    const placeCoords = mappable.map(({ lng, lat }) => [lng, lat] as [number, number]);
+    const awayKm = accomCoord && placeCoords.length > 1 ? Math.min(...placeCoords.map(([x, y]) => Math.hypot((x - accomCoord[0]) * 80, (y - accomCoord[1]) * 111))) : 0;
+    const allCoords: [number, number][] = awayKm > 15 ? [...placeCoords, ...stationCoords] : [
+      ...placeCoords,
+      ...(accomCoord ? [accomCoord] : []),
+      ...legStarts(legs),
+    ];
 
-        // A day trip frames where you spend the day, not the drive there (12 Nov 2026):
-        // when every stop is over 15 km from the stay, the stay and the route stay out
-        // of the first frame; pinch out to see the route.
-        const placeCoords = mappable.map(({ lng, lat }) => [lng, lat] as [number, number]);
-        const awayKm = accomCoord && placeCoords.length > 1 ? Math.min(...placeCoords.map(([x, y]) => Math.hypot((x - accomCoord[0]) * 80, (y - accomCoord[1]) * 111))) : 0;
-        const allCoords: [number, number][] = awayKm > 15 ? [...placeCoords, ...stationCoords] : [
-          ...placeCoords,
-          ...(accomCoord ? [accomCoord] : []),
-          ...legStarts(legs),
-        ];
+    const frame = JSON.stringify(allCoords);
+    const moves = framedRef.current !== frame;
+    framedRef.current = frame;
+    // The first day opened has nothing worth holding on to.
+    if (moves && kept.framed) holdPicture(kept);
+    kept.framed = true;
+    before.forEach((m) => m.remove());
+    kept.markers = markers;
 
-        if (allCoords.length > 1) {
-          const bounds = allCoords.reduce(
-            (b, coord) => b.extend(coord),
-            new mb.LngLatBounds(allCoords[0], allCoords[0]),
-          );
-          // Framed on the day's pins from the first frame, no glide: each day
-          // opens its own map, so the glide played on every day change (6 Oct 2026).
-          map.fitBounds(bounds, { padding: 50, maxZoom: 14, animate: false }); // 14 (30 Sep 2026): 15 read as "too close"
-        } else if (allCoords.length === 1) {
-          // A single stop still deserves the zoom — late-trip days often have
-          // one pin and no accommodation span, which used to leave the map
-          // sitting at the trip-wide default.
-          map.jumpTo({ center: allCoords[0], zoom: 14 });
-        }
+    if (!moves) {
+      restack();
+    } else if (allCoords.length > 1) {
+      const bounds = allCoords.reduce(
+        (b, coord) => b.extend(coord),
+        new mb.LngLatBounds(allCoords[0], allCoords[0]),
+      );
+      // Framed on the day's pins at once, no glide on a day change (6 Oct 2026).
+      map.fitBounds(bounds, { padding: 50, maxZoom: 14, animate: false }); // 14 (30 Sep 2026): 15 read as "too close"
+    } else if (allCoords.length === 1) {
+      // A single stop still deserves the zoom — late-trip days often have
+      // one pin and no accommodation span, which used to leave the map
+      // sitting at the trip-wide default.
+      map.jumpTo({ center: allCoords[0], zoom: 14 });
+    } else {
+      map.jumpTo({ center: [centerLng, centerLat], zoom: startZoom });
+    }
+    revealMap(kept);
 
 
-        requestAnimationFrame(() => { if (mapInstanceRef.current !== map) return; map.resize(); restack(); }); // left already: the map is gone
-      });
-    });
+    requestAnimationFrame(() => { if (mapInstanceRef.current !== map) return; map.resize(); restack(); }); // left already: the map is gone
 
     const markerInner = markerInnerRef.current;
     return () => {
-      cancelled = true;
+      map.off("moveend", restack);
       markerInner.clear();
-      if (mapInstanceRef.current) {
-        clearMapProjector(mapInstanceRef.current);
-        (mapInstanceRef.current as { remove: () => void }).remove();
-        mapInstanceRef.current = null;
-      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cards, accommodationCard, mapGo]);
+  }, [drawnFrom, ready]);
 
   if (!hasToken) {
     return (

@@ -39,6 +39,7 @@ import { takenOffMapToast } from "@/lib/takenOff";
 import { createClient } from "@/lib/supabase/client";
 import { scheduleCardOnDay } from "@/lib/scheduleCard";
 import { planPutOnDay, singlePutLine, alreadyLine, batchPutLine } from "@/lib/map/putOnDay";
+import { pinsWaitForIcons } from "@/lib/map/keptMap";
 import { legLines, iconSubType, isTravelLeg } from "@/lib/travel/leg";
 import { drawLegs, legStarts } from "@/lib/map/legLayer";
 import { tapFilter } from "@/lib/map/tapFilter";
@@ -857,6 +858,77 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
       });
       map.addControl(geolocate, "bottom-right");
 
+      // Pins and frame now, before the first tile is asked for (21 Dec 2026). The map used to open on
+      // the destination and jump to the pins once every tile was in.
+      pinsWaitForIcons(mapContainerRef.current);
+      MARKERS.forEach(({ marker }) => marker.remove());
+      MARKERS.clear();
+
+      type Resolved = { card: Card; lat: number; lng: number };
+      const mappable: Resolved[] = onScreen.current.flatMap((c) => {
+        if (!isRealPlace(c)) return [];
+        return [{ card: c, lat: c.place!.lat!, lng: c.place!.lng! }];
+      });
+
+      mappable.forEach(({ card, lat, lng }) => {
+        const place = card.place!;
+        const cardRef: { current: Card } = { current: card };
+        const initDetails = card.details as Record<string, unknown> | null;
+        const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, !!(initDetails?.recommended_by));
+        inner.title = place.title;
+
+        const mbMarker = new mb.Marker({ element: wrapper, anchor: "center" })
+          .setLngLat([lng, lat])
+          .addTo(map);
+
+        attachLongPress(mbMarker.getElement(), cardRef);
+        mbMarker.getElement().addEventListener("click", (e: MouseEvent) => {
+          e.stopPropagation();
+          clickedPinRef.current = true;
+          if (longPressedRef.current) { longPressedRef.current = false; return; }
+          if (pickModeRef.current) { togglePick(cardRef.current.id); return; }
+          if (selectedInnerRef.current && selectedInnerRef.current !== inner) {
+            selectedInnerRef.current.dataset.selected = "";
+            selectedInnerRef.current.style.transform  = "";
+          }
+          inner.dataset.selected = "1";
+          inner.style.transform  = "scale(1.4)";
+          selectedInnerRef.current = inner;
+          selectedCoordsRef.current = { lat, lng };
+          const point = map.project([lng, lat]);
+          const rect  = mapContainerRef.current?.getBoundingClientRect();
+          if (rect) setAnchorPos({ x: rect.left + point.x, y: rect.top + point.y });
+          setSelectedCard(cardRef.current);
+        });
+
+        MARKERS.set(card.id, { marker: mbMarker, type: place.type, cardRef });
+      });
+      restackAll();
+
+      // Fit to all pins, and to where each drawn travel leg starts, so its
+      // line is seen whole (7 Oct 2026; the day map does the same).
+      // Less a flight pin far from every stop: the home airport (lib/map/framePins, 15 Nov 2026).
+      const framed = framePins(mappable.map((m) => ({ ...m, isFlight: m.card.place?.sub_type === "flight_arrival" || m.card.place?.sub_type === "flight_departure" })));
+      const coords: [number, number][] = [
+        ...framed.map(({ lng, lat }) => [lng, lat] as [number, number]),
+        ...legStarts(legLines(cards.filter((c) => !!c.day_id && c.status === "in_itinerary" && isRealPlace(c)))),
+      ];
+      const frame = () => {
+        if (coords.length < 2) return;
+        const bounds = coords.reduce(
+          (b: unknown, coord) => (b as { extend: (c: [number, number]) => unknown }).extend(coord),
+          new mb.LngLatBounds(coords[0], coords[0]),
+        );
+        // Opens already framed on the pins: no glide from the destination to
+        // them (6 Oct 2026, Brennan + taps audit: "open on the pins"). Motion
+        // is kept for going somewhere you asked to go.
+        map.fitBounds(bounds, { padding: 80, maxZoom: 15, animate: false });
+      };
+      frame();
+      // Once more when loaded, in case the box had no size yet, unless a finger has moved the map.
+      let touched = false;
+      for (const ev of ["mousedown", "touchstart", "wheel"]) map.once(ev, () => { touched = true; });
+
       map.on("style.load", () => { try { map.setFog(null); } catch { /* older styles have none */ } });
       map.once("load", async () => {
         if (mapInstRef.current !== map) return;
@@ -887,78 +959,8 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
           );
         }
 
-        // Wait for Material Symbols font before creating pins so icons render correctly
-        try {
-          await document.fonts.load('16px "Material Symbols Outlined"');
-        } catch {
-          // best-effort — proceed even if font check fails
-        }
-        if (mapInstRef.current !== map) return;
-
-        MARKERS.forEach(({ marker }) => marker.remove());
-        MARKERS.clear();
-
-        type Resolved = { card: Card; lat: number; lng: number };
-        const mappable: Resolved[] = onScreen.current.flatMap((c) => {
-          if (!isRealPlace(c)) return [];
-          return [{ card: c, lat: c.place!.lat!, lng: c.place!.lng! }];
-        });
-
-        mappable.forEach(({ card, lat, lng }) => {
-          const place = card.place!;
-          const cardRef: { current: Card } = { current: card };
-          const initDetails = card.details as Record<string, unknown> | null;
-          const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, !!(initDetails?.recommended_by));
-          inner.title = place.title;
-
-          const mbMarker = new mb.Marker({ element: wrapper, anchor: "center" })
-            .setLngLat([lng, lat])
-            .addTo(map);
-
-          attachLongPress(mbMarker.getElement(), cardRef);
-          mbMarker.getElement().addEventListener("click", (e: MouseEvent) => {
-            e.stopPropagation();
-            clickedPinRef.current = true;
-            if (longPressedRef.current) { longPressedRef.current = false; return; }
-            if (pickModeRef.current) { togglePick(cardRef.current.id); return; }
-            if (selectedInnerRef.current && selectedInnerRef.current !== inner) {
-              selectedInnerRef.current.dataset.selected = "";
-              selectedInnerRef.current.style.transform  = "";
-            }
-            inner.dataset.selected = "1";
-            inner.style.transform  = "scale(1.4)";
-            selectedInnerRef.current = inner;
-            selectedCoordsRef.current = { lat, lng };
-            const point = map.project([lng, lat]);
-            const rect  = mapContainerRef.current?.getBoundingClientRect();
-            if (rect) setAnchorPos({ x: rect.left + point.x, y: rect.top + point.y });
-            setSelectedCard(cardRef.current);
-          });
-
-          MARKERS.set(card.id, { marker: mbMarker, type: place.type, cardRef });
-        });
-        restackAll();
-
         setMapReady(true);
-
-        // Fit to all pins, and to where each drawn travel leg starts, so its
-        // line is seen whole (7 Oct 2026; the day map does the same).
-        // Less a flight pin far from every stop: the home airport (lib/map/framePins, 15 Nov 2026).
-        const framed = framePins(mappable.map((m) => ({ ...m, isFlight: m.card.place?.sub_type === "flight_arrival" || m.card.place?.sub_type === "flight_departure" })));
-        const coords: [number, number][] = [
-          ...framed.map(({ lng, lat }) => [lng, lat] as [number, number]),
-          ...legStarts(legLines(cards.filter((c) => !!c.day_id && c.status === "in_itinerary" && isRealPlace(c)))),
-        ];
-        if (coords.length > 1) {
-          const bounds = coords.reduce(
-            (b: unknown, coord) => (b as { extend: (c: [number, number]) => unknown }).extend(coord),
-            new mb.LngLatBounds(coords[0], coords[0]),
-          );
-          // Opens already framed on the pins: no glide from the destination to
-          // them (6 Oct 2026, Brennan + taps audit: "open on the pins"). Motion
-          // is kept for going somewhere you asked to go.
-          map.fitBounds(bounds, { padding: 80, maxZoom: 15, animate: false });
-        }
+        if (!touched) frame();
       });
 
       map.on("move", () => {
