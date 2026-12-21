@@ -12,6 +12,8 @@ import DayViewClient, { type DayCopy } from "./DayViewClient";
 import { FRESH_MS, seedDay } from "@/lib/offline/tripSync";
 import { useTripSync } from "@/hooks/useTripSync";
 import type { Card } from "@/types/database";
+import { journeyCoords } from "@/lib/map/journeyFrame";
+import { warmJourney } from "@/lib/map/warmJourney";
 
 type Props = Omit<ComponentProps<typeof DayViewClient>, "copy"> & { servedAt: number };
 
@@ -57,6 +59,13 @@ export default function DayHost(props: Props) {
     () => ({ go, instant: tapped.current, onShown, now, onElsewhere, onNamed, onNotes, refresh: () => void refresh() }),
     [go, onShown, now, onElsewhere, onNamed, onNotes, refresh],
   );
+
+  // The journey map's tiles, loaded while the day is open, so its button opens on a drawn map (lib/map/warmJourney).
+  useEffect(() => {
+    if (!copy.whole) return;
+    return warmJourney(trip.id, journeyCoords(copy.mapCards()), { load: () => import("mapbox-gl"), token: process.env.NEXT_PUBLIC_MAPBOX_TOKEN });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trip.id, copy, version]);
 
   const shown = useMemo(() => {
     const day = copy.days.find((d) => d.id === dayId) ?? dayWithCards;

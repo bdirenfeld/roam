@@ -37,6 +37,17 @@ export function parkMap(kept: KeptMap): void {
   parked = { kept, box, timer: setTimeout(() => { parked = null; kept.map.remove(); }, PARK_MS) };
 }
 
+/** How long the day's map waits while the journey map is open over it. */
+export const PARK_UNDER_MAP_MS = 10 * 60_000;
+
+/** A parked map waits this long from now (the journey map opening, then closing). */
+export function keepParked(ms: number): void {
+  if (!parked) return;
+  clearTimeout(parked.timer);
+  const { kept } = parked;
+  parked.timer = setTimeout(() => { if (parked?.kept === kept) parked = null; kept.map.remove(); }, ms);
+}
+
 export function takeParked(): KeptMap | null {
   if (!parked) return null;
   const { kept, timer } = parked;

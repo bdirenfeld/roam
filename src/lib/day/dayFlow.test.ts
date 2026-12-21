@@ -75,7 +75,9 @@ describe("the trip map shows no travel", () => {
   it("FullMapClient's place check leaves travel legs out (no pin, so no line); the popup X always closes", async () => {
     const { readFileSync } = await import("node:fs");
     const f = readFileSync("src/components/map/FullMapClient.tsx", "utf8");
-    expect(f).toMatch(/function isRealPlace[\s\S]{0,400}!isTravelLeg\(card\)/);
+    // The check itself moved to lib/map/journeyFrame (21 Dec 2026); the map uses it.
+    expect(f).toContain("import { isRealPlace } from \"@/lib/map/journeyFrame\"");
+    expect(readFileSync("src/lib/map/journeyFrame.ts", "utf8")).toMatch(/function isRealPlace[\s\S]{0,400}!isTravelLeg\(card\)/);
     const p = readFileSync("src/components/map/MapPinPopup.tsx", "utf8");
     expect(p).not.toContain("setPhotosOpen(false) : onClose()");
   });

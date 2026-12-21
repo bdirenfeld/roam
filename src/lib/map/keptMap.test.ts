@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_MS, HOLD_MAX_MS, NEW_MAP_MAX_MS, OPEN_MAX_MS, PARK_MS, coverDayBox, coverWithDayMap, holdPicture, leaveBigMap, openDayMap, parkMap, pinsWaitForIcons, revealMap, takeParked, type KeptMap } from "./keptMap";
+import { FADE_MS, HOLD_MAX_MS, NEW_MAP_MAX_MS, OPEN_MAX_MS, PARK_MS, PARK_UNDER_MAP_MS, keepParked, coverDayBox, coverWithDayMap, holdPicture, leaveBigMap, openDayMap, parkMap, pinsWaitForIcons, revealMap, takeParked, type KeptMap } from "./keptMap";
 
 function fake(): KeptMap & { fire: () => void; loaded: boolean } {
   const on = new Set<() => void>();
@@ -34,6 +34,29 @@ describe("keptMap", () => {
     vi.advanceTimersByTime(PARK_MS);
     expect(k.map.remove).toHaveBeenCalledTimes(1);
     expect(takeParked()).toBeNull();
+  });
+
+  it("while the journey map is open the day’s map waits, and goes once that map closes and nobody takes it", () => {
+    const k = fake();
+    parkMap(k);
+    keepParked(PARK_UNDER_MAP_MS);
+    vi.advanceTimersByTime(PARK_MS * 20);
+    expect(k.map.remove).not.toHaveBeenCalled();
+    keepParked(PARK_MS);
+    vi.advanceTimersByTime(PARK_MS);
+    expect(k.map.remove).toHaveBeenCalledTimes(1);
+    expect(takeParked()).toBeNull();
+  });
+
+  it("back from the journey map, the day takes its own map, still whole", () => {
+    const k = fake();
+    parkMap(k);
+    keepParked(PARK_UNDER_MAP_MS);
+    vi.advanceTimersByTime(60_000);
+    keepParked(PARK_MS);
+    expect(takeParked()).toBe(k);
+    vi.advanceTimersByTime(PARK_UNDER_MAP_MS);
+    expect(k.map.remove).not.toHaveBeenCalled();
   });
 
   it("the old picture, pins included, stays until the new place has drawn, then fades", () => {

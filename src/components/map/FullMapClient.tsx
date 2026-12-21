@@ -39,13 +39,14 @@ import { takenOffMapToast } from "@/lib/takenOff";
 import { createClient } from "@/lib/supabase/client";
 import { scheduleCardOnDay } from "@/lib/scheduleCard";
 import { planPutOnDay, singlePutLine, alreadyLine, batchPutLine } from "@/lib/map/putOnDay";
-import { coverWithDayMap, leaveBigMap, pinsWaitForIcons } from "@/lib/map/keptMap";
-import { legLines, iconSubType, isTravelLeg } from "@/lib/travel/leg";
+import { PARK_MS, PARK_UNDER_MAP_MS, coverWithDayMap, keepParked, leaveBigMap, pinsWaitForIcons } from "@/lib/map/keptMap";
+import { legLines, iconSubType } from "@/lib/travel/leg";
 import { drawLegs, legStarts } from "@/lib/map/legLayer";
 import { tapFilter } from "@/lib/map/tapFilter";
 import { pulseAt, showAt } from "@/lib/map/pulse";
 import { boxCentre, stayGlide } from "@/lib/map/glide";
 import { framePins } from "@/lib/map/framePins";
+import { isRealPlace } from "@/lib/map/journeyFrame";
 import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
 import { useWarmFind } from "@/hooks/useWarmFind";
@@ -82,36 +83,6 @@ interface Props {
 // `challenge` is back and labelled Race — it has a sidebar row again, so it
 // arrives here on its own through SIDEBAR_SUB_TYPES.
 const CONTROLLED_SUB_TYPES = new Set<string>(SIDEBAR_SUB_TYPES);
-
-// Skeleton card titles (Day DNA templates) — these never have real locations
-const SKELETON_PREFIXES = [
-  "morning activity", "afternoon activity", "evening activity",
-  "morning coffee", "lunch", "dinner", "aperitivo", "light dinner",
-  "check-in", "check-out", "flight to", "flight home",
-  "departure", "arrival",
-];
-
-function isSkeletonCard(card: Card): boolean {
-  // A skeleton is a placeholder, which by definition never came from Google.
-  // Without this guard the title match alone hides genuine places whose names
-  // start with a skeleton word — "Lunch Lady", "Dinner Bell", "Arrival Bar".
-  if (card.place?.google_place_id) return false;
-  const lower = (card.place?.title ?? "").toLowerCase();
-  return SKELETON_PREFIXES.some((s) => lower.startsWith(s));
-}
-
-/** Returns true for any card that has a linked place with coords and isn't a skeleton placeholder. */
-function isRealPlace(card: Card): boolean {
-  return (
-    card.place != null &&
-    card.place.lat != null &&
-    card.place.lng != null &&
-    !isSkeletonCard(card) &&
-    // No travel on the trip map (Brennan, 12 Nov 2026: the dashed lines, car
-    // discs and station pins were "too much"): no pin, so no line either.
-    !isTravelLeg(card)
-  );
-}
 
 /** Everything a pin's look depends on. */
 function pinFace(c: Card): string {
@@ -827,8 +798,12 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     const el = mapContainerRef.current;
     if (!hasToken || !el) return;
     openOver.current = coverWithDayMap(el);
+    // The day's map waits, whole, for the way back (it used to be thrown away
+    // after a second and a half, and the day came back blurred while a new one drew).
+    keepParked(PARK_UNDER_MAP_MS);
     return () => {
       if (mapInstRef.current) leaveBigMap({ map: mapInstRef.current, el });
+      keepParked(PARK_MS);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
