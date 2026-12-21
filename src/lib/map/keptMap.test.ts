@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FADE_MS, HOLD_MAX_MS, NEW_MAP_MAX_MS, PARK_MS, coverDayBox, coverWithDayMap, holdPicture, leaveBigMap, openDayMap, parkMap, pinsWaitForIcons, revealMap, takeParked, type KeptMap } from "./keptMap";
+import { FADE_MS, HOLD_MAX_MS, NEW_MAP_MAX_MS, OPEN_MAX_MS, PARK_MS, coverDayBox, coverWithDayMap, holdPicture, leaveBigMap, openDayMap, parkMap, pinsWaitForIcons, revealMap, takeParked, type KeptMap } from "./keptMap";
 
 function fake(): KeptMap & { fire: () => void; loaded: boolean } {
   const on = new Set<() => void>();
@@ -111,6 +111,19 @@ describe("between the day's map and the journey map", () => {
     vi.advanceTimersByTime(FADE_MS + 50);
     expect(area.querySelector("[data-map-still]")).toBeNull();
     expect(box.style.opacity).toBe("");
+  });
+
+  it("day to journey map never waits past three quarters of a second", () => {
+    expect(OPEN_MAX_MS).toBeLessThanOrEqual(750);
+    const day = fake(); sized(day.el, 16, 122, 358, 192); day.framed = true;
+    parkMap(day);
+    const area = document.createElement("div"), box = document.createElement("div"); area.appendChild(box);
+    const watch = coverWithDayMap(box)!;
+    const slow = fake(); watch(slow.map); slow.fire();
+    vi.advanceTimersByTime(OPEN_MAX_MS - 1);
+    expect(box.style.opacity).toBe("0");
+    vi.advanceTimersByTime(1);
+    expect(box.style.opacity).toBe("1");
   });
 
   it("the journey map opened from anywhere else has nothing over it", () => {

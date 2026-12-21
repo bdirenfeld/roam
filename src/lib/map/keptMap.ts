@@ -75,6 +75,11 @@ function picture(kept: Pick<KeptMap, "map" | "markers">): HTMLElement {
 
 /** An old picture never outstays this over a map that is only being made. */
 export const NEW_MAP_MAX_MS = 2500;
+/**
+ * Day to journey map: the soft cover goes by this at the latest, drawn or not, and the
+ * last tiles fill in on screen. Waiting for every tile felt too slow (21 Dec 2026).
+ */
+export const OPEN_MAX_MS = 750;
 
 /** `box` stays unseen, `pic` (if any) over it, until the map in it has drawn; then one fades into the other. */
 function fadeIn(box: HTMLElement, pic: HTMLElement | null, maxMs: number): (map: KeptMap["map"]) => void {
@@ -118,7 +123,7 @@ export function coverWithDayMap(box: HTMLElement): ((map: KeptMap["map"]) => voi
   try { soft.getContext("2d")?.drawImage(src, 0, 0, soft.width, soft.height); } catch { /* the plain ground shows */ }
   pic.append(soft);
   box.after(pic);
-  return fadeIn(box, pic, NEW_MAP_MAX_MS);
+  return fadeIn(box, pic, OPEN_MAX_MS);
 }
 
 let big: { pic: HTMLElement; box: DOMRect; timer: ReturnType<typeof setTimeout> } | null = null;
