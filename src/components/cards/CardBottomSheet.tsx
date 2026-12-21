@@ -2436,8 +2436,10 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
                 A guest reads it; only the owner works it.
                 A card WITHOUT one shows nothing here: the empty "Add a
                 checklist" row is an empty field, and empty fields wait behind
-                "Add details" like Recommended by (Brennan, 24 Sep 2026). */}
+                "Add details" like Recommended by (Brennan, 24 Sep 2026).
+                Never on a hotel (Brennan, 21 Dec 2026: "just going to be noise"). */}
             {(() => {
+              if (localCard.place?.sub_type === "hotel") return null;
               const items = readChecklist(localCard.details);
               const has = items !== null && items.length > 0;
               if (cruiseAs || (!has && (readOnly || !showEmptyFields))) return null;

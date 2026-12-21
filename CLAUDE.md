@@ -168,7 +168,7 @@ The benchmark: someone opens Roam in a Centurion Lounge and the person next to t
 - `CardBottomSheet` delete has **no confirm**: every host (PlanBoard, DayViewClient, FullMapClient) offers a 6-second undo through `onCardDelete`. A new host that mounts the sheet must provide undo or it gets an unrecoverable delete.
 - The empty "Add a checklist" row IS gated behind "Add details" (24 Sep 2026): a card with no
   checklist shows nothing at the top; open Add details to start one. A checklist with items
-  always shows first, as before.
+  always shows first, as before. A hotel card never offers one (21 Dec 2026).
 - Notes and recommended-by are never gated behind "Add details" for the owner. The standalone notes row in the sheet hides itself when `showEmptyFields` is on so the detail component's own row doesn't duplicate it.
 - The full tap-count audit and remaining batches live in memory (`roam-click-audit`).
 
