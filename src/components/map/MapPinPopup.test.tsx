@@ -269,3 +269,39 @@ describe("MapPinPopup — the phone popup matches the cards (16 Nov 2026)", () =
     expect(screen.queryByRole("button", { name: "Hide photos" })).toBeNull();
   });
 });
+
+// 22 Dec 2026: "Don't make cards in here for pins that are going to be different from everywhere else in the app."
+describe("MapPinPopup — the world map's card is the trip map's card, on a phone", () => {
+  const world = (value: "wish" | "been", onChange = vi.fn()) => ({ planSeed: { destDisplay: "Lucca, Italy" }, onRemove: vi.fn(), kind: { value, onChange } });
+  const place = { ...card, place: { ...(card.place as object), website: "https://x.it", phone: "+39 1" } } as unknown as Card;
+
+  it("one line: the links on the left, the discs on the right, the ink one first", () => {
+    render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("wish")} />);
+    const line = screen.getByTestId("pin-remove").parentElement!;
+    expect(line.contains(screen.getByTestId("pin-move"))).toBe(true);
+    const doors = screen.getByTestId("pin-doors");
+    expect(line.contains(doors)).toBe(true);
+    expect(Array.from(doors.children).map((d) => d.getAttribute("aria-label"))).toEqual(["Plan a journey to Lucca", "Website", "Call"]);
+    expect(screen.queryByTestId("pin-kind-switch")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Directions" })).toBeNull();
+  });
+
+  it("the link moves the place to the other side", () => {
+    const toBeen = vi.fn(), toWish = vi.fn();
+    render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("wish", toBeen)} />);
+    expect(screen.getByTestId("pin-move").textContent).toBe("Been");
+    fireEvent.click(screen.getByTestId("pin-move"));
+    expect(toBeen).toHaveBeenCalledWith("been");
+    cleanup();
+    render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("been", toWish)} />);
+    expect(screen.getByTestId("pin-move").textContent).toBe("Wishlist");
+    fireEvent.click(screen.getByTestId("pin-move"));
+    expect(toWish).toHaveBeenCalledWith("wish");
+  });
+
+  it("a trip's pin has neither", () => {
+    render(<MapPinPopup card={place} onClose={() => {}} onCardDelete={() => {}} />);
+    expect(screen.queryByTestId("pin-move")).toBeNull();
+    expect(Array.from(screen.getByTestId("pin-doors").children).map((d) => d.getAttribute("aria-label"))).toEqual(["Directions", "Website", "Call"]);
+  });
+});

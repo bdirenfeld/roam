@@ -429,10 +429,18 @@ function CardBody({
       <span aria-hidden="true" className="absolute -inset-3" />Remove
     </button>
   ) : null;
-  // The world map (9 Dec 2026, his pick from the clickable mock): a small two-way switch,
-  // Wishlist | Been, beside Plan a journey. Tap the other side to move the place.
+  // The computer's world map card: a small two-way switch, Wishlist | Been, beside Plan a journey.
   const kindSwitch = wishlist?.kind ? <KindSwitch kind={wishlist.kind} /> : null;
-  const toWishLink = null;
+  // The phone's world map card is the trip map's card (Brennan, 22 Dec 2026: "don't make cards for
+  // pins that are going to be different from everywhere else"): moving the place is a link beside
+  // Remove, and Plan a journey is the ink disc where a trip has Directions.
+  const moveTo = wishlist?.kind?.value === "wish" ? "been" as const : "wish" as const;
+  const moveLink = canRemove && wishlist?.kind ? (
+    <button type="button" onClick={() => wishlist.kind!.onChange(moveTo)} data-testid="pin-move" aria-label={moveTo === "been" ? "Move to Been" : "Move to Wishlist"}
+      className="relative underline underline-offset-2 decoration-[rgba(26,26,46,0.25)] hover:text-gray-600 text-[11.5px] text-gray-400">
+      <span aria-hidden="true" className="absolute -inset-y-3 -left-3 -right-1" />{KIND_LOOK[moveTo].label}
+    </button>
+  ) : null;
   const closeMore = () => { setNotesOpen(false); setNoteAuto(false); if (!desktop) setPhotosOpen(false); };
   const [scheduling, setScheduling]               = useState(false);
   // Directions (6 Oct 2026, taps audit): the same as the card sheet's address
@@ -464,6 +472,13 @@ function CardBody({
                       <span aria-hidden="true" className="absolute -inset-[5px]" />
                       <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 18, fontVariationSettings: "'FILL' 1" }}>directions</span>
                     </button>
+                  )}
+                  {wishlist && (
+                    <NewJourneyLink seed={wishlist.planSeed} title="Plan a journey" ariaLabel={`Plan a journey to ${place.title}`}
+                      className="relative w-[34px] h-[34px] rounded-full flex items-center justify-center" style={{ background: "#1A1A2E" }}>
+                      <span aria-hidden="true" className="absolute -inset-[5px]" />
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    </NewJourneyLink>
                   )}
                   {website && (
                     <a href={website} target="_blank" rel="noopener noreferrer" aria-label="Website" title="Website"
@@ -780,34 +795,19 @@ function CardBody({
                 render={(v) => <p className="text-[12px] text-gray-600 mt-1.5 leading-snug">{v}</p>}
               />
             ) : null}
-            {(notes || doors || removeLink || toWishLink) && (
+            {(notes || doors || removeLink) && (
               <div className="mt-1 flex items-center gap-2 text-[11.5px] text-gray-400 leading-snug">
                 {notes && <button onClick={openMore} className="relative underline underline-offset-2 decoration-[rgba(26,26,46,0.25)] hover:text-gray-600"><span aria-hidden="true" className="absolute -inset-3" />more</button>}
                 {notes && removeLink && <span aria-hidden="true" className="text-gray-300">·</span>}
+                {moveLink}
+                {moveLink && <span aria-hidden="true" className="text-gray-300">·</span>}
                 {removeLink}
-                {removeLink && toWishLink && <span aria-hidden="true" className="text-gray-300">·</span>}
-                {toWishLink}
                 {doors && <span className="ml-auto">{doors}</span>}
               </div>
             )}
             {/* One line for who sent you, and the post itself (16 Nov 2026): it was
                 "from TikTok · ★ via TikTok", a second star beside the rating's. */}
             {recLine}
-            {!desktop && wishlist && (
-              <div className="mt-2.5 flex items-center gap-2" data-testid="pin-action-row">
-              <NewJourneyLink
-                seed={wishlist.planSeed}
-                title="Plan a journey"
-                ariaLabel={`Plan a journey to ${place.title}`}
-                className="relative inline-flex items-center gap-1.5 rounded-full h-[34px] px-3 whitespace-nowrap flex-shrink-0 active:opacity-70 transition-opacity"
-                style={{ background: "rgba(26,26,46,0.06)", fontWeight: 500, fontSize: "12.5px", color: "#1A1A2E" }}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#1A1A2E" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                Plan a journey
-              </NewJourneyLink>
-              {kindSwitch && <span className="ml-auto">{kindSwitch}</span>}
-              </div>
-            )}
 
           </>
         )}
