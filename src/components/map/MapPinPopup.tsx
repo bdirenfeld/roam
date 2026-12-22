@@ -115,6 +115,9 @@ const SUB_TYPE_OPTIONS: Record<CardType, { label: string; value: string }[]> = s
 });
 
 const POPUP_W = 300;
+/** The opened card on a phone held sideways: the photo's width beside the words, and the card's height. */
+const BESIDE_W = 190;
+const BESIDE_H = 212;
 const PIN_R   = 14;
 const ARROW_H = 8;
 const GAP     = 4;
@@ -304,6 +307,7 @@ function CardBody({
   tripId,
   wishlist,
   small,
+  onOpened,
 }: {
   card: Card;
   onClose: () => void;
@@ -319,6 +323,8 @@ function CardBody({
   tripId?: string;
   wishlist?: WishlistMode;
   small?: boolean;
+  /** The photo is up (or away again): the host gives a sideways card the room for it. */
+  onOpened?: (open: boolean) => void;
 }) {
   const { toast } = useToast();
   const supabase         = createClient();
@@ -396,7 +402,9 @@ function CardBody({
   // Recommended-by line, "Open ↗"; a Google Maps link doesn't count.
   const recLink = recommendedLink(source);
   // "more" opens the note and, on the phone, the photo; "less" folds both (16 Nov 2026).
-  const openMore = () => { setNotesOpen(true); if (!desktop) setPhotosOpen(true); };
+  const openMore = () => { setNotesOpen(true); if (!desktop) { setPhotosOpen(true); onOpened?.(true); } };
+  // A phone held sideways: too short for the photo above the words, so it sits beside them.
+  const beside = !!small && photosOpen;
   // "👍 Recommended by TikTok ↗" as ONE line (16 Nov 2026: "shouldn't the recommended
   // by TikTok and open TikTok be consolidated?"): with a page, the whole line opens it.
   const recLine = (recommendedBy || recLink) ? (() => {
@@ -429,19 +437,11 @@ function CardBody({
       <span aria-hidden="true" className="absolute -inset-3" />Remove
     </button>
   ) : null;
-  // The computer's world map card: a small two-way switch, Wishlist | Been, beside Plan a journey.
+  // Wishlist | Been, both in view with the one it is on lit, so moving a place back is the same tap
+  // (9 Dec 2026; links that only named the other side lost that for a day, 22 Dec: "it's hard to go
+  // back"). On a phone it starts the card's one line, the discs end it, and Remove waits beside Less.
   const kindSwitch = wishlist?.kind ? <KindSwitch kind={wishlist.kind} /> : null;
-  // The phone's world map card is the trip map's card (Brennan, 22 Dec 2026: "don't make cards for
-  // pins that are going to be different from everywhere else"): moving the place is a link beside
-  // Remove, and Plan a journey is the ink disc where a trip has Directions.
-  const moveTo = wishlist?.kind?.value === "wish" ? "been" as const : "wish" as const;
-  const moveLink = canRemove && wishlist?.kind ? (
-    <button type="button" onClick={() => wishlist.kind!.onChange(moveTo)} data-testid="pin-move" aria-label={moveTo === "been" ? "Move to Been" : "Move to Wishlist"}
-      className="relative underline underline-offset-2 decoration-[rgba(26,26,46,0.25)] hover:text-gray-600 text-[11.5px] text-gray-400">
-      <span aria-hidden="true" className="absolute -inset-y-3 -left-3 -right-1" />{KIND_LOOK[moveTo].label}
-    </button>
-  ) : null;
-  const closeMore = () => { setNotesOpen(false); setNoteAuto(false); if (!desktop) setPhotosOpen(false); };
+  const closeMore = () => { setNotesOpen(false); setNoteAuto(false); if (!desktop) { setPhotosOpen(false); onOpened?.(false); } };
   const [scheduling, setScheduling]               = useState(false);
   // Directions (6 Oct 2026, taps audit): the same as the card sheet's address
   // (lib/directions). A remembered app opens straight on the route; none
@@ -580,7 +580,8 @@ function CardBody({
           which resolves the photo reference server-side so no API key ever
           reaches the browser. */}
       {hero && (
-        <div onClick={(e) => { if (!desktop && !(e.target as HTMLElement).closest("button")) closeMore(); }}>
+        <div className={beside ? "flex-none" : undefined} style={beside ? { width: BESIDE_W } : undefined}
+          onClick={(e) => { if (!desktop && !(e.target as HTMLElement).closest("button")) closeMore(); }}>
         <PlacePhotoGallery
           key={place.id}
           placeId={place.id}
@@ -588,7 +589,7 @@ function CardBody({
           fallbackLat={place.lat}
           fallbackLng={place.lng}
           title={place.title}
-          height={180}
+          height={beside ? BESIDE_H : 180}
         />
         </div>
       )}
@@ -598,7 +599,7 @@ function CardBody({
           the photos first, which read as the card not closing). */}
       <button
         onClick={onClose}
-        className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center transition-colors z-10 ${hero ? "bg-black/40 hover:bg-black/60" : "bg-gray-100 hover:bg-gray-200"}`}
+        className={`absolute top-2 right-2 w-6 h-6 rounded-full flex items-center justify-center transition-colors z-10 ${hero && !beside ? "bg-black/40 hover:bg-black/60" : "bg-gray-100 hover:bg-gray-200"}`}
         style={{ backdropFilter: "blur(8px)" }}
         aria-label="Close"
       >
@@ -606,7 +607,7 @@ function CardBody({
             out to the card's edge above and right, only 4px toward the heart,
             which ends at the title's pr-6, so the two never overlap. */}
         <span aria-hidden="true" data-testid="pin-close-target" className="absolute -top-2 -right-2 -bottom-2 -left-1" />
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={hero ? "white" : "#1A1A2E"} strokeWidth="2.5" strokeLinecap="round">
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={hero && !beside ? "white" : "#1A1A2E"} strokeWidth="2.5" strokeLinecap="round">
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
         </svg>
@@ -619,7 +620,7 @@ function CardBody({
           always showing, behind the same confirm. */}
 
       {/* Content */}
-      <div className="p-2.5 md:p-3 overflow-y-auto flex-1">
+      <div className="p-2.5 md:p-3 overflow-y-auto flex-1 min-w-0">
 
         {/* Inline editor */}
         {isEditing && onCardUpdate && (
@@ -764,6 +765,9 @@ function CardBody({
                 Open {sourceLabel(recLink.url)} ↗
               </a>
             )}
+            {!desktop && kindSwitch && (
+              <div className="mt-2 flex items-center">{kindSwitch}{doors && <span className="ml-auto">{doors}</span>}</div>
+            )}
             <div className="mt-2 flex items-center gap-2">
               {/* Back to the small card (16 Nov 2026: "you can't press anything to go back"). */}
               <button onClick={closeMore} data-testid="pin-less" className="relative inline-flex items-center gap-1 h-[30px] px-3 rounded-full bg-gray-100 text-[12px] font-medium text-gray-700">
@@ -772,7 +776,7 @@ function CardBody({
                 Less
               </button>
               {removeLink}
-              {doors && <span className="ml-auto">{doors}</span>}
+              {doors && !kindSwitch && <span className="ml-auto">{doors}</span>}
             </div>
           </>
         ) : (
@@ -796,12 +800,10 @@ function CardBody({
               />
             ) : null}
             {(notes || doors || removeLink) && (
-              <div className="mt-1 flex items-center gap-2 text-[11.5px] text-gray-400 leading-snug">
+              <div className={`${kindSwitch ? "mt-2" : "mt-1"} flex items-center gap-2 text-[11.5px] text-gray-400 leading-snug`}>
                 {notes && <button onClick={openMore} className="relative underline underline-offset-2 decoration-[rgba(26,26,46,0.25)] hover:text-gray-600"><span aria-hidden="true" className="absolute -inset-3" />more</button>}
-                {notes && removeLink && <span aria-hidden="true" className="text-gray-300">·</span>}
-                {moveLink}
-                {moveLink && <span aria-hidden="true" className="text-gray-300">·</span>}
-                {removeLink}
+                {notes && removeLink && !kindSwitch && <span aria-hidden="true" className="text-gray-300">·</span>}
+                {!desktop && kindSwitch ? kindSwitch : removeLink}
                 {doors && <span className="ml-auto">{doors}</span>}
               </div>
             )}
@@ -1080,6 +1082,9 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
   const placedRef = useRef<HTMLDivElement>(null);
   const onPlacedRef = useRef(onPlaced); onPlacedRef.current = onPlaced;
   const anchored = !!anchorPos;
+  const [opened, setOpened] = useState(false);
+  const beside = !!small && opened;
+  const width = beside ? BESIDE_W + POPUP_W : POPUP_W;
   // Report the popup's height whenever it changes (first layout included);
   // the host works out the top from its own, current pin position.
   useEffect(() => {
@@ -1091,9 +1096,9 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
   }, [card.id, anchored]);
   if (anchorPos) {
     const vw        = typeof window !== "undefined" ? window.innerWidth : 800;
-    const rawLeft   = anchorPos.x - POPUP_W / 2;
-    const left      = Math.max(8, Math.min(rawLeft, vw - POPUP_W - 8));
-    const arrowLeft = Math.max(16, Math.min(POPUP_W - 16, anchorPos.x - left));
+    const rawLeft   = anchorPos.x - width / 2;
+    const left      = Math.max(8, Math.min(rawLeft, vw - width - 8));
+    const arrowLeft = Math.max(16, Math.min(width - 16, anchorPos.x - left));
     const bottomY   = anchorPos.y - PIN_R - GAP;
 
     return (
@@ -1105,17 +1110,17 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
           left,
           top: bottomY,
           transform: "translateY(-100%)",
-          width: POPUP_W,
+          width,
           zIndex: 50,
           paddingBottom: ARROW_H,
           pointerEvents: "auto",
         }}
       >
         <div
-          className="bg-white rounded-2xl overflow-hidden flex flex-col"
-          style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.20)", maxHeight: "65vh" }}
+          className={`bg-white rounded-2xl overflow-hidden flex ${beside ? "" : "flex-col"}`}
+          style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.20)", ...(beside ? { height: BESIDE_H } : { maxHeight: "65vh" }) }}
         >
-          <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} small={small} />
+          <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} small={small} onOpened={setOpened} />
         </div>
 
         {/* Downward triangle */}

@@ -324,29 +324,42 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
     toast({ message: "Saved to Been.", undo: async () => { setSelected(null); setBeen((prev) => prev.filter((b) => b.id !== saved.id)); await supabase.from("been_places").delete().eq("id", saved.id); } });
   };
 
-  /** Wishlist → Been: the same place, now a place he has been (the card's switch, 9 Dec 2026). */
-  const wishToBeen = async (w: WishWithPlace, undoable = true): Promise<BeenWithPlace | null> => {
+  // What the other list has no column for, kept while the map is open, so going there and back loses nothing.
+  const carried = useRef(new Map<string, { year?: number | null; why?: string | null; location?: string | null }>());
+  const spot = (p: { lat: number | null; lng: number | null }) => `${p.lat},${p.lng}`;
+
+  /**
+   * Wishlist → Been: the same place, now a place he has been (the card's switch, 9 Dec 2026).
+   * No message when the card stays: its switch shows the move and undoes it, and the message landed
+   * on top of that very switch on a sideways phone (22 Dec 2026).
+   */
+  const wishToBeen = async (w: WishWithPlace): Promise<BeenWithPlace | null> => {
     const supabase = createClient();
     if (w.lat == null || w.lng == null || !userId) return null;
-    const { data: row, error } = await supabase.from("been_places").insert({ user_id: userId, name: w.name, lat: w.lat, lng: w.lng, year: null, source: "app", place_id: w.place_id, about: w.about })
+    const { data: row, error } = await supabase.from("been_places").insert({ user_id: userId, name: w.name, lat: w.lat, lng: w.lng, year: carried.current.get(spot(w))?.year ?? null, source: "app", place_id: w.place_id, about: w.about })
       .select("id, name, lat, lng, year, about, place_id").single();
     if (error || !row) { toast({ message: "Couldn't move that. Try again." }); return null; }
     await supabase.from("wishlist_destinations").delete().eq("id", w.id);
+    carried.current.set(spot(w), { ...carried.current.get(spot(w)), why: w.why, location: w.location });
     const b = { ...(row as Omit<BeenWithPlace, "place">), place: w.place };
+    // Beside a journey (or home) a past place has no pin of its own, so its card goes too.
+    const stays = worldPins(trips, [], home, [b]).some((p) => p.beenId === b.id);
     setWishlist((cur) => cur.filter((x) => x.id !== w.id));
     setBeen((cur) => [...cur, b]);
     setSelected(`been:${b.id}`);
-    if (undoable) toast({ message: `${w.name} moved to Been.`, undo: () => { void beenToWish(b, false); } });
+    if (!stays) toast({ message: `${w.name} moved to Been.`, undo: () => { void beenToWish(b); } });
     return b;
   };
 
   /** Been → Wishlist. */
-  const beenToWish = async (b: BeenWithPlace, undoable = true): Promise<WishWithPlace | null> => {
+  const beenToWish = async (b: BeenWithPlace): Promise<WishWithPlace | null> => {
     const supabase = createClient();
     if (!userId) return null;
+    const had = carried.current.get(spot(b));
+    carried.current.set(spot(b), { ...had, year: b.year ?? null });
     const { data: row, error } = await supabase.from("wishlist_destinations").insert({
-      user_id: userId, name: b.name, location: b.place?.address ? compactAddress(b.place.address, b.name) : null, lat: b.lat, lng: b.lng,
-      drive_hours: null, budget: null, best_time: null, why: null, source: "app", climate: null, place_id: b.place_id ?? null, about: b.about ?? null,
+      user_id: userId, name: b.name, location: had?.location ?? (b.place?.address ? compactAddress(b.place.address, b.name) : null), lat: b.lat, lng: b.lng,
+      drive_hours: null, budget: null, best_time: null, why: had?.why ?? null, source: "app", climate: null, place_id: b.place_id ?? null, about: b.about ?? null,
     }).select("id, name, location, lat, lng, why, place_id, about").single();
     if (error || !row) { toast({ message: "Couldn't move that. Try again." }); return null; }
     await supabase.from("been_places").delete().eq("id", b.id);
@@ -354,7 +367,6 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
     setBeen((cur) => cur.filter((x) => x.id !== b.id));
     setWishlist((cur) => [...cur, w]);
     setSelected(`wish:${w.id}`);
-    if (undoable) toast({ message: `${b.name} moved to your wishlist.`, undo: () => { void wishToBeen(w, false); } });
     return w;
   };
 

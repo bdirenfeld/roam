@@ -275,33 +275,54 @@ describe("MapPinPopup — the world map's card is the trip map's card, on a phon
   const world = (value: "wish" | "been", onChange = vi.fn()) => ({ planSeed: { destDisplay: "Lucca, Italy" }, onRemove: vi.fn(), kind: { value, onChange } });
   const place = { ...card, place: { ...(card.place as object), website: "https://x.it", phone: "+39 1" } } as unknown as Card;
 
-  it("one line: the links on the left, the discs on the right, the ink one first", () => {
+  it("one line: the switch on the left, the discs on the right, the ink one first", () => {
     render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("wish")} />);
-    const line = screen.getByTestId("pin-remove").parentElement!;
-    expect(line.contains(screen.getByTestId("pin-move"))).toBe(true);
+    const line = screen.getByTestId("pin-kind-switch").parentElement!;
     const doors = screen.getByTestId("pin-doors");
     expect(line.contains(doors)).toBe(true);
     expect(Array.from(doors.children).map((d) => d.getAttribute("aria-label"))).toEqual(["Plan a journey to Lucca", "Website", "Call"]);
-    expect(screen.queryByTestId("pin-kind-switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Directions" })).toBeNull();
+    expect(screen.queryByTestId("pin-remove")).toBeNull();
   });
 
-  it("the link moves the place to the other side", () => {
-    const toBeen = vi.fn(), toWish = vi.fn();
-    render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("wish", toBeen)} />);
-    expect(screen.getByTestId("pin-move").textContent).toBe("Been");
-    fireEvent.click(screen.getByTestId("pin-move"));
-    expect(toBeen).toHaveBeenCalledWith("been");
-    cleanup();
-    render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("been", toWish)} />);
-    expect(screen.getByTestId("pin-move").textContent).toBe("Wishlist");
-    fireEvent.click(screen.getByTestId("pin-move"));
-    expect(toWish).toHaveBeenCalledWith("wish");
+  it("shows which side it is on, and moving back is the other half of the same switch", () => {
+    const move = vi.fn();
+    const { rerender } = render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("wish", move)} />);
+    expect(screen.getByTestId("pin-kind-wish").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByTestId("pin-kind-been"));
+    expect(move).toHaveBeenLastCalledWith("been");
+    rerender(<MapPinPopup card={place} onClose={() => {}} wishlist={world("been", move)} />);
+    expect(screen.getByTestId("pin-kind-been").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByTestId("pin-kind-wish"));
+    expect(move).toHaveBeenLastCalledWith("wish");
   });
 
-  it("a trip's pin has neither", () => {
+  it("opened, the switch and discs stay, and Remove is beside Less", () => {
+    const w = world("wish"), close = vi.fn();
+    render(<MapPinPopup card={place} onClose={close} wishlist={w} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show photos" }));
+    expect(screen.getByTestId("pin-kind-switch")).toBeTruthy();
+    expect(screen.getAllByTestId("pin-doors")).toHaveLength(1);
+    expect(screen.getByTestId("pin-remove").parentElement!.contains(screen.getByTestId("pin-less"))).toBe(true);
+    fireEvent.click(screen.getByTestId("pin-remove"));
+    expect(w.onRemove).toHaveBeenCalled();
+    expect(close).toHaveBeenCalled();
+  });
+
+  it("opened on a phone held sideways, the card widens for the photo beside the words, and narrows on Less", () => {
+    render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("wish")} anchorPos={{ x: 400, y: 290 }} small />);
+    const pop = document.querySelector<HTMLElement>("[data-pin-popup]")!;
+    const narrow = parseInt(pop.style.width);
+    fireEvent.click(screen.getByRole("button", { name: "Show photos" }));
+    expect(parseInt(pop.style.width)).toBe(narrow + 190);
+    fireEvent.click(screen.getByTestId("pin-less"));
+    expect(parseInt(pop.style.width)).toBe(narrow);
+  });
+
+  it("a trip's pin has no switch, and keeps Remove on its line", () => {
     render(<MapPinPopup card={place} onClose={() => {}} onCardDelete={() => {}} />);
-    expect(screen.queryByTestId("pin-move")).toBeNull();
+    expect(screen.queryByTestId("pin-kind-switch")).toBeNull();
+    expect(screen.getByTestId("pin-remove")).toBeTruthy();
     expect(Array.from(screen.getByTestId("pin-doors").children).map((d) => d.getAttribute("aria-label"))).toEqual(["Directions", "Website", "Call"]);
   });
 });

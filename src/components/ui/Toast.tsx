@@ -243,7 +243,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           // ("Copy to 9 days", 27 Sep); centred under the masthead it covered the
           // card sheet's type badge, the new "Note" dropdown (Brennan). The
           // corner is clear of every centred sheet.
-          className="fixed inset-x-4 bottom-24 md:bottom-6 md:top-auto md:justify-start z-[80] flex justify-center pointer-events-none"
+          className="fixed inset-x-4 bottom-24 [@media(max-height:480px)]:bottom-3 md:bottom-6 md:top-auto md:justify-start z-[80] flex justify-center pointer-events-none"
           style={placement ? ("top" in placement ? { top: placement.top, bottom: "auto" } : { bottom: placement.bottom }) : undefined}
         >
         <div
