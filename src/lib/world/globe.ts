@@ -7,6 +7,28 @@ export function fitZoom(w: number, h: number): number {
   if (!(Math.min(w, h) > 0)) return 1.9;
   return Math.min(1.9, Math.log2((0.467 * Math.min(w, h) * 2 * Math.PI) / 512));
 }
+
+// ── The phone held sideways: a flat wall map (22 Dec 2026) ─────────────────
+/** Held sideways. The margin keeps an upright phone upright when its keyboard takes half the screen. */
+export function isSideways(w: number, h: number): boolean {
+  return h > 0 && w > h * 1.2;
+}
+/** The whole world once across the screen, showing Iceland to Buenos Aires however short the screen is. */
+export function wallMap(w: number, h: number): { center: [number, number]; zoom: number } {
+  // Mercator's own up-and-down: the world is 2π wide in it.
+  const half = (h / w) * Math.PI;
+  const y = Math.min(0.61, half - 0.72);
+  const lat = (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * (180 / Math.PI);
+  return { center: [8, lat], zoom: Math.log2(w / 512) };
+}
+/**
+ * A pin's size: a quarter smaller with the whole world in view, where they pile up, and full size
+ * from country level (Brennan, 22 Dec 2026). The tapped one stands half as big again.
+ */
+export function pinSize(selected: string | null): unknown[] {
+  const at = (n: number) => (selected ? ["case", ["==", ["get", "key"], selected], n * 1.5, n] : n);
+  return ["interpolate", ["linear"], ["zoom"], 1.2, at(0.75), 3.2, at(1)];
+}
 /** The globe's radius on screen at a zoom, in pixels. */
 export function globeRadius(zoom: number): number {
   return (512 * Math.pow(2, zoom)) / (2 * Math.PI);

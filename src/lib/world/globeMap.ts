@@ -1,7 +1,7 @@
 // The world map's globe itself (22 Dec 2026): made here so that Journeys can draw it unseen
 // (lib/world/warmGlobe) and the world map screen can make the very same one when it has to.
 import type { PinKind } from "./pins";
-import { detailMinZoom, fitZoom } from "./globe";
+import { detailMinZoom, fitZoom, isSideways, pinSize, wallMap } from "./globe";
 
 export const INK = "#1A1A2E";
 // Navy, green, periwinkle: told apart at a glance (9 Dec: the grey Been was too close to the others).
@@ -16,16 +16,19 @@ export const ICON: Record<PinKind, string> = {
   been: `<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
   wish: `<path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0112 8a4.3 4.3 0 017.5 2.5c0 5.4-7.5 10-7.5 10z" fill="white"/>`,
 };
-/** A pin: filled in the kind's colour with a white icon, or hollow (white, coloured edge and icon) for a place with no journey. */
-function pinImage(kind: PinKind, hollow = false): Promise<HTMLImageElement> {
-  const icon = hollow ? ICON[kind].replace(/white/g, COLOR[kind]) : ICON[kind];
-  const body = hollow
-    ? `<path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="white" stroke="${COLOR[kind]}" stroke-width="2.2"/>`
-    : `<path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="${COLOR[kind]}" stroke="white" stroke-width="1.6"/>`;
+/** Been, with no journey to open: the same pin in a paler green (Brennan, 22 Dec 2026: hollow or filled told him nothing). */
+export const BEEN_SOFT = "#7DC3A8";
+/** A pin: filled in the kind's colour with a white icon. */
+function pinImage(kind: PinKind, colour = COLOR[kind]): Promise<HTMLImageElement> {
+  const icon = ICON[kind];
+  const body = `<path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="${colour}" stroke="white" stroke-width="1.6"/>`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="52" height="64" viewBox="0 0 26 32">${body}
     <g transform="translate(6.4 6.2) scale(0.55)">${icon}</g></svg>`;
   return new Promise((res) => { const i = new Image(52, 64); i.onload = () => res(i); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
 }
+
+/** Turned, the map shows by now even if some land is still on its way. */
+const TURN_MAX_MS = 1500;
 
 type Mapbox = typeof import("mapbox-gl").default;
 
@@ -38,29 +41,59 @@ export interface Globe {
   /** Its colours and its (empty) pins are on. */
   ready: boolean;
   whenReady: Promise<void>;
-  /** Facing home, the whole globe in view. */
+  /** Facing home, the whole globe in view (or the whole wall map, on a phone held sideways). */
   face: (homeLng: number) => void;
+  /** One step out; the last step shows the whole world again. */
+  zoomOut: () => void;
   remove: () => void;
 }
 
-/** The globe, in `el`, facing home, with no pins on it yet. */
-export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: string): Globe {
+/** The globe, in `el`, facing home, with no pins on it yet. On a phone held sideways it is a flat wall map. */
+export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: string, phone: boolean): Globe {
   mb.accessToken = token;
   let gone = false;
-  let fit = fitZoom(el.clientWidth, el.clientHeight);
+  // Where the whole world is in view, for the box as it is now.
+  const viewOf = (lng: number) => {
+    const w = el.clientWidth, h = el.clientHeight;
+    return phone && isSideways(w, h)
+      ? { flat: true, ...wallMap(w, h) }
+      : { flat: false, center: [lng, 30] as [number, number], zoom: fitZoom(w, h) };
+  };
+  const first = viewOf(homeLng);
+  let { flat, zoom: fit } = first;
   const map = new mb.Map({
-    container: el, style: "mapbox://styles/mapbox/streets-v12", projection: "globe",
-    center: [homeLng, 30], zoom: fit, attributionControl: false, fadeDuration: 0,
+    container: el, style: "mapbox://styles/mapbox/streets-v12", projection: flat ? "mercator" : "globe",
+    center: first.center, zoom: fit, minZoom: flat ? fit : -2, attributionControl: false, fadeDuration: 0,
     // Moved to another screen, it keeps its picture.
     preserveDrawingBuffer: true,
   });
-  // Turned sideways (or back): refit the globe, unless he has zoomed in himself.
-  map.on("resize", () => {
+  // Turned sideways the globe opens out flat, and turned back it is a globe again: the whole world
+  // each time, unless he has zoomed in himself, which keeps his place.
+  const reshape = () => {
     if (!el.clientHeight) return;
-    const next = fitZoom(el.clientWidth, el.clientHeight);
-    if (Math.abs(map.getZoom() - fit) < 0.05 && Math.abs(next - fit) > 0.01) map.setZoom(next);
-    fit = next;
-  });
+    const next = viewOf(globe.homeLng);
+    const whole = Math.abs(map.getZoom() - fit) < 0.05;
+    const turned = next.flat !== flat;
+    const resized = Math.abs(next.zoom - fit) > 0.01;
+    fit = next.zoom;
+    if (!turned && !resized) return;
+    flat = next.flat;
+    map.setMinZoom(null);
+    if (turned) {
+      // The land is drawn again for the new shape, a moment after the pins: show them together.
+      el.style.transition = "none";
+      el.style.opacity = "0";
+      const show = () => { el.style.transition = "opacity 200ms ease-out"; el.style.opacity = "1"; };
+      map.once("idle", show);
+      setTimeout(show, TURN_MAX_MS);
+      map.setProjection(flat ? "mercator" : "globe");
+    }
+    if (whole && turned) { map.stop(); map.jumpTo({ center: next.center, zoom: fit, bearing: 0, pitch: 0 }); }
+    else if (whole) map.setZoom(fit);
+    // Smaller than this, the wall map would repeat the world.
+    if (flat) map.setMinZoom(fit);
+  };
+  map.on("resize", reshape);
   const globe: Globe = {
     map, mb, el, homeLng, ready: false,
     whenReady: new Promise<void>((res) => {
@@ -73,15 +106,15 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
           const from = detailMinZoom(l as { id: string; type: string; minzoom?: number });
           if (from != null) map.setLayerZoomRange(l.id, from, (l as { maxzoom?: number }).maxzoom ?? 24);
         }
-        const images = await Promise.all([...KINDS.map((k) => pinImage(k)), pinImage("been", true)]);
+        const images = await Promise.all([...KINDS.map((k) => pinImage(k)), pinImage("been", BEEN_SOFT)]);
         if (gone) return;
-        [...KINDS.map((k) => `pin-${k}`), "pin-been-hollow"].forEach((name, i) => { if (!map.hasImage(name)) map.addImage(name, images[i], { pixelRatio: 2 }); });
+        [...KINDS.map((k) => `pin-${k}`), "pin-been-soft"].forEach((name, i) => { if (!map.hasImage(name)) map.addImage(name, images[i], { pixelRatio: 2 }); });
         map.addSource("pins", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         map.addLayer({
           id: "pins", type: "symbol", source: "pins",
           layout: {
-            "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
-            "symbol-sort-key": ["match", ["get", "kind"], "booked", 2, "been", 1, 0], "symbol-z-order": "source",
+            "icon-image": ["get", "icon"], "icon-size": pinSize(null) as never, "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
+            "symbol-sort-key": ["match", ["get", "icon"], "pin-booked", 3, "pin-been", 2, "pin-been-soft", 1, 0], "symbol-z-order": "source",
             "text-field": ["get", "label"], "text-size": 12.5, "text-variable-anchor": ["top", "left", "right"], "text-radial-offset": 0.5,
             "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-optional": true,
           },
@@ -91,7 +124,11 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
         res();
       });
     }),
-    face: (lng) => { globe.homeLng = lng; map.stop(); map.jumpTo({ center: [lng, 30], zoom: fit, bearing: 0, pitch: 0 }); },
+    face: (lng) => { globe.homeLng = lng; map.stop(); map.jumpTo({ center: viewOf(lng).center, zoom: fit, bearing: 0, pitch: 0 }); },
+    zoomOut: () => {
+      if (flat && map.getZoom() - 1 <= fit) map.easeTo({ center: viewOf(globe.homeLng).center, zoom: fit, duration: 300 });
+      else map.zoomOut({ duration: 300 });
+    },
     remove: () => { gone = true; map.remove(); el.remove(); },
   };
   return globe;

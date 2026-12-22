@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { fitZoom, globeRadius, detailMinZoom, NAMES_FROM_ZOOM, ROADS_FROM_ZOOM } from "./globe";
+import { fitZoom, isSideways, pinSize, wallMap, globeRadius, detailMinZoom, NAMES_FROM_ZOOM, ROADS_FROM_ZOOM } from "./globe";
 
 describe("the world map's globe fits the screen", () => {
   it("keeps the phone's upright zoom", () => expect(fitZoom(375, 812)).toBeCloseTo(1.1, 1));
@@ -10,6 +10,36 @@ describe("the world map's globe fits the screen", () => {
   });
   it("a computer keeps its zoom", () => expect(fitZoom(1440, 836)).toBe(1.9));
   it("a box with no height yet does not shrink the globe to a dot", () => expect(fitZoom(1280, 0)).toBe(1.9));
+});
+
+describe("a phone held sideways gets a wall map", () => {
+  it("knows sideways from upright, and from upright with the keyboard up", () => {
+    expect(isSideways(812, 375)).toBe(true);
+    expect(isSideways(375, 812)).toBe(false);
+    expect(isSideways(375, 420)).toBe(false);
+    expect(isSideways(812, 0)).toBe(false);
+  });
+  it("the world goes exactly once across, from Iceland to Buenos Aires, tall or short", () => {
+    const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+    for (const [w, h] of [[812, 375], [915, 412], [740, 360], [900, 345]]) {
+      const v = wallMap(w, h);
+      expect(512 * 2 ** v.zoom).toBeCloseTo(w, 5);
+      const half = (h / w) * Math.PI;
+      expect(y(v.center[1]) + half).toBeGreaterThan(y(64.15));
+      expect(y(v.center[1]) - half).toBeLessThan(y(-34.6));
+    }
+  });
+});
+
+describe("pins", () => {
+  it("are smaller with the whole world in view and full size from country level", () => {
+    expect(pinSize(null)).toEqual(["interpolate", ["linear"], ["zoom"], 1.2, 0.75, 3.2, 1]);
+  });
+  it("the tapped one stands out at any zoom", () => {
+    const s = pinSize("wish:a");
+    expect(s[4]).toEqual(["case", ["==", ["get", "key"], "wish:a"], 1.125, 0.75]);
+    expect(s[6]).toEqual(["case", ["==", ["get", "key"], "wish:a"], 1.5, 1]);
+  });
 });
 
 describe("zooming in turns the globe into a readable map", () => {

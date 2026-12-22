@@ -303,6 +303,7 @@ function CardBody({
   days,
   tripId,
   wishlist,
+  small,
 }: {
   card: Card;
   onClose: () => void;
@@ -317,6 +318,7 @@ function CardBody({
   days?: Day[];
   tripId?: string;
   wishlist?: WishlistMode;
+  small?: boolean;
 }) {
   const { toast } = useToast();
   const supabase         = createClient();
@@ -380,11 +382,11 @@ function CardBody({
   const [desktop, setDesktop]                     = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 768px)");
-    const apply = () => setDesktop(mq.matches);
+    const apply = () => setDesktop(mq.matches && !small);
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, []);
+  }, [small]);
   const hero = desktop || photosOpen;
   // The phone has no "Add a note" line on the face; a pencil disc on the
   // action row opens the note straight into the editor.
@@ -1067,11 +1069,13 @@ interface Props {
   days?: Day[];
   tripId?: string;
   wishlist?: WishlistMode;
+  /** A phone held sideways is wide enough for the computer's card and far too short for it: keep the phone's. */
+  small?: boolean;
   /** Anchored popups: the popup's height (px, arrow included) on first layout and on every resize, so the host can slide the map if it is cut off (lib/map/popupRoom). */
   onPlaced?: (popupHeight: number) => void;
 }
 
-export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, onCardDelete, onCardCreated, onPickMore, onPutOnDay, days, tripId, onPlaced, wishlist }: Props) {
+export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, onCardDelete, onCardCreated, onPickMore, onPutOnDay, days, tripId, onPlaced, wishlist, small }: Props) {
   useEscapeKey(onClose);
   const placedRef = useRef<HTMLDivElement>(null);
   const onPlacedRef = useRef(onPlaced); onPlacedRef.current = onPlaced;
@@ -1111,7 +1115,7 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
           className="bg-white rounded-2xl overflow-hidden flex flex-col"
           style={{ boxShadow: "0 8px 32px rgba(0,0,0,0.20)", maxHeight: "65vh" }}
         >
-          <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} />
+          <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} small={small} />
         </div>
 
         {/* Downward triangle */}
@@ -1143,7 +1147,7 @@ export default function MapPinPopup({ card, anchorPos, onClose, onCardUpdate, on
         className="relative bg-white rounded-2xl overflow-hidden w-full max-w-sm animate-in zoom-in-95 duration-200 max-h-[85dvh] flex flex-col"
         style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}
       >
-        <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} />
+        <CardBody card={card} onClose={onClose} onCardUpdate={onCardUpdate} onCardDelete={onCardDelete} onCardCreated={onCardCreated} onPickMore={onPickMore} onPutOnDay={onPutOnDay} days={days} tripId={tripId} wishlist={wishlist} small={small} />
       </div>
     </div>
   );

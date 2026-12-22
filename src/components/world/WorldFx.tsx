@@ -32,6 +32,8 @@ interface Props {
   been: BeenWithPlace[];
   home: { lat: number | null; lng: number | null } | null;
   userId: string | null;
+  /** The wall map (a phone held sideways): the scenes are drawn for a globe, so they wait for one. */
+  flat?: boolean;
 }
 
 /** Is a place on the side of the globe facing us (with a margin, so it is not on the rim)? */
@@ -56,7 +58,7 @@ function latLine(map: MapT, lat: number): Pt[] {
 }
 const coords = (lat: number, lng: number) => `${Math.abs(lat).toFixed(1)}° ${lat >= 0 ? "N" : "S"}   ${Math.abs(lng).toFixed(1)}° ${lng >= 0 ? "E" : "W"}`;
 
-export default function WorldFx({ map, ready, trips, wishlist, been, home, userId }: Props) {
+export default function WorldFx({ map, ready, trips, wishlist, been, home, userId, flat = false }: Props) {
   const cv = useRef<HTMLCanvasElement>(null);
   const fx = useRef<ReturnType<typeof createWorldFx> | null>(null);
   const playing = useRef(false);
@@ -83,6 +85,7 @@ export default function WorldFx({ map, ready, trips, wishlist, been, home, userI
   }, []);
 
   useEffect(() => {
+    if (flat) { if (playing.current) fx.current?.skip(); return; }
     if (!ready || !map || playing.current) return;
     const forced = new URLSearchParams(window.location.search).get("worldfx") as MilestoneKind | null;
     if (forced === ("off" as MilestoneKind)) return; // ?worldfx=off: nothing plays (the phone check's card shots)
@@ -117,7 +120,7 @@ export default function WorldFx({ map, ready, trips, wishlist, been, home, userI
     }, 700);
     return () => { gone = true; clearTimeout(timer); if (!started) playing.current = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, map, signature]);
+  }, [ready, map, signature, flat]);
 
   return <canvas ref={cv} aria-hidden="true" className="absolute inset-0 w-full h-full" style={{ pointerEvents: "none", zIndex: 40 }} />;
 }

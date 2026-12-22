@@ -2,7 +2,7 @@
 // The world map (9 Dec 2026): where you've been, where you're booked, where you'd like to go.
 // Brennan's rulings from the mocks: a pin per place in the kind's colour with its own icon (plane,
 // tick, heart), no country shading, no merging nearby pins, the trip map's own Filter (FilterPills),
-// a hollow pin for a place with no journey behind it,
+// a paler pin for a place with no journey behind it,
 // a search box that adds to the wishlist (the same list Your year shows), and a tapped wishlist
 // pin opens the trip map's own card (MapPinPopup) with Google's kind, description and reviews.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -11,6 +11,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import WorldFx from "./WorldFx";
 import { COLOR, GROUND, ICON, INK, KINDS, NO_HOME_LNG, makeGlobe, type Globe } from "@/lib/world/globeMap";
+import { isSideways, pinSize } from "@/lib/world/globe";
 import { putBackGlobe, takeGlobe } from "@/lib/world/warmGlobe";
 import { keepPlaces, keptPlaces } from "@/lib/world/keptPlaces";
 import { journeysAt, journeysHere } from "@/lib/offline/journeys";
@@ -57,7 +58,7 @@ interface Props {
   trips: Trip[];
   wishlist: WishWithPlace[];
   home: { lat: number | null; lng: number | null } | null;
-  /** Places he has been with no journey: hollow "Been" pins with a card. */
+  /** Places he has been with no journey: paler "Been" pins with a card. */
   been?: BeenWithPlace[];
   hrefByTrip: Record<string, string>;
   userId: string | null;
@@ -94,10 +95,22 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
   const token = useRef<string>("");
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<import("mapbox-gl").Map | null>(null);
+  const globeRef = useRef<Globe | null>(null);
   const mbRef = useRef<typeof import("mapbox-gl").default | null>(null);
   // A place just saved from search: its pin's foot rings once its card opens (lib/world/saveRing).
   const ringNext = useRef<string | null>(null);
   const [ready, setReady] = useState(false);
+  // A phone held sideways: the globe is a flat wall map (lib/world/globeMap), and search is a button.
+  const [sideways, setSideways] = useState(false);
+  const [searching, setSearching] = useState(false);
+  useLayoutEffect(() => {
+    if (!phone) return;
+    const look = () => setSideways(isSideways(window.innerWidth, window.innerHeight));
+    look();
+    window.addEventListener("resize", look);
+    return () => window.removeEventListener("resize", look);
+  }, [phone]);
+  const searchShut = sideways && !searching && !query && !saving;
 
   const pins = useMemo(() => worldPins(trips, wishlist, home, been), [trips, wishlist, home, been]);
   const counts = countByKind(pins);
@@ -116,6 +129,7 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
     let release = () => {};
     const use = (g: Globe) => {
       globe = g;
+      globeRef.current = g;
       const map = g.map;
       mapRef.current = map;
       mbRef.current = g.mb;
@@ -153,9 +167,9 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
       const el = document.createElement("div");
       el.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
       box.current.appendChild(el);
-      use(makeGlobe(m.default, el, homeLng, process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? ""));
+      use(makeGlobe(m.default, el, homeLng, process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "", phone));
     });
-    return () => { gone = true; release(); mapRef.current = null; if (globe) putBackGlobe(globe, phone); };
+    return () => { gone = true; release(); mapRef.current = null; globeRef.current = null; if (globe) putBackGlobe(globe, phone); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -165,7 +179,7 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
     if (!ready || !map) return;
     const src = map.getSource("pins") as import("mapbox-gl").GeoJSONSource | undefined;
     src?.setData(pinFeatures(shownPins(pins, kinds, subs), selected));
-    map.setLayoutProperty("pins", "icon-size", selected ? ["case", ["==", ["get", "key"], selected], 1.5, 1] : 1);
+    map.setLayoutProperty("pins", "icon-size", pinSize(selected) as never);
   }, [ready, pins, kinds, subs, selected]);
 
   // Two light rings ripple out from a pin's foot, under a copy of the selected pin so they never
@@ -202,8 +216,8 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
     };
     const h = el.clientHeight;
     map.once("moveend", toAnchor);
-    map.easeTo({ center: [p.lng, p.lat], offset: [0, Math.round(h * 0.18)], zoom: Math.max(map.getZoom(), 3.4), duration: 600 });
-  }, [ringAt]);
+    map.easeTo({ center: [p.lng, p.lat], offset: [0, Math.round(h * (phone && isSideways(el.clientWidth, h) ? 0.36 : 0.18))], zoom: Math.max(map.getZoom(), 3.4), duration: 600 });
+  }, [ringAt, phone]);
 
   // Every card, a place's or a journey's, opens on its pin, phone and computer alike (10 Dec 2026:
   // the phone's journey card sat at the foot of the screen, unlike everything else).
@@ -220,6 +234,18 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
     if (ready && sel) anchorCard(sel);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, ready]);
+
+  // Turned with a card open: its pin has moved, so the card follows it.
+  const wasSideways = useRef(sideways);
+  useEffect(() => {
+    if (wasSideways.current === sideways) return;
+    wasSideways.current = sideways;
+    if (!ready || !sel) return;
+    setAnchor(null);
+    const t = setTimeout(() => anchorCard(sel), 60); // once the map has its new shape
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sideways]);
 
   // ── Search: add a place to the wishlist ──────────────────────────────────
   useEffect(() => {
@@ -401,21 +427,30 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
   return (
     <div className={`fixed inset-0 z-30 ${phone ? "" : "md:top-16"}`} style={{ background: GROUND }} data-testid="world-map">
       <div ref={box} className="absolute inset-0" />
-      <WorldFx map={mapRef.current} ready={ready} trips={trips} wishlist={wishlist} been={been} home={home} userId={userId} />
+      <WorldFx map={mapRef.current} ready={ready} trips={trips} wishlist={wishlist} been={been} home={home} userId={userId} flat={sideways} />
 
-      <div className="absolute top-3 inset-x-4 md:top-4 md:left-5 md:right-auto md:w-[380px]">
+      <div className={sideways ? "absolute top-3 left-[max(1rem,env(safe-area-inset-left))] w-[320px]" : "absolute top-3 inset-x-4 md:top-4 md:left-5 md:right-auto md:w-[380px]"}>
         <div className="flex items-center gap-2">
           <Link href="/trips" aria-label="Back to Journeys" title="Back to Journeys"
             className="relative w-9 h-9 md:w-10 md:h-10 flex-shrink-0 rounded-full bg-white flex items-center justify-center shadow-sm border border-gray-200">
             <span aria-hidden="true" className="absolute -inset-1" />
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </Link>
+          {searchShut ? (
+            <button type="button" onClick={() => setSearching(true)} aria-label="Search a place to add to your wishlist" data-testid="world-search-open"
+              className="relative w-9 h-9 md:w-10 md:h-10 flex-shrink-0 rounded-full bg-white flex items-center justify-center shadow-sm border border-gray-200">
+              <span aria-hidden="true" className="absolute -inset-1" />
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            </button>
+          ) : (
           <label className="flex-1 flex items-center gap-2 bg-white rounded-full md:rounded-xl px-3 h-9 md:h-10 border border-gray-100 shadow-sm">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => setSelected(null)}
+              autoFocus={sideways && searching}
+              onBlur={() => setSearching(false)}
               placeholder={saving ? "Saving…" : "Search a city or region"}
               disabled={saving}
               aria-label="Search a place to add to your wishlist"
@@ -425,9 +460,10 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
               <button type="button" onClick={() => { setQuery(""); setResults([]); }} aria-label="Clear" className="text-gray-400 text-[13px]">✕</button>
             )}
           </label>
+          )}
         </div>
         {results.length > 0 && (
-          <div className="mt-2 ml-11 md:ml-12 bg-white rounded-2xl shadow-lg border border-gray-100 py-1" data-testid="world-results">
+          <div className="mt-2 ml-11 md:ml-12 bg-white rounded-2xl shadow-lg border border-gray-100 py-1 overflow-y-auto" style={{ maxHeight: sideways ? "calc(100dvh - 72px)" : undefined }} data-testid="world-results">
             {/* Each result says how it goes on the map: one tap on Wishlist or Been (his pick, 9 Dec 2026). */}
             {results.map((p) => (
               <div key={p.place_id} className="w-full flex items-center gap-2 pl-3 pr-2 py-2" data-testid="world-result">
@@ -462,10 +498,10 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
       )}
 
       {(
-        <div className="absolute right-3 bottom-10 md:right-5 md:bottom-8 z-10 flex flex-col rounded-full bg-white shadow-sm border border-gray-200 overflow-hidden" data-testid="world-zoom">
+        <div className={`absolute z-10 ${sideways ? "top-3 right-[max(0.75rem,env(safe-area-inset-right))]" : "right-3 bottom-10 md:right-5 md:bottom-8"} flex flex-col rounded-full bg-white shadow-sm border border-gray-200 overflow-hidden`} data-testid="world-zoom">
           {([["in", "Zoom in", "M12 5v14M5 12h14"], ["out", "Zoom out", "M5 12h14"]] as const).map(([d, label, path], i) => (
             <button key={d} type="button" aria-label={label} title={label}
-              onClick={() => { const m = mapRef.current; if (m) { if (d === "in") m.zoomIn({ duration: 300 }); else m.zoomOut({ duration: 300 }); } }}
+              onClick={() => { if (d === "in") mapRef.current?.zoomIn({ duration: 300 }); else globeRef.current?.zoomOut(); }}
               className="w-10 h-10 flex items-center justify-center active:bg-gray-100 hover:bg-gray-50"
               style={{ borderTop: i ? "1px solid rgba(26,26,46,0.08)" : undefined }}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d={path} /></svg>
@@ -505,6 +541,7 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
           card={card}
           anchorPos={anchor}
           onClose={() => setSelected(null)}
+          small={sideways}
           onCardUpdate={!(selWish?.place || selBeen?.place) ? undefined : (updated) => {
             const place = updated.place as Place | null;
             if (!place) return;

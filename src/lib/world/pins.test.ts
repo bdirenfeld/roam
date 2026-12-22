@@ -99,11 +99,11 @@ describe("been places with no journey", () => {
     const pins = worldPins(TRIPS, [], HOME, BEEN).filter((p) => p.beenId);
     expect(pins.map((p) => [p.name, p.kind])).toEqual([["Iceland", "been"], ["Ottawa", "been"]]);
   });
-  it("Been opens into Journeys (filled) and Places (hollow)", () => {
+  it("Been opens into Journeys (filled) and Places (paler)", () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-09T12:00:00"));
     const pins = worldPins(TRIPS, [], HOME, BEEN);
     expect(subCounts(pins, "been")).toEqual([{ sub: "Journeys", n: 4 }, { sub: "Places", n: 2 }]);
-    expect(pins.filter((p) => p.kind === "been" && p.hollow).map((p) => p.name)).toEqual(["Iceland", "Ottawa"]);
+    expect(pins.filter((p) => p.kind === "been" && p.soft).map((p) => p.name)).toEqual(["Iceland", "Ottawa"]);
     expect(shownPins(pins, new Set(["been"] as const), new Set(["Places"])).map((p) => p.name)).toEqual(["Iceland", "Ottawa"]);
   });
 });

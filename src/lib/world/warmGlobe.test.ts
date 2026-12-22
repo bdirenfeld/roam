@@ -84,6 +84,20 @@ describe("warmGlobe: the world map's globe, drawn while Journeys is open", () =>
     expect(takeGlobe(boxOf(), -79)).toBe(g);
   });
 
+  it("turned while it waits, it takes the new shape; once taken, it is left alone", async () => {
+    const { made, load } = lib();
+    warmGlobe(-79, opts(load)); await settle();
+    const el = document.querySelector<HTMLElement>("[data-globe-warm]")!;
+    vi.stubGlobal("innerWidth", 812); vi.stubGlobal("innerHeight", 375);
+    window.dispatchEvent(new Event("resize"));
+    expect([el.style.width, el.style.height]).toEqual(["812px", "375px"]);
+    expect(made[0].resize).toHaveBeenCalledTimes(1);
+    takeGlobe(boxOf(), -79);
+    window.dispatchEvent(new Event("resize"));
+    expect(made[0].resize).toHaveBeenCalledTimes(2); // the hand-over's own
+    expect(el.style.width).toBe("100%");
+  });
+
   it("nobody takes it: it goes", async () => {
     const { made, load } = lib();
     warmGlobe(-79, opts(load)); await settle();
@@ -108,7 +122,7 @@ describe("warmGlobe: the world map's globe, drawn while Journeys is open", () =>
   it("an unfinished globe is thrown away on closing, and never touched after", async () => {
     const { made, load } = lib();
     const mod = (await load()).default as never;
-    const g = makeGlobe(mod, boxOf(), -79, "pk.x");
+    const g = makeGlobe(mod, boxOf(), -79, "pk.x", true);
     putBackGlobe(g, true);
     expect(made[0].remove).toHaveBeenCalledTimes(1);
     await made[0].on1["style.load"](); await flush();

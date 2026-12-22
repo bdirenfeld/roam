@@ -19,15 +19,29 @@ let busy = false;
 let dropTimer: ReturnType<typeof setTimeout> | null = null;
 
 function stopDrop(): void { if (dropTimer) clearTimeout(dropTimer); dropTimer = null; }
-function drop(): void { stopDrop(); warm?.remove(); warm = null; }
+/** The phone is turned while the globe waits: it takes the new shape now, not on the tap. */
+let turned: (() => void) | null = null;
+function stopTurned(): void { if (turned) window.removeEventListener("resize", turned); turned = null; }
+function waitFor(g: Globe, phone: boolean): void {
+  stopTurned();
+  warm = g;
+  turned = () => { size(g.el, phone); g.map.resize(); };
+  window.addEventListener("resize", turned);
+}
+function drop(): void { stopDrop(); stopTurned(); warm?.remove(); warm = null; }
 
 /** Off the screen, at the size the world map will have. */
-function hide(el: HTMLElement, phone: boolean): void {
+function size(el: HTMLElement, phone: boolean): void {
   // A computer's world map sits under the 64px top bar (WorldMap's md:top-16).
   const h = window.innerHeight - (!phone && window.innerWidth >= 768 ? 64 : 0);
+  el.style.width = `${window.innerWidth}px`;
+  el.style.height = `${h}px`;
+}
+function hide(el: HTMLElement, phone: boolean): void {
   el.setAttribute("data-globe-warm", "1");
   el.setAttribute("aria-hidden", "true");
-  el.style.cssText = `position:fixed;left:-200vw;top:0;width:${window.innerWidth}px;height:${h}px;pointer-events:none;`;
+  el.style.cssText = "position:fixed;left:-200vw;top:0;pointer-events:none;";
+  size(el, phone);
   document.body.appendChild(el);
 }
 
@@ -56,8 +70,8 @@ export function warmGlobe(homeLng: number, { phone, load, token, pins }: Opts): 
       busy = false;
       const el = document.createElement("div");
       hide(el, phone);
-      const g = makeGlobe(mod.default ?? mod, el, homeLng, token);
-      warm = g;
+      const g = makeGlobe(mod.default ?? mod, el, homeLng, token, phone);
+      waitFor(g, phone);
       // Once the world map has it, the pins are that screen's.
       const unseen = () => el.hasAttribute("data-globe-warm");
       void Promise.all([places, g.whenReady]).then(([p]) => {
@@ -84,6 +98,7 @@ export function takeGlobe(box: HTMLElement, homeLng: number): Globe | null {
   const g = warm;
   warm = null;
   stopDrop();
+  stopTurned();
   g.el.removeAttribute("data-globe-warm");
   g.el.removeAttribute("aria-hidden");
   g.el.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
@@ -102,6 +117,6 @@ export function putBackGlobe(g: Globe, phone: boolean): void {
   g.el.setAttribute("data-globe-warm", "drawn");
   g.map.resize();
   g.face(g.homeLng);
-  warm = g;
+  waitFor(g, phone);
   dropTimer = setTimeout(drop, HANDOVER_MS);
 }

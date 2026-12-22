@@ -20,8 +20,8 @@ export interface WorldPin {
   beenId?: string;
   /** The Filter's second level: a wishlist place's kind (Cities, Nature, …); Journeys or Places for Been. */
   sub?: string;
-  /** No journey behind it: drawn hollow, the trip map's rule (hollow = an idea, filled = planned). */
-  hollow?: boolean;
+  /** No journey behind it to open: a paler pin (Brennan, 22 Dec 2026). */
+  soft?: boolean;
 }
 
 /** The Filter's sub-pills for Been, in order. */
@@ -64,7 +64,7 @@ export function worldPins(trips: TripRow[], wishlist: WishRow[], home: { lat: nu
   for (const b of been) {
     if (nearHome(b.lat, b.lng)) continue;
     if (tripPins.some((p) => kmBetween(p.lat, p.lng, b.lat, b.lng) < SAME_PLACE_KM)) continue;
-    pins.push({ key: `been:${b.id}`, kind: "been", name: b.name, lat: b.lat, lng: b.lng, beenId: b.id, sub: "Places", hollow: true });
+    pins.push({ key: `been:${b.id}`, kind: "been", name: b.name, lat: b.lat, lng: b.lng, beenId: b.id, sub: "Places", soft: true });
   }
   for (const w of wishlist) {
     if (w.lat == null || w.lng == null) continue;
@@ -79,7 +79,7 @@ export function pinFeatures(pins: WorldPin[], selected: string | null = null): G
     type: "FeatureCollection",
     features: pins.map((p) => ({
       type: "Feature",
-      properties: { key: p.key, kind: p.kind, icon: `pin-${p.kind}${p.hollow ? "-hollow" : ""}`, label: p.kind === "booked" || p.key === selected ? p.name : "" },
+      properties: { key: p.key, kind: p.kind, icon: `pin-${p.kind}${p.soft ? "-soft" : ""}`, label: p.kind === "booked" || p.key === selected ? p.name : "" },
       geometry: { type: "Point", coordinates: [p.lng, p.lat] },
     })),
   };
