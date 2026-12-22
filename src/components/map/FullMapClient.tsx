@@ -47,6 +47,7 @@ import { pulseAt, showAt } from "@/lib/map/pulse";
 import { boxCentre, stayGlide } from "@/lib/map/glide";
 import { framePins } from "@/lib/map/framePins";
 import { isRealPlace } from "@/lib/map/journeyFrame";
+import { putBackWarm, takeWarm, type WarmMap } from "@/lib/map/warmJourney";
 import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
 import { useWarmFind } from "@/hooks/useWarmFind";
@@ -794,15 +795,20 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   // From a day, its map fills the screen, soft, until this one has drawn; going back,
   // this one's does the same for the day's box (21 Dec 2026, lib/map/keptMap).
   const openOver = useRef<ReturnType<typeof coverWithDayMap>>(null);
+  const warmRef = useRef<WarmMap | null>(null);
   useBeforePaint(() => {
     const el = mapContainerRef.current;
     if (!hasToken || !el) return;
-    openOver.current = coverWithDayMap(el);
+    // Drawn already while the day was open (lib/map/warmJourney): on the screen in this frame, no cover.
+    warmRef.current = takeWarm(trip.id, el);
+    if (!warmRef.current?.drawn) openOver.current = coverWithDayMap(el);
     // The day's map waits, whole, for the way back (it used to be thrown away
     // after a second and a half, and the day came back blurred while a new one drew).
     keepParked(PARK_UNDER_MAP_MS);
     return () => {
       if (mapInstRef.current) leaveBigMap({ map: mapInstRef.current, el });
+      else if (warmRef.current) putBackWarm(warmRef.current);
+      warmRef.current = null;
       keepParked(PARK_MS);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -817,14 +823,15 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     import("mapbox-gl").then((mapboxgl) => {
       if (cancelled || !mapContainerRef.current || mapInstRef.current) return;
 
-      mapContainerRef.current.innerHTML = "";
+      const ready = warmRef.current;
+      if (!ready) mapContainerRef.current.innerHTML = "";
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const mb = mapboxgl.default as any;
       mb.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN!;
       mbRef.current = mb;
 
-      const map = new mb.Map({
+      const map = ready?.map ?? new mb.Map({
         container: mapContainerRef.current!,
         style: "mapbox://styles/mapbox/streets-v12",
         // Flat, no fog (29 Sep 2026: "zoom is choppy"). Mapbox 3 draws this
@@ -840,6 +847,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
       });
       mapInstRef.current = map;
       openOver.current?.(map);
+      if (ready) map.triggerRepaint();
 
       map.addControl(new mb.AttributionControl({ compact: true }), "bottom-right");
       map.addControl(new mb.NavigationControl({ showCompass: false }), "bottom-right");
@@ -922,7 +930,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
       for (const ev of ["mousedown", "touchstart", "wheel"]) map.once(ev, () => { touched = true; });
 
       map.on("style.load", () => { try { map.setFog(null); } catch { /* older styles have none */ } });
-      map.once("load", async () => {
+      const onLoad = async () => {
         if (mapInstRef.current !== map) return;
 
         // Only auto-trigger geolocation (and its fly-to) if the user is within
@@ -953,7 +961,8 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
 
         setMapReady(true);
         if (!touched) frame();
-      });
+      };
+      if (ready?.loaded) void onLoad(); else map.once("load", onLoad);
 
       map.on("move", () => {
         const coords = selectedCoordsRef.current;

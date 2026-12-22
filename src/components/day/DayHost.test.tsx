@@ -97,6 +97,16 @@ describe("a day from the phone's copy", { timeout: 30000 }, () => {
     expect(nav.prefetch).not.toHaveBeenCalled();
   });
 
+  it("on a phone the journey map's page is asked for once, not again on every date tapped", async () => {
+    const was = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 375, configurable: true });
+    try {
+      await open();
+      tap(8);
+      expect(nav.prefetch.mock.calls.map((c) => c[0])).toEqual(["/trips/t1/map"]);
+    } finally { Object.defineProperty(window, "innerWidth", { value: was, configurable: true }); }
+  });
+
   it("until the trip is here, a tap asks the server as before", async () => {
     server.hold = new Promise(() => {});
     await open();

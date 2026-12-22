@@ -136,8 +136,8 @@ describe("between the day's map and the journey map", () => {
     expect(box.style.opacity).toBe("");
   });
 
-  it("day to journey map never waits past three quarters of a second", () => {
-    expect(OPEN_MAX_MS).toBeLessThanOrEqual(750);
+  it("day to journey map: a map not drawn yet is never shown bare inside two seconds, and the cover does go", () => {
+    expect(OPEN_MAX_MS).toBeGreaterThanOrEqual(2000);
     const day = fake(); sized(day.el, 16, 122, 358, 192); day.framed = true;
     parkMap(day);
     const area = document.createElement("div"), box = document.createElement("div"); area.appendChild(box);
