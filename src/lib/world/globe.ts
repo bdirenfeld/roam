@@ -13,13 +13,20 @@ export function fitZoom(w: number, h: number): number {
 export function isSideways(w: number, h: number): boolean {
   return h > 0 && w > h * 1.2;
 }
-/** The whole world once across the screen, showing Iceland to Buenos Aires however short the screen is. */
+/** The map's own top and bottom edges. */
+const EDGE_LAT = 85;
+/** Halfway between the top of Greenland and the foot of South America. */
+const LAND_MID_LAT = 14;
+/**
+ * The whole world on the screen, every coast of it (22 Dec 2026: "some parts look cut off").
+ * Drawn equirectangular, where a degree is the same size everywhere: the usual web map stretches
+ * the north so far that filling the width loses the top and the bottom.
+ */
 export function wallMap(w: number, h: number): { center: [number, number]; zoom: number } {
-  // Mercator's own up-and-down: the world is 2π wide in it.
-  const half = (h / w) * Math.PI;
-  const y = Math.min(0.61, half - 0.72);
-  const lat = (2 * Math.atan(Math.exp(y)) - Math.PI / 2) * (180 / Math.PI);
-  return { center: [8, lat], zoom: Math.log2(w / 512) };
+  // As wide as the screen, or wider on a squat one, so no edge of the map shows.
+  const world = Math.max(w, (h * 360) / (2 * EDGE_LAT));
+  const half = ((h / world) * 360) / 2;
+  return { center: [0, Math.max(0, Math.min(LAND_MID_LAT, EDGE_LAT - half))], zoom: Math.log2(world / 512) };
 }
 /**
  * A pin's size: a quarter smaller with the whole world in view, where they pile up, and full size

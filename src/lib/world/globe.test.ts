@@ -19,14 +19,16 @@ describe("a phone held sideways gets a wall map", () => {
     expect(isSideways(375, 420)).toBe(false);
     expect(isSideways(812, 0)).toBe(false);
   });
-  it("the world goes exactly once across, from Iceland to Buenos Aires, tall or short", () => {
-    const y = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
-    for (const [w, h] of [[812, 375], [915, 412], [740, 360], [900, 345]]) {
+  it("shows all the land, from the top of Greenland to the foot of South America, with no edge of the map", () => {
+    for (const [w, h] of [[812, 375], [915, 412], [740, 360], [900, 345], [640, 340]]) {
       const v = wallMap(w, h);
-      expect(512 * 2 ** v.zoom).toBeCloseTo(w, 5);
-      const half = (h / w) * Math.PI;
-      expect(y(v.center[1]) + half).toBeGreaterThan(y(64.15));
-      expect(y(v.center[1]) - half).toBeLessThan(y(-34.6));
+      const world = 512 * 2 ** v.zoom;
+      const half = ((h / world) * 360) / 2;
+      expect(v.center[1] + half).toBeGreaterThanOrEqual(82.9);
+      expect(v.center[1] + half).toBeLessThanOrEqual(85.001);
+      expect(v.center[1] - half).toBeLessThanOrEqual(-55);
+      expect(v.center[1] - half).toBeGreaterThanOrEqual(-85.001);
+      expect(world).toBeGreaterThanOrEqual(w - 0.001);
     }
   });
 });

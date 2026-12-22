@@ -10,7 +10,7 @@ import Link from "next/link";
 import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import WorldFx from "./WorldFx";
-import { COLOR, GROUND, ICON, INK, KINDS, NO_HOME_LNG, makeGlobe, type Globe } from "@/lib/world/globeMap";
+import { COLOR, GROUND, ICON, INK, KINDS, NO_HOME_LNG, SEA, makeGlobe, type Globe } from "@/lib/world/globeMap";
 import { isSideways, pinSize } from "@/lib/world/globe";
 import { putBackGlobe, takeGlobe } from "@/lib/world/warmGlobe";
 import { keepPlaces, keptPlaces } from "@/lib/world/keptPlaces";
@@ -425,7 +425,7 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
 
   // ── Screen ───────────────────────────────────────────────────────────────
   return (
-    <div className={`fixed inset-0 z-30 ${phone ? "" : "md:top-16"}`} style={{ background: GROUND }} data-testid="world-map">
+    <div className={`fixed inset-0 z-30 ${phone ? "" : "md:top-16"}`} style={{ background: sideways ? SEA : GROUND }} data-testid="world-map">
       <div ref={box} className="absolute inset-0" />
       <WorldFx map={mapRef.current} ready={ready} trips={trips} wishlist={wishlist} been={been} home={home} userId={userId} flat={sideways} />
 

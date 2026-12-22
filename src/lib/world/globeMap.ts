@@ -8,6 +8,8 @@ export const INK = "#1A1A2E";
 export const COLOR: Record<PinKind, string> = { booked: INK, been: "#1D9E75", wish: "#7C83D6" };
 export const KINDS: PinKind[] = ["booked", "been", "wish"];
 export const GROUND = "#F7F6F3";
+/** The map's own sea: behind the wall map, so nothing pale shows past its edges or before its land. */
+export const SEA = "#66CCFF";
 /** Where the globe faces when he has set no home. */
 export const NO_HOME_LNG = -35;
 
@@ -62,7 +64,7 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
   const first = viewOf(homeLng);
   let { flat, zoom: fit } = first;
   const map = new mb.Map({
-    container: el, style: "mapbox://styles/mapbox/streets-v12", projection: flat ? "mercator" : "globe",
+    container: el, style: "mapbox://styles/mapbox/streets-v12", projection: flat ? "equirectangular" : "globe",
     center: first.center, zoom: fit, minZoom: flat ? fit : -2, attributionControl: false, fadeDuration: 0,
     // Moved to another screen, it keeps its picture.
     preserveDrawingBuffer: true,
@@ -86,7 +88,7 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
       const show = () => { el.style.transition = "opacity 200ms ease-out"; el.style.opacity = "1"; };
       map.once("idle", show);
       setTimeout(show, TURN_MAX_MS);
-      map.setProjection(flat ? "mercator" : "globe");
+      map.setProjection(flat ? "equirectangular" : "globe");
     }
     if (whole && turned) { map.stop(); map.jumpTo({ center: next.center, zoom: fit, bearing: 0, pitch: 0 }); }
     else if (whole) map.setZoom(fit);
