@@ -3072,7 +3072,8 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 ### Sideways, the globe is a wall map (22 Dec 2026)
 - A phone held sideways (`isSideways` in lib/world/globe: wider than 1.2 × its height, so a keyboard never triggers it) gets a flat map of the whole world (`wallMap`). It is equirectangular on purpose: mercator filling the width cut off the top and bottom, and he saw it at once. `makeGlobe` switches the projection itself on Mapbox's resize; WorldMap's `sideways` only moves the controls (search is a round button, zoom goes top right). Computers always keep the globe.
 - TRAP: changing projection redraws the land a moment after the pins, so the map is hidden until "idle", then fades in. Behind it the screen is the map's own sea colour (`SEA`), which also hides the map's edges when it is dragged.
-- TRAP: a sideways phone is over 768px wide, so `md:` styles and MapPinPopup's computer card apply. Pass `small` to keep the phone's card.
+- TRAP: a sideways phone is over 768px wide, so `md:` styles and MapPinPopup's computer card apply. Pass `small` to keep the phone's card. The computer's top bar (z-40) shows too: the phone's map sits at z-45 to cover it, and a test page without that bar hid the bug. His own phone is 715 × 338 sideways (dpr 2.5), under 768, so test that size as well.
+- With the whole world in view the wall map cannot be moved, and zoomed in it stops at its edges (`wallBounds`, `hold` in globeMap). His ruling, 22 Dec.
 - The one-time scenes are drawn for a globe, so they wait while it is flat (WorldFx `flat`).
 - Pins (`pinSize`): three quarters size with the whole world in view, full size from zoom 3.2. Been with a journey to open is green, been without one is the same pin paler (`BEEN_SOFT`). This replaces hollow/filled, which he couldn't read. He rejected dots, push pins, and red and yellow the same day.
 

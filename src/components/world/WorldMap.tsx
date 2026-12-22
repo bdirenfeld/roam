@@ -425,11 +425,12 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
 
   // ── Screen ───────────────────────────────────────────────────────────────
   return (
-    <div className={`fixed inset-0 z-30 ${phone ? "" : "md:top-16"}`} style={{ background: sideways ? SEA : GROUND }} data-testid="world-map">
+    // On a phone it covers the computer's top bar too, which a sideways phone is wide enough to get.
+    <div className={`fixed inset-0 ${phone ? "z-[45]" : "z-30 md:top-16"}`} style={{ background: sideways ? SEA : GROUND }} data-testid="world-map">
       <div ref={box} className="absolute inset-0" />
       <WorldFx map={mapRef.current} ready={ready} trips={trips} wishlist={wishlist} been={been} home={home} userId={userId} flat={sideways} />
 
-      <div className={sideways ? "absolute top-3 left-[max(1rem,env(safe-area-inset-left))] w-[320px]" : "absolute top-3 inset-x-4 md:top-4 md:left-5 md:right-auto md:w-[380px]"}>
+      <div className={sideways ? `absolute top-3 left-[max(1rem,env(safe-area-inset-left))] ${searchShut ? "" : "w-[320px]"}` : "absolute top-3 inset-x-4 md:top-4 md:left-5 md:right-auto md:w-[380px]"}>
         <div className="flex items-center gap-2">
           <Link href="/trips" aria-label="Back to Journeys" title="Back to Journeys"
             className="relative w-9 h-9 md:w-10 md:h-10 flex-shrink-0 rounded-full bg-white flex items-center justify-center shadow-sm border border-gray-200">

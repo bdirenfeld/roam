@@ -107,3 +107,16 @@ describe("the map screen's stacking order", () => {
     expect(card - header, "card and header are adjacent").toBeGreaterThanOrEqual(5);
   });
 });
+
+describe("the world map on a phone held sideways", () => {
+  // 22 Dec 2026: 812px wide is past `md`, so the computer's top bar appeared over the map and hid
+  // Canada, northern Europe and the buttons. The map alone looked right in its own test.
+  it("covers the computer's top bar, and stays under the sheets", () => {
+    const map = /phone \? "z-\[(\d+)\]"/.exec(read("components/world/WorldMap.tsx"));
+    const bar = /position: "sticky",\s*top: 0,\s*zIndex: (\d+)/.exec(read("components/ui/DesktopMasthead.tsx"));
+    expect(map, "WorldMap no longer sets its phone layer").not.toBeNull();
+    expect(bar, "DesktopMasthead no longer sets its layer").not.toBeNull();
+    expect(Number(map![1])).toBeGreaterThan(Number(bar![1]));
+    expect(Number(map![1])).toBeLessThan(60);
+  });
+});

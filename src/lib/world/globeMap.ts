@@ -1,7 +1,7 @@
 // The world map's globe itself (22 Dec 2026): made here so that Journeys can draw it unseen
 // (lib/world/warmGlobe) and the world map screen can make the very same one when it has to.
 import type { PinKind } from "./pins";
-import { detailMinZoom, fitZoom, isSideways, pinSize, wallMap } from "./globe";
+import { detailMinZoom, fitZoom, isSideways, pinSize, wallBounds, wallMap } from "./globe";
 
 export const INK = "#1A1A2E";
 // Navy, green, periwinkle: told apart at a glance (9 Dec: the grey Been was too close to the others).
@@ -69,6 +69,31 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
     // Moved to another screen, it keeps its picture.
     preserveDrawingBuffer: true,
   });
+  // The wall map stays put with the whole world in view, and zoomed in it stops at its own edges
+  // (Brennan, 22 Dec 2026: it slid off the screen). It never tilts or turns. A globe does all of it.
+  const isWhole = () => map.getZoom() - fit < 0.05;
+  const hold = () => {
+    if (!flat) return;
+    if (isWhole()) map.dragPan.disable(); else map.dragPan.enable();
+    map.setMaxBounds(wallBounds(el.clientWidth, el.clientHeight, map.getZoom()));
+  };
+  const setHolds = () => {
+    if (flat) {
+      map.dragRotate.disable(); map.touchZoomRotate.disableRotation(); map.touchPitch.disable();
+      hold();
+    } else {
+      map.setMaxBounds(null as never);
+      map.dragPan.enable(); map.dragRotate.enable(); map.touchZoomRotate.enableRotation(); map.touchPitch.enable();
+    }
+  };
+  if (flat) setHolds();
+  map.on("zoom", hold);
+  // Pinched back out: the whole world, where it belongs.
+  map.on("zoomend", () => {
+    if (!flat || !isWhole()) return;
+    const { center } = viewOf(globe.homeLng), now = map.getCenter();
+    if (Math.abs(now.lng - center[0]) > 0.5 || Math.abs(now.lat - center[1]) > 0.5) map.easeTo({ center, zoom: fit, duration: 200 });
+  });
   // Turned sideways the globe opens out flat, and turned back it is a globe again: the whole world
   // each time, unless he has zoomed in himself, which keeps his place.
   const reshape = () => {
@@ -81,6 +106,7 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
     if (!turned && !resized) return;
     flat = next.flat;
     map.setMinZoom(null);
+    map.setMaxBounds(null as never);
     if (turned) {
       // The land is drawn again for the new shape, a moment after the pins: show them together.
       el.style.transition = "none";
@@ -94,6 +120,7 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
     else if (whole) map.setZoom(fit);
     // Smaller than this, the wall map would repeat the world.
     if (flat) map.setMinZoom(fit);
+    setHolds();
   };
   map.on("resize", reshape);
   const globe: Globe = {

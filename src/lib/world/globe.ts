@@ -29,6 +29,16 @@ export function wallMap(w: number, h: number): { center: [number, number]; zoom:
   return { center: [0, Math.max(0, Math.min(LAND_MID_LAT, EDGE_LAT - half))], zoom: Math.log2(world / 512) };
 }
 /**
+ * Where the middle of the wall map may go at a zoom, so the screen never runs past the map's edge
+ * ([west, south], [east, north]). With the whole world in view that is next to nowhere.
+ */
+export function wallBounds(w: number, h: number, zoom: number): [[number, number], [number, number]] {
+  const degree = (512 * Math.pow(2, zoom)) / 360;
+  const lng = Math.max(0, 180 - w / degree / 2);
+  const lat = Math.max(0, EDGE_LAT - h / degree / 2);
+  return [[-lng, -lat], [lng, lat]];
+}
+/**
  * A pin's size: a quarter smaller with the whole world in view, where they pile up, and full size
  * from country level (Brennan, 22 Dec 2026). The tapped one stands half as big again.
  */
