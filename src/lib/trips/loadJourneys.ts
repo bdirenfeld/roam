@@ -17,7 +17,7 @@ const MARKS_MAX_TRIPS = 6;
  */
 export async function loadJourneys(db: SupabaseClient, userId: string, covers?: (trips: Trip[]) => Promise<Trip[]>): Promise<Omit<Journeys, "familyDates"> | null> {
   const [{ data: profile }, trips, days] = await Promise.all([
-    db.from("users").select("avatar_url, has_paid, trip_credits, pass_until").eq("id", userId).maybeSingle(),
+    db.from("users").select("avatar_url, has_paid, trip_credits, pass_until, home_lat, home_lng").eq("id", userId).maybeSingle(),
     db.from("trips").select("*").order("start_date", { ascending: true }),
     db.from("days").select("id, trip_id, date").order("day_number", { ascending: true }),
   ]);

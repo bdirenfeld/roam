@@ -11,7 +11,7 @@ import type { Trip } from "@/types/database";
 
 export interface Journeys {
   userId: string;
-  profile: { avatar_url: string | null; has_paid?: boolean | null; trip_credits?: number | null; pass_until?: string | null } | null;
+  profile: { avatar_url: string | null; has_paid?: boolean | null; trip_credits?: number | null; pass_until?: string | null; home_lat?: number | null; home_lng?: number | null } | null;
   trips: Trip[];
   days: { id: string; trip_id: string; date: string }[];
   marks: Record<string, BookingMark[]>;

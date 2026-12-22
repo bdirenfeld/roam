@@ -7,9 +7,10 @@
 // whose version of a stop wins: lib/offline/tripCopy.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import DayViewClient, { type DayCopy } from "./DayViewClient";
 import { FRESH_MS, seedDay } from "@/lib/offline/tripSync";
+import { useFreshPage } from "@/hooks/useFreshPage";
 import { useTripSync } from "@/hooks/useTripSync";
 import type { Card } from "@/types/database";
 import { journeyCoords } from "@/lib/map/journeyFrame";
@@ -22,7 +23,6 @@ const dayInPath = (path: string | null) => /\/days\/([^/?#]+)/.exec(path ?? "")?
 export default function DayHost(props: Props) {
   const { trip, dayWithCards, servedAt } = props;
   const pathname = usePathname();
-  const router = useRouter();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sync = useMemo(() => seedDay(dayWithCards.id, { trip, days: props.days, cards: dayWithCards.cards }, !!props.readOnly, servedAt), [trip.id, dayWithCards.id, servedAt]);
   const { copy, version } = useTripSync(sync, servedAt);
@@ -69,19 +69,8 @@ export default function DayHost(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trip.id, copy, version]);
 
-  // Its page too, in full, so the tap does not wait on the server. The router keeps a full
-  // fetch 60 s (next.config staleTimes): asked again every 50 s while on screen, ten minutes at most.
-  // Here, not in DayViewClient, which remounts on every date tapped.
-  useEffect(() => {
-    if (window.innerWidth >= 768) return; // the button is the phone's
-    const full = { kind: "full" } as unknown as Parameters<typeof router.prefetch>[1];
-    const fetchMap = () => { if (!document.hidden) router.prefetch(`/trips/${trip.id}/map`, full); };
-    fetchMap();
-    const every = setInterval(fetchMap, 50_000);
-    const stop = setTimeout(() => clearInterval(every), 10 * 60_000);
-    return () => { clearInterval(every); clearTimeout(stop); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trip.id]);
+  // Its page too, in full. Here, not in DayViewClient, which remounts on every date tapped.
+  useFreshPage(`/trips/${trip.id}/map`, () => window.innerWidth < 768); // the button is the phone's
 
   const shown = useMemo(() => {
     const day = copy.days.find((d) => d.id === dayId) ?? dayWithCards;

@@ -5,51 +5,34 @@
 // a hollow pin for a place with no journey behind it,
 // a search box that adds to the wishlist (the same list Your year shows), and a tapped wishlist
 // pin opens the trip map's own card (MapPinPopup) with Google's kind, description and reviews.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import "mapbox-gl/dist/mapbox-gl.css";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import WorldFx from "./WorldFx";
-import { fitZoom, detailMinZoom } from "@/lib/world/globe";
+import { COLOR, GROUND, ICON, INK, KINDS, NO_HOME_LNG, makeGlobe, type Globe } from "@/lib/world/globeMap";
+import { putBackGlobe, takeGlobe } from "@/lib/world/warmGlobe";
+import { keepPlaces, keptPlaces } from "@/lib/world/keptPlaces";
+import { journeysAt, journeysHere } from "@/lib/offline/journeys";
+import { tripHref } from "@/lib/tripHref";
 import { ringKeyframes, ringTimings, RING_STYLE, RING_TOTAL_MS } from "@/lib/world/saveRing";
 import TripCard from "@/components/ui/TripCard";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { compactAddress } from "@/lib/wishlist/climate";
 import { fetchPredictions, predMain, predSecondary, type Prediction } from "@/lib/places/predictions";
-import { countByKind, shownPins, subCounts, worldPins, type PinKind, type WorldPin } from "@/lib/world/pins";
+import { countByKind, pinFeatures, shownPins, subCounts, worldPins, type PinKind, type WorldPin } from "@/lib/world/pins";
 import { googleSummary } from "@/lib/world/googleFacts";
 import { CategoryPill, FilterToggle, SubPill } from "@/components/map/FilterPills";
 import { fetchAbout } from "@/lib/world/about";
 import { tapFilter } from "@/lib/map/tapFilter";
 import type { BeenPlace, Card, Place, Trip, WishlistDestination } from "@/types/database";
 
-const INK = "#1A1A2E";
-// Navy, green, periwinkle: told apart at a glance (9 Dec: the grey Been was too close to the others).
-const COLOR: Record<PinKind, string> = { booked: INK, been: "#1D9E75", wish: "#7C83D6" };
 const LABEL: Record<PinKind, string> = { booked: "Booked", been: "Been", wish: "Wishlist" };
-const KINDS: PinKind[] = ["booked", "been", "wish"];
-const GROUND = "#F7F6F3";
 
 export type WishWithPlace = Pick<WishlistDestination, "id" | "name" | "location" | "lat" | "lng" | "why" | "place_id" | "about"> & { place: Place | null };
 /** A place he has been with no journey, with its Google place for the card. */
 export type BeenWithPlace = Pick<BeenPlace, "id" | "name" | "lat" | "lng"> & Partial<Pick<BeenPlace, "year" | "about" | "place_id">> & { place?: Place | null };
-
-const ICON: Record<PinKind, string> = {
-  booked: `<path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 00-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="white"/>`,
-  been: `<path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
-  wish: `<path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0112 8a4.3 4.3 0 017.5 2.5c0 5.4-7.5 10-7.5 10z" fill="white"/>`,
-};
-/** A pin: filled in the kind's colour with a white icon, or hollow (white, coloured edge and icon) for a place with no journey. */
-function pinImage(kind: PinKind, hollow = false): Promise<HTMLImageElement> {
-  const icon = hollow ? ICON[kind].replace(/white/g, COLOR[kind]) : ICON[kind];
-  const body = hollow
-    ? `<path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="white" stroke="${COLOR[kind]}" stroke-width="2.2"/>`
-    : `<path d="M13 31s10.5-9.8 10.5-18A10.5 10.5 0 002.5 13c0 8.2 10.5 18 10.5 18z" fill="${COLOR[kind]}" stroke="white" stroke-width="1.6"/>`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="52" height="64" viewBox="0 0 26 32">${body}
-    <g transform="translate(6.4 6.2) scale(0.55)">${icon}</g></svg>`;
-  return new Promise((res) => { const i = new Image(52, 64); i.onload = () => res(i); i.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
-}
 
 /** A wishlist entry or a past place as the trip card expects a card: its place, and any note. */
 function placeCard(key: string, name: string, lat: number | null, lng: number | null, location: string | null, place: Place | null | undefined, note?: string | null): Card | null {
@@ -79,14 +62,25 @@ interface Props {
   hrefByTrip: Record<string, string>;
   userId: string | null;
   phone: boolean;
+  /** When the server was asked: a page fetched ahead can be a minute old. */
+  servedAt?: number;
   /** A pin open on arrival (`wish:<id>` / `trip:<id>`): the phone check's screens. */
   initialSelected?: string;
 }
 
-export default function WorldMap({ trips, wishlist: initialWish, home, been: initialBeen = [], hrefByTrip, userId, phone, initialSelected }: Props) {
+export default function WorldMap({ trips: servedTrips, wishlist: initialWish, home, been: initialBeen = [], hrefByTrip, userId, phone, servedAt = 0, initialSelected }: Props) {
   const { toast } = useToast();
-  const [wishlist, setWishlist] = useState<WishWithPlace[]>(initialWish);
-  const [been, setBeen] = useState<BeenWithPlace[]>(initialBeen);
+  // Newer here than on the page: the places as last shown, and the phone's own list of journeys.
+  const [wishlist, setWishlist] = useState<WishWithPlace[]>(() => keptPlaces(userId, servedAt)?.wishlist ?? initialWish);
+  const [been, setBeen] = useState<BeenWithPlace[]>(() => keptPlaces(userId, servedAt)?.been ?? initialBeen);
+  const [trips] = useState<Trip[]>(() => {
+    const here = journeysHere();
+    return servedAt && here && here.userId === userId && journeysAt() > servedAt ? here.trips : servedTrips;
+  });
+  const opened = useRef({ wishlist, been });
+  useEffect(() => {
+    if (opened.current.wishlist !== wishlist || opened.current.been !== been) keepPlaces(userId, wishlist, been);
+  }, [userId, wishlist, been]);
   // The trip map's Filter (FilterPills, lib/map/tapFilter): a tap narrows to that kind, again shows
   // everything; with one kind chosen its sub-pills open above it (Cities, Nature … / Journeys, Places).
   const [filterOpen, setFilterOpen] = useState(false);
@@ -114,63 +108,54 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
   const selBeen = sel?.beenId ? been.find((b) => b.id === sel.beenId) ?? null : null;
 
   // ── The map, once ────────────────────────────────────────────────────────
-  useEffect(() => {
-    let map: import("mapbox-gl").Map | null = null;
+  // The one Journeys has already drawn (lib/world/warmGlobe), before the first paint; else a new one.
+  useLayoutEffect(() => {
+    const homeLng = home?.lng ?? NO_HOME_LNG;
+    let globe: Globe | null = null;
     let gone = false;
-    import("mapbox-gl").then(async (m) => {
-      if (gone || !box.current) return;
-      const mapboxgl = m.default;
-      mbRef.current = mapboxgl;
-      mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
-      let fit = fitZoom(box.current.clientWidth, box.current.clientHeight);
-      map = new mapboxgl.Map({
-        container: box.current, style: "mapbox://styles/mapbox/streets-v12", projection: "globe",
-        center: [home?.lng ?? -35, 30], zoom: fit, attributionControl: false, fadeDuration: 0,
-      });
+    let release = () => {};
+    const use = (g: Globe) => {
+      globe = g;
+      const map = g.map;
       mapRef.current = map;
-      // Turned sideways (or back): refit the globe, unless he has zoomed in himself.
-      map.on("resize", () => {
-        if (!map || !box.current) return;
-        const next = fitZoom(box.current.clientWidth, box.current.clientHeight);
-        if (Math.abs(map.getZoom() - fit) < 0.05 && Math.abs(next - fit) > 0.01) map.setZoom(next);
-        fit = next;
-      });
-      map.on("style.load", async () => {
-        if (!map) return;
-        // A plain ground around the globe instead of space and stars; the fog starts far past the
-        // globe (its range tops out at 20), so pins and land keep their colour at world zoom.
-        map.setFog({ color: GROUND, "high-color": GROUND, "space-color": GROUND, "horizon-blend": 0.02, "star-intensity": 0, range: [15, 20] } as never);
-        // Countries and coastlines on the globe; names and roads come in as he zooms (lib/world/globe).
-        for (const l of map.getStyle()?.layers ?? []) {
-          const from = detailMinZoom(l as { id: string; type: string; minzoom?: number });
-          if (from != null) map.setLayerZoomRange(l.id, from, (l as { maxzoom?: number }).maxzoom ?? 24);
-        }
-        for (const k of KINDS) if (!map.hasImage(`pin-${k}`)) map.addImage(`pin-${k}`, await pinImage(k), { pixelRatio: 2 });
-        if (!map.hasImage("pin-been-hollow")) map.addImage("pin-been-hollow", await pinImage("been", true), { pixelRatio: 2 });
-        map.addSource("pins", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-        map.addLayer({
-          id: "pins", type: "symbol", source: "pins",
-          layout: {
-            "icon-image": ["get", "icon"], "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true,
-            "symbol-sort-key": ["match", ["get", "kind"], "booked", 2, "been", 1, 0], "symbol-z-order": "source",
-            "text-field": ["get", "label"], "text-size": 12.5, "text-variable-anchor": ["top", "left", "right"], "text-radial-offset": 0.5,
-            "text-font": ["DIN Pro Medium", "Arial Unicode MS Regular"], "text-optional": true,
-          },
-          paint: { "text-color": INK, "text-halo-color": "#fff", "text-halo-width": 1.6 },
-        });
-        map.on("click", "pins", (e) => {
-          const key = e.features?.[0]?.properties?.key as string | undefined;
-          if (key) { e.preventDefault(); setSelected(key); }
-        });
-        map.on("click", (e) => { if (!e.defaultPrevented) setSelected(null); });
-        map.on("mouseenter", "pins", () => { map!.getCanvas().style.cursor = "pointer"; });
-        map.on("mouseleave", "pins", () => { map!.getCanvas().style.cursor = ""; });
-        // Moving the map by hand puts the card away; it would float off its pin.
-        map.on("dragstart", () => setSelected(null));
+      mbRef.current = g.mb;
+      const onPin = (e: import("mapbox-gl").MapMouseEvent) => {
+        const key = e.features?.[0]?.properties?.key as string | undefined;
+        if (key) { e.preventDefault(); setSelected(key); }
+      };
+      const onMap = (e: import("mapbox-gl").MapMouseEvent) => { if (!e.defaultPrevented) setSelected(null); };
+      const over = () => { map.getCanvas().style.cursor = "pointer"; };
+      const out = () => { map.getCanvas().style.cursor = ""; };
+      // Moving the map by hand puts the card away; it would float off its pin.
+      const onDrag = () => setSelected(null);
+      const listen = () => {
+        map.on("click", "pins", onPin);
+        map.on("click", onMap);
+        map.on("mouseenter", "pins", over);
+        map.on("mouseleave", "pins", out);
+        map.on("dragstart", onDrag);
+        release = () => {
+          map.off("click", "pins", onPin);
+          map.off("click", onMap);
+          map.off("mouseenter", "pins", over);
+          map.off("mouseleave", "pins", out);
+          map.off("dragstart", onDrag);
+          out();
+        };
         setReady(true);
-      });
+      };
+      if (g.ready) listen(); else void g.whenReady.then(() => { if (!gone) listen(); });
+    };
+    const drawn = box.current ? takeGlobe(box.current, homeLng) : null;
+    if (drawn) use(drawn);
+    else void import("mapbox-gl").then((m) => {
+      if (gone || !box.current) return;
+      const el = document.createElement("div");
+      el.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
+      box.current.appendChild(el);
+      use(makeGlobe(m.default, el, homeLng, process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? ""));
     });
-    return () => { gone = true; map?.remove(); mapRef.current = null; };
+    return () => { gone = true; release(); mapRef.current = null; if (globe) putBackGlobe(globe, phone); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -179,14 +164,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
     const map = mapRef.current;
     if (!ready || !map) return;
     const src = map.getSource("pins") as import("mapbox-gl").GeoJSONSource | undefined;
-    src?.setData({
-      type: "FeatureCollection",
-      features: shownPins(pins, kinds, subs).map((p) => ({
-        type: "Feature",
-        properties: { key: p.key, kind: p.kind, icon: `pin-${p.kind}${p.hollow ? "-hollow" : ""}`, label: p.kind === "booked" || p.key === selected ? p.name : "" },
-        geometry: { type: "Point", coordinates: [p.lng, p.lat] },
-      })),
-    });
+    src?.setData(pinFeatures(shownPins(pins, kinds, subs), selected));
     map.setLayoutProperty("pins", "icon-size", selected ? ["case", ["==", ["get", "key"], selected], 1.5, 1] : 1);
   }, [ready, pins, kinds, subs, selected]);
 
@@ -479,7 +457,7 @@ export default function WorldMap({ trips, wishlist: initialWish, home, been: ini
         // On its pin, above it, with the pin's own point showing below.
         <div className="fixed z-40 w-[210px] rounded-2xl overflow-hidden shadow-xl bg-white p-1.5" data-testid="world-trip-card"
           style={{ left: anchor.x, top: anchor.y, transform: "translate(-50%, calc(-100% - 28px))" }}>
-          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id]} owner={selTrip.user_id === userId} phone={phone} menu={false} compact />
+          <TripCard trip={selTrip} href={hrefByTrip[selTrip.id] ?? tripHref(selTrip.id, { phone, owner: selTrip.user_id === userId })} owner={selTrip.user_id === userId} phone={phone} menu={false} compact />
         </div>
       )}
 

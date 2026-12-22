@@ -3063,6 +3063,12 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
   not take `md:top-16` when `phone` (812 wide crosses `md`, which leaves a blank masthead band).
 - The phone viewer takes `--land`, `--q=worldfx=<kind>` and `--at=<ms,...>` (timed shots) for checking these.
 
+### The globe is drawn before the tap (22 Dec 2026)
+- "Opening the wish list view with the globe takes too long": nothing began until the tap. Now Journeys (JourneysHost) makes the globe off screen 0.6 s after it settles, pins on it (`lib/world/warmGlobe`), and fetches `/world` in full (`hooks/useFreshPage`, shared with the day's journey map). WorldMap takes that globe in a layout effect and gives it back on closing, so reopening is instant too.
+- `lib/world/globeMap.makeGlobe` is the only maker of the globe, its style and its pin layer. WorldMap adds only its taps, and takes them off (`release`) before giving the globe back.
+- The pins must be drawn ahead too: the first symbols take the map about two seconds, long after the globe shows.
+- A page fetched ahead can be a minute old. `lib/world/keptPlaces` (places as last shown) and the phone's own journey list win over it, by `servedAt`. Any new data on /world needs the same care.
+
 ### World map: Wishlist / Been (9 Dec 2026)
 - Search results carry two buttons, **Wishlist** and **Been** (`addPlace(p, kind)`); the Filter no longer decides where a search saves.
 - A world-map place card shows `KindSwitch` (Wishlist | Been) beside Plan a journey; moving calls `wishToBeen` / `beenToWish` in WorldMap (insert the other table's row, delete this one, toast with Undo). No dropdown: he rejected the in-card list as too big.

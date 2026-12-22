@@ -73,6 +73,18 @@ export function worldPins(trips: TripRow[], wishlist: WishRow[], home: { lat: nu
   return pins;
 }
 
+/** The pins as the map draws them. Booked ones carry their name, and so does the one tapped. */
+export function pinFeatures(pins: WorldPin[], selected: string | null = null): GeoJSON.FeatureCollection {
+  return {
+    type: "FeatureCollection",
+    features: pins.map((p) => ({
+      type: "Feature",
+      properties: { key: p.key, kind: p.kind, icon: `pin-${p.kind}${p.hollow ? "-hollow" : ""}`, label: p.kind === "booked" || p.key === selected ? p.name : "" },
+      geometry: { type: "Point", coordinates: [p.lng, p.lat] },
+    })),
+  };
+}
+
 /** A kind's sub-pills that have pins, in order, with their counts (the trip map's sub-type row). */
 export function subCounts(pins: WorldPin[], kind: PinKind): { sub: string; n: number }[] {
   const order: readonly string[] = kind === "wish" ? WISH_KINDS : kind === "been" ? BEEN_SUBS : [];

@@ -14,6 +14,7 @@ import type { Trip } from "@/types/database";
 export default async function WorldPage() {
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
+  const servedAt = Date.now();
 
   const [{ data: trips }, { data: me }, { data: wish }, { data: been }] = await Promise.all([
     supabase.from("trips").select("*").order("start_date", { ascending: true }),
@@ -41,6 +42,7 @@ export default async function WorldPage() {
       hrefByTrip={hrefByTrip}
       userId={user?.id ?? null}
       phone={phone}
+      servedAt={servedAt}
     />
   );
 }
