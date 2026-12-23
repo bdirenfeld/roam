@@ -175,7 +175,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
         // The same columns the connector's get_booking_links reads (lib/booking/load).
         supabase.from("trips").select(TRIP_COLUMNS).eq("id", tripId).maybeSingle(),
         supabase.from("days").select(DAY_COLUMNS).eq("trip_id", tripId),
-        supabase.from("cards").select(CARD_COLUMNS).eq("trip_id", tripId).not("day_id", "is", null),
+        supabase.from("cards").select(CARD_COLUMNS).eq("trip_id", tripId).not("day_id", "is", null).not("archived", "is", true),
         supabase.from("people").select(PEOPLE_COLUMNS).eq("trip_id", tripId),
       ]);
       const uid = session?.session?.user?.id ?? null;

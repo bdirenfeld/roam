@@ -45,7 +45,7 @@ async function loadBookingMarks(db: SupabaseClient, userId: string, trips: Trip[
     const [{ data: me }, perTrip] = await Promise.all([
       db.from("users").select("home_airport, home_country, passport_country").eq("id", userId).maybeSingle(),
       Promise.all(trips.map((t) => Promise.all([
-        db.from("cards").select("id, day_id, place_id, status, confirmed, start_time, end_time, details, place:places(sub_type, title, address)").eq("trip_id", t.id).not("day_id", "is", null),
+        db.from("cards").select("id, day_id, place_id, status, confirmed, start_time, end_time, details, place:places(sub_type, title, address)").eq("trip_id", t.id).not("day_id", "is", null).not("archived", "is", true),
         db.from("people").select("birthdate").eq("trip_id", t.id),
       ]))),
     ]);

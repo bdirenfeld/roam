@@ -24,7 +24,7 @@ export async function loadCheckInput(db: SupabaseClient, tripId: string, userId:
   const [trip, days, cards, people, me] = await Promise.all([
     db.from("trips").select(TRIP_COLUMNS).eq("id", tripId).maybeSingle(),
     db.from("days").select(DAY_COLUMNS).eq("trip_id", tripId),
-    db.from("cards").select(CARD_COLUMNS).eq("trip_id", tripId).not("day_id", "is", null),
+    db.from("cards").select(CARD_COLUMNS).eq("trip_id", tripId).not("day_id", "is", null).not("archived", "is", true),
     db.from("people").select(PEOPLE_COLUMNS).eq("trip_id", tripId),
     db.from("users").select(HOME_COLUMNS).eq("id", userId).maybeSingle(),
   ]);
