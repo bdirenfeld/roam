@@ -22,14 +22,18 @@ export async function GET(request: Request) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (!code) {
+  // Google signed them in on our own address (auth/google): the session is already there.
+  const signedIn = searchParams.get("signed_in") === "1";
+  if (!code && !signedIn) {
     const loginUrl = new URL("/login", origin);
     loginUrl.searchParams.set("error", "no_code");
     return NextResponse.redirect(loginUrl);
   }
 
   const supabase = await createClient();
-  const { data, error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+  const { data, error: exchangeError } = code
+    ? await supabase.auth.exchangeCodeForSession(code)
+    : await supabase.auth.getUser();
 
   if (exchangeError || !data.user) {
     const loginUrl = new URL("/login", origin);

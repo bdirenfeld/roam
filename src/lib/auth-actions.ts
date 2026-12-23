@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { siteUrl } from "@/lib/siteUrl";
+import { directGoogleHost, GOOGLE_COOKIE, startGoogle } from "@/lib/googleSignIn";
 
 // The live address, a branch's own test address, or localhost (lib/siteUrl).
 const returnTo = async () => `${siteUrl({
@@ -24,7 +25,6 @@ async function connectorPending(next: string): Promise<boolean> {
 }
 
 export async function signInWithGoogle(next?: string) {
-  const supabase = await createClient();
 
   // Store `next` in a short-lived cookie instead of embedding it in the redirectTo
   // URL. Supabase requires an exact allowlist match on redirectTo — any query param
@@ -41,10 +41,20 @@ export async function signInWithGoogle(next?: string) {
     });
   }
 
+  // The live addresses go straight to Google and back (lib/googleSignIn). The cookie has to come
+  // along on Google's post, so it is the one cookie here that is not "lax".
+  const host = (await headers()).get("host");
+  if (process.env.VERCEL_ENV !== "preview" && directGoogleHost(host)) {
+    const { url, cookie } = startGoogle(host);
+    (await cookies()).set(GOOGLE_COOKIE, cookie, { path: "/auth/google", maxAge: 60 * 10, httpOnly: true, sameSite: "none", secure: true });
+    redirect(url);
+  }
+
   // Clean URL with no query params — add exactly this to Supabase → Auth → Redirect URLs:
   // https://planwithroam.com/auth/callback and https://roam-roan.vercel.app/auth/callback
   const redirectTo = await returnTo();
 
+  const supabase = await createClient();
   const { data } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: { redirectTo },
