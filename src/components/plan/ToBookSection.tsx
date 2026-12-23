@@ -10,18 +10,19 @@
 //     stay read as "book another hotel", 6 Oct 2026).
 //   - The MARK opens the small menu: Booked / Not needed / Clear, "What did it
 //     cost?" after a hand Booked (the budget counts it, lib/budget/booked).
-//   - One primary button, "Book N on Kayak": every row still to book, Kayak
-//     tabs first, then Where to stay (lib/booking/search). A tab the browser
-//     blocked (an iPhone may allow only the first) waits as "Next: Car ↗".
+//   - Each row is one line, in the box Settings' rows sit in (22 Dec 2026, Brennan: "too big and
+//     cumbersome"). Gone with it: "Book N on Kayak" (the rows open Kayak), "Add one yourself"
+//     ("the whole point is to upload"; a file Roam can't read still opens the sheet to type it in)
+//     and the "Everything's booked" line (the ticks say it).
 //   - Back from Kayak: each row that opened a Kayak tab and is still ○ asks
-//     "Did you book it?" in place of its line — Booked (the menu's Booked,
+//     "Did you book it?" in place of its line — Yes (the menu's Booked,
 //     then "What did it cost?") or Not yet (7 Oct 2026, delight audit, mock
 //     approved; lib/booking/didYouBook). Where to stay is in-app: never asks.
 //   - "Upload a booking" is one button at the top (27 Nov 2026, mock approved:
 //     "one button is better"; it was a quiet link under Book on Kayak, "at the very
 //     bottom"). Roam reads the file and puts it in its row, so one button serves
 //     all three. Uploaded files sit in their row; anything matching no row is
-//     "Other files (n)". "Add one yourself" stays a quiet link at the bottom.
+//     "Other files (n)".
 // The owner's choices live in trips.booking_checklist.
 // Owner only: anyone else gets DocumentsSheet's plain file list (onOwner tells
 // it which), and the shared link never shows Bookings at all.
@@ -30,16 +31,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { queuedUpdate } from "@/lib/offline/queuedWrite";
 import { currencyForDestination, homeCurrencyFor } from "@/lib/budget/currency";
 import {
   checklistRows, costCurrencies, costLabel, needsAirports, readChecklist, readCosts, storeChecklist, withChoice,
   type CheckCard, type CheckInput, type CheckRow, type Choice, type Cost, type RowKey,
 } from "@/lib/booking/checklist";
-import { bookLabel, runSteps, searchSteps, whereToStayHref, type Step } from "@/lib/booking/search";
+import { whereToStayHref } from "@/lib/booking/search";
 import { toursRow } from "@/lib/booking/viator";
 import { CARD_COLUMNS, DAY_COLUMNS, HOME_COLUMNS, PEOPLE_COLUMNS, TRIP_COLUMNS } from "@/lib/booking/load";
-import { filesFor, openable, otherFiles, rowLine, rowTap, type BookingFile } from "@/lib/booking/files";
+import { filesFor, nightsFirst, openable, otherFiles, rowLine, rowTap, type BookingFile } from "@/lib/booking/files";
 import { asking, readOpened, sessionStore, withOpened, withoutOpened, writeOpened } from "@/lib/booking/didYouBook";
 
 const INK = "#1A1A2E";
@@ -92,13 +94,8 @@ export function ReadingLine({ label }: { label?: string }) {
   );
 }
 
-/** Opens a Kayak tab. No "noopener" feature: with it window.open returns null
- *  even when the tab opened, and a blocked popup could not be told apart. */
-function openTab(url: string): Window | null {
-  const w = window.open(url, "_blank");
-  if (w) { try { w.opener = null; } catch { /* cross-origin already */ } }
-  return w;
-}
+/** A row's name column, so every line starts at the same place. */
+const NAME = "w-[62px] flex-shrink-0 text-[14.5px] font-semibold";
 
 interface Props {
   tripId: string;
@@ -110,8 +107,6 @@ interface Props {
   onOpenFile?: (f: BookingFile) => void;
   /** The upload; absent on a read-only host. */
   onImport?: () => void;
-  /** Adds a booking by hand (17 Nov 2026): the same "Your bookings" sheet, empty. */
-  onAddByHand?: () => void;
   /** Takes an upload record off the list (the file and its cards stay). */
   onRemoveDocument?: (id: string) => void;
   /** Tells the host whether this is the owner, once known. */
@@ -123,7 +118,7 @@ interface Props {
   extraRow?: React.ReactNode;
 }
 
-export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile, onImport, onAddByHand, onRemoveDocument, onOwner, reading, readingLabel, extraRow }: Props) {
+export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile, onImport, onRemoveDocument, onOwner, reading, readingLabel, extraRow }: Props) {
   const { toast } = useToast();
   const router = useRouter();
   const [data, setData] = useState<Loaded | null>(null);
@@ -136,8 +131,6 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
   // A row with several files unfolds them under it.
   const [unfolded, setUnfolded] = useState<RowKey | null>(null);
   const [showOther, setShowOther] = useState(false);
-  // Tabs a browser blocked, one "Next" tap each.
-  const [queue, setQueue] = useState<Step[]>([]);
   const [costFor, setCostFor] = useState<RowKey | null>(null);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("");
@@ -276,19 +269,9 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
     router.push(whereToStayHref(tripId, desktop));
   }, [onLeave, router, tripId]);
 
-  const run = useCallback((steps: Step[]) => {
-    const phone = typeof window !== "undefined" && window.matchMedia?.("(min-width: 768px)").matches !== true;
-    const r = runSteps(steps, openTab, phone);
-    remember(r.opened);
-    setQueue(r.rest);
-    if (r.stay) goStays();
-  }, [goStays, remember]);
-
   if (!data) return null;
   const rows = checklistRows({ ...data, airports });
   const stayInApp = data.trip.cruise !== true;
-  const steps = searchSteps(rows, stayInApp);
-  const label = bookLabel(steps);
   const others = otherFiles(files);
   const currencies = costCurrencies(data.currency, data.local).options;
   const asks = asking(rows, asked);
@@ -338,17 +321,19 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
           )}
         </button>
       )}
+      <div className={BOXED_ROWS} data-testid="bookings-rows">
       {rows.map((r) => {
         const mine = filesFor(r.key, files);
         const canOpen = openable(mine);
         const tapped = rowTap(r, files, stayInApp);
         const tapsTo = tapped.kind;
-        const rowClass = "flex-1 min-w-0 flex items-center gap-2 py-[13px] pl-1.5 text-left active:opacity-70";
+        const rowClass = "flex-1 min-w-0 flex items-center gap-2 min-h-[44px] py-1.5 pl-1.5 text-left active:opacity-70";
         const body = (
           <>
-            <span className="flex-1 min-w-0">
-              <span className="block text-[15px] font-semibold" style={{ color: r.state === "skip" ? CAPTION : INK }}>{r.title}</span>
-              <span className="block text-[12.5px] mt-0.5 leading-snug" style={{ color: CAPTION }}>{rowLine(r, files)}</span>
+            <span className="flex-1 min-w-0 flex items-baseline">
+              <span className={NAME} style={{ color: r.state === "skip" ? CAPTION : INK }}>{r.title}</span>
+              {/* Still to book, the line says what to do, so it may take a second line; done, it is cut short. */}
+              <span className={`flex-1 min-w-0 text-[13px] leading-snug ${r.state === "open" ? "line-clamp-2" : "truncate"}`} style={{ color: CAPTION }}>{r.key === "stays" ? nightsFirst(rowLine(r, files)) : rowLine(r, files)}</span>
             </span>
             <span aria-hidden="true" className="text-[17px] flex-shrink-0" style={{ color: FAINT }}>›</span>
           </>
@@ -356,16 +341,16 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
         // Back from Kayak and still ○: the question sits where the line was.
         // Not a link any more, so its two buttons are not inside one.
         const question = asks.has(r.key) ? (
-          <span className="flex-1 min-w-0 py-[13px] pl-1.5" data-testid={`to-book-${r.key}-ask`}>
-            <span className="block text-[15px] font-semibold" style={{ color: INK }}>{r.title}</span>
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5 text-[12.5px] leading-snug" style={{ color: CAPTION }}>
+          <span className="flex-1 min-w-0 min-h-[44px] py-1.5 pl-1.5 flex items-center" data-testid={`to-book-${r.key}-ask`}>
+            <span className={NAME} style={{ color: INK }}>{r.title}</span>
+            <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-snug" style={{ color: CAPTION }}>
               <span>Did you book it?</span>
               {/* 44px tall to the finger, same look (7 Oct 2026, re-audit): the
                   Toast's Undo technique; sideways only half the 8px gap, so
                   Booked and Not yet never reach each other. */}
               <button type="button" onClick={() => void choose(r.key, "booked", r.title)} className="relative px-2.5 py-[3px] rounded-full font-semibold" style={{ color: GREEN, boxShadow: `inset 0 0 0 1.5px ${GREEN}` }}>
                 <span aria-hidden="true" data-testid="ask-booked-target" className="absolute -inset-y-[11px] -inset-x-1" />
-                Booked
+                Yes
               </button>
               <button type="button" onClick={() => forget(r.key)} className="relative px-1.5 py-[3px]" style={{ color: CAPTION }}>
                 <span aria-hidden="true" data-testid="ask-not-yet-target" className="absolute -inset-y-[11px] -inset-x-1" />
@@ -376,7 +361,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
         ) : null;
         const docs = mine.filter((f) => f.source === "document");
         return (
-          <div key={r.key} style={{ borderTop: `1px solid ${RULE}` }}>
+          <div key={r.key} className="pl-4 pr-3.5">
             <div className="relative flex items-center" data-testid={`to-book-${r.key}`} data-state={r.state}>
               <button
                 type="button"
@@ -403,7 +388,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
                 <button type="button" onClick={() => tap(r)} data-testid={`to-book-${r.key}-row`} className={rowClass}>{body}</button>
               ))}
               {menu === r.key && (
-                <div role="menu" className="absolute left-0 top-[46px] z-20 bg-white rounded-xl overflow-hidden grid text-[13px] min-w-[180px]"
+                <div role="menu" ref={(el) => el?.scrollIntoView?.({ block: "nearest" })} className="absolute left-0 top-[46px] z-20 bg-white rounded-xl overflow-hidden grid text-[13px] min-w-[180px]"
                   style={{ border: `1px solid ${RULE}`, boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>
                   <button type="button" role="menuitem" onClick={() => choose(r.key, "booked", r.title)} className={`${item} font-semibold`} style={{ color: INK }}>Booked</button>
                   <button type="button" role="menuitem" onClick={() => choose(r.key, "skip", r.title)} className={item} style={{ color: CAPTION, borderTop: `1px solid ${RULE}` }}>Not needed</button>
@@ -497,56 +482,23 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
       })}
       {/* Tours on Viator (2 Dec 2026): optional, so not a checklist row — no menu, not in Book on
           Kayak. ✓ once a tour on the days is Booked; the row always opens Viator with Roam's tag. */}
-      <div style={{ borderTop: `1px solid ${RULE}` }}>
+      <div className="pl-4 pr-3.5">
         <div className="relative flex items-center" data-testid="to-book-tours" data-state={tours.state}>
-          {/* No empty circle: tours are optional, so an open one would read as a job left. */}
-          <span aria-hidden="true" className="-ml-[10px] w-11 h-11 grid place-items-center flex-shrink-0">{tours.state === "booked" && <Mark state="booked" />}</span>
-          <a href={tours.url} target="_blank" rel="noopener noreferrer sponsored" data-testid="to-book-tours-row" className="flex-1 min-w-0 flex items-center gap-2 py-[13px] pl-1.5 text-left active:opacity-70">
-            <span className="flex-1 min-w-0">
-              <span className="block text-[15px] font-semibold" style={{ color: INK }}>{tours.title}</span>
-              <span className="block text-[12.5px] mt-0.5 leading-snug" style={{ color: CAPTION }}>{tours.line}</span>
+          {/* No empty circle: tours are optional, so an open one would read as a job left. A ticket instead. */}
+          <span aria-hidden="true" className="-ml-[10px] w-11 h-11 grid place-items-center flex-shrink-0">{tours.state === "booked" ? <Mark state="booked" /> : (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round"><path d="M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v2.2a2 2 0 0 0 0 3.6V16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-2.2a2 2 0 0 0 0-3.6zM14.5 7v2M14.5 11v2M14.5 15v2" /></svg>
+          )}</span>
+          <a href={tours.url} target="_blank" rel="noopener noreferrer sponsored" data-testid="to-book-tours-row" className="flex-1 min-w-0 flex items-center gap-2 min-h-[44px] pl-1.5 text-left active:opacity-70">
+            <span className="flex-1 min-w-0 flex items-baseline">
+              <span className={NAME} style={{ color: INK }}>{tours.title}</span>
+              <span className="flex-1 min-w-0 text-[13px] leading-snug truncate" style={{ color: CAPTION }}>{tours.line}</span>
             </span>
             <span aria-hidden="true" className="text-[17px] flex-shrink-0" style={{ color: FAINT }}>›</span>
           </a>
         </div>
       </div>
-      {extraRow}
-      {/* "Tap a circle to tick it" removed 9 Dec 2026 (Brennan): a circle explains itself. */}
-      {queue.length > 0 ? (
-        <button
-          type="button"
-          onClick={() => run(queue)}
-          className="w-full mt-3 py-3 rounded-xl text-[14px] font-semibold"
-          style={{ background: INK, color: "#F5F4F1" }}
-          data-testid="to-book-next"
-        >
-          {queue[0].url ? `Next: book ${queue[0].title.toLowerCase()} on Kayak` : "Next: Where to stay"}
-        </button>
-      ) : label ? (
-        <button
-          type="button"
-          onClick={() => run(steps)}
-          className="w-full mt-3 py-3 rounded-xl text-[14px] font-semibold"
-          style={{ background: INK, color: "#F5F4F1" }}
-        >
-          {label}
-        </button>
-      ) : rows.length > 0 && rows.every((r) => r.state !== "open") ? (
-        // Nothing left to book: the button's spot says the job is done, in the
-        // done green, and nothing else (7 Oct 2026, delight audit, mock approved).
-        <p data-testid="all-booked" className="mt-3 py-3 text-center text-[14px] font-semibold" style={{ color: GREEN }}>
-          ✓ Everything’s booked.
-        </p>
-      ) : null}
-      {onImport && onAddByHand && !reading && (
-        <div className="text-center pt-3">
-          <button type="button" onClick={onAddByHand} className="relative text-[13px] underline underline-offset-[3px] py-1.5" style={{ color: CAPTION }}>
-            {/* 6px up into the 12px under Book on Kayak (half of it), 6px down. */}
-            <span aria-hidden="true" data-testid="add-by-hand-target" className="absolute -inset-y-1.5 inset-x-0" />
-            Add one yourself
-          </button>
-        </div>
-      )}
+      {extraRow && <div className="pl-4 pr-3.5">{extraRow}</div>}
+      </div>
       {others.length > 0 && (
         <div className="text-center pt-1">
           <button type="button" onClick={() => setShowOther((s) => !s)} aria-expanded={showOther} className="text-[12.5px] py-1.5" style={{ color: CAPTION }}>

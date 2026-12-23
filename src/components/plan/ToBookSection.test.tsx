@@ -65,7 +65,7 @@ const file = (over: Partial<BookingFile>): BookingFile => ({
 });
 
 describe("Bookings: three rows, one mark each", () => {
-  it("Tuscany, as the mock: Flights and Car to book, Stays booked by the villa, one button", async () => {
+  it("Tuscany, as the mock: Flights and Car to book, Stays booked by the villa, one line each", async () => {
     journey = J_("Tuscany");
     const onOwner = vi.fn();
     render(<ToBookSection tripId="tuscany-a" onImport={() => {}} onOwner={onOwner} />);
@@ -80,7 +80,7 @@ describe("Bookings: three rows, one mark each", () => {
     expect(rowOf("flights").getAttribute("target")).toBe("_blank");
 
     expect(screen.getByTestId("to-book-stays").dataset.state).toBe("booked");
-    expect(rowOf("stays").textContent).toBe("StaysVilla Zambaldi · 11 nights›");
+    expect(rowOf("stays").textContent).toBe("Stays11 nights · Villa Zambaldi›");
     expect(rowOf("stays").tagName).toBe("BUTTON");
 
     expect(rowOf("car").textContent).toBe("CarPisa airport · 7 seats›");
@@ -95,18 +95,18 @@ describe("Bookings: three rows, one mark each", () => {
     const all = screen.getByTestId("to-book").textContent!;
     for (const gone of ["↗", "⋯", "To book", "Uploaded", "No documents yet"]) expect(all).not.toContain(gone);
 
-    // ONE primary button, and the quiet upload link under it.
-    expect(screen.getByRole("button", { name: "Book 2 on Kayak" })).toBeTruthy();
+    // 22 Dec 2026: the upload, the rows, and nothing under them.
+    expect(screen.queryByText(/on Kayak/)).toBeNull();
+    expect(screen.queryByText("Add one yourself")).toBeNull();
     expect(screen.getByRole("button", { name: "Upload a booking" })).toBeTruthy();
     // No Other files when there are none.
     expect(screen.queryByText(/Other files/)).toBeNull();
-    // The count: three marks, three rows, the button, the link — and nothing else to tap.
     const box = within(screen.getByTestId("to-book"));
-    // The count: three marks, three rows, the button, the link, and the Tours row (2 Dec 2026).
-    expect(box.getAllByRole("checkbox").length + box.getAllByRole("button").length + box.getAllByRole("link").length).toBe(3 + 3 + 1 + 1 + 1);
-    // Tours: a plain link to Viator with Roam's partner tag; no circle while nothing is booked, never in Book on Kayak.
+    // The count: three marks, three rows, the upload, and the Tours row (2 Dec 2026).
+    expect(box.getAllByRole("checkbox").length + box.getAllByRole("button").length + box.getAllByRole("link").length).toBe(3 + 3 + 1 + 1);
+    // Tours: a plain link to Viator with Roam's partner tag; no circle while nothing is booked.
     const tours = screen.getByTestId("to-book-tours-row");
-    expect(tours.textContent).toBe("ToursTuscany · tours and day trips on Viator›");
+    expect(tours.textContent).toBe("ToursTuscany on Viator›");
     expect(tours.getAttribute("href")).toBe("https://www.viator.com/searchResults/all?text=Tuscany&pid=P00335507&mcid=42383&medium=link");
     expect(tours.getAttribute("target")).toBe("_blank");
     expect(screen.getByTestId("to-book-tours").querySelector(".rounded-full")).toBeNull();
@@ -157,8 +157,6 @@ describe("Bookings: three rows, one mark each", () => {
     expect(rowOf("car").textContent).toContain("Not needed");
     expect(rowOf("car").tagName).toBe("BUTTON");
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: "Car: not needed", undo: expect.any(Function) }));
-    // Not needed is out of the button's count.
-    expect(screen.getByRole("button", { name: "Book 1 on Kayak" })).toBeTruthy();
 
     // A choice is set, so the menu now offers Clear; a tap on the dashed row opens it too.
     await userEvent.click(rowOf("car"));
@@ -212,8 +210,7 @@ describe("uploads inside their row", () => {
     await userEvent.click(rowOf("flights"));
     expect(onOpenFile).toHaveBeenCalledWith(f);
     expect(push).not.toHaveBeenCalled();
-    // One row still to book (the car): the button counts it. No airport call.
-    expect(screen.getByRole("button", { name: "Book 1 on Kayak" })).toBeTruthy();
+    // No airport call.
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -274,49 +271,13 @@ describe("uploads inside their row", () => {
   });
 });
 
-describe("Book N on Kayak, and Stays opening Where to stay", () => {
-  it("a computer: every Kayak tab in one click, then Where to stay", async () => {
-    journey = tuscanyOpen();
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(min-width: 768px)" }));
-    const opened: string[] = [];
-    const open = vi.fn((url: string) => { opened.push(url); return {} as Window; });
-    vi.stubGlobal("open", open);
-    const leave = vi.fn();
-    render(<ToBookSection tripId="tuscany-f" onLeave={leave} />);
-    await flightsReady();
-    await userEvent.click(screen.getByRole("button", { name: "Book 3 on Kayak" }));
-    expect(opened).toEqual([
-      "https://www.ca.kayak.com/flights/YYZ-PSA,FLR/2027-08-23/2027-09-04/4adults/children-10-8-5?sort=bestflight_a",
-      "https://www.ca.kayak.com/cars/PSA/2027-08-24-14h/2027-09-04-10h?sort=rank_a&fs=carcapacity=pas_7_X",
-    ]);
-    expect((open.mock.calls[0] as unknown[])[1]).toBe("_blank");
-    expect(leave).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith("/trips/tuscany-f/plan?stays=1");
-  });
-
-  it("a phone: one search per tap, the rest wait as a dark Next button (6 Oct 2026)", async () => {
-    journey = tuscanyOpen();
-    const opened: string[] = [];
-    vi.stubGlobal("open", vi.fn((url: string) => { opened.push(url); return {} as Window; }));
-    render(<ToBookSection tripId="tuscany-p" />);
-    await flightsReady();
-    await userEvent.click(screen.getByRole("button", { name: "Book 3 on Kayak" }));
-    expect(opened.length).toBe(1);
-    expect(opened[0]).toContain("/flights/");
-    await userEvent.click(screen.getByRole("button", { name: "Next: book car on Kayak" }));
-    expect(opened.length).toBe(2);
-    expect(opened[1]).toContain("/cars/");
-    expect(push).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "Next: Where to stay" }));
-    expect(push).toHaveBeenCalledWith("/trips/tuscany-p/map?stays=1");
-  });
-
+describe("Stays opening Where to stay", () => {
   it("a computer goes to the Plan's Where to stay", async () => {
     journey = tuscanyOpen();
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(min-width: 768px)" }));
     render(<ToBookSection tripId="tuscany-g" />);
     await screen.findByTestId("to-book-stays");
-    expect(rowOf("stays").textContent).toBe("StaysLucca · 11 nights›");
+    expect(rowOf("stays").textContent).toBe("Stays11 nights · Lucca›");
     await userEvent.click(rowOf("stays"));
     expect(push).toHaveBeenCalledWith("/trips/tuscany-g/plan?stays=1");
   });
@@ -347,33 +308,14 @@ describe("Book N on Kayak, and Stays opening Where to stay", () => {
     expect(push).toHaveBeenCalledWith("/trips/tuscany-m/map?stays=1");
   });
 
-  it("nothing left to book: no button, the upload link stays", async () => {
+  it("nothing left to book: the ticks say it, the upload stays", async () => {
     journey = J_("Tuscany");
     const t = J_("Tuscany");
     journey = { ...t, trip: { ...t.trip, booking_checklist: { flights: "booked", car: "skip" } } };
     render(<ToBookSection tripId="tuscany-n" onImport={() => {}} />);
     await waitFor(() => expect(screen.getByTestId("to-book-car").dataset.state).toBe("skip"));
-    expect(screen.queryByRole("button", { name: /on Kayak/ })).toBeNull();
     expect(screen.getByRole("button", { name: "Upload a booking" })).toBeTruthy();
     expect(rowOf("flights").textContent).toBe("FlightsMarked booked›");
-    // 7 Oct 2026, delight audit: the button's spot says the job is done.
-    expect(screen.getByTestId("all-booked").textContent).toBe("✓ Everything’s booked.");
-  });
-
-  it("a computer that blocks the second tab: the rest wait as a Next button, one tap each", async () => {
-    journey = tuscanyOpen();
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(min-width: 768px)" }));
-    let n = 0;
-    vi.stubGlobal("open", vi.fn(() => (n++ === 0 ? ({} as Window) : null)));
-    render(<ToBookSection tripId="tuscany-j" />);
-    await flightsReady();
-    await userEvent.click(screen.getByRole("button", { name: "Book 3 on Kayak" }));
-    expect(push).not.toHaveBeenCalled();
-    const next = screen.getByRole("button", { name: "Next: book car on Kayak" });
-    vi.stubGlobal("open", vi.fn(() => ({}) as Window));
-    await userEvent.click(next);
-    expect(push).toHaveBeenCalledWith("/trips/tuscany-j/plan?stays=1");
-    expect(screen.queryByRole("button", { name: /^Next/ })).toBeNull();
   });
 });
 
@@ -461,18 +403,17 @@ describe("Did you book it? (7 Oct 2026, delight audit, mock approved)", () => {
   };
   beforeEach(() => { window.sessionStorage.clear(); });
 
-  it("Book 2 on Kayak, then back on Roam's tab: the rows that opened Kayak ask, in place of their line", async () => {
+  it("two rows tapped, then back on Roam's tab: the rows that opened Kayak ask, in place of their line", async () => {
     journey = J_("Tuscany");
-    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(min-width: 768px)" }));
-    vi.stubGlobal("open", vi.fn(() => ({}) as Window));
     render(<ToBookSection tripId="tuscany-ask" />);
     await flightsReady();
-    await userEvent.click(screen.getByRole("button", { name: "Book 2 on Kayak" }));
+    fireEvent.click(rowOf("flights"));
+    fireEvent.click(rowOf("car"));
     // Not before they come back.
     expect(screen.queryByText("Did you book it?")).toBeNull();
     await comeBack();
     const ask = screen.getByTestId("to-book-flights-ask");
-    expect(ask.textContent).toBe("FlightsDid you book it?BookedNot yet");
+    expect(ask.textContent).toBe("FlightsDid you book it?YesNot yet");
     expect(screen.getByTestId("to-book-car-ask")).toBeTruthy();
     // Stays is booked (the villa): it never asks.
     expect(screen.queryByTestId("to-book-stays-ask")).toBeNull();
@@ -489,7 +430,7 @@ describe("Did you book it? (7 Oct 2026, delight audit, mock approved)", () => {
     const ask = screen.getByTestId("to-book-car-ask");
     expect(screen.queryByTestId("to-book-flights-ask")).toBeNull();
     // Each answer is 44px to the finger without changing its look (7 Oct 2026, re-audit).
-    for (const [name, id] of [["Booked", "ask-booked-target"], ["Not yet", "ask-not-yet-target"]] as const) {
+    for (const [name, id] of [["Yes", "ask-booked-target"], ["Not yet", "ask-not-yet-target"]] as const) {
       const button = within(ask).getByRole("button", { name });
       const target = within(ask).getByTestId(id);
       expect(target.parentElement).toBe(button);
@@ -553,27 +494,18 @@ describe("a row with many bookings (17 Nov 2026)", () => {
     fireEvent.click(list.querySelectorAll("button")[0]);
     expect(push).toHaveBeenCalledWith(`/trips/tuscany-a/days/${dayIds[0]}`);
   });
-
-  it("Add one yourself is a quiet link under the rows", async () => {
-    journey = J_("Tuscany");
-    const byHand = vi.fn();
-    render(<ToBookSection tripId="tuscany-a" onImport={() => {}} onAddByHand={byHand} />);
-    fireEvent.click(await screen.findByText("Add one yourself"));
-    expect(byHand).toHaveBeenCalled();
-  });
 });
 
 describe("while a confirmation is read (27 Nov 2026)", () => {
   it("the upload line says it is reading, and can't be tapped again", async () => {
     journey = tuscanyOpen();
     const onImport = vi.fn();
-    render(<ToBookSection tripId={journey.id} onImport={onImport} onAddByHand={vi.fn()} reading readingLabel="Reading 2 bookings…" />);
+    render(<ToBookSection tripId={journey.id} onImport={onImport} reading readingLabel="Reading 2 bookings…" />);
     const status = await screen.findByTestId("bookings-reading");
     expect(status.getAttribute("role")).toBe("status");
     expect(status.textContent).toBe("Reading 2 bookings…");
     expect((screen.getByTestId("bookings-upload") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText("Upload a booking")).toBeNull();
-    expect(screen.queryByText("Add one yourself")).toBeNull();
   });
 
   it("not reading: the upload link as before", async () => {

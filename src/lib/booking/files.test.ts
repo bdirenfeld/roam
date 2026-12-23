@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import journeys from "./fixtures/journeys.json";
 import { checklistRows, type CheckInput, type CheckRow } from "./checklist";
-import { cardLabel, documentLabel, filesFor, otherFiles, rowForCard, rowForDocument, rowLine, rowTap, type BookingFile } from "./files";
+import { cardLabel, documentLabel, filesFor, nightsFirst, otherFiles, rowForCard, rowForDocument, rowLine, rowTap, type BookingFile } from "./files";
 
 // Uploads inside their Bookings row (6 Oct 2026 redesign). Rows from the real
 // journeys; files in the two shapes the sheet reads (card_attachments, documents).
@@ -101,5 +101,14 @@ describe("a row with several bookings (17 Nov 2026)", () => {
     const row = (n: number) => ({ ...rowsOf(get("New York (Mia & Daddy)")).flights, items: Array.from({ length: n }, (_, i) => ({ label: `AC ${890 + i}`, dayId: "d1" })) });
     expect(rowTap(row(3), [file({})], true)).toEqual({ kind: "list" });
     expect(rowTap(row(2), [file({})], true).kind).toBe("file");
+  });
+});
+
+describe("nightsFirst (22 Dec 2026)", () => {
+  it("puts the nights where a cut-short line keeps them, and leaves other lines alone", () => {
+    expect(nightsFirst("Homewood Suites by Hilton London Ontario · 2 nights")).toBe("2 nights · Homewood Suites by Hilton London Ontario");
+    expect(nightsFirst("Lucca · 1 night")).toBe("1 night · Lucca");
+    expect(nightsFirst("3 of 12 nights booked")).toBe("3 of 12 nights booked");
+    expect(nightsFirst("Marked booked")).toBe("Marked booked");
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { calendarGrid } from "@/lib/calendarGrid";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { planDayChanges, rehomeDays } from "@/lib/tripDays";
@@ -83,7 +84,7 @@ function countDays(start: string, end: string): number {
 
 
 // A Settings group: a thin outlined box, rows divided inside it (9 Dec 2026).
-const GROUP = "rounded-2xl border border-[rgba(26,26,46,0.11)] divide-y divide-[rgba(26,26,46,0.07)] overflow-hidden";
+const GROUP = `${BOXED_ROWS} overflow-hidden`;
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",

@@ -78,6 +78,12 @@ export function rowLine(row: CheckRow, files: BookingFile[]): string {
   return label ? `${label} · confirmation` : "Confirmation uploaded";
 }
 
+/** "Homewood Suites · 2 nights" as "2 nights · Homewood Suites": cut short, the name goes, not the nights (22 Dec 2026). */
+export function nightsFirst(line: string): string {
+  const m = /^(.+) · (\d+ nights?)$/.exec(line);
+  return m ? `${m[2]} · ${m[1]}` : line;
+}
+
 export type RowTap =
   | { kind: "kayak"; url: string }
   | { kind: "stays" }

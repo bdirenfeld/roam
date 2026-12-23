@@ -1757,7 +1757,7 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
           onCardRemoved={(id) => setDays((prev) => prev.map((x) => ({ ...x, cards: x.cards.filter((c) => c.id !== id) })))}
         />
       )}
-      {showDocs && <DocumentsSheet tripId={trip.id} onClose={() => setShowDocs(false)} reading={upload.reading} readingLabel={upload.readingLabel} onImport={readOnly ? undefined : upload.pick} onAddByHand={readOnly ? undefined : () => { setShowDocs(false); upload.addByHand(); }} />}
+      {showDocs && <DocumentsSheet tripId={trip.id} onClose={() => setShowDocs(false)} reading={upload.reading} readingLabel={upload.readingLabel} onImport={readOnly ? undefined : upload.pick} />}
       {upload.element}
     </div>
   );

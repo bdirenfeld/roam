@@ -64,7 +64,7 @@ export default function BookingsSection({ tripId, days, endDate, glyph, onLeave 
         )}
         <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: tint }}>›</span>
       </button>
-      {showDocs && <DocumentsSheet tripId={tripId} onClose={() => setShowDocs(false)} onLeave={() => { setShowDocs(false); onLeave?.(); }} reading={upload.reading} readingLabel={upload.readingLabel} onImport={upload.pick} onAddByHand={() => { setShowDocs(false); upload.addByHand(); }} />}
+      {showDocs && <DocumentsSheet tripId={tripId} onClose={() => setShowDocs(false)} onLeave={() => { setShowDocs(false); onLeave?.(); }} reading={upload.reading} readingLabel={upload.readingLabel} onImport={upload.pick} />}
     </div>
   );
 }

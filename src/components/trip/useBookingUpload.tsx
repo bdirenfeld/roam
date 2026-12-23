@@ -49,12 +49,12 @@ export function useBookingUpload({ tripId, days, onAdded, onOpen }: {
   /** The check-and-add sheet is opening (27 Nov 2026): Bookings stays open while
    *  the file is read, saying so, and the host closes it here, not before. */
   onOpen?: () => void;
-}): { pick: () => void; addByHand: () => void; reading: boolean; readingLabel: string; element: ReactNode } {
+}): { pick: () => void; reading: boolean; readingLabel: string; element: ReactNode } {
   const { toast } = useToast();
   const [reading, setReading] = useState(0);
   const [parsed, setParsed] = useState<Combined | null>(null);
-  // Nothing read (17 Nov 2026): a file that failed, or "Add one yourself". The
-  // same sheet opens empty and each booking is added by hand.
+  // Nothing read (17 Nov 2026): a file that failed. The same sheet opens empty
+  // and each booking is typed in.
   const [failedFile, setFailedFile] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -123,6 +123,5 @@ export function useBookingUpload({ tripId, days, onAdded, onOpen }: {
     </>
   );
   const readingLabel = reading > 1 ? `Reading ${reading} bookings…` : "Reading your booking…";
-  const addByHand = () => { setFailedFile(null); setParsed({ items: [], files: [], fileOf: [], failures: [] }); };
-  return { pick: () => fileRef.current?.click(), addByHand, reading: reading > 0, readingLabel, element };
+  return { pick: () => fileRef.current?.click(), reading: reading > 0, readingLabel, element };
 }

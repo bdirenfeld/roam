@@ -28,8 +28,6 @@ interface Props {
   onLeave?: () => void;
   /** Opens the host's file picker — the same parse → preview → cards flow. */
   onImport?: () => void;
-  /** Adds a booking by hand: the host's upload sheet, opened empty. */
-  onAddByHand?: () => void;
   /** A confirmation is being read: Bookings stays open and says so (27 Nov 2026). */
   reading?: boolean;
   readingLabel?: string;
@@ -53,7 +51,7 @@ type AttachmentRow = {
   cards: { details: Record<string, unknown> | null; places: { title: string | null; sub_type: string | null } | null } | null;
 };
 
-export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onImport, onAddByHand, reading, readingLabel }: Props) {
+export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onImport, reading, readingLabel }: Props) {
   const supabase = createClient();
   const { toast } = useToast();
   const listRef  = useRef<HTMLDivElement>(null);
@@ -250,7 +248,6 @@ export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onI
             files={loading ? [] : files}
             onOpenFile={open}
             onImport={onImport}
-            onAddByHand={onAddByHand}
             onRemoveDocument={removeDocument}
             onOwner={setOwner}
             reading={reading}
@@ -284,15 +281,6 @@ export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onI
                     <span aria-hidden="true" className="absolute -inset-y-1.5 inset-x-0" />
                     Upload a confirmation
                   </button>
-                  {onAddByHand && (
-                    <>
-                      <span aria-hidden="true" className="mx-2 text-[13px]" style={{ color: CAPTION }}>·</span>
-                      <button type="button" onClick={onAddByHand} className="relative text-[13px] underline underline-offset-[3px] py-1.5" style={{ color: CAPTION }}>
-                        <span aria-hidden="true" className="absolute -inset-y-1.5 inset-x-0" />
-                        Add one yourself
-                      </button>
-                    </>
-                  )}
                 </div>
               )}
             </div>
@@ -305,21 +293,21 @@ export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onI
   );
 }
 
-/** The Guides row (6 Dec 2026): under Tours for the owner, at the top of a guest's list. */
+/** The Guides row (6 Dec 2026): under Tours for the owner, at the top of a guest's list. One line, like the rows above it. */
 function GuidesRow({ guides, onOpen }: { guides: GuideRow[]; onOpen: () => void }) {
   const line = guides.length === 0
-    ? "Tips from your cruise line or host"
+    ? ""
     : guides.length === 1 ? `${guides[0].title} · ${guideCountLabel(guides[0].content)}` : guides.map((g) => g.title).join(", ");
   return (
-    <div style={{ borderTop: `1px solid ${RULE}` }}>
+    <div>
       <div className="relative flex items-center">
         <span aria-hidden="true" className="-ml-[10px] w-11 h-11 grid place-items-center flex-shrink-0">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="1.8" strokeLinejoin="round"><path d="M3 5c3-1 6-1 9 1v14c-3-2-6-2-9-1zM21 5c-3-1-6-1-9 1v14c3-2 6-2 9-1z" /></svg>
         </span>
-        <button type="button" onClick={onOpen} data-testid="bookings-guides-row" className="flex-1 min-w-0 flex items-center gap-2 py-[13px] pl-1.5 text-left active:opacity-70">
-          <span className="flex-1 min-w-0">
-            <span className="block text-[15px] font-semibold" style={{ color: INK }}>Guides</span>
-            <span className="block text-[12.5px] mt-0.5 leading-snug truncate" style={{ color: CAPTION }}>{line}</span>
+        <button type="button" onClick={onOpen} data-testid="bookings-guides-row" className="flex-1 min-w-0 flex items-center gap-2 min-h-[44px] pl-1.5 text-left active:opacity-70">
+          <span className="flex-1 min-w-0 flex items-baseline">
+            <span className="w-[62px] flex-shrink-0 text-[14.5px] font-semibold" style={{ color: INK }}>Guides</span>
+            <span className="flex-1 min-w-0 text-[13px] leading-snug truncate" style={{ color: CAPTION }}>{line}</span>
           </span>
           <span aria-hidden="true" className="text-[17px] flex-shrink-0" style={{ color: "rgba(26,26,46,0.40)" }}>›</span>
         </button>

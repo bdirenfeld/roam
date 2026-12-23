@@ -14,7 +14,7 @@ describe("Tours row (2 Dec 2026, Viator)", () => {
 
   it("is open, naming the place, when no tour is booked", () => {
     expect(toursRow({ trip, days, cards: [] })).toEqual({
-      title: "Tours", line: "Florence · tours and day trips on Viator", state: "open", dayId: null,
+      title: "Tours", line: "Florence on Viator", state: "open", dayId: null,
       url: "https://www.viator.com/searchResults/all?text=Florence&pid=P00335507&mcid=42383&medium=link",
     });
   });
@@ -30,7 +30,7 @@ describe("Tours row (2 Dec 2026, Viator)", () => {
       card("a", { day_id: "d29", place: { sub_type: "restaurant", title: "Cooking class" }, details: { notes: "Viator 12345P1 · 3 h" } }),
       card("b", { day_id: "d27", place: { sub_type: "tour", title: "Duomo climb" } }),
     ];
-    expect(toursRow({ trip, days, cards })).toMatchObject({ state: "booked", line: "2 tours booked · more on Viator", dayId: "d27" });
+    expect(toursRow({ trip, days, cards })).toMatchObject({ state: "booked", line: "2 tours booked", dayId: "d27" });
   });
 
   it("ignores tours not marked Booked, saved ideas, cut cards, cards off the days and non-tours", () => {
@@ -46,6 +46,6 @@ describe("Tours row (2 Dec 2026, Viator)", () => {
   });
 
   it("uses the whole destination when it has no comma", () => {
-    expect(toursRow({ trip: { ...trip, destination: "Tuscany" }, days, cards: [] }).line).toBe("Tuscany · tours and day trips on Viator");
+    expect(toursRow({ trip: { ...trip, destination: "Tuscany" }, days, cards: [] }).line).toBe("Tuscany on Viator");
   });
 });

@@ -40,11 +40,11 @@ export function toursRow(input: Pick<CheckInput, "trip" | "days" | "cards">): To
     .filter((c) => c.day_id && dateOf.has(c.day_id) && c.status !== "interested" && c.status !== "cut" && c.confirmed === true && isTour(c))
     .sort((a, b) => dateOf.get(a.day_id!)!.localeCompare(dateOf.get(b.day_id!)!));
   const url = viatorLink(place);
-  if (!booked.length) return { title: "Tours", line: `${place} · tours and day trips on Viator`, state: "open", url, dayId: null };
+  if (!booked.length) return { title: "Tours", line: `${place} on Viator`, state: "open", url, dayId: null };
   const first = booked[0];
   const name = str(first.place?.title) ?? str(first.details?.title) ?? "Tour";
   return {
     title: "Tours", state: "booked", url, dayId: first.day_id,
-    line: booked.length === 1 ? `${name} · ${short(dateOf.get(first.day_id!)!)}` : `${booked.length} tours booked · more on Viator`,
+    line: booked.length === 1 ? `${name} · ${short(dateOf.get(first.day_id!)!)}` : `${booked.length} tours booked`,
   };
 }

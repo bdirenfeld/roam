@@ -2278,6 +2278,7 @@ timers stalls the async reads the day view does after mount.
 **Supersedes the "To book" layout above** (the checkbox, the ⋯, "Search flights, car & stays", the "Uploaded"
 label, the dark "Upload a booking" button, the empty-state block). Logic is unchanged: auto-ticks, Kayak URLs,
 seats, Where to stay, costs/budget, blocked-tab "Next", owner only, toast + Undo.
+- **Smaller (22 Dec 2026, "too big and cumbersome"), and it wins over the lines below:** one line per row, in the box Settings' rows sit in (`ui/boxedRows` BOXED_ROWS; no overflow-hidden, the hold menu hangs over the edge). The outlined "Upload a booking" stays as it was (he rejected a small one). Gone: "Book N on Kayak" (he disliked a wide dark button here and on the pin card; the rows open Kayak), "Add one yourself" ("why would someone ever do that? the whole point is to upload"; a file Roam can't read still opens the sheet to type it in), "Everything's booked". Rows with no lines and no box "just float". Stays leads with the nights (`nightsFirst`), so a cut-short name never hides them.
 - Owner: title "Bookings", three rows (`ToBookSection`), ONE mark each — ○ ink outline to book, filled green
   (#1D7A55) ✓ booked, dashed – not needed — title, one short line (no truncate), faint ›. The **mark** (44px)
   opens Booked / Not needed / Clear (+ What did it cost?, + Where to stay / Open the confirmation when the row's
