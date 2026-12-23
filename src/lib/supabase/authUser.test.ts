@@ -33,6 +33,8 @@ const ALLOWED = new Set([
   "src/components/profile/ProfileForm.tsx",
   "src/app/api/share/send-invite/route.ts",
   "src/app/checkout/route.ts",
+  // Once per sign-in, for the name and photo Google gives (23 Dec 2026).
+  "src/app/auth/callback/route.ts",
 ]);
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n) => {

@@ -5,7 +5,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import { stackOrder, restack } from "@/lib/map/pinStack";
 import { dayChip, spansMonths } from "@/lib/dayChip";
 import { startZoomFor } from "@/lib/places/regions";
-import { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import MapPinPopup from "./MapPinPopup";
 import { popupPanY } from "@/lib/map/popupRoom";
@@ -20,6 +20,10 @@ import type { Trip, Day, Card, CardType, StayCandidate } from "@/types/database"
 import { makeMaterialPinElement, makePinElement } from "@/lib/mapPins";
 import { ThumbsUp, Files } from "@phosphor-icons/react";
 import { CategoryPill, FilterToggle, SubPill } from "./FilterPills";
+import { DayChip, MapDayCalendar } from "./MapDayPicker";
+import { dayPadding, dayView, pickableDays, type DayView } from "@/lib/map/dayPins";
+import { dressPin, FADED, pileUp } from "@/lib/map/dayLook";
+import { pileZoom } from "@/lib/map/stackGroups";
 import { isRecommended } from "@/lib/recommendedBy";
 import { useBookingUpload } from "@/components/trip/useBookingUpload";
 import DocumentsSheet from "@/components/plan/DocumentsSheet";
@@ -39,7 +43,7 @@ import { takenOffMapToast } from "@/lib/takenOff";
 import { createClient } from "@/lib/supabase/client";
 import { scheduleCardOnDay } from "@/lib/scheduleCard";
 import { planPutOnDay, singlePutLine, alreadyLine, batchPutLine } from "@/lib/map/putOnDay";
-import { PARK_MS, PARK_UNDER_MAP_MS, coverWithDayMap, keepParked, leaveBigMap, pinsWaitForIcons } from "@/lib/map/keptMap";
+import { PARK_MS, PARK_UNDER_MAP_MS, coverWithDayMap, holdPicture, keepParked, leaveBigMap, pinsWaitForIcons, revealMap } from "@/lib/map/keptMap";
 import { legLines, iconSubType } from "@/lib/travel/leg";
 import { drawLegs, legStarts } from "@/lib/map/legLayer";
 import { tapFilter } from "@/lib/map/tapFilter";
@@ -307,6 +311,21 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   const [recommendedOnly, setRecommendedOnlyState] = useState(false);
   const [pendingPlace, setPendingPlace] = useState<PlaceResult | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  // One day at a time (23 Dec 2026, lib/map/dayPins). Null is every day, which is how the map
+  // always opens. One panel at a time: the calendar and the Filter close each other.
+  const [activeDayId, setActiveDayId] = useState<string | null>(null);
+  const [dayOpen, setDayOpen] = useState(false);
+  const calendarRef = useRef<HTMLDivElement>(null);
+  const pickable = useMemo(() => pickableDays(localCards), [localCards]);
+  const view = useMemo(() => (activeDayId ? dayView(activeDayId, localCards, days, trip.end_date) : null), [activeDayId, localCards, days, trip.end_date]);
+  // For the handlers Mapbox holds, which were made on the first render.
+  const viewRef = useRef<DayView | null>(null);
+  viewRef.current = view;
+  const pilesRef = useRef<Map<string, string[]>>(new Map());
+  /** The filter leaves nothing on screen for this day, so the map says so. */
+  const [nothingHere, setNothingHere] = useState(false);
+  // Its last stop taken off: there is no day left to show.
+  useEffect(() => { if (activeDayId && !pickable.has(activeDayId)) setActiveDayId(null); }, [activeDayId, pickable]);
   // Picking several pins (25 Sep 2026): long-press a pin (or "Pick more pins
   // first" in a pin card) turns pick mode on; taps then toggle; the rest fade;
   // a tray above the Filter offers the days; ✕ or an empty-map tap leaves.
@@ -325,6 +344,8 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   const togglePick = useCallback((cardId: string) => {
     setPickedIds((prev) => { const next = new Set(prev); if (next.has(cardId)) next.delete(cardId); else next.add(cardId); return next; });
   }, []);
+  /** Another day's stop is faint while one day is picked. */
+  const fadeOf = (card: Card) => (viewRef.current?.role(card) === "other" ? FADED : "");
   /** Long-press → pick; the click that follows a long-press is swallowed. */
   const attachLongPress = useCallback((el: HTMLElement, cardRef: { current: Card }) => {
     let timer: number | null = null; let x0 = 0, y0 = 0;
@@ -341,14 +362,14 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   }, [enterPick, readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   // rings and fades follow the picked set
   useEffect(() => {
-    MARKERS.forEach(({ marker }, id) => {
+    MARKERS.forEach(({ marker, cardRef }, id) => {
       const inner = marker.getElement().children[0] as HTMLElement | undefined; if (!inner) return;
       const on = pickedIds.has(id);
       inner.style.boxShadow = on ? "0 0 0 3px #fff, 0 0 0 5px #1A1A2E" : "";
-      inner.style.opacity = pickMode && pickedIds.size > 0 && !on ? "0.35" : "";
+      inner.style.opacity = pickMode && pickedIds.size > 0 && !on ? "0.35" : fadeOf(cardRef.current);
       if (on) inner.style.transform = "scale(1.25)"; else if (inner.dataset.selected !== "1") inner.style.transform = "";
     });
-  }, [pickMode, pickedIds]);
+  }, [pickMode, pickedIds, view]);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const tempPinRef = useRef<any>(null);
 
@@ -394,14 +415,49 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     return activeTypesRef.current.has(place.type) && subTypeOk && statusOk && recOk;
   };
 
+  // The picked day's pins that sit on each other share one number (lib/map/dayLook), again after
+  // every move; and whether the filter has left this day anything to see.
+  const pileDay = useCallback(() => {
+    const map = mapInstRef.current, el = mapContainerRef.current, v = viewRef.current;
+    if (!map || !v || !el) { pilesRef.current = new Map(); setNothingHere(false); return; }
+    const on = Array.from(MARKERS.entries()).filter(([, m]) => cardShown(m.cardRef.current) && v.role(m.cardRef.current) !== "hidden");
+    const spot = (c: Card) => map.project([c.place!.lng, c.place!.lat]) as { x: number; y: number };
+    pilesRef.current = pileUp(on.flatMap(([id, m]) => {
+      const number = v.numbers.get(id);
+      return number === undefined ? [] : [{ id, number, starred: v.starred.has(id), pin: m.marker.getElement() as HTMLElement, ...spot(m.cardRef.current) }];
+    }));
+    setNothingHere(!on.some(([, m]) => {
+      const role = v.role(m.cardRef.current);
+      if (role === "stop" || role === "home") return true;
+      const p = spot(m.cardRef.current);
+      return role === "saved" && p.x > 0 && p.y > 0 && p.x < el.clientWidth && p.y < el.clientHeight;
+    }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** A tap on a pile goes in until it comes apart, as on the day's map. True when it was a pile. */
+  function openPile(id: string): boolean {
+    const map = mapInstRef.current, mb = mbRef.current, pile = pilesRef.current.get(id);
+    if (!map || !mb || !pile) return false;
+    const at = pile.flatMap((k) => { const c = MARKERS.get(k)?.cardRef.current; return c ? [[c.place!.lng, c.place!.lat] as [number, number]] : []; });
+    // The same address twice (a villa in and out) never comes apart: open its card.
+    if (at.every((p) => p[0] === at[0][0] && p[1] === at[0][1])) return false;
+    const b = at.reduce((acc, p) => acc.extend(p), new mb.LngLatBounds(at[0], at[0]));
+    const cam = map.cameraForBounds(b, { padding: 80, maxZoom: 17 }) as { zoom?: number } | undefined;
+    map.easeTo({ center: b.getCenter(), zoom: pileZoom(map.getZoom(), cam?.zoom), duration: 600 });
+    return true;
+  }
+
   // ── Sync all marker visibility against type + sub-type + status toggles ─
   const syncVisibility = useCallback(() => {
     const map = mapInstRef.current;
     if (!map) return;
     MARKERS.forEach(({ marker, cardRef }) => {
-      if (cardShown(cardRef.current)) marker.addTo(map); else marker.remove();
+      const card = cardRef.current, v = viewRef.current, role = v?.role(card) ?? null;
+      if (cardShown(card) && role !== "hidden") marker.addTo(map); else marker.remove();
+      dressPin(marker.getElement(), { role, number: v?.numbers.get(card.id), starred: v?.starred.has(card.id) });
     });
     restackAll();
+    pileDay();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleSubTypesChange(next: Set<string>) {
@@ -436,6 +492,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
    */
   const ALL_FILTER_TYPES: CardType[] = ["activity", "food", "logistics"];
   const ALL_FILTER_STATUSES = ["interested", "in_itinerary"];
+  const activeDay = activeDayId ? days.find((d) => d.id === activeDayId) ?? null : null;
   const filterNarrowed =
     (activeTypes.size < ALL_FILTER_TYPES.length ? ALL_FILTER_TYPES.length - activeTypes.size : 0) +
     (activeStatuses.size < ALL_FILTER_STATUSES.length ? ALL_FILTER_STATUSES.length - activeStatuses.size : 0) +
@@ -446,6 +503,34 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     setRecommendedOnlyState(next);
     syncVisibility();
   }
+
+  const openPileRef = useRef(openPile);
+  openPileRef.current = openPile;
+
+  // ── The picked day ───────────────────────────────────────────
+  // Nothing travels (Brennan, 23 Dec 2026: "the shift on the map makes me dizzy"): the old picture is
+  // held still, the map jumps under it, and it fades off the day already in place, as on the day page.
+  const frameAllRef = useRef<() => void>(() => {});
+  const shownDay = useRef<string | null>(null);
+  const keepView = useRef(false);
+  useBeforePaint(() => {
+    const map = mapInstRef.current, mb = mbRef.current, el = mapContainerRef.current;
+    if (!map || !mb || !el || !mapReady) return;
+    const moved = shownDay.current !== activeDayId;
+    shownDay.current = activeDayId;
+    if (!moved || keepView.current) { keepView.current = false; syncVisibility(); return; }
+    const kept = { map, mb, el, markers: Array.from(MARKERS.values()).map((m) => m.marker).filter((m) => m.getElement().isConnected) };
+    holdPicture(kept);
+    syncVisibility();
+    if (!view) frameAllRef.current();
+    else if (view.frame.length) {
+      const b = view.frame.reduce((acc, p) => acc.extend(p), new mb.LngLatBounds(view.frame[0], view.frame[0]));
+      map.fitBounds(b, { padding: dayPadding(el.getBoundingClientRect(), calendarRef.current?.getBoundingClientRect() ?? null), maxZoom: 14, animate: false });
+    }
+    pileDay();
+    revealMap(kept);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, activeDayId, mapReady]);
 
   // ── Add a pin to the live map ────────────────────────────────
   const addPinToMap = useCallback((card: Card) => {
@@ -476,6 +561,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
       clickedPinRef.current = true;
       if (longPressedRef.current) { longPressedRef.current = false; return; }
       if (pickModeRef.current) { togglePick(cardRef.current.id); return; }
+      if (openPileRef.current(cardRef.current.id)) return;
       if (selectedInnerRef.current && selectedInnerRef.current !== inner) {
         selectedInnerRef.current.dataset.selected = "";
         selectedInnerRef.current.style.transform  = "";
@@ -485,6 +571,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
       selectedInnerRef.current = inner;
       selectedCoordsRef.current = { lat, lng };
       setAnchorPos(computeAnchorPos(lat, lng));
+      setDayOpen(false);
       setSelectedCard(cardRef.current);
     });
 
@@ -529,6 +616,10 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     const place = card.place!;
     const lat = place.lat;
     const lng = place.lng;
+    // Somewhere that is not this day's: every day comes back, and the map goes there, not to the trip.
+    const role = viewRef.current?.role(card);
+    if (role === "other" || role === "hidden") { keepView.current = true; viewRef.current = null; setActiveDayId(null); syncVisibility(); }
+    setDayOpen(false);
     // Reveal first: syncVisibility must have put the marker back on the map
     // before we reach for its element below.
     revealCard(card);
@@ -887,6 +978,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
           clickedPinRef.current = true;
           if (longPressedRef.current) { longPressedRef.current = false; return; }
           if (pickModeRef.current) { togglePick(cardRef.current.id); return; }
+      if (openPileRef.current(cardRef.current.id)) return;
           if (selectedInnerRef.current && selectedInnerRef.current !== inner) {
             selectedInnerRef.current.dataset.selected = "";
             selectedInnerRef.current.style.transform  = "";
@@ -898,6 +990,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
           const point = map.project([lng, lat]);
           const rect  = mapContainerRef.current?.getBoundingClientRect();
           if (rect) setAnchorPos({ x: rect.left + point.x, y: rect.top + point.y });
+          setDayOpen(false);
           setSelectedCard(cardRef.current);
         });
 
@@ -908,12 +1001,12 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
       // Fit to all pins, and to where each drawn travel leg starts, so its
       // line is seen whole (7 Oct 2026; the day map does the same).
       // Less a flight pin far from every stop: the home airport (lib/map/framePins, 15 Nov 2026).
-      const framed = framePins(mappable.map((m) => ({ ...m, isFlight: m.card.place?.sub_type === "flight_arrival" || m.card.place?.sub_type === "flight_departure" })));
-      const coords: [number, number][] = [
-        ...framed.map(({ lng, lat }) => [lng, lat] as [number, number]),
-        ...legStarts(legLines(cards.filter((c) => !!c.day_id && c.status === "in_itinerary" && isRealPlace(c)))),
-      ];
       const frame = () => {
+        const now = onScreen.current.filter(isRealPlace);
+        const coords: [number, number][] = [
+          ...framePins(now.map((c) => ({ lat: c.place!.lat!, lng: c.place!.lng!, isFlight: c.place?.sub_type === "flight_arrival" || c.place?.sub_type === "flight_departure" }))).map(({ lng, lat }) => [lng, lat] as [number, number]),
+          ...legStarts(legLines(now.filter((c) => !!c.day_id && c.status === "in_itinerary"))),
+        ];
         if (coords.length < 2) return;
         const bounds = coords.reduce(
           (b: unknown, coord) => (b as { extend: (c: [number, number]) => unknown }).extend(coord),
@@ -924,6 +1017,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
         // is kept for going somewhere you asked to go.
         map.fitBounds(bounds, { padding: 80, maxZoom: 15, animate: false });
       };
+      frameAllRef.current = frame;
       frame();
       // Once more when loaded, in case the box had no size yet, unless a finger has moved the map.
       let touched = false;
@@ -972,8 +1066,12 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
         setAnchorPos({ x: rect.left + point.x, y: rect.top + point.y });
       });
 
+      map.on("moveend", pileDay);
+
       map.on("click", () => {
         if (clickedPinRef.current) { clickedPinRef.current = false; return; }
+        setDayOpen(false);
+        setFilterOpen(false);
         if (pickModeRef.current) { leavePick(); return; }
         deselectPin();
         setSelectedCard(null);
@@ -1130,7 +1228,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
                 if (!group) return null;
                 const rows = group.rows.map((r) => ({
                   ...r,
-                  n: localCards.filter((c) => c.place && r.subTypes.includes(c.place.sub_type ?? "") && activeStatuses.has(c.status ?? "") && (!recommendedOnly || isRecommended(c.details))).length,
+                  n: localCards.filter((c) => { const role = view?.role(c); return role !== "other" && role !== "hidden"; }).filter((c) => c.place && r.subTypes.includes(c.place.sub_type ?? "") && activeStatuses.has(c.status ?? "") && (!recommendedOnly || isRecommended(c.details))).length,
                   on: r.subTypes.every((st) => activeSubTypes.has(st)),
                 })).filter((r) => r.n > 0);
                 if (rows.length === 0) return null;
@@ -1145,7 +1243,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
                   handleSubTypesChange(next);
                 };
                 return (
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap max-w-[calc(100vw-76px)]">
                     {rows.map((r) => {
                       const chosen = r.on && !allOn;
                       return (
@@ -1173,7 +1271,9 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
                       color={color}
                       active={active}
                       chosen={chosen}
-                      onClick={() => handleActiveTypesChange(tapFilter(activeTypes, ALL_FILTER_TYPES, typeKey))}
+                      // A new choice of category starts with all its kinds: Coffee alone, then Food off,
+                      // left every other food place hidden with nothing on the Filter to say so (23 Dec 2026).
+                      onClick={() => { activeSubTypesRef.current = makeInitialSubTypes(); setActiveSubTypesState(makeInitialSubTypes()); handleActiveTypesChange(tapFilter(activeTypes, ALL_FILTER_TYPES, typeKey)); }}
                     />
                   );
                 })}
@@ -1234,8 +1334,18 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
 
           {/* Filter button — always at bottom of the stack; Plan my trip
               beside it while saved places are off the days (28 Sep 2026). */}
+          {dayOpen && !findOpen && !showStays && (
+            <MapDayCalendar ref={calendarRef} days={days} cards={localCards} pickable={pickable} activeDayId={activeDayId}
+              onPick={(d) => setActiveDayId((now) => (now === d.id ? null : d.id))} onClose={() => setDayOpen(false)} />
+          )}
           <div className="flex items-center gap-2">
-          <FilterToggle open={filterOpen} narrowed={filterNarrowed} onClick={() => setFilterOpen((v) => !v)} targetClassName={CHIP_TARGET} walk="map-filter" />
+          <FilterToggle open={filterOpen} narrowed={filterNarrowed} onClick={() => { setDayOpen(false); setFilterOpen((v) => !v); }} targetClassName={CHIP_TARGET} walk="map-filter" />
+          {/* Every screen, guests too: it only changes what is shown. Not on a trip with nothing planned. */}
+          {days.length > 1 && pickable.size > 0 && !findOpen && !showStays && (
+            <DayChip label={activeDay ? dayChip(activeDay.date, true) : null} open={dayOpen} targetClassName={CHIP_TARGET}
+              onClick={() => { setFilterOpen(false); deselectPin(); setSelectedCard(null); setDayOpen((v) => !v); }}
+              onClear={() => { deselectPin(); setSelectedCard(null); setActiveDayId(null); setDayOpen(false); }} />
+          )}
           {/* On every trip (1 Oct 2026); the sheet explains a full or empty one.
               Desktop only (Brennan, 15 Nov 2026): planning happens on the computer;
               the phone is for being on the trip. Same for Find places below. */}
@@ -1321,6 +1431,12 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
           </div>
         )}
 
+        {activeDay && nothingHere && filterNarrowed > 0 && !selectedCard && (
+          <p role="status" className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-[62px] z-10 whitespace-nowrap rounded-full bg-white/95 px-3.5 py-1.5 text-[12.5px] font-medium text-activity" style={{ boxShadow: "0 1px 4px rgba(0,0,0,0.18)" }}>
+            Nothing for this filter on {dayChip(activeDay.date, true)}
+          </p>
+        )}
+
         {/* Pin meanings (hollow = idea, filled = scheduled) are taught by the
             guide; no persistent legend on the map. */}
 
@@ -1333,7 +1449,8 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
               const map = mapInstRef.current, el = mapContainerRef.current;
               if (!map || !el || !anchorPos) return;
               const r = el.getBoundingClientRect();
-              const dy = popupPanY(h, anchorPos.y, Math.max(r.top, 0), r.bottom);
+              // Clear of the phone's back, search and ⋯ row, which the card slid up under (23 Dec 2026).
+              const dy = popupPanY(h, anchorPos.y, Math.max(r.top, 0) + (window.innerWidth < 768 ? 48 : 0), r.bottom);
               if (dy > 0) map.panBy([0, -dy], { duration: 300 });
             }}
             onClose={() => { deselectPin(); setSelectedCard(null); }}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, act } from "@testing-library/react";
+import { render, screen, fireEvent, act, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import type { Card, Day, Trip } from "@/types/database";
 
@@ -35,7 +35,7 @@ vi.mock("next/dynamic", () => ({
   },
 }));
 vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
-vi.mock("@phosphor-icons/react", () => ({ Funnel: () => null, Heart: () => null, Files: () => null }));
+vi.mock("@phosphor-icons/react", () => ({ Funnel: () => null, Heart: () => null, Files: () => null, CalendarBlank: () => null, ThumbsUp: () => null }));
 const toast = vi.hoisted(() => vi.fn());
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ toast }) }));
 vi.mock("@/components/search/GlobalSearch", () => ({ useGlobalSearch: () => ({ open: vi.fn() }) }));
@@ -355,5 +355,79 @@ describe("one pin put on a day gets a time, like the lasso (7 Oct 2026, taps aud
     // readOnly has no search; the popup props are read from the source instead.
     const src = readFileSync("src/components/map/FullMapClient.tsx", "utf8");
     expect(src).toMatch(/onPutOnDay=\{readOnly \? undefined :/);
+  });
+});
+
+describe("the Day button (23 Dec 2026)", () => {
+  const plan = (id: string, day: string, n: number) => ({ ...cards[n], id, day_id: day, status: "in_itinerary", start_time: "10:00:00" }) as unknown as Card;
+  const planned = [...cards, plan("x1", "d1", 0), plan("x2", "d2", 1)];
+  const show = async (list = planned, more: object = {}) => { await act(async () => { render(<FullMapClient trip={trip} days={days} cards={list} {...more} />); }); };
+  const btn = (name: string | RegExp) => screen.getByRole("button", { name });
+  const click = async (name: string | RegExp) => { await act(async () => { fireEvent.click(btn(name)); }); };
+  const calendar = () => screen.queryByRole("dialog", { name: "Choose a day" });
+
+  it("opens on every day; a day with nothing planned cannot be picked", async () => {
+    await show();
+    expect(calendar()).toBeNull();
+    await click("Day");
+    expect((btn("Monday 5 October, planned") as HTMLButtonElement).disabled).toBe(false);
+    expect((btn("Wednesday 7 October, nothing planned") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("the calendar stays open from day to day, and × brings every day back", async () => {
+    await show();
+    await click("Day");
+    await click(/^Monday 5 October/);
+    expect(btn("Mon 5 Oct")).toBeTruthy();
+    expect(calendar()).toBeTruthy();
+    await click(/^Tuesday 6 October/);
+    expect(btn("Tue 6 Oct")).toBeTruthy();
+    await click("Show all days");
+    expect(btn("Day")).toBeTruthy();
+    expect(calendar()).toBeNull();
+  });
+
+  it("the picked day tapped again is every day again", async () => {
+    await show();
+    await click("Day");
+    await click(/^Monday 5 October/);
+    await click(/^Monday 5 October/);
+    expect(btn("Day")).toBeTruthy();
+  });
+
+  it("the calendar and the Filter are never both open; the day survives", async () => {
+    await show();
+    await click("Day");
+    await click(/^Monday 5 October/);
+    await click(/^Filter/);
+    expect(calendar()).toBeNull();
+    expect(btn("Food")).toBeTruthy();
+    await click("Mon 5 Oct");
+    expect(calendar()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Food" })).toBeNull();
+  });
+
+  it("a filter never greys a day or throws you off one", async () => {
+    await show();
+    await click(/^Filter/);
+    await click("Food"); // nothing on either day is food
+    await click("Day");
+    expect((btn(/^Tuesday 6 October/) as HTMLButtonElement).disabled).toBe(false);
+    await click(/^Tuesday 6 October/);
+    expect(btn("Tue 6 Oct")).toBeTruthy();
+  });
+
+  it("no button on a trip with nothing planned; guests have it", async () => {
+    await show(cards);
+    expect(screen.queryByRole("button", { name: "Day" })).toBeNull();
+    cleanup();
+    await show(planned, { readOnly: true });
+    expect(btn("Day")).toBeTruthy();
+  });
+
+  it("Find steps in front of it, as it does of the other chips", async () => {
+    await show();
+    await click("Find places");
+    expect(screen.queryByRole("button", { name: "Day" })).toBeNull();
   });
 });
