@@ -18,50 +18,55 @@ describe("the world map's globe", () => {
 });
 
 function sideways() {
-  const on: Record<string, ((e?: unknown) => void)[]> = {}, log: string[] = [];
-  const add = (ev: string, f: (e?: unknown) => void) => { (on[ev] ??= []).push(f); };
+  const on: Record<string, (() => void)[]> = {};
+  const add = (ev: string, f: () => void) => { (on[ev] ??= []).push(f); };
   const toggle = { enable: () => {}, disable: () => {}, enableRotation: () => {}, disableRotation: () => {} };
+  const at = { zoom: 0 }, transform = { center: { lng: 0, lat: 0 } };
+  class LngLat { constructor(public lng: number, public lat: number) {} }
   class FakeMap {
-    zoom = 0; dragPan = toggle; dragRotate = toggle; touchZoomRotate = toggle; touchPitch = toggle;
-    constructor(o: { zoom: number }) { this.zoom = o.zoom; }
-    on = add; once = add; stop = vi.fn(); getZoom() { return this.zoom; } getCenter() { return { lng: 0, lat: 0 }; }
-    getBearing() { return 0; } getPitch() { return 0; } isMoving() { return false; }
-    setMaxBounds(b: unknown) { log.push(b ? "held" : "free"); }
-    easeTo() { log.push("move"); this.zoom = 3.4; }
+    transform = transform; dragPan = toggle; dragRotate = toggle; touchZoomRotate = toggle; touchPitch = toggle;
+    constructor(o: { zoom: number }) { at.zoom = o.zoom; }
+    on = add; once = add; stop = vi.fn(); easeTo = vi.fn(); triggerRepaint = () => {};
+    getZoom() { return at.zoom; } getCenter() { return transform.center; } getBearing() { return 0; } getPitch() { return 0; }
   }
   const el = document.createElement("div");
   Object.defineProperties(el, { clientWidth: { value: 715 }, clientHeight: { value: 338 } });
-  const globe = makeGlobe({ Map: FakeMap } as never, el, -79, "pk.x", true);
-  log.length = 0;
-  return { globe, log, fire: (ev: string, fingers = 0) => (on[ev] ?? []).forEach((f) => f({ originalEvent: { touches: { length: fingers } } })) };
+  const globe = makeGlobe({ Map: FakeMap, LngLat } as never, el, -79, "pk.x", true);
+  const fire = (ev: string) => (on[ev] ?? []).forEach((f) => f());
+  /** One frame of a finger's move: the map is put somewhere, then says it moved. */
+  const frame = (zoomPastWhole: number, lng: number, lat: number) => { at.zoom = whole + zoomPastWhole; transform.center = { lng, lat }; fire("move"); return transform.center; };
+  const whole = at.zoom;
+  return { globe, fire, frame };
 }
 
-// 22 Dec 2026: on a slow phone the wall map's edges stopped it before it reached Buenos Aires,
-// and the card slid off the bottom of the screen.
-describe("a move to a place on the wall map", () => {
-  it("lifts the edges for the whole move, and sets them again before the card is placed", () => {
-    const { globe, log, fire } = sideways();
-    globe.fly({ center: [-58, -34], zoom: 3.4 }, () => log.push("there"));
-    fire("zoom"); fire("zoom");
-    expect(log).toEqual(["free", "move"]);
-    fire("moveend");
-    expect(log).toEqual(["free", "move", "held", "there"]);
-    fire("zoom");
-    expect(log.at(-1)).toBe("held");
+// 22 Dec 2026: "you shouldn't be able to move the map when it's fully zoomed out". 23 Dec: pinching out
+// left "all this space at the top". Its edges hold on every frame, whatever the fingers are doing.
+describe("the wall map never leaves the screen", () => {
+  it("whole: any move is put straight back", () => {
+    const { frame } = sideways();
+    expect(frame(0, 40, 60)).toMatchObject({ lng: 0, lat: 0 });
   });
-});
-
-// 23 Dec 2026: "it works to a certain degree but stops before you can see the entire map".
-describe("two fingers on the wall map", () => {
-  it("no edges from the second finger down until both lift", async () => {
-    const { log, fire } = sideways();
-    fire("touchstart", 1); fire("zoom");
-    expect(log).toEqual(["held"]);
-    fire("touchstart", 2); fire("zoom"); fire("zoom"); fire("moveend");
-    expect(log).toEqual(["held", "free"]);
-    fire("touchend", 1); fire("touchend", 0);
-    await new Promise((res) => setTimeout(res, 5));
-    expect(log.at(-1)).toBe("held");
+  it.each([0.1, 0.5, 1, 2, 4])("%f past whole: no edge of the map comes inside the screen", (past) => {
+    const { frame } = sideways();
+    for (const [lng, lat] of [[170, 84], [-170, -84], [0, 84], [170, 0]]) {
+      const c = frame(past, lng, lat), degree = (715 / 360) * Math.pow(2, past);
+      expect((85 - Math.abs(c.lat)) * degree).toBeGreaterThanOrEqual(338 / 2 - 0.5);
+      expect((180 - Math.abs(c.lng)) * degree).toBeGreaterThanOrEqual(715 / 2 - 0.5);
+    }
+  });
+  it("somewhere inside its edges is left where it is", () => {
+    expect(sideways().frame(2, 11, 43)).toEqual({ lng: 11, lat: 43 });
+  });
+  it("a move of our own is let past, and held again before the card is placed (Buenos Aires, 22 Dec)", () => {
+    const { globe, fire, frame } = sideways();
+    let there: unknown = null;
+    globe.fly({ center: [-58, -34], zoom: 3.4 }, () => { there = { ...globe.map.getCenter() }; });
+    expect(frame(0.2, -58, -80)).toMatchObject({ lat: -80 });
+    fire("moveend");
+    expect((there as { lat: number }).lat).toBeGreaterThan(-80);
+  });
+  it("Mapbox's own bounds are not used: they stop a pinch short of the whole world", () => {
+    expect(readFileSync(join(process.cwd(), "src/lib/world/globeMap.ts"), "utf8")).not.toMatch(/setMaxBounds\(/);
   });
 });
 
@@ -75,7 +80,7 @@ describe("turning the phone", () => {
     class FakeMap {
       dragPan = toggle; dragRotate = toggle; touchZoomRotate = toggle; touchPitch = toggle;
       constructor(o: { zoom: number; center: [number, number] }) { at.zoom = o.zoom; at.center = o.center; }
-      on = add; once = () => {}; stop = () => {}; setMaxBounds = () => {}; setMinZoom = () => {}; setProjection = () => {};
+      on = add; once = () => {}; stop = () => {}; setMinZoom = () => {}; setProjection = () => {};
       getZoom() { return at.zoom; } getBearing() { return at.bearing; } getPitch() { return at.pitch; } getCenter() { return { lng: at.center[0], lat: at.center[1] }; }
       jumpTo(o: Partial<typeof at>) { Object.assign(at, o); }
     }
