@@ -33,6 +33,8 @@ import {
 import type { OpenWindow, TravelWindowRow } from "@/lib/yearView/openWindows";
 import { isHouseholdOwner } from "@/lib/household";
 import PartyPicker from "@/components/trip/PartyPicker";
+import SettingsGlyph from "./SettingsGlyph";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { partyFrom, agesFrom, ageForward, partySize as sizeOf, type Party } from "@/lib/party";
 import { useMonthSlide } from "@/hooks/useMonthSlide";
 import ExtraCity from "./ExtraCity";
@@ -790,7 +792,7 @@ export default function NewJourneyForm({
             </svg>
           )}
         </button>
-        <span className="absolute left-0 right-0 text-center text-[16px] font-display italic text-gray-900 pointer-events-none">
+        <span className="absolute left-0 right-0 text-center text-[16px] font-semibold text-[#1A1A2E] pointer-events-none">
           Plan a journey
         </span>
       </div>
@@ -814,32 +816,30 @@ export default function NewJourneyForm({
 
         {/* No cover step (3 Oct 2026, Brennan): one is fetched for the destination
             automatically, and it can be changed in the journey's settings. */}
-        {/* Inline field rows */}
-        <div className="mt-2">
+        {/* One box of rows, each named by its icon: Settings' own look (23 Dec 2026). No overflow-hidden:
+            the destination's suggestions hang over the edge. */}
+        <div className={`mx-5 mt-4 ${BOXED_ROWS}`}>
 
           {/* Name */}
-          <div className="flex items-center px-5 py-[14px] border-b border-black/5">
-            <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">
-              Name
-            </span>
+          <div className="flex items-center px-4 min-h-[52px] py-2">
+            <SettingsGlyph name="pen" />
             <input
               type="text"
               value={tripName}
               onChange={(e) => { setTripName(e.target.value); setTripNameDirty(true); }}
               placeholder="Journey name"
-              className="flex-1 text-[14px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.4)]"
+              aria-label="Journey name"
+              className="flex-1 min-w-0 text-[15px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.5)]"
             />
           </div>
 
           {/* Destination */}
-          <div ref={destRowRef} data-testid="dest-row" className="flex items-center px-5 py-[14px] border-b border-black/5 relative">
-            <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">
-              Destination
-            </span>
+          <div ref={destRowRef} data-testid="dest-row" className="flex items-center px-4 min-h-[52px] py-2 relative">
+            <SettingsGlyph name="pin" />
             {practiceDestinations ? <select aria-label="Practice destination" value={destination?.name ?? ''} onChange={e => {
               const picked = practiceDestinations.find(p => p.name === e.target.value);
               if (picked) { setDestInput(picked.name); setDestination({ ...picked, placeId: '' }); setCoverUrl(null); }
-            }} className="flex-1 min-w-0 text-[14px] text-[#1A1A2E] bg-transparent outline-none">
+            }} className="flex-1 min-w-0 text-[15px] text-[#1A1A2E] bg-transparent outline-none">
               {practiceDestinations.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
             </select> : <input
 
@@ -866,8 +866,9 @@ export default function NewJourneyForm({
                 }
               }}
               placeholder="City, Country"
+              aria-label="Destination"
               autoComplete="off"
-              className="flex-1 text-[14px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.4)]"
+              className="flex-1 min-w-0 text-[15px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.5)]"
             />}
             <div className="ml-2 flex-shrink-0 w-4 flex items-center justify-center">
               {loadingDetails && (
@@ -919,19 +920,19 @@ export default function NewJourneyForm({
           {/* Dates */}
           <button
             onClick={openDatePicker}
-            className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left"
+            aria-label={`Dates: ${dateRangeDisplay}`}
+            className="w-full flex items-center px-4 min-h-[52px] py-2 text-left"
           >
-            <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">
-              Dates
-            </span>
-            <span className={`flex-1 text-[14px] ${startDate ? "text-[#1A1A2E]" : "text-[rgba(26,26,46,0.4)]"}`}>
+            <SettingsGlyph name="calendar" />
+            <span className={`flex-1 text-[15px] ${startDate ? "text-[#1A1A2E]" : "text-[rgba(26,26,46,0.5)]"}`}>
               {dateRangeDisplay}
             </span>
             {nightCount !== null && (
-              <span className="text-[11px] text-gray-400 flex-shrink-0">
+              <span className="text-[15px] flex-shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>
                 {nightCount} night{nightCount !== 1 ? "s" : ""}
               </span>
             )}
+            <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
           </button>
 
           {extra.map((c, k) => (
@@ -949,14 +950,14 @@ export default function NewJourneyForm({
             <button
               type="button"
               onClick={() => setExtra((prev) => [...prev, { name: "", lat: null, lng: null, end: "" }])}
-              className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left text-[14px]"
+              className="w-full flex items-center px-4 min-h-[52px] py-2 text-left text-[15px]"
               style={{ color: "#B0541F" }}
             >
-              <span className="w-20 flex-shrink-0" />+ Add a city
+              <span className="w-6 mr-3.5 flex-shrink-0" />+ Add a city
             </button>
           )}
 
-          <PartyPicker party={party} onChange={(p) => { partyTouched.current = true; setParty(p); }} labelClass="text-[#1A1A2E]" />
+          <PartyPicker party={party} onChange={(p) => { partyTouched.current = true; setParty(p); }} />
 
           {/* Cruise — the ship is the stay: the Budget prices a fare, and
               Where to stay goes away. */}
@@ -965,9 +966,10 @@ export default function NewJourneyForm({
             onClick={() => setCruiseTap(!cruise)}
             aria-pressed={cruise}
             aria-label="Cruise"
-            className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left"
+            className="w-full flex items-center px-4 min-h-[52px] py-2 text-left"
           >
-            <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">Cruise</span>
+            <SettingsGlyph name="ship" />
+            <span className="flex-1 min-w-0 text-[15px] text-[#1A1A2E]">Cruise</span>
             <span className={`relative w-9 h-5 rounded-full transition-colors flex-shrink-0 ${cruise ? "bg-activity" : "bg-gray-200"}`}>
               <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all ${cruise ? "left-[18px]" : "left-0.5"}`} />
             </span>
@@ -975,10 +977,8 @@ export default function NewJourneyForm({
 
           {/* Invite — the share link only exists once the journey does, so
               the emails are taken here and sent right after Create. */}
-          <div className="flex items-center px-5 py-[14px] border-b border-black/5">
-            <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">
-              Invite
-            </span>
+          <div className="flex items-center px-4 min-h-[52px] py-2">
+            <SettingsGlyph name="mail" />
             <input
               value={inviteEmails}
               onChange={(e) => setInviteEmails(e.target.value)}
@@ -986,7 +986,7 @@ export default function NewJourneyForm({
               autoComplete="off"
               placeholder="Emails, separated by commas"
               aria-label="Invite people by email"
-              className="flex-1 min-w-0 bg-transparent outline-none text-[14px] text-[#1A1A2E] placeholder:text-[rgba(26,26,46,0.35)]"
+              className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-[#1A1A2E] placeholder:text-[rgba(26,26,46,0.5)]"
             />
           </div>
 

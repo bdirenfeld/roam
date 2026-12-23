@@ -8,6 +8,8 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
 import { NESTED_SHEET_ATTR } from "@/components/ui/Overlay";
 import PartyPicker from "@/components/trip/PartyPicker";
+import SettingsGlyph from "@/components/trip/SettingsGlyph";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { agesFrom, partyFrom, partySize, type Party } from "@/lib/party";
 import { localDate } from "@/lib/isSameLocalDay";
 import { agesOn, copiedMessage, copyCaption, endFor, isSavedPlace, journeyLength, longDay, suggestStart, weekdayOf } from "@/lib/trips/copyJourney";
@@ -31,7 +33,6 @@ export interface CopySource {
 
 const INK = "#1A1A2E";
 const CAPTION = "rgba(26,26,46,0.62)";
-const RULE = "rgba(26,26,46,0.12)";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function monthCells(year: number, month: number): Array<string | null> {
@@ -115,7 +116,6 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
     }
   };
 
-  const label = "block text-[10px] uppercase tracking-widest mb-1.5";
 
   return (
     <div {...NESTED_SHEET_ATTR} className="fixed inset-0 z-[90] flex items-end" onClick={(e) => e.target === e.currentTarget && onClose()} data-testid="copy-journey-sheet">
@@ -136,7 +136,7 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
         </div>
         <div className="flex items-center gap-3 px-5 pt-3 pb-3 flex-shrink-0">
           {/* One line, cut with … when the name is long (his ask on the mock). */}
-          <h3 className="flex-1 min-w-0 truncate font-display italic text-[19px]" style={{ color: INK }}>Copy {trip.title}</h3>
+          <h3 className="flex-1 min-w-0 truncate text-[17px] font-semibold" style={{ color: INK }}>Copy {trip.title}</h3>
           <button
             type="button"
             onClick={onClose}
@@ -151,28 +151,32 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
         </div>
 
         <div ref={bodyRef} className="flex-1 min-h-0 overflow-y-auto px-5 pb-2">
-          <label className={label} style={{ color: CAPTION }} htmlFor="copy-name">Name</label>
-          <input
-            id="copy-name"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full h-11 rounded-xl px-3.5 text-[15px] outline-none focus:ring-1 focus:ring-[#1A1A2E]/30"
-            style={{ color: INK, border: `1px solid ${RULE}` }}
-          />
+          {/* One box of rows named by their icons, like Settings and Plan a journey (23 Dec 2026). */}
+          <div className={`${BOXED_ROWS} overflow-hidden`}>
+          <div className="flex items-center px-4 min-h-[52px] py-2">
+            <SettingsGlyph name="pen" />
+            <input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-label="Name"
+              className="flex-1 min-w-0 text-[15px] bg-transparent outline-none"
+              style={{ color: INK }}
+            />
+          </div>
 
-          <p className={`${label} mt-4`} style={{ color: CAPTION }}>Start date</p>
-          <div className="rounded-xl" style={{ border: `1px solid ${RULE}` }}>
+          <div>
             <button
               type="button"
               onClick={() => { setCal({ y: Number(start.slice(0, 4)), m: Number(start.slice(5, 7)) - 1 }); setCalOpen((v) => !v); }}
               aria-expanded={calOpen}
-              className="w-full h-11 flex items-center justify-between px-3.5 text-left"
+              aria-label={`Start date: ${longDay(start)}, ${length} ${length === 1 ? "day" : "days"}`}
+              className="w-full min-h-[52px] py-2 flex items-center px-4 text-left"
               data-testid="copy-start"
             >
-              <span className="text-[15px]" style={{ color: INK }}>{longDay(start)}</span>
-              <svg width="12" height="12" viewBox="0 0 256 256" fill={CAPTION} aria-hidden style={{ transform: calOpen ? "rotate(180deg)" : undefined }}>
-                <path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z" />
-              </svg>
+              <SettingsGlyph name="calendar" />
+              <span className="flex-1 text-[15px]" style={{ color: INK }}>{longDay(start)}</span>
+              <span className="text-[15px]" style={{ color: "rgba(26,26,46,0.5)" }}>{length} {length === 1 ? "day" : "days"}</span>
+              <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2 inline-block" style={{ color: "rgba(26,26,46,0.5)", transform: calOpen ? "rotate(90deg)" : undefined }}>›</span>
             </button>
             {calOpen && (
               <div className="px-2 pb-2" data-testid="copy-calendar">
@@ -201,15 +205,13 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
                 </div>
               </div>
             )}
-            <div className="px-3.5 pb-2.5 -mt-0.5">
-              <p className="text-[12px]" style={{ color: CAPTION }}>Last time you started on a {weekdayOf(trip.start_date)}</p>
+            {calOpen && <div className="px-4 pb-3">
+              <p className="text-[12.5px]" style={{ color: CAPTION }}>Last time you started on a {weekdayOf(trip.start_date)}</p>
               <p className="text-[12.5px] font-medium mt-0.5" style={{ color: INK }} data-testid="copy-caption">{copyCaption(start, length)}</p>
-            </div>
+            </div>}
           </div>
 
-          <div className="mt-3 -mx-5">
-            <PartyPicker party={party} onChange={setParty} labelClass="text-[rgba(26,26,46,0.62)]" />
-          </div>
+          <PartyPicker party={party} onChange={setParty} />
 
           {(saved ?? 0) > 0 && (
             <button
@@ -217,18 +219,19 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
               role="switch"
               aria-checked={bringSaved}
               onClick={() => setBringSaved((v) => !v)}
-              className="w-full min-h-[44px] flex items-center justify-between gap-3 py-2 text-left"
-              style={{ borderBottom: `1px solid ${RULE}` }}
+              className="w-full min-h-[52px] flex items-center px-4 py-2 text-left"
             >
-              <span className="text-[14px]" style={{ color: INK }}>Bring the {saved} {saved === 1 ? "place" : "places"} saved on the map</span>
+              <SettingsGlyph name="pin" />
+              <span className="flex-1 min-w-0 text-[15px]" style={{ color: INK }}>Bring the {saved} saved {saved === 1 ? "place" : "places"}</span>
               <span aria-hidden className="relative inline-block w-[38px] h-[22px] flex-shrink-0 rounded-full transition-colors" style={{ backgroundColor: bringSaved ? INK : "#D1D5DB" }}>
                 <span className="absolute top-[3px] w-4 h-4 rounded-full bg-white shadow transition-all" style={{ left: bringSaved ? 19 : 3 }} />
               </span>
             </button>
           )}
+          </div>
 
-          <p className="text-[12.5px] leading-relaxed mt-3" style={{ color: CAPTION }}>
-            Copies every day, place, time and note. Flights and stays come back as placeholders to book.
+          <p className="text-[12.5px] leading-relaxed mt-3 px-0.5" style={{ color: CAPTION }}>
+            Flights and stays come back as placeholders to book.
           </p>
         </div>
 

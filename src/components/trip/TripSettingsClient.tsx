@@ -732,7 +732,7 @@ export default function TripSettingsClient({
               </span>
               <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
             </button>
-            <PartyPicker party={party} onChange={setParty} labelClass="text-gray-400" glyph={<SettingsGlyph name="people" />} />
+            <PartyPicker party={party} onChange={setParty} />
             {isOwner && <ReplanRow glyph={<SettingsGlyph name="replan" />} onPick={(m) => void replan(m)} />}
           </div>
 

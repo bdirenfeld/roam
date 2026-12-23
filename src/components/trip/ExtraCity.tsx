@@ -7,6 +7,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import SettingsGlyph from "./SettingsGlyph";
 import { dropdownPlacement, DROPDOWN_GAP } from "@/lib/ui/dropdownPlacement";
 
 export interface ExtraCityValue { name: string; lat: number; lng: number; end: string }
@@ -93,9 +94,9 @@ export default function ExtraCity({
   const nights = value.end ? Math.round((Date.parse(value.end) - Date.parse(start)) / 86400000) : null;
 
   return (
-    <div data-testid={`city-${index + 2}`}>
-      <div ref={row} className="flex items-center px-5 py-[14px] border-b border-black/5 relative">
-        <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">Destination</span>
+    <div data-testid={`city-${index + 2}`} className="divide-y divide-[rgba(26,26,46,0.07)]">
+      <div ref={row} className="flex items-center px-4 min-h-[52px] py-2 relative">
+        <SettingsGlyph name="pin" />
         <input
           type="text"
           value={input}
@@ -105,9 +106,9 @@ export default function ExtraCity({
           placeholder="Next city"
           aria-label={`City ${index + 2}`}
           autoComplete="off"
-          className="flex-1 min-w-0 text-[14px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.4)]"
+          className="flex-1 min-w-0 text-[15px] text-[#1A1A2E] bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.5)]"
         />
-        <button type="button" onClick={onRemove} aria-label={`Remove city ${index + 2}`} className="ml-2 w-6 h-6 flex items-center justify-center text-[16px] leading-none flex-shrink-0" style={{ color: "rgba(26,26,46,0.4)" }}>×</button>
+        <button type="button" onClick={onRemove} aria-label={`Remove city ${index + 2}`} className="ml-2 w-6 h-6 flex items-center justify-center text-[16px] leading-none flex-shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>×</button>
         {list.length > 0 && spot && createPortal(
           <div
             data-testid="city-suggestions"
@@ -135,13 +136,14 @@ export default function ExtraCity({
         onClick={onDates}
         disabled={!placed}
         aria-label={`Dates in city ${index + 2}`}
-        className="w-full flex items-center px-5 py-[14px] border-b border-black/5 text-left disabled:opacity-50"
+        className="w-full flex items-center px-4 min-h-[52px] py-2 text-left disabled:opacity-50"
       >
-        <span className="text-[10px] uppercase tracking-widest text-[#1A1A2E] w-20 flex-shrink-0">Dates</span>
-        <span className={`flex-1 text-[14px] ${value.end ? "text-[#1A1A2E]" : "text-[rgba(26,26,46,0.4)]"}`}>
+        <SettingsGlyph name="calendar" />
+        <span className={`flex-1 text-[15px] ${value.end ? "text-[#1A1A2E]" : "text-[rgba(26,26,46,0.5)]"}`}>
           {value.end ? `${fmt(start)} → ${fmt(value.end)}` : "Select dates"}
         </span>
-        {nights !== null && <span className="text-[11px] text-gray-400 flex-shrink-0">{nights} night{nights !== 1 ? "s" : ""}</span>}
+        {nights !== null && <span className="flex-shrink-0 text-[15px]" style={{ color: "rgba(26,26,46,0.5)" }}>{nights} night{nights !== 1 ? "s" : ""}</span>}
+        <span aria-hidden="true" className="text-[14px] flex-shrink-0 ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
       </button>
     </div>
   );

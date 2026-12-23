@@ -55,7 +55,7 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
 
   it("the traveller steppers: a tap beside the − still counts, and the first row does not grow into the Travellers row", () => {
     const onChange = vi.fn();
-    render(<PartyPicker party={{ adults: 2, seniors: 1, kids: [] }} onChange={onChange} labelClass="" />);
+    render(<PartyPicker party={{ adults: 2, seniors: 1, kids: [] }} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     const fewer = screen.getByLabelText("Fewer adults");
     const target = fewer.querySelector("span[aria-hidden='true']") as HTMLElement;

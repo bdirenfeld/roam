@@ -47,12 +47,16 @@ describe("the copy sheet", () => {
     expect(screen.getByRole("heading").className).toMatch(/truncate/);
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("New York (Mia & Daddy)");
     expect(screen.getByTestId("copy-start").textContent).toContain("Thu 22 Jul 2027");
+    expect(screen.getByTestId("copy-start").textContent).toContain("4 days");
+    // The end date and the old weekday show with the calendar (23 Dec 2026).
+    expect(screen.queryByTestId("copy-caption")).toBeNull();
+    fireEvent.click(screen.getByTestId("copy-start"));
     expect(screen.getByTestId("copy-caption").textContent).toBe("4 days · Thu 22 Jul – Sun 25 Jul 2027");
     expect(screen.getByText("Last time you started on a Thursday")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Travellers/ }).textContent).toContain("1 adult · 1 kid (8)");
-    expect(screen.getByText("Copies every day, place, time and note. Flights and stays come back as placeholders to book.")).toBeTruthy();
+    expect(screen.getByText("Flights and stays come back as placeholders to book.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy trip" })).toBeTruthy();
-    expect(await screen.findByRole("switch", { name: "Bring the 3 places saved on the map" })).toBeTruthy();
+    expect(await screen.findByRole("switch", { name: "Bring the 3 saved places" })).toBeTruthy();
   });
 
   it("picking a new start moves the end with it, same length", () => {
@@ -60,6 +64,7 @@ describe("the copy sheet", () => {
     fireEvent.click(screen.getByTestId("copy-start"));
     fireEvent.click(within(screen.getByTestId("copy-calendar")).getByRole("button", { name: "Fri 30 Jul 2027" }));
     expect(screen.queryByTestId("copy-calendar")).toBeNull();
+    fireEvent.click(screen.getByTestId("copy-start"));
     expect(screen.getByTestId("copy-caption").textContent).toBe("4 days · Fri 30 Jul – Mon 2 Aug 2027");
   });
 

@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 describe("PartyPicker", () => {
   it("one line until tapped, then adults, each kid's age and seniors (Japan: two adults, kids 10, 8 and 5)", () => {
-    render(<PartyPicker party={{ adults: 2, seniors: 0, kids: [10, 8, 5] }} onChange={vi.fn()} labelClass="" />);
+    render(<PartyPicker party={{ adults: 2, seniors: 0, kids: [10, 8, 5] }} onChange={vi.fn()} />);
     expect(document.body.textContent).toContain("2 adults · 3 kids (10, 8, 5)");
     expect(screen.queryByText("Adults")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
@@ -19,7 +19,7 @@ describe("PartyPicker", () => {
 
   it("adds a kid with an age to set, changes an age, adds a senior", () => {
     const onChange = vi.fn();
-    render(<PartyPicker party={{ adults: 2, seniors: 0, kids: [10] }} onChange={onChange} labelClass="" />);
+    render(<PartyPicker party={{ adults: 2, seniors: 0, kids: [10] }} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     fireEvent.click(screen.getByLabelText("More kids"));
     expect(onChange).toHaveBeenLastCalledWith({ adults: 2, seniors: 0, kids: [10, 8] });
@@ -31,7 +31,7 @@ describe("PartyPicker", () => {
   });
 
   it("never lets the trip have nobody on it", () => {
-    render(<PartyPicker party={{ adults: 1, seniors: 0, kids: [] }} onChange={vi.fn()} labelClass="" />);
+    render(<PartyPicker party={{ adults: 1, seniors: 0, kids: [] }} onChange={vi.fn()} />);
     expect(screen.getByText("1 adult")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     expect((screen.getByLabelText("Fewer adults") as HTMLButtonElement).disabled).toBe(true);
@@ -39,7 +39,7 @@ describe("PartyPicker", () => {
   });
 
   it("a kid's age opens a short list under it, not the phone's full-screen picker (Brennan, 20 Dec 2026)", () => {
-    render(<PartyPicker party={{ adults: 2, seniors: 0, kids: [8] }} onChange={vi.fn()} labelClass="" />);
+    render(<PartyPicker party={{ adults: 2, seniors: 0, kids: [8] }} onChange={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     expect(document.querySelector("select")).toBeNull();
     expect(screen.queryByTestId("age-list")).toBeNull();
@@ -55,7 +55,7 @@ describe("PartyPicker", () => {
 
   it("4 adults and nobody else can go down to 3 (Don, Nov 2026: the minus was greyed out)", () => {
     const onChange = vi.fn();
-    render(<PartyPicker party={{ adults: 4, seniors: 0, kids: [] }} onChange={onChange} labelClass="" />);
+    render(<PartyPicker party={{ adults: 4, seniors: 0, kids: [] }} onChange={onChange} />);
     fireEvent.click(screen.getByRole("button", { name: /Travellers/ }));
     const fewer = screen.getByLabelText("Fewer adults") as HTMLButtonElement;
     expect(fewer.disabled).toBe(false);
