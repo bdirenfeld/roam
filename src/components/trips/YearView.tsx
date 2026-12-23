@@ -13,6 +13,7 @@
 // Climate comes from Open-Meteo's archive API, fetched lazily client-side
 // and cached at module level — the page render never waits on it.
 
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAuthUser } from "@/lib/supabase/authUser";
 import { useToast } from "@/components/ui/Toast";
@@ -251,7 +252,6 @@ const LANE_BORDER = "1px solid rgba(26,26,46,0.06)";
 const HATCH =
   "repeating-linear-gradient(45deg, rgba(26,26,46,0.10), rgba(26,26,46,0.10) 3px, transparent 3px, transparent 7px)";
 // Solid card background (the picker popover and pills sit on it)
-const CARD_BG = "#FCFAF7";
 // Desktop destination popover — size is fixed so the flip-above maths can
 // run before the element exists
 const PICKER_W = 250;
@@ -594,9 +594,7 @@ export default function YearView({ trips, familyDates }: Props) {
 
   // The destination chip appears in both the desktop lane and the mobile
   // heat block; one definition, one shared popover (rendered once, fixed).
-  const destChip = (maxWidth: number) => (
-    <button
-      onClick={(e) => {
+  const openPicker = (e: React.MouseEvent<HTMLButtonElement>) => {
         // Anchor to the whole weather lane, not the chip, so the popover
         // clears the heat cells it filters. Flips above when the viewport
         // has no room below — still never covering the heat row itself.
@@ -611,7 +609,10 @@ export default function YearView({ trips, familyDates }: Props) {
         setPickerOpen((v) => !v);
         setQuery("");
         setResults([]);
-      }}
+  };
+  const destChip = (maxWidth: number) => (
+    <button
+      onClick={openPicker}
       className="font-sans flex items-center"
       title="Change destination"
       style={{ minHeight: 40, margin: "-7px 0", maxWidth }}
@@ -926,10 +927,10 @@ export default function YearView({ trips, familyDates }: Props) {
   // tones (Brennan: "there's no legend of what the colours mean"); the
   // marker entries join the line only while such a marker is on screen
   const wetVisible = !!climate && climate.some((c) => isWetMonth(c));
-  const heatLegend = (
+  const heatLegend = (phone: boolean) => (
     <div
       className="flex items-center flex-wrap gap-x-3 gap-y-1"
-      style={{ fontSize: 9.5, color: "rgba(26,26,46,0.45)" }}
+      style={phone ? { fontSize: 12, color: "rgba(26,26,46,0.62)" } : { fontSize: 9.5, color: "rgba(26,26,46,0.45)" }}
     >
       {HEAT_TONES.map((t) => (
         <span key={t} className="inline-flex items-center gap-1">
@@ -947,7 +948,7 @@ export default function YearView({ trips, familyDates }: Props) {
       ))}
       {wetVisible && (
         <span className="inline-flex items-center gap-1">
-          <DropGlyph size={7} /> wet season
+          <DropGlyph size={7} /> {phone ? "Wet season" : "wet season"}
         </span>
       )}
       {climate && storm && (
@@ -967,12 +968,12 @@ export default function YearView({ trips, familyDates }: Props) {
   // touch. Renders under whichever grid is on screen; wraps to a second
   // line when season labels join in.
   const detailClimate = detailMonth != null ? climate?.[detailMonth] : undefined;
-  const heatDetail =
+  const heatDetail = (phone: boolean) =>
     detailMonth != null && detailClimate ? (
       <div
         data-heat-detail=""
         className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5"
-        style={{ fontSize: 10.5, lineHeight: "15px", color: "rgba(26,26,46,0.6)" }}
+        style={phone ? { fontSize: 13, lineHeight: "18px", color: "rgba(26,26,46,0.62)" } : { fontSize: 10.5, lineHeight: "15px", color: "rgba(26,26,46,0.6)" }}
       >
         <span style={{ fontWeight: 600, color: "#1A1A2E" }}>{MONTH_NAMES[detailMonth]}</span>
         <span>
@@ -993,6 +994,94 @@ export default function YearView({ trips, familyDates }: Props) {
     ) : null;
 
   const isOpen = openState === true;
+
+  // ── The phone's Your year (23 Dec 2026, mock approved) ──────────────────
+  // Two boxes of rows, like Settings and Budget: the open windows, then the
+  // weather. A window he added himself carries its own ✕; one a journey now
+  // covers is off the open list, so it stays below only to be removed.
+  const covered = idealInWindow.filter((w) => !openWindows.some((o) => o.key === `ideal-${w.id}`));
+  const removeWindow = (id: string, name: string) => (
+    <button type="button" onClick={() => handleDeleteWindow(id)} aria-label={`Remove ${name}`} className="flex-shrink-0 w-11 h-[46px] -mr-[15px] flex items-center justify-center text-[15px]" style={{ color: "rgba(26,26,46,0.5)" }}>×</button>
+  );
+  const windowText = (name: string, a: Date, b: Date, days: number) => (
+    <>
+      <span className="flex-1 min-w-0 truncate font-medium">{name}</span>
+      <span className="flex-shrink-0 ml-3 text-[14px]" style={{ color: "rgba(26,26,46,0.62)" }}>{formatRange(a, b)} · {days} {days === 1 ? "day" : "days"}</span>
+    </>
+  );
+  const phoneYear = (
+    <div className="md:hidden text-[15px]" style={{ color: "#1A1A2E" }} data-testid="year-phone">
+      <div className="flex items-center justify-between px-2 mb-3">
+        <h2 className="text-[17px] font-semibold">Your year</h2>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close your year" className="relative w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
+          <span aria-hidden="true" className="absolute -inset-2" />
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <h3 className="px-2 mb-1.5 text-[13px] font-medium" style={{ color: "rgba(26,26,46,0.62)" }}>Open windows</h3>
+      <div className={`${BOXED_ROWS} overflow-hidden mb-4`}>
+        {openWindows.map((w) => (
+          <div key={`phone-${w.key}`} className="flex items-center px-[15px]">
+            <NewJourneyLink seed={{ start: isoOf(w.start), end: isoOf(w.end) }} className="flex flex-1 min-w-0 items-center min-h-[46px] text-left">
+              {windowText(w.name, w.coreStart, w.coreEnd, w.days)}
+              {w.kind !== "ideal" && <span aria-hidden="true" className="ml-2 flex-shrink-0" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>}
+            </NewJourneyLink>
+            {w.kind === "ideal" && removeWindow(w.key.slice("ideal-".length), w.name)}
+          </div>
+        ))}
+        {covered.map((w) => {
+          const a = parseDate(w.start_date), b = parseDate(w.end_date), name = w.label || "Ideal window";
+          return (
+            <div key={`phone-covered-${w.id}`} className="flex items-center px-[15px] min-h-[46px]">
+              {windowText(name, a, b, daysBetweenInclusive(a, b))}
+              {removeWindow(w.id, name)}
+            </div>
+          );
+        })}
+        <button type="button" onClick={openAddSheet} className="w-full min-h-[46px] px-[15px] text-left font-medium" style={{ color: "#B0541F" }}>+ Add window</button>
+      </div>
+
+      <h3 className="px-2 mb-1.5 text-[13px] font-medium" style={{ color: "rgba(26,26,46,0.62)" }}>Weather</h3>
+      <div className={`${BOXED_ROWS} overflow-hidden`}>
+        <button type="button" onClick={openPicker} title="Change destination" className="w-full min-h-[46px] px-[15px] flex items-center text-left">
+          <span className="flex-1 min-w-0 truncate font-medium">{dest?.label ?? "…"}</span>
+          <span aria-hidden="true" className="ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
+        </button>
+        <div className="px-3 pt-3 pb-3">
+          <div className="grid grid-cols-6 gap-1.5">
+            {months.map((m) => {
+              const c = climate?.[m.getMonth()];
+              const tone = c ? scoreMonth(c) : null;
+              const at = (months: number[] | undefined) => !!c && !!months?.includes(m.getMonth() + 1);
+              return (
+                <button
+                  key={`mheat-${m.getTime()}`}
+                  type="button"
+                  data-heat-cell=""
+                  onClick={() => setDetailMonth((prev) => (prev === m.getMonth() ? null : m.getMonth()))}
+                  className="relative h-12 rounded-[10px] flex flex-col items-center justify-center"
+                  style={{
+                    background: tone ? HEAT_STYLE[tone].bg : "rgba(26,26,46,0.05)",
+                    color: tone ? HEAT_STYLE[tone].fg : "rgba(26,26,46,0.5)",
+                    boxShadow: detailMonth === m.getMonth() ? "inset 0 0 0 1.5px rgba(26,26,46,0.4)" : undefined,
+                  }}
+                >
+                  <span className="text-[11.5px] leading-[1.2]">{m.toLocaleDateString("en-US", { month: "short" })}</span>
+                  <span className="text-[14px] font-semibold leading-[1.2]">{c ? `${c.high}°` : "–"}</span>
+                  {!!c && isWetMonth(c) && <span className="absolute top-1 left-1"><DropGlyph size={7} /></span>}
+                  {at(storm?.months) && <span className="absolute top-1 right-1"><StormGlyph size={8} /></span>}
+                  {at(bugs?.months) && <span className="absolute bottom-1 right-1"><BugGlyph size={8} /></span>}
+                </button>
+              );
+            })}
+          </div>
+          {heatDetail(true) && <div className="mt-2 px-0.5">{heatDetail(true)}</div>}
+          <div className="mt-2 px-0.5">{heatLegend(true)}</div>
+        </div>
+      </div>
+    </div>
+  );
 
   // Swipe-down dismissal for the two mobile sheets
   const pickerDrag = useSheetDrag(() => setPickerOpen(false));
@@ -1038,12 +1127,12 @@ export default function YearView({ trips, familyDates }: Props) {
       {isOpen && (
     <section
       ref={rootRef}
-      className="mx-4 mt-3 md:mx-0 md:mt-4 rounded-[14px]"
-      style={{ border: "1px solid rgba(26,26,46,0.08)", background: CARD_BG }}
+      className="mx-4 mt-7 mb-3 md:mx-0 md:mt-4 md:mb-0 md:rounded-[14px] md:border md:border-[rgba(26,26,46,0.08)] md:bg-[#FCFAF7]"
     >
+      {phoneYear}
       {/* The panel names and closes itself, now that the trigger outside is
           gone. */}
-      <div className="flex items-center justify-between px-4 md:px-5 pt-3">
+      <div className="hidden md:flex items-center justify-between px-5 pt-3">
         <span
           className="font-sans uppercase"
           style={{
@@ -1067,15 +1156,13 @@ export default function YearView({ trips, familyDates }: Props) {
           </svg>
         </button>
       </div>
-      {/* Body — on mobile the Open-windows list leads (vertical, actionable)
-          and the strip follows; desktop keeps the strip first */}
-      <div className="flex flex-col px-4 pt-2 pb-3 md:px-5 md:pb-4">
+      <div className="hidden md:flex flex-col px-5 pt-2 pb-4">
         {/* The strip is desktop-only and fills its container exactly — the
             12 columns flex, nothing scrolls, no scrollbar, no cut months.
             On a phone it was five lanes of sideways swiping to reach what
             the Open-windows list already says, so mobile gets the list +
             heat row + ideal pills instead. */}
-        <div className="hidden md:block order-2 md:order-1">
+        <div>
               {/* Month header — year shown where it changes */}
               <div style={GRID} className="mt-1.5">
                 <div style={LABEL_CELL} />
@@ -1456,161 +1543,22 @@ export default function YearView({ trips, familyDates }: Props) {
                 })}
               </div>
               {/* Tapped-month detail + marker legend — GRID-aligned */}
-              {heatDetail && (
+              {heatDetail(false) && (
                 <div style={GRID}>
                   <div />
-                  <div style={{ gridColumn: "2 / 14", paddingTop: 5 }}>{heatDetail}</div>
+                  <div style={{ gridColumn: "2 / 14", paddingTop: 5 }}>{heatDetail(false)}</div>
                 </div>
               )}
-              {heatLegend && (
-                <div style={GRID}>
-                  <div />
-                  <div style={{ gridColumn: "2 / 14", paddingTop: 4 }}>{heatLegend}</div>
-                </div>
-              )}
+              <div style={GRID}>
+                <div />
+                <div style={{ gridColumn: "2 / 14", paddingTop: 4 }}>{heatLegend(false)}</div>
+              </div>
         </div>
 
-        {/* ── Mobile substitute for the strip ────────────────────────────
-            Ideal windows as a plain wrapped pill row, and the heat row as a
-            6×2 grid (12 narrow cells don't survive a 390px screen). */}
-        <div
-          className={`md:hidden order-3 ${openWindows.length > 0 ? "mt-2.5 pt-2.5" : ""}`}
-          style={openWindows.length > 0 ? { borderTop: LANE_BORDER } : undefined}
-        >
-          <div className="flex items-center flex-wrap gap-1.5">
-            <span
-              className="uppercase"
-              style={{
-                fontSize: 9,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                color: "rgba(26,26,46,0.4)",
-                marginRight: 2,
-              }}
-            >
-              Ideal times
-            </span>
-            {idealInWindow.map((w) => (
-                <span
-                  key={w.id}
-                  className="inline-flex items-center"
-                  style={{
-                    borderRadius: 999,
-                    border: "1.5px solid rgba(53,118,110,0.55)",
-                    background: "rgba(53,118,110,0.08)",
-                    color: "#2F6E68",
-                    fontSize: 10.5,
-                    fontWeight: 600,
-                    padding: "3px 4px 3px 9px",
-                    maxWidth: "100%",
-                  }}
-                >
-                  <span className="truncate">
-                    {w.label || "Ideal window"} ·{" "}
-                    {formatRange(parseDate(w.start_date), parseDate(w.end_date))}
-                  </span>
-                  <button
-                    onClick={() => handleDeleteWindow(w.id)}
-                    aria-label={`Remove ${w.label || "ideal window"}`}
-                    className="flex items-center justify-center flex-shrink-0"
-                    style={{ width: 22, height: 22, fontSize: 12, color: "rgba(47,110,104,0.8)" }}
-                  >
-                    ×
-                  </button>
-                </span>
-            ))}
-            <button
-              onClick={openAddSheet}
-              className="inline-flex items-center"
-              style={{
-                borderRadius: 999,
-                border: "1px dashed rgba(26,26,46,0.25)",
-                color: "rgba(26,26,46,0.5)",
-                fontSize: 10.5,
-                fontWeight: 600,
-                padding: "5px 10px",
-              }}
-            >
-              + Add window
-            </button>
-          </div>
-
-          <div className="flex items-center gap-2 mt-3">
-            <span
-              className="uppercase flex-shrink-0"
-              style={{
-                fontSize: 9,
-                fontWeight: 600,
-                letterSpacing: "0.1em",
-                color: "rgba(26,26,46,0.4)",
-              }}
-            >
-              Weather
-            </span>
-            {destChip(150)}
-          </div>
-          <div className="grid grid-cols-6 gap-1 mt-1.5">
-            {months.map((m) => {
-              const c = climate?.[m.getMonth()];
-              const tone = c ? scoreMonth(c) : null;
-              const wet = !!c && isWetMonth(c);
-              const stormy = !!c && !!storm && storm.months.includes(m.getMonth() + 1);
-              const buggy = !!c && !!bugs && bugs.months.includes(m.getMonth() + 1);
-              return (
-                <button
-                  key={`mheat-${m.getTime()}`}
-                  type="button"
-                  data-heat-cell=""
-                  onClick={() =>
-                    setDetailMonth((prev) => (prev === m.getMonth() ? null : m.getMonth()))
-                  }
-                  className="flex flex-col items-center justify-center"
-                  style={{
-                    position: "relative",
-                    height: 34,
-                    borderRadius: 6,
-                    background: tone ? HEAT_STYLE[tone].bg : "rgba(26,26,46,0.05)",
-                    color: tone ? HEAT_STYLE[tone].fg : "rgba(26,26,46,0.3)",
-                    boxShadow:
-                      detailMonth === m.getMonth()
-                        ? "inset 0 0 0 1.5px rgba(26,26,46,0.4)"
-                        : undefined,
-                  }}
-                >
-                  <span style={{ fontSize: 8.5, opacity: 0.75, textTransform: "uppercase" }}>
-                    {m.toLocaleDateString("en-US", { month: "short" })}
-                  </span>
-                  <span style={{ fontSize: 11, fontWeight: 600, lineHeight: 1.1 }}>
-                    {c ? `${c.high}°` : "–"}
-                  </span>
-                  {wet && (
-                    <span style={{ position: "absolute", top: 2, left: 3 }}>
-                      <DropGlyph size={6} />
-                    </span>
-                  )}
-                  {stormy && (
-                    <span style={{ position: "absolute", top: 2, right: 3 }}>
-                      <StormGlyph size={7} />
-                    </span>
-                  )}
-                  {buggy && (
-                    <span style={{ position: "absolute", bottom: 2, right: 3 }}>
-                      <BugGlyph size={7} />
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-          {heatDetail && <div className="mt-1.5">{heatDetail}</div>}
-          <div className="mt-1.5">{heatLegend}</div>
-        </div>
-
-        {/* Open windows — the takeaway, in words; leads on mobile. At md+
-            the rows flow into two columns so the section uses the card's
+        {/* Open windows — the takeaway, in words. The rows flow into two columns so the section uses the card's
             width instead of leaving a sea of parchment on the right. */}
         {openWindows.length > 0 && (
-          <div className="order-1 md:order-2 md:mt-2 md:pt-1.5 md:border-t md:border-[rgba(26,26,46,0.06)]">
+          <div className="mt-2 pt-1.5 border-t border-[rgba(26,26,46,0.06)]">
               <div className="flex items-baseline justify-between">
                 <div
                   style={{
@@ -1624,12 +1572,11 @@ export default function YearView({ trips, familyDates }: Props) {
                   Open windows
                 </div>
                 {/* With no ideal windows the strip has no Ideal-times lane;
-                    the add affordance lives here instead (desktop only —
-                    mobile keeps its chip in the pill row) */}
+                    the add affordance lives here instead */}
                 {idealInWindow.length === 0 && (
                   <button
                     onClick={openAddSheet}
-                    className="hidden md:flex items-center"
+                    className="flex items-center"
                     style={{
                       fontSize: 10,
                       fontWeight: 600,
@@ -1642,7 +1589,7 @@ export default function YearView({ trips, familyDates }: Props) {
                   </button>
                 )}
               </div>
-              <div className="mt-1 md:columns-2 md:gap-x-10">
+              <div className="mt-1 columns-2 gap-x-10">
                 {openWindows.map((w, i) => {
                   // Tiny month prefix on the first row of each month so the
                   // eye can jump straight to "MAR" in a ~11-row list

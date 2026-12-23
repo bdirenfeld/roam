@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CaretRight } from "@phosphor-icons/react";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useHowToVideos } from "@/hooks/useHowToVideos";
@@ -22,6 +23,7 @@ import { MAX_BODY, messageCode, safeScreen, tripFromScreen } from "@/lib/help/me
 import { setHelpUnread } from "@/lib/help/unread";
 import { shrinkPicture } from "@/lib/help/picture";
 import { initMessenger, openMessenger, useMessengerStatus } from "@/lib/help/messenger";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import HelpDot from "./HelpDot";
 
 const INK = "#1A1A2E";
@@ -134,6 +136,8 @@ export default function HelpSheet({ onClose, guest = false }: { onClose: () => v
   if (videos) return <VideosSheet onBack={() => setVideos(false)} onClose={onClose} />;
   const has = !!messages?.length;
   const row = "w-full min-h-[48px] flex items-center justify-between text-left text-[15px] font-medium";
+  const boxed = "w-full min-h-[46px] px-[15px] flex items-center justify-between text-left text-[15px] font-medium transition-colors hover:bg-[rgba(26,26,46,0.03)]";
+  const chevron = <CaretRight size={12} weight="bold" color="rgba(26,26,46,0.55)" aria-hidden />;
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end md:items-center md:justify-center" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="absolute inset-0 bg-black/30 pointer-events-none" />
@@ -151,24 +155,21 @@ export default function HelpSheet({ onClose, guest = false }: { onClose: () => v
         style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))", color: INK }}
       >
         <div className="flex justify-center pt-2.5 md:hidden"><div className="w-9 h-[3px] rounded-full" style={{ background: "rgba(26,26,46,0.20)" }} /></div>
-        <div className="flex items-center justify-between px-5 pt-3 pb-2 flex-shrink-0">
-          <h2 className="font-display" style={{ fontSize: 23, fontWeight: 500, letterSpacing: "-0.01em" }}>Help</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="w-11 h-11 -mr-3 rounded-full flex items-center justify-center hover:bg-[rgba(26,26,46,0.06)]">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
+        <div className="flex items-center px-5 pt-3 pb-2.5 flex-shrink-0">
+          <h2 className="flex-1 text-[17px] font-semibold">Help</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="relative grid h-7 w-7 flex-none place-items-center rounded-full bg-gray-100 transition-colors hover:bg-gray-200">
+            <span aria-hidden="true" className="absolute -inset-2" />
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-1">
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-3 pb-1">
           {messenger === "unknown" && <p role="status" className="min-h-[48px] flex items-center text-[15px]">Opening your messages…</p>}
+          {/* The same outlined button as Bookings' Upload (23 Dec 2026). */}
           {messenger === "ready" && (
-            <>
-              <button type="button" onClick={() => { onClose(); void openMessenger("new"); }} className="w-full min-h-[48px] mb-1 rounded-xl text-[15px] font-semibold text-white" style={{ background: INK }}>
-                Ask a question
-              </button>
-              <button type="button" onClick={() => { onClose(); void openMessenger("messages"); }} className={row}>
-                <span className="relative">Your messages<HelpDot className="-top-0.5 -right-3" /></span>
-                <span aria-hidden>›</span>
-              </button>
-            </>
+            <button type="button" onClick={() => { onClose(); void openMessenger("new"); }} className="w-full h-[46px] mb-3.5 rounded-xl flex items-center justify-center gap-2 text-[15px] font-semibold active:opacity-70" style={{ boxShadow: "inset 0 0 0 1.5px rgba(26,26,46,0.30)" }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 5h16v11H10l-4.5 4V16H4z" /></svg>
+              Ask a question
+            </button>
           )}
           {state !== "signed-out" && messenger === "off" && (
             <>
@@ -227,11 +228,16 @@ export default function HelpSheet({ onClose, guest = false }: { onClose: () => v
               </div>
             </>
           )}
-          {guidance && !guest && (
-            <button type="button" onClick={walk} className={row} style={{ borderTop: `1px solid ${RULE}` }}>Walkthroughs<span aria-hidden>›</span></button>
-          )}
-          {hasVideos && (
-            <button type="button" onClick={() => setVideos(true)} className={row} style={{ borderTop: `1px solid ${RULE}` }}>How-to videos<span aria-hidden>›</span></button>
+          {(messenger === "ready" || (guidance && !guest) || hasVideos) && (
+            <div className={`${BOXED_ROWS} overflow-hidden`}>
+              {messenger === "ready" && (
+                <button type="button" onClick={() => { onClose(); void openMessenger("messages"); }} className={boxed}>
+                  <span className="relative">Your messages<HelpDot className="-top-0.5 -right-3" /></span>{chevron}
+                </button>
+              )}
+              {guidance && !guest && <button type="button" onClick={walk} className={boxed}>Walkthroughs{chevron}</button>}
+              {hasVideos && <button type="button" onClick={() => setVideos(true)} className={boxed}>How-to videos{chevron}</button>}
+            </div>
           )}
           {/* No "How Roam works" here (26 Nov 2026): "It's outdated, you need to remove that." Walkthroughs and videos are the guide. */}
         </div>
