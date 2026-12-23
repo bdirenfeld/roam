@@ -52,6 +52,8 @@ export interface Globe {
   remove: () => void;
 }
 
+/** Less than this past the whole world is a nudge, not a place he went to. */
+const NUDGE = 0.6;
 /** The globe, in `el`, facing home, with no pins on it yet. On a phone held sideways it is a flat wall map. */
 export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: string, phone: boolean): Globe {
   mb.accessToken = token;
@@ -99,13 +101,17 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
     const { center } = viewOf(globe.homeLng), now = map.getCenter();
     if (Math.abs(now.lng - center[0]) > 0.5 || Math.abs(now.lat - center[1]) > 0.5) map.easeTo({ center, zoom: fit, duration: 200 });
   });
+  // A twist still under his fingers when the phone turned: the wall map is always straight.
+  map.on("moveend", () => { if (flat && !flying && (map.getBearing() || map.getPitch())) map.jumpTo({ bearing: 0, pitch: 0 }); });
   // Turned sideways the globe opens out flat, and turned back it is a globe again: the whole world
-  // each time, unless he has zoomed in himself, which keeps his place.
+  // each time, unless he has zoomed in on somewhere, which keeps his place. Always straight: a globe
+  // nudged by a finger counted as zoomed in, and its twist was kept on a map that cannot be turned
+  // back (Brennan, 23 Dec 2026: "the map gets all wonky").
   const reshape = () => {
     if (!el.clientHeight) return;
     const next = viewOf(globe.homeLng);
-    const whole = Math.abs(map.getZoom() - fit) < 0.05;
     const turned = next.flat !== flat;
+    const whole = map.getZoom() - fit < (turned ? NUDGE : 0.05);
     const resized = Math.abs(next.zoom - fit) > 0.01;
     fit = next.zoom;
     if (!turned && !resized) return;
@@ -121,8 +127,8 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
       setTimeout(show, TURN_MAX_MS);
       map.setProjection(flat ? "equirectangular" : "globe");
     }
-    if (whole && turned) { map.stop(); map.jumpTo({ center: next.center, zoom: fit, bearing: 0, pitch: 0 }); }
-    else if (whole) map.setZoom(fit);
+    if (turned) { map.stop(); map.jumpTo({ ...(whole ? { center: next.center, zoom: fit } : {}), bearing: 0, pitch: 0 }); }
+    else if (whole) map.jumpTo(flat ? { center: next.center, zoom: fit } : { zoom: fit });
     // Smaller than this, the wall map would repeat the world.
     if (flat) map.setMinZoom(fit);
     setHolds();

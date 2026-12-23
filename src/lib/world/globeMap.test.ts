@@ -28,6 +28,7 @@ describe("a move to a place on the wall map", () => {
       zoom = 0; dragPan = toggle; dragRotate = toggle; touchZoomRotate = toggle; touchPitch = toggle;
       constructor(o: { zoom: number }) { this.zoom = o.zoom; }
       on = add; once = add; stop = vi.fn(); getZoom() { return this.zoom; } getCenter() { return { lng: 0, lat: 0 }; }
+      getBearing() { return 0; } getPitch() { return 0; }
       setMaxBounds(b: unknown) { log.push(b ? "held" : "free"); }
       easeTo() { log.push("move"); this.zoom = 3.4; }
     }
@@ -46,5 +47,48 @@ describe("a move to a place on the wall map", () => {
     expect(log).toEqual(["free", "move", "held", "there"]);
     fire("zoom");
     expect(log.at(-1)).toBe("held");
+  });
+});
+
+// 23 Dec 2026: pinched or twisted a little first, the globe kept its angle when the phone was turned.
+describe("turning the phone", () => {
+  function upright() {
+    const on: Record<string, (() => void)[]> = {}, box = { w: 375, h: 745 };
+    const add = (ev: string, f: () => void) => { (on[ev] ??= []).push(f); };
+    const toggle = { enable: () => {}, disable: () => {}, enableRotation: () => {}, disableRotation: () => {} };
+    const at = { zoom: 0, bearing: 0, pitch: 0, center: [0, 0] as [number, number] };
+    class FakeMap {
+      dragPan = toggle; dragRotate = toggle; touchZoomRotate = toggle; touchPitch = toggle;
+      constructor(o: { zoom: number; center: [number, number] }) { at.zoom = o.zoom; at.center = o.center; }
+      on = add; once = () => {}; stop = () => {}; setMaxBounds = () => {}; setMinZoom = () => {}; setProjection = () => {};
+      getZoom() { return at.zoom; } getBearing() { return at.bearing; } getPitch() { return at.pitch; } getCenter() { return { lng: at.center[0], lat: at.center[1] }; }
+      jumpTo(o: Partial<typeof at>) { Object.assign(at, o); }
+    }
+    const el = document.createElement("div");
+    Object.defineProperties(el, { clientWidth: { get: () => box.w }, clientHeight: { get: () => box.h } });
+    makeGlobe({ Map: FakeMap } as never, el, -79, "pk.x", true);
+    const fire = (ev: string) => (on[ev] ?? []).forEach((f) => f());
+    return { at, fire, turn: () => { [box.w, box.h] = [715, 338]; fire("resize"); } };
+  }
+  it.each([[-0.33], [0], [0.07]])("a globe nudged by %f and twisted opens out straight, the whole world in view", (nudge) => {
+    const { at, turn } = upright();
+    at.zoom += nudge; at.bearing = -24; at.center = [-76, 32];
+    turn();
+    expect(at).toMatchObject({ bearing: 0, pitch: 0, center: [0, 0] });
+    expect(at.zoom).toBeCloseTo(0.48, 1);
+  });
+  it("zoomed in on somewhere, it keeps the place but not the twist", () => {
+    const { at, turn } = upright();
+    at.zoom += 1.5; at.bearing = -24; at.center = [-76, 32];
+    const zoom = at.zoom;
+    turn();
+    expect(at).toMatchObject({ bearing: 0, center: [-76, 32], zoom });
+  });
+  it("a twist that lands after the turn is taken out again", () => {
+    const { at, turn, fire } = upright();
+    turn();
+    at.bearing = 9;
+    fire("moveend");
+    expect(at.bearing).toBe(0);
   });
 });
