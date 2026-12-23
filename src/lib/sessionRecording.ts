@@ -1,3 +1,5 @@
+import { LIVE_HOSTS } from "@/lib/siteUrl";
+
 // Session recording (Microsoft Clarity, 8 Oct 2026). Brennan wants strangers
 // using Roam so he can SEE where they get stuck, rather than asking them to
 // write feedback. Clarity records sessions and flags rage and dead clicks.
@@ -10,7 +12,6 @@
 // every recorded page's source. NEXT_PUBLIC_CLARITY_PROJECT_ID overrides it;
 // set that to "off" in Vercel and redeploy to stop recording without a code change.
 export const CLARITY_PROJECT_ID = "yuj39nvz5w";
-const LIVE_HOSTS = ["roam-roan.vercel.app"];
 
 export function clarityProjectFor(hostname: string, override: string | undefined): string | null {
   if (!LIVE_HOSTS.includes(hostname)) return null;

@@ -23,6 +23,7 @@ describe("isOwnerEmail", () => {
 describe("clarityProjectFor", () => {
   it("records only on the live site", () => {
     expect(clarityProjectFor("roam-roan.vercel.app", undefined)).toBe("yuj39nvz5w");
+    expect(clarityProjectFor("planwithroam.com", undefined)).toBe("yuj39nvz5w");
     expect(clarityProjectFor("localhost", undefined)).toBeNull();
     expect(clarityProjectFor("roam-git-main-bdirenfelds-projects.vercel.app", undefined)).toBeNull();
   });

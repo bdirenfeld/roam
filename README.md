@@ -4,7 +4,7 @@ A travel planner for people who actually take the trip. You collect places on a
 map, drop them onto days, and end up with an agenda you can follow hour by hour
 — with the bookings, the budget and the entry rules attached to it.
 
-Built and run by one person. Live at **https://roam-roan.vercel.app**.
+Built and run by one person. Live at **https://planwithroam.com**.
 
 ---
 

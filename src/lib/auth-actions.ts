@@ -2,15 +2,15 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { siteUrl } from "@/lib/siteUrl";
 
 // The live address, a branch's own test address, or localhost (lib/siteUrl).
-const SITE_URL = siteUrl({
+const returnTo = async () => `${siteUrl({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   VERCEL_ENV: process.env.VERCEL_ENV,
   VERCEL_BRANCH_URL: process.env.VERCEL_BRANCH_URL,
-});
+}, (await headers()).get("host"))}/auth/callback`;
 
 /**
  * A page waiting for sign-in: the connector's approval (app/oauth/authorize, 28 Nov 2026) or a trip
@@ -42,8 +42,8 @@ export async function signInWithGoogle(next?: string) {
   }
 
   // Clean URL with no query params — add exactly this to Supabase → Auth → Redirect URLs:
-  // https://roam-roan.vercel.app/auth/callback
-  const redirectTo = `${SITE_URL}/auth/callback`;
+  // https://planwithroam.com/auth/callback and https://roam-roan.vercel.app/auth/callback
+  const redirectTo = await returnTo();
 
   const { data } = await supabase.auth.signInWithOAuth({
     provider: "google",
@@ -71,7 +71,7 @@ export async function signInWithEmail(email: string, next?: string): Promise<{ s
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email: clean,
-    options: { emailRedirectTo: `${SITE_URL}/auth/callback` },
+    options: { emailRedirectTo: await returnTo() },
   });
   if (error) return { sent: false, message: "Couldn't send the link. Try again in a minute." };
   return { sent: true, message: `Check ${clean} for your sign-in link.` };

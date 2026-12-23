@@ -2467,7 +2467,7 @@ Approved scope only. Find KEEPS its two-level filters (Activity / Food, then kin
 
 ## Session recording (Microsoft Clarity, 8 Oct 2026)
 - `components/ui/SessionRecorder.tsx` (root layout) loads Clarity project `yuj39nvz5w` via `lib/sessionRecording.ts`.
-  Live host only (`roam-roan.vercel.app`), never for Brennan's own emails (incl. `+` aliases), signed-out guests ARE recorded.
+  Live hosts only (`LIVE_HOSTS` in lib/siteUrl), never for Brennan's own emails (incl. `+` aliases), signed-out guests ARE recorded.
   Identify sends the Supabase user id (Clarity hashes it), never the email. Keep Clarity masking on "Balanced" or stricter.
 - To stop recording: set `NEXT_PUBLIC_CLARITY_PROJECT_ID=off` in Vercel and redeploy. The privacy page names Clarity; keep them in step.
 - Short links for posts live in `next.config.mjs` `redirects()`: /ig, /reddit, /beta → `/?utm_source=…` (307). `src/lib/shortLinks.test.ts` pins them; add a row to both when a new channel gets a link.
@@ -3163,3 +3163,4 @@ The day screen draws every day from a copy of the whole trip on the phone; the s
 - **Your year on a phone (23 Dec 2026)** is `phoneYear` in YearView: two boxes (open windows, weather), under md only. The computer keeps its card and timeline. A window he added carries its own x in the list; one a journey now covers is listed last, only to be removed. Help is the same look: outlined Ask a question, then one box.
 
 - **When to go (23 Dec 2026; was Your year)** is on everyone's Journeys once a journey has dates. `familyDates` null = not the household: long weekends come from `lib/yearView/holidays` (worked out by rule from users.home_country, plus the province's or state's own from users.home_city; Canada and the US so far). **Home city** (lib/homeCity, migration 039) is one value on the person's row, picked in Profile or, while empty, from a row in When to go; both open `HomeCitySheet`, and picking fills in home_country. Its region counts only while home_country agrees. Here:, no birthdays, no school lane. `computeOpenWindows` takes the `calendar` to use. The section reads nothing until opened. The weather picker lists the wishlist but never adds to it or removes from it: the world map is where the wishlist is kept.
+- **Two live addresses (23 Dec 2026):** planwithroam.com is Roam's address; roam-roan.vercel.app still serves the same app (old links, home screens, AI connectors) and must not be redirected or removed without a plan for those. `lib/siteUrl` holds both. Sign-in returns to the address it started on, so both `/auth/callback` URLs must stay in Supabase → Auth → Redirect URLs. Links the app writes itself use `LIVE_SITE`.

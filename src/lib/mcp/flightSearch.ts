@@ -21,7 +21,7 @@ type Env = Record<string, string | undefined>;
 export const KAYAK_SANDBOX = "https://sandbox-en-us.kayakaffiliates.com";
 const SANDBOX = KAYAK_SANDBOX;
 // KAYAK refuses a bare product name; this is an honest browser-style token naming Roam.
-const UA = "Mozilla/5.0 (compatible; RoamTripPlanner/1.0; +https://roam-roan.vercel.app)";
+const UA = "Mozilla/5.0 (compatible; RoamTripPlanner/1.0; +https://planwithroam.com)";
 
 /** One switch for the connector's KAYAK searches: flights, hotels and cars. */
 export function flightSearchOn(env: Env = process.env): boolean {

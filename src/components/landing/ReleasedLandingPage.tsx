@@ -8,6 +8,8 @@ import { DEMO_STORAGE_KEY, EXAMPLES, OLD_STORAGE_KEYS, type ExampleKey } from '@
 import './connectorLanding.css';
 import './roamLanding.css';
 
+import { LIVE_SITE } from '@/lib/siteUrl';
+
 // The front page (30 Nov 2026). Four shapes, each passing Brennan's blur test: the hero shows the
 // product working (a prompt goes in, the trip builds, the group opens it), then the clickable
 // Paris demo, then how your AI connects, then pricing. Copy follows Muse: lead with the trip,
@@ -15,7 +17,7 @@ import './roamLanding.css';
 // Playfair is loaded here only: the app itself dropped it for DM Sans (24 Sep 2026).
 const serif = Playfair_Display({ subsets: ['latin'], weight: ['500'], style: ['normal', 'italic'], variable: '--rl-serif', display: 'swap' });
 
-const CONNECTOR_URL = 'https://roam-roan.vercel.app/api/mcp';
+const CONNECTOR_URL = `${LIVE_SITE}/api/mcp`;
 
 // The Unlimited price card: six of his trips tiled, "every trip" in one picture.
 const UNLIMITED_TILES = ['sydney', 'sahara-dunes', 'kyoto-pavilion', 'lake-louise', 'rome', 'singapore'].map((n) => `/landing/hero-${n}.jpg`);

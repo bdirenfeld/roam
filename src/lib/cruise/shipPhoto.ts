@@ -8,7 +8,7 @@
 export type ShipPhoto = { url: string; credit: string; page: string };
 
 // Wikimedia asks every API client to name itself with a way to reach it, and throttles those that do not.
-const UA = "RoamTripPlanner/1.0 (https://roam-roan.vercel.app; trip planner)";
+const UA = "RoamTripPlanner/1.0 (https://planwithroam.com; trip planner)";
 
 type CommonsPage = { index?: number; title: string; imageinfo?: { thumburl?: string; width?: number; height?: number; descriptionurl?: string; extmetadata?: Record<string, { value?: string }> }[] };
 

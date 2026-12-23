@@ -27,6 +27,7 @@ import { getOpeningHoursConflict } from "@/lib/openingHours";
 import { hoursClash } from "@/lib/places/hoursLine";
 import { isTravelLeg } from "@/lib/travel/leg";
 import { canCreateJourney, PLANS, PASS_PATH, type Entitlement } from "@/lib/paywall/allowance";
+import { LIVE_SITE } from "@/lib/siteUrl";
 import { searchFlights, flightSearchOn, FlightSearchError } from "./flightSearch";
 import { withPassengerList } from "@/lib/flights/travellers";
 import { flightTimes as flightOf, flightDateCheck, nightCheck, type NightCard, type Night } from "@/lib/trips/nights";
@@ -68,7 +69,7 @@ interface Ctx { db: Db; userId: string; key: string | null; origin?: string; cli
  * is done. /trips/<id> lands on the trip (the week on a computer, today's day on a phone); someone
  * not signed in signs in once and comes back to it; an account without access goes to its own trips.
  */
-const SITE = "https://roam-roan.vercel.app";
+const SITE = LIVE_SITE;
 export function appUrl(c: { origin?: string }, tripId: string): string {
   const o = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : SITE;
   return `${o}/trips/${tripId}`;
@@ -698,7 +699,7 @@ export const TOOLS: Tool[] = [
         c.db.from("trips").select("title").eq("user_id", c.userId),
       ]);
       if (!canCreateJourney(ent as Entitlement | null, (owned ?? []) as { title: string | null }[])) {
-        const site = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : "https://roam-roan.vercel.app";
+        const site = c.origin && /^https?:\/\/[^/]+$/.test(c.origin) ? c.origin : SITE;
         throw new ToolError(`Their first trip in Roam was free. To start another, they need a Roam pass (${PLANS.trip.label} for this trip, or ${PLANS.year.label} for every trip for a year): ${site}${PASS_PATH} . Give the user this link exactly as written, and once they say it's done, call create_trip again.`);
       }
       const hit = (await search(c, dest, null, 1))[0];
