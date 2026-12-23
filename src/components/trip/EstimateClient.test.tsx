@@ -112,8 +112,8 @@ describe("Budget uses real numbers (6 Oct 2026)", () => {
 
   it("the villa paid in euros is the Accommodation line, marked Booked, with nothing to type", () => {
     show(villa, { ...defaultAssumptions(7, 11), flightPerPerson: 1200 });
-    // 9,800 € × 1.5 = $14,700 paid; flights 7 × $1,200 = $8,400 + 10% contingency still estimated.
-    expect(screen.getByTestId("budget-total").textContent).toBe("$23,940");
+    // 9,800 € × 1.5 = $14,700 paid; flights 7 × $1,200 = $8,400; 10% of both on top.
+    expect(screen.getByTestId("budget-total").textContent).toBe("$25,410");
     fireEvent.click(screen.getByText("Standard"));
     expect(screen.getByText("Booked")).toBeTruthy();
     expect(screen.queryByLabelText("Accommodation unit cost")).toBeNull();
@@ -126,8 +126,8 @@ describe("Budget uses real numbers (6 Oct 2026)", () => {
     expect(screen.getByText("7 of 11 nights")).toBeTruthy();
     expect(screen.getByLabelText("Accommodation unit cost")).toBeTruthy();
     expect(screen.queryByLabelText("Accommodation nights")).toBeNull();
-    // $14,700 paid; 4 open nights × $500 = $2,000 + $200 contingency.
-    expect(screen.getByTestId("budget-total").textContent).toBe("$16,900");
+    // $14,700 paid; 4 open nights × $500 = $2,000; 10% of both on top.
+    expect(screen.getByTestId("budget-total").textContent).toBe("$18,370");
   });
 
   it("nothing paid: nothing says Booked", () => {
@@ -153,7 +153,7 @@ describe("Budget in the person's home currency", () => {
 
   it("a US person: US dollars paid count as they are, and the rate reads dollars per euro", () => {
     show("USD");
-    expect(screen.getByTestId("budget-total").textContent).toBe("$1,000");
+    expect(screen.getByTestId("budget-total").textContent).toBe("$1,100");
     fireEvent.click(screen.getByText("Budget assumptions"));
     expect(screen.getByText(/dollars per euro, today's rate/)).toBeTruthy();
   });
@@ -161,7 +161,7 @@ describe("Budget in the person's home currency", () => {
   it("a British person: pounds, written £", () => {
     show("GBP");
     // 1,000 US$ through the reference table into pounds: 1000 × 1.379 / 1.865 ≈ £739.
-    expect(screen.getByTestId("budget-total").textContent).toBe("£739");
+    expect(screen.getByTestId("budget-total").textContent).toBe("£813");
     fireEvent.click(screen.getByText("Budget assumptions"));
     expect(screen.getByText(/pounds per euro, today's rate/)).toBeTruthy();
   });
@@ -174,7 +174,7 @@ describe("Budget in the person's home currency", () => {
 
   it("left out, it is CAD as before: US dollars go through the table", () => {
     show(undefined);
-    expect(screen.getByTestId("budget-total").textContent).toBe("$1,379");
+    expect(screen.getByTestId("budget-total").textContent).toBe("$1,517");
   });
 });
 

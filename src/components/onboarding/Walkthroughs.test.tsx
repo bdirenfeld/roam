@@ -79,10 +79,10 @@ describe('the Walkthroughs list (⋯ → Walkthrough)', () => {
     fireEvent.click(await screen.findByText('Walkthrough'));
     const list = screen.getByTestId('walkthrough-library');
     const rowOf = (title: string) => within(list).getByText(title).closest('button')!;
-    expect(rowOf('Your day').textContent).toBe('Your day' + 'Change times and fill the gaps in a day.');
+    expect(rowOf('Your day').textContent).toBe('Your day');
     expect(rowOf('Notes & checklists').textContent).toContain('2 of 3');
     expect(within(rowOf('Budget')).getByLabelText('Done')).toBeTruthy();
-    expect(rowOf('Budget').textContent).toContain('See what the journey will cost.');
+    expect(rowOf('Budget').textContent).toBe('Budget');
     expect(within(list).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Start here', 'Planning the trip', 'On the trip']);
     expect(within(list).queryByText('Next up')).toBeNull();
     expect(within(list).getByText('Planning the trip')).toBeTruthy();

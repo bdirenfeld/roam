@@ -530,8 +530,8 @@ export function compute(
 
   const subtotal = lines.reduce((s, l) => s + (l.enabled ? l.amount : 0), 0);
   const bookedSum = lines.reduce((s, l) => s + (l.enabled && l.booked != null ? l.booked : 0), 0);
-  // Contingency covers what is still an estimate; money already paid needs none.
-  const contingency = money(((subtotal - bookedSum) * a.contingencyPct) / 100);
+  // A plain share of the whole trip, paid or not (Brennan, 23 Dec 2026: "it's just a buffer, right?").
+  const contingency = money((subtotal * a.contingencyPct) / 100);
   // Points can't take the journey below zero, however good the redemption.
   const pointsCredit = Math.min(Math.max(a.pointsCredit, 0), subtotal + contingency);
   const total = subtotal + contingency - pointsCredit;

@@ -2272,7 +2272,7 @@ timers stalls the async reads the day view does after mount.
   covered by a PRICED hotel run (stayRuns) — a hand-booked Stays with a cost counts every night. Converted on
   the screen at its own rate (home 1, the journey currency at fx, else REFERENCE_RATES; no rate = left out).
   Lines show "Booked" / "Booked · 4 of 6 nights" and no inputs when all paid; the header reads "booked $X ·
-  still estimated $Y". **Contingency is on the estimated part only** (paid money needs none). Both sources add.
+  still estimated $Y". **Contingency is a plain share of the whole trip**, paid or not (23 Dec 2026). Both sources add.
 
 ## Bookings rebuilt to one job (6 Oct 2026, later; mock v4 approved, same artifact)
 **Supersedes the "To book" layout above** (the checkbox, the ⋯, "Search flights, car & stays", the "Uploaded"

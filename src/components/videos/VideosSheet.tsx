@@ -13,6 +13,7 @@ import { useSheetDrag } from "@/hooks/useSheetDrag";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { SUPABASE_BASE, useHowToVideos } from "@/hooks/useHowToVideos";
 import { fileUrl, listed, deviceOf, posterUrl, type HowToVideo } from "@/lib/videos/howTo";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import VideoPlayer from "./VideoPlayer";
 
 const INK = "#1A1A2E";
@@ -39,45 +40,47 @@ export default function VideosSheet({ onClose, onBack }: { onClose: () => void; 
           onTouchCancel={drag.onTouchCancel}
           role="dialog"
           aria-label="How-to videos"
-          className="relative w-full max-w-mobile mx-auto md:max-w-[420px] bg-white rounded-t-2xl md:rounded-2xl shadow-sheet flex flex-col animate-in slide-in-from-bottom duration-300"
+          className="relative w-full max-w-mobile mx-auto md:max-w-[420px] bg-white rounded-t-2xl md:rounded-2xl shadow-sheet max-h-[92dvh] flex flex-col animate-in slide-in-from-bottom duration-300"
           style={{ paddingBottom: "max(18px, env(safe-area-inset-bottom))" }}
         >
           <div className="flex justify-center pt-2.5 md:hidden">
             <div className="w-9 h-[3px] rounded-full" style={{ background: "rgba(26,26,46,0.20)" }} />
           </div>
-          <div className="flex items-center justify-between px-5 pt-3 pb-2">
-            <div className="flex items-center min-w-0">
-              {onBack && (
-                <button type="button" onClick={onBack} aria-label="Back to Help" className="w-11 h-11 -ml-3 rounded-full flex items-center justify-center hover:bg-[rgba(26,26,46,0.06)]">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
-                </button>
-              )}
-              <h2 className="font-display" style={{ fontSize: 23, fontWeight: 500, color: INK, letterSpacing: "-0.01em" }}>How-to videos</h2>
-            </div>
-            <button type="button" onClick={onClose} aria-label="Close" className="w-9 h-9 -mr-2 rounded-full flex items-center justify-center hover:bg-[rgba(26,26,46,0.06)]">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
+          <div className="flex flex-shrink-0 items-center px-5 pt-3 pb-2.5" style={{ color: INK }}>
+            {onBack && (
+              <button type="button" onClick={onBack} aria-label="Back to Help" className="relative -ml-1 mr-2 grid h-7 w-5 flex-none place-items-center">
+                <span aria-hidden="true" className="absolute -inset-y-2 -inset-x-3" />
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 5l-7 7 7 7" /></svg>
+              </button>
+            )}
+            <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold">How-to videos</h2>
+            <button type="button" onClick={onClose} aria-label="Close" className="relative grid h-7 w-7 flex-none place-items-center rounded-full bg-gray-100 transition-colors hover:bg-gray-200">
+              <span aria-hidden="true" className="absolute -inset-2" />
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
             </button>
           </div>
-          <div className="px-5">
-            {rows.map((v) => (
-              <button
-                key={v.id}
-                type="button"
-                onClick={() => { markSeen(v.id); setPlaying(v); }}
-                className="w-full flex items-center gap-3 py-2.5 text-left"
-                style={{ borderTop: "1px solid rgba(26,26,46,0.08)" }}
-              >
-                <span className="relative w-[104px] h-[58px] rounded-lg overflow-hidden flex-shrink-0" style={{ background: "#FAF9F6" }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={posterUrl(SUPABASE_BASE, v, available)} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
-                  <PlayDisc size={24} />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[14.5px] font-semibold" style={{ color: INK }}>{v.title}</span>
-                  <span className="block text-[12.5px] mt-px" style={{ color: CAPTION }}>{v.length}</span>
-                </span>
-              </button>
-            ))}
+          {/* One box of rows, the same as Bookings, Budget and Walkthroughs (23 Dec 2026). */}
+          <div className="min-h-0 overflow-y-auto px-3">
+            <div className={`${BOXED_ROWS} overflow-hidden`}>
+              {rows.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => { markSeen(v.id); setPlaying(v); }}
+                  className="flex min-h-[60px] w-full items-center gap-3 px-2.5 py-[9px] text-left transition-colors hover:bg-[rgba(26,26,46,0.03)]"
+                >
+                  <span className="relative h-[41px] w-[72px] flex-shrink-0 overflow-hidden rounded-lg" style={{ background: "#FAF9F6" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={posterUrl(SUPABASE_BASE, v, available)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    <PlayDisc size={20} />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-medium leading-tight" style={{ color: INK }}>{v.title}</span>
+                    <span className="mt-px block text-[13px]" style={{ color: CAPTION }}>{v.length}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

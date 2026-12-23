@@ -42,10 +42,10 @@ describe("Rome: a round trip under one reference, two hotels, one of them priced
     expect(line("flights")).toMatchObject({ amount: 2141, booked: 2141, bookedNote: "Booked" });
     expect(line("accommodation")).toMatchObject({ amount: 1892 + 520, booked: 1892, count: 2, bookedNote: "Booked · 4 of 6 nights" });
     expect(est.booked).toBe(2141 + 1892);
-    // Contingency is on the estimated part only (the two open nights), not on money paid.
-    expect(est.contingency).toBe(52);
-    expect(est.total).toBe(2141 + 2412 + 52);
-    expect(est.estimated).toBe(520 + 52);
+    // Contingency is 10% of the whole trip, paid or not (23 Dec 2026).
+    expect(est.contingency).toBe(455);
+    expect(est.total).toBe(2141 + 2412 + 455);
+    expect(est.estimated).toBe(520 + 455);
     expect(est.booked + est.estimated).toBe(est.total);
   });
 
