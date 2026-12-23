@@ -25,9 +25,9 @@ describe('the walkthrough hint', () => {
   });
 
   it('switches to the better anchor once it appears (the group was opened)', () => {
-    document.body.insertAdjacentHTML('beforeend', '<button data-walk="budget-standard">Standard</button><button aria-label="Exclude Flights">✓</button>');
+    document.body.insertAdjacentHTML('beforeend', '<button data-walk="budget-standard">Standard</button><input aria-label="Flights unit cost">');
     render(<TourPointer tour={TOURS.budget} step={0} onNext={() => {}} onSkip={() => {}} />);
-    expect(screen.getByRole('note').textContent).toContain('Tick a cost');
+    expect(screen.getByRole('note').textContent).toContain('Type 0');
   });
 
   it('stays hidden while a sheet covers its control, and shows inside its own sheet', () => {

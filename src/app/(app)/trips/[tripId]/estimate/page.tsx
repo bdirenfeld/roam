@@ -41,6 +41,7 @@ export default async function EstimatePage({ params }: Props) {
       cadToHome={data.cadToHome}
       originLabel={data.originLabel}
       everSaved={data.everSaved}
+      dogOwner={data.dogOwner}
       excursionItems={data.excursionItems}
       excursionFree={data.excursionFree}
       cruise={data.cruise}

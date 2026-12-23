@@ -125,7 +125,7 @@ export const TOURS: Record<TourId, Tour> = {
     steps: [
       {
         anchors: [
-          { selector: 'button[aria-label^="Exclude "], button[aria-label^="Include "]', text: "Tick a cost to count it, or untick it to leave it out." },
+          { selector: 'input[aria-label$=" unit cost"]', text: "Type 0 on a cost you don’t need, and it’s left out." },
           { selector: '[data-walk="budget-standard"]', text: "Tap Standard to see each cost." },
         ],
       },

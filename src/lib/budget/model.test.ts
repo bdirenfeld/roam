@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cardBudgetToCad, compute, defaultAssumptions, migrateAssumptions, splitTotals, suggest, type Assumptions } from "./model";
+import { cardBudgetToCad, compute, defaultAssumptions, migrateAssumptions, splitTotals, suggest, type Assumptions, withPrice, blankPrices } from "./model";
 
 /**
  * Splitting a journey between two households.
@@ -264,5 +264,21 @@ describe("migrateAssumptions", () => {
     expect(migrateAssumptions({ ...japan, extrasEnabled: false } as Assumptions).customLines).toEqual([]);
     const twice = migrateAssumptions(migrateAssumptions(japan));
     expect(twice.customLines).toHaveLength(1);
+  });
+});
+
+describe("0 means not needed (22 Dec 2026)", () => {
+  const a = defaultAssumptions(4, 7);
+  it("typed 0 leaves the blanks, a price returns, and putting an old 0 back says nothing", () => {
+    expect(blankPrices(a)).toContain("nightlyRate");
+    const off = withPrice(a, "nightlyRate", 0);
+    expect(blankPrices(off)).not.toContain("nightlyRate");
+    expect(blankPrices(withPrice(off, "nightlyRate", 0, false))).toContain("nightlyRate");
+    expect(withPrice(off, "nightlyRate", 200)).toMatchObject({ nightlyRate: 200, notNeeded: [] });
+  });
+  it("the car and the dog use their own switches", () => {
+    expect(withPrice(a, "carDayRate", 0).carEnabled).toBe(false);
+    expect(withPrice(a, "dogNightlyRate", 75).dogEnabled).toBe(true);
+    expect(blankPrices(a)).not.toContain("dogNightlyRate");
   });
 });

@@ -101,7 +101,7 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     expect(map).toMatch(/<FilterToggle [^\n]*targetClassName=\{CHIP_TARGET\}/);
     expect(src("src/components/map/FilterPills.tsx")).toMatch(/data-testid="filter-target" className=\{targetClassName\}/);
     expect(map).toMatch(/data-testid="pick-close-target"/);
-    expect(src("src/components/trip/EstimateClient.tsx")).toMatch(/data-testid="include-target" className="absolute -inset-3"/);
+    expect(src("src/components/trip/EstimateClient.tsx")).toMatch(/data-testid="budget-close-target" className="absolute -inset-2"/);
     const day = src("src/components/day/DayViewClient.tsx");
     expect(day).toMatch(/data-testid="date-target"/);
     // The weather line moved to its own file (7 Dec 2026); the phone header still hands it the target.

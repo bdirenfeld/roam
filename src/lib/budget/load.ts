@@ -114,6 +114,8 @@ export interface EstimateData {
   originLabel: string;
   /** A budget has been saved for this journey before: its walkthrough stays quiet. */
   everSaved: boolean;
+  /** The viewer has a budget with dog boarding on: only then does the line show (22 Dec 2026). */
+  dogOwner: boolean;
   /** One row per priced activity card, in home currency, for the breakdown table. */
   excursionItems: ExcursionItem[];
   /** Activity cards on days with a cost of zero. */
@@ -229,6 +231,10 @@ export async function loadEstimate(
     .from("trip_budgets").select("assumptions").neq("trip_id", tripId)
     .order("updated_at", { ascending: false }).limit(1).maybeSingle();
   const lastA = ((last as { assumptions?: Partial<Assumptions> } | null)?.assumptions ?? {}) as Partial<Assumptions>;
+
+  const { data: boarded } = viewer ? await supabase
+    .from("trip_budgets").select("trip_id").eq("user_id", viewer)
+    .eq("assumptions->>dogEnabled", "true").limit(1) : { data: null };
 
   if (!trip) return null;
 
@@ -358,6 +364,7 @@ export async function loadEstimate(
     cadToHome,
     originLabel: origin.label,
     everSaved: !!saved,
+    dogOwner: ((boarded ?? []) as unknown[]).length > 0,
     // Unrounded per row, so the table sums to the same figure as the line
     // (rows rounded first added to one dollar more). Largest first.
     excursionItems: activities

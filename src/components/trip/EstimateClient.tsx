@@ -2,23 +2,27 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CaretLeft, CaretDown, Check, X } from "@phosphor-icons/react";
+import { CaretRight, Check, X } from "@phosphor-icons/react";
 import { createClient } from "@/lib/supabase/client";
 import type { ExcursionItem } from "@/lib/budget/load";
 import { bookedInHome, type BookedSpend } from "@/lib/budget/booked";
 import { queuedUpdate } from "@/lib/offline/queuedWrite";
 import { SYMBOL, homeSymbol, unitName } from "@/lib/budget/currency";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { useToast } from "@/components/ui/Toast";
 import { useWalkthrough } from "@/components/onboarding/JourneyGuidanceContext";
 import {
+  blankPrices,
   compute,
   suggest,
+  withPrice,
   type Assumptions,
   type EstimateLine,
+  type PriceKey,
 } from "@/lib/budget/model";
 
 /** Assumption key → line key, for the rows a suggestion can fill. */
-const FILLS: [keyof Assumptions, string][] = [
+const FILLS: [PriceKey, string][] = [
   ["flightPerPerson", "flights"],
   ["nightlyRate", "accommodation"],
   ["groceriesPerDay", "groceries"],
@@ -29,364 +33,165 @@ const FILLS: [keyof Assumptions, string][] = [
 
 const INK = "#1A1A2E";
 const CAPTION = "rgba(26,26,46,0.62)";
-const SOFT = "rgba(26,26,46,0.5)"; // 3.3:1 — the faint tier; captions are 0.62 (4.8:1)
-const RULE = "rgba(26,26,46,0.10)";
+const SOFT = "rgba(26,26,46,0.55)";
 const SIENNA = "#B0541F";
+const GREEN = "#1D7A55";
 
-const PAD = 14;
+/** Excursions show this many until "Show all". */
+const FIRST = 6;
 
 /** Home money, in the person's own sign ("$", "£", "€"; 6 Oct 2026). */
 const money = (n: number, sym = "$") =>
-  sym + Math.round(n).toLocaleString("en-CA", { maximumFractionDigits: 0 });
-
-// The app's one input look: white, a hairline ring, no border box.
-const box = (dim: string) => ({
-  background: "#FFFFFF",
-  boxShadow: `inset 0 0 0 1px ${RULE}`,
-  color: dim,
-});
+  (n < 0 ? "−" : "") + sym + Math.abs(Math.round(n)).toLocaleString("en-CA", { maximumFractionDigits: 0 });
 
 /**
- * These three live at module scope on purpose. Defined inside the component
- * body they were a NEW component type on every render, so React unmounted and
- * remounted the whole subtree for each keystroke — which destroys the input
- * element and takes the caret with it. Typing one digit into a price threw you
- * out of the cell. Stable identity is what keeps focus.
+ * The rows live at module scope on purpose. Defined inside the component body
+ * they were a NEW component type on every render, so React remounted the
+ * subtree for each keystroke and typing one digit threw you out of the cell.
  */
-function Shell({
-  leading,
-  label,
-  labelColor,
-  middle,
-  amount,
-  amountColor,
-  onClick,
-  tint,
-  pv = 10,
-  indent = false,
-  walk,
-}: {
-  /** What a walkthrough points at (lib/onboarding/walkthroughs.ts). */
-  walk?: string;
-  /** A row folded under a parent (Food's Restaurants and Groceries). */
-  indent?: boolean;
-  leading?: React.ReactNode;
-  label: React.ReactNode;
-  labelColor: string;
-  middle?: React.ReactNode;
-  amount: React.ReactNode;
-  amountColor: string;
-  onClick?: () => void;
-  tint?: string;
-  pv?: number;
+
+/**
+ * A number you type over where it stands (22 Dec 2026, Brennan: the white
+ * pills were "a weird small odd snapped bubble"). A tap empties it with the old
+ * figure still showing faintly; leaving it empty changes nothing.
+ */
+function Num({ value, onValue, onDone, label, blank = "0", zero = false }: {
+  value: number | null;
+  /** Each keystroke. `typed` is false when the old figure is put back. */
+  onValue: (v: number, typed: boolean) => void;
+  /** Leaving the field with something typed. */
+  onDone?: (raw: string) => void;
+  label: string;
+  /** What an unpriced field shows. */
+  blank?: string;
+  /** 0 is an answer here, not a blank. */
+  zero?: boolean;
 }) {
-  const inner = (
-    <div className="flex items-center gap-1 w-full">
-      <div className="w-4 shrink-0 flex items-center">{leading}</div>
-      <div
-        className={`flex-1 min-w-0 text-[13.5px] truncate text-left${indent ? " pl-4" : ""}`}
-        style={{ color: labelColor }}
-      >
-        {label}
-      </div>
-      {middle}
-      <div
-        className="w-[62px] shrink-0 text-right text-[13.5px]"
-        style={{ color: amountColor }}
-      >
-        {amount}
-      </div>
-    </div>
-  );
-  const style = {
-    borderTop: `1px solid ${RULE}`,
-    padding: `${pv}px ${PAD}px`,
-    background: tint,
-  };
-  return onClick ? (
-    <button onClick={onClick} className="w-full" style={style} data-walk={walk}>
-      {inner}
-    </button>
-  ) : (
-    <div style={style}>{inner}</div>
+  const [text, setText] = useState<string | null>(null);
+  const was = useRef<number | null>(null);
+  const resting = value == null || (value === 0 && !zero) ? "" : String(value);
+  const before = was.current == null || (was.current === 0 && !zero) ? blank : String(was.current);
+  const shown = text ?? resting;
+  const hint = text == null ? blank : before;
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={label}
+      value={shown}
+      placeholder={hint}
+      onFocus={() => { was.current = value; setText(""); }}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/[^\d.]/g, "");
+        setText(raw);
+        const v = Number(raw);
+        if (raw === "") { if (was.current != null) onValue(was.current, false); }
+        else if (!Number.isNaN(v)) onValue(v, true);
+      }}
+      onBlur={() => {
+        if (text && !Number.isNaN(Number(text))) onDone?.(text);
+        setText(null);
+      }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      // As wide as what is in it: the browser measures where it can, else counted in digits.
+      className="relative w-[var(--w)] [field-sizing:content] supports-[field-sizing:content]:w-auto min-w-[20px] bg-transparent outline-none px-1.5 -mx-1.5 py-3.5 -my-3.5 placeholder:text-[rgba(26,26,46,0.5)]"
+      style={{ "--w": `calc(${Math.max(1, (shown || hint).length)}ch + 14px)`, color: INK, caretColor: SIENNA } as React.CSSProperties}
+    />
   );
 }
 
-function Row({
-  line,
-  setNum,
-  toggle,
-  sym = "$",
-}: {
-  line: EstimateLine;
-  sym?: string;
-  setNum: (key: keyof Assumptions, raw: string) => void;
-  toggle: (key: keyof Assumptions) => void;
+const Booked = ({ children = "Booked" }: { children?: React.ReactNode }) => (
+  <span className="inline-flex items-center gap-1" style={{ color: GREEN }}>
+    <Check size={11} weight="bold" aria-hidden /> {children}
+  </span>
+);
+
+const Caret = ({ open }: { open: boolean }) => (
+  <CaretRight size={12} weight="bold" color={SOFT} aria-hidden
+    style={{ transform: open ? "rotate(90deg)" : "none", transition: "transform 140ms" }} />
+);
+
+/** One line: the name, its small grey math under it, the price on the right. */
+function Line({ name, math, amount, off = false, light = false, wrap = false }: {
+  name: React.ReactNode;
+  math?: React.ReactNode;
+  amount: React.ReactNode;
+  /** Not needed: greyed, and off the total. */
+  off?: boolean;
+  /** A line folded under another line (Restaurants under Food). */
+  light?: boolean;
+  /** Long names take two lines (excursions). */
+  wrap?: boolean;
 }) {
-  const off = !line.enabled;
-  // 0 means "not priced yet", not "free". An unpriced row shows a dash rather
-  // than $0, so an empty budget reads as empty instead of as costless.
-  // Real money (lib/budget/booked): the amount shows whatever the rate says.
-  const paid = line.booked != null;
-  const allPaid = paid && line.booked === line.amount;
-  const unset = line.unit === 0 && !paid;
   const dim = off ? SOFT : INK;
   return (
-    <Shell
-      indent={line.parent != null}
-      labelColor={dim}
-      amountColor={off || unset ? SOFT : dim}
-      label={
-        (line.lump && line.hint) || line.bookedNote ? (
-          <>
-            <span className="block truncate">{line.label}</span>
-            <span className="block text-[10.5px] leading-tight" style={{ color: SIENNA }}>
-              {line.bookedNote ?? line.hint}
-            </span>
-          </>
-        ) : (
-          line.label
-        )
-      }
-      amount={off || unset ? "—" : money(line.amount, sym)}
-      leading={
-        line.enabledKey && (
-          <button
-            onClick={() => toggle(line.enabledKey as keyof Assumptions)}
-            aria-label={`${line.enabled ? "Exclude" : "Include"} ${line.label}`}
-            className="relative w-[16px] h-[16px] rounded-full flex items-center justify-center"
-            style={{
-              background: line.enabled ? INK : "#FFFFFF",
-              border: `1px solid ${line.enabled ? INK : "rgba(26,26,46,0.22)"}`,
-              color: "#fff",
-              fontSize: 9.5,
-              lineHeight: 1,
-            }}
-          >
-            {/* 40px to the finger, 16 to the eye (6 Oct 2026, taps audit): 12px
-                each way stays inside the row's 10px padding plus the centring
-                on the shortest (text-only) row, so it never reaches the next
-                row's tick. Leftward it stays in the 14px side padding. */}
-            <span aria-hidden="true" data-testid="include-target" className="absolute -inset-3" />
-            {line.enabled ? "✓" : ""}
-          </button>
-        )
-      }
-      middle={allPaid ? (
-        // All paid: nothing to type. Keeps the amount column aligned.
-        <div className="shrink-0 w-[102px] sm:w-[150px]" aria-hidden />
-      ) : (
-        <>
-          <div className="w-[58px] shrink-0">
-            <input
-              type="number"
-              inputMode="decimal"
-              value={unset ? "" : String(line.unit)}
-              onChange={(e) => setNum(line.unitKey, e.target.value)}
-              aria-label={`${line.label} unit cost`}
-              className="w-full rounded-full px-2 py-1.5 text-[12.5px] text-right"
-              style={box(dim)}
-            />
-          </div>
-          {line.lump || paid ? (
-            // Spacer only: keeps the amount column aligned with the × rows.
-            // The hint sits under the row name, where it has room.
-            <div className="shrink-0 w-[44px] sm:w-[92px]" aria-hidden />
-          ) : (
-            <>
-              <span
-                className="text-[11px] shrink-0"
-                style={{ color: off ? SOFT : CAPTION }}
-              >
-                ×
-              </span>
-              <div className="w-[30px] shrink-0">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={String(line.count)}
-                  onChange={(e) => setNum(line.countKey, e.target.value)}
-                  aria-label={`${line.label} ${line.countLabel}`}
-                  className="w-full rounded-full px-0.5 py-1 text-[12px] text-center"
-                  style={box(dim)}
-                />
-              </div>
-              {/* First thing to go on a narrow screen — "Flights × 7" reads
-                  fine, a truncated label does not. */}
-              <span
-                className="hidden sm:inline text-[12px] shrink-0 w-[46px]"
-                style={{ color: off ? SOFT : CAPTION }}
-              >
-                {line.countLabel}
-              </span>
-            </>
-          )}
-        </>
-      )}
-    />
+    <div
+      className="flex items-center min-h-[56px] py-1.5 pl-10 pr-[15px] text-[15px] transition-colors focus-within:bg-[#F7F7F9]"
+      // Anywhere on the line puts the cursor in its price.
+      onClick={(e) => { if (!(e.target as HTMLElement).closest("input,button,a")) e.currentTarget.querySelector("input")?.focus(); }}
+    >
+      <div className={`flex-1 min-w-0 pr-3 ${light ? "" : "font-medium"}`} style={{ color: dim }}>
+        <div className={wrap ? "leading-tight" : "truncate"}>{name}</div>
+        {math && <div className="text-[13px] leading-[18px] font-normal whitespace-nowrap" style={{ color: CAPTION }}>{math}</div>}
+      </div>
+      <div className={`shrink-0 whitespace-nowrap text-right ${light ? "" : "font-medium"}`} style={{ color: dim }}>{amount}</div>
+    </div>
   );
 }
 
-/**
- * Food: one row with the sum of Restaurants and Groceries, folded by default
- * (Brennan, 13 Oct 2026). The caret sits where a tick would, like the group bars.
- */
-function FoodRow({
-  lines,
-  isOpen,
-  onToggle,
-  sym = "$",
-}: {
-  lines: EstimateLine[];
-  isOpen: boolean;
-  onToggle: () => void;
-  sym?: string;
-}) {
-  const sum = lines.reduce((s, l) => s + (l.enabled ? l.amount : 0), 0);
-  const unset = lines.every((l) => l.unit === 0);
-  return (
-    <Shell
-      onClick={onToggle}
-      labelColor={INK}
-      amountColor={unset ? SOFT : INK}
-      amount={unset ? "—" : money(sum, sym)}
-      leading={
-        <CaretDown
-          size={12}
-          weight="bold"
-          color={SOFT}
-          aria-label={isOpen ? "Hide food lines" : "Show food lines"}
-          style={{ transform: isOpen ? "none" : "rotate(-90deg)", transition: "transform 140ms" }}
-        />
-      }
-      label="Food"
-    />
-  );
-}
-
-/** A cost you named yourself: the name, one figure, and ✕ where the count would be. */
-function CustomRow({
-  line,
-  sym = "$",
-  autoFocus,
-  onLabel,
-  onAmount,
-  onRemove,
-}: {
-  line: EstimateLine;
-  sym?: string;
-  autoFocus?: boolean;
-  onLabel: (v: string) => void;
-  onAmount: (raw: string) => void;
-  onRemove: () => void;
-}) {
-  const unset = line.unit === 0;
-  return (
-    <Shell
-      labelColor={INK}
-      amountColor={unset ? SOFT : INK}
-      amount={unset ? "—" : money(line.amount, sym)}
-      label={
-        <input
-          type="text"
-          value={line.label}
-          autoFocus={autoFocus}
-          onChange={(e) => onLabel(e.target.value)}
-          placeholder="Name this cost"
-          aria-label="Cost name"
-          className="w-full bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.4)]"
-          style={{ color: INK }}
-        />
-      }
-      middle={
-        <>
-          <div className="w-[58px] shrink-0">
-            <input
-              type="number"
-              inputMode="decimal"
-              value={unset ? "" : String(line.unit)}
-              onChange={(e) => onAmount(e.target.value)}
-              aria-label={`${line.label || "Cost"} amount`}
-              className="w-full rounded-full px-2 py-1.5 text-[12.5px] text-right"
-              style={box(INK)}
-            />
-          </div>
-          <div className="shrink-0 w-[44px] sm:w-[92px] flex justify-center">
-            <button
-              type="button"
-              onClick={onRemove}
-              aria-label={`Remove ${line.label || "this cost"}`}
-              className="relative flex items-center justify-center w-6 h-6"
-              style={{ color: SOFT }}
-            >
-              <span aria-hidden="true" className="absolute -inset-2" />
-              <X size={13} weight="bold" />
-            </button>
-          </div>
-        </>
-      }
-    />
-  );
-}
-
-function GroupBar({
-  label,
-  lines,
-  isOpen,
-  onToggle,
-  extraAmount,
-  extraItems,
-  caption,
-  amountText,
-  walk,
-  sym = "$",
-}: {
-  walk?: string;
+/** A row that opens in place. `inner` is one inside a section (Food, Excursions). */
+function Fold({ label, note, amount, open, onToggle, walk, inner = false }: {
   label: string;
-  sym?: string;
-  lines: EstimateLine[];
-  isOpen: boolean;
+  note?: string;
+  amount: React.ReactNode;
+  open: boolean;
   onToggle: () => void;
-  /** Money in the group that is not a line: contingency less points. */
-  extraAmount?: number;
-  extraItems?: number;
-  /** A group that is not a sum of lines says its own folded caption and amount. */
-  caption?: string;
-  amountText?: string;
+  /** What a walkthrough points at (lib/onboarding/walkthroughs.ts). */
+  walk?: string;
+  inner?: boolean;
 }) {
-  const subtotal = lines.reduce((s, l) => s + (l.enabled ? l.amount : 0), 0) + (extraAmount ?? 0);
   return (
-    <Shell
-      pv={11}
-      tint="rgba(26,26,46,0.025)"
-      onClick={onToggle}
-      walk={walk}
-      labelColor={CAPTION}
-      amountColor={CAPTION}
-      amount={amountText ?? money(subtotal, sym)}
-      leading={
-        <CaretDown
-          size={12}
-          weight="bold"
-          color={SOFT}
-          style={{
-            transform: isOpen ? "none" : "rotate(-90deg)",
-            transition: "transform 140ms",
-          }}
-        />
-      }
-      label={
-        <span className="text-[11px] uppercase tracking-wider">
-          {label}
-          {!isOpen && (
-            <span className="normal-case tracking-normal" style={{ color: SOFT }}>
-              {" "}
-              {/* Food counts once, however many rows sit under it. */}
-              · {caption ?? `${new Set(lines.filter((l) => l.enabled).map((l) => l.parent ?? l.key)).size + (extraItems ?? 0)} items`}
-            </span>
-          )}
-        </span>
-      }
+    <button
+      type="button" onClick={onToggle} aria-expanded={open} data-walk={walk}
+      className={`w-full flex items-center text-left pl-3 pr-[15px] text-[15px] ${inner ? "min-h-[56px] font-medium" : "min-h-[46px]"}`}
+      style={{ color: INK }}
+    >
+      <span className="w-6 mr-1 shrink-0 flex justify-center"><Caret open={open} /></span>
+      <span className={`flex-1 min-w-0 truncate ${inner ? "" : "font-semibold"}`}>
+        {label}
+        {note && <span className="ml-1.5 text-[14px] font-normal" style={{ color: CAPTION }}>{note}</span>}
+      </span>
+      <span className="shrink-0 font-medium">{amount}</span>
+    </button>
+  );
+}
+
+/** A priced line: "$900 × 7 people" typed over in place, or ✓ Booked. 0 means not needed. */
+function PriceLine({ line, sym, onPrice, onCount, notNeeded }: {
+  line: EstimateLine;
+  sym: string;
+  onPrice: (v: number, typed: boolean) => void;
+  onCount: (v: number) => void;
+  notNeeded: boolean;
+}) {
+  const paid = line.booked != null;
+  const allPaid = paid && line.booked === line.amount;
+  const off = !line.enabled || notNeeded;
+  // Nothing typed yet reads as a dash, not as free.
+  const unset = !off && line.unit === 0 && !paid;
+  const price = <>{sym}<Num value={off ? 0 : line.unit} onValue={onPrice} label={`${line.label} unit cost`} /></>;
+  return (
+    <Line
+      name={line.label}
+      off={off && !paid}
+      light={line.parent != null}
+      amount={unset ? "—" : off && !paid ? money(0, sym) : money(line.amount, sym)}
+      math={allPaid ? <Booked /> : paid ? (
+        <><Booked>{line.bookedNote?.replace("Booked · ", "")}</Booked> · {price} × {line.count}</>
+      ) : (
+        <>{price} × <Num value={line.count} zero onValue={onCount} label={`${line.label} ${line.countLabel}`} /> {line.countLabel}</>
+      )}
     />
   );
 }
@@ -413,7 +218,9 @@ interface Props {
   /** The priced activity cards, for the Excursions breakdown table. */
   excursionItems: ExcursionItem[];
   excursionFree: number;
-  dateRange: string;
+  /** This person has boarded a dog on some journey (lib/budget/load); nobody else sees the line. */
+  dogOwner?: boolean;
+  dateRange?: string;
   distanceKm: number;
   peak: boolean;
   /** A cruise: the fare replaces the hotel, no groceries, car or tourist tax. */
@@ -442,7 +249,7 @@ export default function EstimateClient({
   excursionItems,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   excursionFree: _excursionFree,
-  dateRange,
+  dogOwner = false,
   cruise = false,
   bookedSpend,
   distanceKm,
@@ -460,12 +267,8 @@ export default function EstimateClient({
     basis: Record<string, string>;
   } | null>(null);
   const [why, setWhy] = useState(false);
-  // Both groups open folded: the total, two subtotals and the Total are the
-  // screen (contingency and points are Additional's last two rows); the nine lines with their fields are a tap away
-  // (Brennan, 15 Sept 2026: "the budget should open with all fields collapsed").
-  // Food opens folded too: one row with the sum, Restaurants and Groceries a
-  // tap away (Brennan, 13 Oct 2026).
-  const [open, setOpen] = useState({ standard: false, additional: false, sharing: false, food: false });
+  // Every section opens folded (Brennan, 15 Sept 2026: "the budget should open with all fields collapsed").
+  const [open, setOpen] = useState({ standard: false, additional: false, contingency: false, sharing: false, food: false, excursions: false, all: false });
   // Saves as you go (audit, 23 Sep 2026). There was a Save button, and
   // closing with × threw every change away without a word — the only screen
   // in Roam that worked that way. Every edit now writes itself a moment after
@@ -486,17 +289,34 @@ export default function EstimateClient({
   // The breakdown rows, editable: a cost typed here writes to the card and
   // the line follows (unless you typed the line yourself).
   const [items, setItems] = useState<ExcursionItem[]>(excursionItems);
+  // With no activities on the days, a saved figure is one you typed.
+  const [excursionsTyped, setExcursionsTyped] = useState(excursionItems.length === 0 && initialAssumptions.excursionsTotal !== 0);
   const rowTotal = useCallback((x: ExcursionItem, rate: number) => {
     if (x.amount == null) return 0;
     const base = x.per === "person" ? x.amount * x.people : x.amount;
     return x.currency === homeCurrency ? base : base * rate;
   }, [homeCurrency]);
-  const itemsTotal = items.reduce((sum, x) => sum + rowTotal(x, fx), 0);
-  const setItemPeople = (cardId: string, raw: string) => {
-    const people = raw.trim() === "" ? 0 : Math.max(0, Math.floor(Number(raw)));
-    if (Number.isNaN(people)) return;
-    setItems((prev) => prev.map((x) => (x.cardId === cardId ? { ...x, people } : x)));
+  /** The Excursions line is its cards' sum, at the rate in use, unless a figure was typed on it. */
+  const follow = (rows: ExcursionItem[], rate: number) => {
+    if (excursionsTyped) return;
+    const next = Math.round(rows.reduce((s, x) => s + rowTotal(x, rate), 0));
+    setA((p) => (p.excursionsTotal === next ? p : { ...p, excursionsTotal: next }));
   };
+  const setItem = (cardId: string, patch: Partial<Pick<ExcursionItem, "amount" | "people">>) => {
+    const next = items.map((x) => (x.cardId === cardId ? { ...x, ...patch } : x));
+    setItems(next);
+    follow(next, fx);
+    setPrev(null);
+  };
+  const setRate = (rate: number, typed: boolean) => {
+    setFx(rate);
+    setFxTyped(typed);
+    follow(items, rate);
+  };
+  // Most expensive first, worked out when the list opens: a row never jumps while you type in it.
+  const [order, setOrder] = useState<string[]>([]);
+  const sortItems = (rows: ExcursionItem[]) =>
+    setOrder([...rows].sort((x, y) => (y.amount == null ? -1 : rowTotal(y, fx)) - (x.amount == null ? -1 : rowTotal(x, fx))).map((x) => x.cardId));
   // Who pays on this card. Written to details.cost_people; the loader reads
   // it back as the row's headcount and rolls the line at that count.
   const saveItemPeople = async (cardId: string, raw: string) => {
@@ -513,11 +333,6 @@ export default function EstimateClient({
       const next = Math.round(items.reduce((sum, i) => sum + rowTotal(i.cardId === cardId ? x : i, fx), 0));
       setA((prev) => ({ ...prev, excursionsTotal: next }));
     }
-  };
-  const setItemAmount = (cardId: string, raw: string) => {
-    const amount = raw.trim() === "" ? null : Number(raw);
-    if (amount !== null && Number.isNaN(amount)) return;
-    setItems((prev) => prev.map((x) => (x.cardId === cardId ? { ...x, amount } : x)));
   };
   // Takes the value from the field itself, not from state: a blur that lands
   // in the same tick as the last keystroke would otherwise read the old row.
@@ -545,7 +360,6 @@ export default function EstimateClient({
       setA((prev) => ({ ...prev, excursionsTotal: next }));
     }
   };
-  const [excursionsTyped, setExcursionsTyped] = useState(false);
 
   const est = useMemo(
     () =>
@@ -568,7 +382,14 @@ export default function EstimateClient({
     setPrev(null); // editing by hand ends the undo window
   }, []);
 
-  const emptyKeys = FILLS.filter(([k]) => a[k] === 0);
+  // 0 typed means not needed, and stays out of a suggestion (22 Dec 2026).
+  const setPrice = (key: PriceKey, v: number, typed: boolean) => {
+    setA((p) => withPrice(p, key, v, typed));
+    setPrev(null);
+  };
+
+  const blanks = blankPrices(a);
+  const emptyKeys = FILLS.filter(([k]) => blanks.includes(k));
   const blankRows = items.filter((x) => x.amount == null).length;
   const [finding, setFinding] = useState(false);
 
@@ -598,6 +419,7 @@ export default function EstimateClient({
         });
         return next;
       });
+      sortItems(items.map((i) => { const f = byId.get(i.cardId); return f ? { ...i, amount: f.amount, per: "person" as const } : i; }));
       // The line follows the rows unless a figure was typed on it.
       if (!excursionsTyped) {
         const rows = items.map((i) => { const f = byId.get(i.cardId); return f ? { ...i, amount: f.amount, per: "person" as const } : i; });
@@ -607,7 +429,6 @@ export default function EstimateClient({
       const foundN = found.filter((f) => f.amount != null && f.kind === "found").length;
       const guessN = byId.size - foundN;
       toast({ message: `${byId.size} ${byId.size === 1 ? "price" : "prices"} added${foundN ? `, ${foundN} found online` : ""}${guessN ? `, ${guessN} ${guessN === 1 ? "guess" : "guesses"}` : ""}.${remaining > 0 ? ` ${remaining} still to look up — tap Budget again.` : ""}` });
-      setWhy(true);
     } catch {
       toast({ message: "Couldn't look prices up just now. Try again." });
     } finally {
@@ -639,7 +460,6 @@ export default function EstimateClient({
     setPrev({ a, basis });
     setA(next);
     setBasis({ ...basis, ...added });
-    setWhy(true);
   };
 
   // Clear every price at once, counts untouched. Without this, blanking the
@@ -656,9 +476,10 @@ export default function EstimateClient({
     next.pointsCredit = 0;
     // Your own lines keep their names; only the figures go.
     next.customLines = (a.customLines ?? []).map((c) => ({ ...c, amount: 0 }));
-    setPrev({ a, basis });
+    setPrev(null);
     setA(next);
     setBasis({});
+    toast({ message: "Prices cleared", undo: () => { setA(a); setBasis(basis); setExcursionsTyped(excursionsTyped); } });
   };
 
   const undo = () => {
@@ -667,10 +488,6 @@ export default function EstimateClient({
     setBasis(prev.basis);
     setPrev(null);
   };
-
-  const toggle = useCallback((key: keyof Assumptions) => {
-    setA((p) => ({ ...p, [key]: !p[key] }));
-  }, []);
 
   // Lines you name yourself under Additional (13 Oct 2026: replaced Gifts and
   // Tourist tax). A name and one figure each; ✕ takes it away, with Undo.
@@ -773,477 +590,189 @@ export default function EstimateClient({
     else router.back();
   };
 
+  // Dog boarding shows only for someone who boards one (Brennan, 22 Dec 2026).
+  const dogShown = useRef(dogOwner || initialAssumptions.dogEnabled).current;
   const standard = est.lines.filter((l) => l.group === "standard");
-  const additional = est.lines.filter((l) => l.group === "additional");
+  const additional = est.lines.filter((l) => l.group === "additional" && (l.key !== "dog" || dogShown));
+  const sum = (ls: EstimateLine[]) => ls.reduce((s, l) => s + (l.enabled ? l.amount : 0), 0);
+  /** How many costs a folded section holds; Food counts once. */
+  const count = (ls: EstimateLine[]) => {
+    const n = new Set(ls.filter((l) => l.enabled && l.amount > 0).map((l) => l.parent ?? l.key)).size;
+    return n ? `${n} ${n === 1 ? "item" : "items"}` : undefined;
+  };
+  const flip = (k: keyof typeof open) => () => setOpen((p) => ({ ...p, [k]: !p[k] }));
+  const food = standard.filter((l) => l.parent === "food");
+  const priceLine = (l: EstimateLine) => (
+    <PriceLine key={l.key} line={l} sym={hs} notNeeded={(a.notNeeded ?? []).includes(l.unitKey as PriceKey)}
+      onPrice={(v, typed) => setPrice(l.unitKey as PriceKey, v, typed)}
+      onCount={(v) => setNum(l.countKey, String(v))} />
+  );
+  const shownItems = open.all ? order : order.slice(0, FIRST);
+  const byId = new Map(items.map((x) => [x.cardId, x]));
+  const whyLines = est.lines.filter((l) => basis[l.key] && l.key !== "excursions" && (l.key !== "dog" || dogShown));
+  const showRate = cardCurrency !== homeCurrency && Object.keys(basis).length > 0;
+  const pcts = Array.from(new Set([0, 5, 10, a.contingencyPct])).sort((x, y) => x - y);
 
   return (
-    // Overlay.tsx's contract: the hosted screen is a flex column with a
-    // `flex-1 min-h-0 overflow-y-auto` body. Without it the sheet has no
-    // scrolling region at all and the list is simply stuck.
-    //
-    // The root is a flex ITEM of the overlay card (`flex-1 min-h-0`), not
-    // `h-full`. On desktop the card is `h-auto max-h-[86vh]`, and a percentage
-    // height against an auto-height parent resolves to auto — so `h-full`
-    // grew to the content, the card clipped it at 86vh, and the body below
-    // never had a bound to scroll inside. Brennan hit exactly that: the
-    // desktop Estimate stopped at Contingency with no way down.
-    <div
-      className={
-        variant === "overlay"
-          ? "flex-1 min-h-0 flex flex-col bg-white md:bg-parchment"
-          : "min-h-screen bg-white md:bg-parchment pb-24"
-      }
-      style={
-        variant === "overlay"
-          ? undefined
-          : { paddingTop: "max(1.25rem, env(safe-area-inset-top))" }
-      }
-    >
-      <div
-        className={
-          variant === "overlay"
-            ? "flex-1 min-h-0 overflow-y-auto mx-auto w-full max-w-[560px] px-3 pt-2 pb-24"
-            : "mx-auto w-full max-w-[560px] px-3 pt-2"
-        }
-      >
-        <button
-          onClick={() => void close()}
-          className="flex items-center gap-1 mb-5 px-1"
-          style={{ color: CAPTION, fontSize: 13 }}
-        >
-          {variant === "overlay" ? (
-            <X size={14} weight="light" />
-          ) : (
-            <CaretLeft size={15} weight="light" />
-          )}
-          {tripTitle}
+    // Overlay.tsx's contract: a flex column with a `flex-1 min-h-0 overflow-y-auto`
+    // body, and the root a flex ITEM (`flex-1 min-h-0`), never `h-full`: the
+    // desktop card is height-auto and a percentage height left it unscrollable.
+    <div className={variant === "overlay" ? "flex-1 min-h-0 flex flex-col bg-white" : "min-h-screen bg-white pb-24"}
+      style={variant === "overlay" ? undefined : { paddingTop: "max(0.5rem, env(safe-area-inset-top))" }}>
+      <div className="flex items-center justify-between px-5 pt-3 flex-shrink-0 mx-auto w-full max-w-[560px]">
+        <h3 className="min-w-0 truncate text-[17px] font-semibold" style={{ color: INK }}>
+          Budget <span className="ml-1 font-normal" style={{ color: CAPTION }}>{tripTitle}</span>
+        </h3>
+        <button type="button" onClick={() => void close()} aria-label="Close"
+          className="relative ml-3 shrink-0 w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors">
+          <span aria-hidden="true" data-testid="budget-close-target" className="absolute -inset-2" />
+          <X size={13} weight="bold" color="#6B7280" />
         </button>
+      </div>
 
-        <div
-          className="bg-white rounded-2xl overflow-hidden"
-          style={{ boxShadow: `0 0 0 1px ${RULE}` }}
-        >
-          {/* No "Estimate" heading: you tapped Estimate to get here, and a
-              figure this size says what it is. The party and dates ride above
-              the number as its context rather than as a block of their own. */}
-          <div style={{ padding: `16px ${PAD}px 15px` }}>
-            <div
-              className="text-[10.5px] uppercase tracking-wider mb-2"
-              style={{ color: SOFT }}
-            >
-              {a.people} {a.people === 1 ? "traveller" : "travellers"} · {a.nights}{" "}
-              {a.nights === 1 ? "night" : "nights"}
-              {dateRange ? ` · ${dateRange}` : ""}
-            </div>
-            <div
-              className="font-display italic text-[36px] leading-none mb-1.5"
-              style={{ color: INK }}
-            >
-              {cad(est.total)}
-            </div>
-            <div className="text-[12.5px]" style={{ color: CAPTION }}>
-              {a.people > 0 && <>{cad(est.perPerson)} per person &nbsp;·&nbsp; </>}{cad(est.perDay)} per day
-            </div>
-            {est.booked > 0 && (
-              <div className="text-[12.5px] mt-0.5" style={{ color: CAPTION }} data-testid="estimate-booked">
-                booked {cad(est.booked)} · still estimated {cad(est.estimated)}
-              </div>
-            )}
-          </div>
+      <div className={`mx-auto w-full max-w-[560px] px-3 ${variant === "overlay" ? "flex-1 min-h-0 overflow-y-auto pb-24" : ""}`}>
+        <div className="px-2 pt-1 pb-4 text-[38px] font-medium leading-[1.1]" style={{ color: INK }} data-testid="budget-total">{cad(est.total)}</div>
 
-          <GroupBar
-            sym={hs}
-            label="Standard"
-            walk="budget-standard"
-            lines={standard}
-            isOpen={open.standard}
-            onToggle={() => setOpen((p) => ({ ...p, standard: !p.standard }))}
-          />
-          {open.standard &&
-            standard.map((l, i) => {
-              if (!l.parent) return <Row key={l.key} line={l} setNum={setNum} toggle={toggle} sym={hs} />;
-              const food = standard.filter((x) => x.parent === "food");
-              const header = standard.findIndex((x) => x.parent === "food") === i ? (
-                <FoodRow key="food" lines={food} isOpen={open.food} sym={hs}
-                  onToggle={() => setOpen((p) => ({ ...p, food: !p.food }))} />
-              ) : null;
+        <div className={`${BOXED_ROWS} overflow-hidden`}>
+          <Fold label="Standard" walk="budget-standard" note={open.standard ? undefined : count(standard)}
+            amount={cad(sum(standard))} open={open.standard} onToggle={flip("standard")} />
+          {open.standard && standard.map((l) => {
+            if (l.parent) {
+              if (l !== food[0]) return null;
+              const blank = food.every((f) => f.unit === 0);
               return (
-                <Fragment key={l.key}>
-                  {header}
-                  {open.food && <Row line={l} setNum={setNum} toggle={toggle} sym={hs} />}
+                <Fragment key="food">
+                  <Fold inner label="Food" amount={blank ? "—" : cad(sum(food))} open={open.food} onToggle={flip("food")} />
+                  {open.food && food.map(priceLine)}
                 </Fragment>
               );
-            })}
+            }
+            if (l.key !== "excursions") return priceLine(l);
+            // No activities on the days: one figure to type.
+            if (!items.length) return (
+              <Line key={l.key} name="Excursions" amount={<>{hs}<Num value={a.excursionsTotal} label="Excursions unit cost" onValue={(v) => setNum("excursionsTotal", String(v))} /></>} />
+            );
+            return (
+              <Fragment key={l.key}>
+                <Fold inner label="Excursions" note={open.excursions ? undefined : String(items.length)}
+                  amount={cad(l.amount)} open={open.excursions} onToggle={() => { sortItems(items); flip("excursions")(); }} />
+                {open.excursions && shownItems.map((id) => {
+                  const x = byId.get(id);
+                  if (!x) return null;
+                  const from = x.fromTicket ? "ticket" : x.found?.kind;
+                  return (
+                    <Line key={id} light wrap name={x.title}
+                      amount={x.amount == null ? "—" : x.amount === 0 ? "Free" : cad(rowTotal(x, fx))}
+                      math={x.confirmed && x.amount != null ? <Booked /> : (
+                        <>
+                          {sym(x.currency)}<Num value={x.amount} zero blank="–" label={`${x.title} cost each`}
+                            onValue={(v, typed) => setItem(id, { amount: typed ? v : x.amount == null ? null : v })}
+                            onDone={(raw) => void saveItemAmount(id, raw)} />
+                          {x.per === "person" && <> × <Num value={x.people} zero label={`${x.title} people`}
+                            onValue={(v) => setItem(id, { people: Math.floor(v) })}
+                            onDone={(raw) => void saveItemPeople(id, raw)} /></>}
+                          {/* Where the price came from: a link when it was found online. */}
+                          {x.amount != null && from && <> · {from === "found" && x.found?.url
+                            ? <a href={x.found.url} target="_blank" rel="noopener" className="underline underline-offset-2">found</a>
+                            : from}</>}
+                        </>
+                      )} />
+                  );
+                })}
+                {open.excursions && items.length > FIRST && (
+                  <button type="button" onClick={flip("all")} className="w-full min-h-[46px] pl-10 text-left text-[15px]" style={{ color: CAPTION }}>
+                    {open.all ? "Show fewer" : `Show all ${items.length}`}
+                  </button>
+                )}
+              </Fragment>
+            );
+          })}
 
-          {/* Contingency and points sit inside Additional (Brennan, 25 Sep
-              2026: "combine contingency and paid with points into the
-              additional items"), so folded, Standard + Additional = Total. */}
-          <GroupBar
-            sym={hs}
-            label="Additional"
-            walk="budget-additional"
-            lines={additional}
-            isOpen={open.additional}
-            onToggle={() => setOpen((p) => ({ ...p, additional: !p.additional }))}
-            extraAmount={est.contingency - est.pointsCredit}
-            extraItems={(a.contingencyPct > 0 ? 1 : 0) + (est.pointsCredit > 0 ? 1 : 0)}
-          />
+          <Fold label="Additional" walk="budget-additional" note={open.additional ? undefined : count(additional)}
+            amount={cad(sum(additional))} open={open.additional} onToggle={flip("additional")} />
+          {open.additional && additional.map((l) => l.customId ? (
+            <Line key={l.key}
+              name={<input type="text" value={l.label} autoFocus={focusCustom === l.customId} placeholder="Name" aria-label="Cost name"
+                onChange={(e) => setCustom(l.customId!, { label: e.target.value })}
+                className="w-full py-3 -my-3 bg-transparent outline-none placeholder:text-[rgba(26,26,46,0.5)]" style={{ color: INK, caretColor: SIENNA }} />}
+              amount={
+                <span className="inline-flex items-center">
+                  {hs}<Num value={l.unit} label={`${l.label || "Cost"} amount`} onValue={(v) => setCustom(l.customId!, { amount: v })} />
+                  <button type="button" onClick={() => removeCustom(l.customId!)} aria-label={`Remove ${l.label || "this cost"}`}
+                    className="relative ml-3 -mr-1 w-6 h-6 flex items-center justify-center" style={{ color: SOFT }}>
+                    <span aria-hidden="true" className="absolute -inset-2" /><X size={13} weight="bold" />
+                  </button>
+                </span>
+              } />
+          ) : priceLine(l))}
           {open.additional && (
-            <>
-              {additional.map((l) => l.customId ? (
-                <CustomRow key={l.key} line={l} sym={hs} autoFocus={focusCustom === l.customId}
-                  onLabel={(v) => setCustom(l.customId!, { label: v })}
-                  onAmount={(raw) => { const v = raw === "" ? 0 : Number(raw); if (!Number.isNaN(v)) setCustom(l.customId!, { amount: v }); }}
-                  onRemove={() => removeCustom(l.customId!)} />
-              ) : (
-                <Row key={l.key} line={l} setNum={setNum} toggle={toggle} sym={hs} />
-              ))}
-              <button
-                type="button"
-                onClick={addCustom}
-                data-walk="budget-add-cost"
-                className="w-full text-left text-[13px]"
-                style={{ borderTop: `1px solid ${RULE}`, padding: `10px ${PAD}px 10px ${PAD + 20}px`, color: SIENNA }}
-              >
-                + Add a cost
-              </button>
-              <Shell
-                labelColor={CAPTION}
-                amountColor={INK}
-                label="Contingency"
-                amount={cad(est.contingency)}
-                middle={
-                  <>
-                    <div className="w-[58px] shrink-0">
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={String(a.contingencyPct)}
-                        onChange={(e) => setNum("contingencyPct", e.target.value)}
-                        aria-label="Contingency percent"
-                        className="w-full rounded-full px-2 py-1.5 text-[12.5px] text-right"
-                        style={box(INK)}
-                      />
-                    </div>
-                    <span
-                      className="text-[11px] shrink-0 w-[44px] sm:w-[92px] pl-1"
-                      style={{ color: SOFT }}
-                    >
-                      %
-                    </span>
-                  </>
-                }
-              />
-
-              <Shell
-                labelColor={est.pointsCredit > 0 ? SIENNA : CAPTION}
-                amountColor={est.pointsCredit > 0 ? SIENNA : INK}
-                label="Paid with points"
-                amount={`${est.pointsCredit > 0 ? "−" : ""}${cad(est.pointsCredit)}`}
-                middle={
-                  <>
-                    <div className="w-[58px] shrink-0">
-                      <input
-                        type="number"
-                        inputMode="decimal"
-                        value={a.pointsCredit === 0 ? "" : String(a.pointsCredit)}
-                        onChange={(e) => setNum("pointsCredit", e.target.value)}
-                        aria-label="Amount paid with points"
-                        className="w-full rounded-full px-2 py-1.5 text-[12.5px] text-right"
-                        style={box(est.pointsCredit > 0 ? SIENNA : INK)}
-                      />
-                    </div>
-                    <span className="shrink-0 w-[44px] sm:w-[92px]" />
-                  </>
-                }
-              />
-
-            </>
+            <button type="button" onClick={addCustom} data-walk="budget-add-cost"
+              className="w-full min-h-[56px] pl-10 text-left text-[15px] font-medium" style={{ color: SIENNA }}>+ Add a cost</button>
           )}
 
-          {/* Sharing with another household (Brennan, 25 Sep 2026: its own
-              group, and wording that fits a phone — the old "Travelling with
-              you" and "Their share of villa & car" were cut off at 360px).
-              The count is the switch — there is no separate tick — and the
-              share row only appears once someone is actually coming. Folded,
-              the bar says who is coming and what they owe. */}
-          <GroupBar
-            sym={hs}
-            label="Sharing"
-            lines={[]}
-            isOpen={open.sharing}
-            onToggle={() => setOpen((p) => ({ ...p, sharing: !p.sharing }))}
-            caption={est.split ? `${est.split.guestPeople} of ${a.people} are theirs` : "just you"}
-            amountText={est.split ? cad(est.split.guests) : "—"}
-          />
+          <Fold label="Contingency" note={a.contingencyPct ? `${a.contingencyPct}%` : undefined}
+            amount={cad(est.contingency)} open={open.contingency} onToggle={flip("contingency")} />
+          {open.contingency && pcts.map((p) => (
+            <button key={p} type="button" aria-pressed={p === a.contingencyPct}
+              onClick={() => { setNum("contingencyPct", String(p)); setOpen((o) => ({ ...o, contingency: false })); }}
+              className="w-full min-h-[46px] flex items-center justify-between pl-10 pr-[17px] text-left text-[15px]" style={{ color: INK }}>
+              {p ? `${p}%` : "None"}
+              {p === a.contingencyPct && <Check size={14} weight="bold" color={GREEN} aria-hidden />}
+            </button>
+          ))}
+
+          {/* Another household along: the count is the switch, and both halves add up to the total. */}
+          <Fold label="Sharing" note={est.split ? `${est.split.guestPeople} of ${a.people} are theirs` : undefined}
+            amount={est.split ? cad(est.split.guests) : <span className="text-[14px] font-normal" style={{ color: CAPTION }}>Just you</span>}
+            open={open.sharing} onToggle={flip("sharing")} />
           {open.sharing && (
             <>
-              <Shell
-                labelColor={CAPTION}
-                amountColor={SOFT}
-                label="Other travellers"
-                amount={est.split ? `${est.split.usPeople} + ${est.split.guestPeople}` : "—"}
-                middle={
-                  <>
-                    <div className="w-[58px] shrink-0">
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={a.guestPeople === 0 ? "" : String(a.guestPeople)}
-                        onChange={(e) => setNum("guestPeople", e.target.value)}
-                        aria-label="Travellers in the other household"
-                        className="w-full rounded-full px-2 py-1.5 text-[12.5px] text-right"
-                        style={box(INK)}
-                      />
-                    </div>
-                    <span
-                      className="text-[11px] shrink-0 w-[44px] sm:w-[92px] pl-1"
-                      style={{ color: SOFT }}
-                    >
-                      of {a.people}
-                    </span>
-                  </>
-                }
-              />
-
+              <Line name="Other travellers" amount={<>
+                <Num value={a.guestPeople} label="Travellers in the other household"
+                  onValue={(v) => setNum("guestPeople", String(Math.min(a.people, Math.round(v))))} />
+                <span className="text-[14px] font-normal" style={{ color: CAPTION }}> of {a.people}</span></>} />
               {est.split && (
-                <Shell
-                  labelColor={CAPTION}
-                  amountColor={INK}
-                  label="Their share"
-                  amount={`${Math.max(0, Math.min(a.guestSharePct, 100))}%`}
-                  middle={
-                    <>
-                      <div className="w-[58px] shrink-0">
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          value={String(a.guestSharePct)}
-                          onChange={(e) => setNum("guestSharePct", e.target.value)}
-                          aria-label="Their share of the shared costs, percent"
-                          className="w-full rounded-full px-2 py-1.5 text-[12.5px] text-right"
-                          style={box(INK)}
-                        />
-                      </div>
-                      <span
-                        className="text-[11px] shrink-0 w-[44px] sm:w-[92px] pl-1"
-                        style={{ color: SOFT }}
-                      >
-                        %
-                      </span>
-                    </>
-                  }
-                />
+                <>
+                  <Line name="Their share" amount={<>
+                    <Num value={a.guestSharePct} zero label="Their share of the shared costs, percent"
+                      onValue={(v) => setNum("guestSharePct", String(Math.min(100, v)))} />
+                    <span className="text-[14px] font-normal" style={{ color: CAPTION }}> %</span></>} />
+                  <Line light name={`You ${cad(est.split.us)}`} amount={`Them ${cad(est.split.guests)}`} />
+                </>
               )}
-
             </>
-          )}
-
-          {/* The Total row is gone (6 Oct 2026, designer audit): the same figure
-              is the headline at the top. */}
-
-          {/* The two halves always sum to the headline total. */}
-          {est.split && (
-            <div
-              className="flex items-baseline justify-between gap-3"
-              style={{ borderTop: `1px solid ${RULE}`, padding: `11px ${PAD}px 13px` }}
-            >
-              <span className="text-[12.5px] shrink-0" style={{ color: CAPTION }}>
-                You ({est.split.usPeople})
-              </span>
-              <span className="text-[13px] text-right" style={{ color: INK }}>
-                {cad(est.split.us)}
-                <span style={{ color: SOFT }}>
-                  {" "}· them ({est.split.guestPeople}) {cad(est.split.guests)}
-                </span>
-              </span>
-            </div>
           )}
         </div>
 
-        {Object.keys(basis).length > 0 && (
-          <div
-            className="bg-white rounded-2xl overflow-hidden mt-3"
-            style={{ boxShadow: `0 0 0 1px ${RULE}` }}
-          >
-            <button
-              onClick={() => setWhy((w) => !w)}
-              className="w-full flex items-center justify-between"
-              style={{ padding: `12px ${PAD}px` }}
-            >
-              <span
-                className="text-[11px] uppercase tracking-wider"
-                style={{ color: SOFT }}
-              >
-                Budget assumptions
-              </span>
-              <CaretDown
-                size={12}
-                weight="bold"
-                color={SOFT}
-                style={{ transform: why ? "none" : "rotate(-90deg)" }}
-              />
+        {(whyLines.length > 0 || showRate) && (
+          <div className={`${BOXED_ROWS} overflow-hidden mt-3`}>
+            <button type="button" onClick={() => setWhy((w) => !w)} aria-expanded={why}
+              className="w-full min-h-[46px] flex items-center justify-between px-[15px] text-[15px] font-semibold" style={{ color: INK }}>
+              Budget assumptions <Caret open={why} />
             </button>
-            {why && (
-              <div style={{ padding: `0 ${PAD}px 12px` }}>
-                {est.lines
-                  .filter((l) => basis[l.key])
-                  .map((l) => l.key === "excursions" && items.length > 0 ? (
-                    // Excursions: a table, not a paragraph (Brennan, Sep 2026).
-                    // Name · cost each · people · total, adding up to the line.
-                    <div key={l.key} className="py-2" style={{ borderTop: `1px solid rgba(26,26,46,0.06)` }}>
-                      <div className="flex items-baseline justify-between mb-1.5">
-                        <span className="text-[11.5px]" style={{ color: INK }}>{l.label}</span>
-                        <span className="text-[11.5px]" style={{ color: INK }}>{cad(l.unit)}</span>
-                      </div>
-                      <table className="w-full text-[11px]" style={{ borderCollapse: "collapse", color: CAPTION }}>
-                        <thead>
-                          <tr style={{ color: SOFT }}>
-                            <th className="text-left font-medium pb-1" style={{ fontWeight: 500 }}>Excursion</th>
-                            <th className="text-right font-medium pb-1 pl-2 whitespace-nowrap" style={{ fontWeight: 500 }}>Each</th>
-                            <th className="text-right font-medium pb-1 pl-2" style={{ fontWeight: 500 }}>People</th>
-                            <th className="text-right font-medium pb-1 pl-2" style={{ fontWeight: 500 }}>Total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {items.map((x) => (
-                            <tr key={x.cardId}>
-                              <td className="py-[3px] pr-2" style={{ color: INK }}>
-                                {x.title}
-                                {x.amount != null && (
-                                  <span
-                                    className="ml-1.5 align-middle text-[9px] uppercase"
-                                    style={{ letterSpacing: "0.08em", color: x.confirmed ? "#3E7C5B" : SOFT }}
-                                    title={x.confirmed ? "Marked Confirmed on the card" : x.fromTicket ? "Read from the ticket or receipt attached to the card" : x.found ? (x.found.note ?? (x.found.kind === "found" ? "Found online" : "Estimated by the app")) : "An estimate until the card is marked Confirmed"}
-                                  >
-                                    {x.confirmed ? "booked" : x.fromTicket ? "ticket" : x.found?.kind === "found" && x.found.url ? (
-                                      <a href={x.found.url} target="_blank" rel="noopener" className="underline underline-offset-2">found</a>
-                                    ) : x.found ? "guess" : "est."}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-[3px] pl-2 text-right whitespace-nowrap tabular-nums">
-                                <span className="inline-flex items-center gap-0.5 justify-end">
-                                  <span>{sym(x.currency)}</span>
-                                  <input
-                                    type="number"
-                                    inputMode="decimal"
-                                    min="0"
-                                    value={x.amount == null ? "" : String(x.amount)}
-                                    placeholder="—"
-                                    onChange={(e) => setItemAmount(x.cardId, e.target.value)}
-                                    onBlur={(e) => void saveItemAmount(x.cardId, e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                                    aria-label={`${x.title} cost each`}
-                                    className="w-[48px] rounded-full px-1.5 py-0.5 text-[11px] text-right"
-                                    style={box(x.amount == null ? SOFT : INK)}
-                                  />
-                                </span>
-                              </td>
-                              <td className="py-[3px] pl-2 text-right tabular-nums">
-                                {x.per === "person" ? (
-                                  <input
-                                    type="number"
-                                    inputMode="numeric"
-                                    min="0"
-                                    step="1"
-                                    value={String(x.people)}
-                                    onChange={(e) => setItemPeople(x.cardId, e.target.value)}
-                                    onBlur={(e) => void saveItemPeople(x.cardId, e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                                    aria-label={`${x.title} people`}
-                                    className="w-[34px] rounded-full px-1 py-0.5 text-[11px] text-right"
-                                    style={box(INK)}
-                                  />
-                                ) : (
-                                  x.people
-                                )}
-                              </td>
-                              <td className="py-[3px] pl-2 text-right tabular-nums" style={{ color: x.amount == null ? SOFT : INK }}>
-                                {x.amount == null ? "—" : cad(rowTotal(x, fx))}
-                              </td>
-                            </tr>
-                          ))}
-                          <tr style={{ borderTop: `1px solid rgba(26,26,46,0.10)` }}>
-                            <td className="pt-1.5" colSpan={3} style={{ color: INK }}>
-                              Total
-                              {items.filter((x) => x.amount === 0).length ? ` · ${items.filter((x) => x.amount === 0).length} free` : ""}
-                              {items.filter((x) => x.amount == null).length ? ` · ${items.filter((x) => x.amount == null).length} with no cost yet` : ""}
-                            </td>
-                            <td className="pt-1.5 pl-2 text-right tabular-nums" style={{ color: INK }}>
-                              {cad(itemsTotal)}
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                      {/* The ticket / found / guess legend went on 9 Dec 2026 (Brennan): the tags read on their own. */}
-                      {items.some((x) => x.currency !== homeCurrency) && (
-                        <p className="mt-1.5 text-[11px]" style={{ color: CAPTION, lineHeight: 1.45 }}>
-                          Converted at {fx} {perUnit}.
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <div
-                      key={l.key}
-                      className="flex gap-2 py-2"
-                      style={{ borderTop: `1px solid rgba(26,26,46,0.06)` }}
-                    >
-                      <span
-                        className="w-[76px] shrink-0 text-[11.5px]"
-                        style={{ color: INK }}
-                      >
-                        {l.label}
-                      </span>
-                      <span
-                        className="w-[46px] shrink-0 text-right text-[11.5px]"
-                        style={{ color: INK }}
-                      >
-                        {cad(l.unit)}
-                      </span>
-                      <span
-                        className="flex-1 text-[11px]"
-                        style={{ color: CAPTION, lineHeight: 1.45 }}
-                      >
-                        {basis[l.key]}
-                      </span>
-                    </div>
-                  ))}
-                <div
-                  className={`flex items-center gap-2 py-2 ${cardCurrency === homeCurrency ? "hidden" : ""}`} /* no rate at home (27 Sep 2026) */
-                  style={{ borderTop: `1px solid rgba(26,26,46,0.06)` }}
-                >
-                  <span className="w-[76px] shrink-0 text-[11.5px]" style={{ color: INK }}>
-                    Exchange rate
-                  </span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    value={fx}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (!Number.isNaN(v)) { setFx(v); setFxTyped(true); }
-                    }}
-                    aria-label="Exchange rate to the dollar"
-                    className="w-[64px] rounded-full px-2 py-1 text-[12.5px] text-right"
-                    style={box(INK)}
-                  />
-                  <span className="flex-1 text-[11px]" style={{ color: CAPTION, lineHeight: 1.45 }}>
-                    {fxTyped
-                      ? `${perUnit}. Yours; `
-                      : fxSource === "live"
-                        ? `${perUnit}, today's rate. `
-                        : fxSource === "reference"
-                          ? `${perUnit}, the ${fxReferenceMonth ?? "reference"} rate (today's couldn't be fetched). `
-                          : `${perUnit}, the last rate saved here. `}
-                    {fxTyped ? (
-                      <button type="button" className="underline underline-offset-2" onClick={() => { setFxTyped(false); setFx(fxToCad); }}>
-                        use today&rsquo;s rate
-                      </button>
-                    ) : "Type one to lock it."}
-                  </span>
+            {why && whyLines.map((l) => (
+              <div key={l.key} className="px-[15px] py-[11px] text-[15px]" style={{ color: INK }}>
+                <div className="flex justify-between gap-3 font-medium"><span>{l.label}</span><span>{cad(l.unit)}</span></div>
+                <div className="text-[13.5px]" style={{ color: CAPTION }}>{basis[l.key]}</div>
+              </div>
+            ))}
+            {why && showRate && (
+              <div className="px-[15px] py-[11px] text-[15px] focus-within:bg-[#F7F7F9]" style={{ color: INK }}>
+                <div className="flex justify-between gap-3 font-medium">
+                  <span>Exchange rate</span>
+                  <Num value={fx} label="Exchange rate to the dollar" onValue={(v, typed) => { if (v > 0) setRate(v, typed || fxTyped); }} />
+                </div>
+                <div className="text-[13.5px]" style={{ color: CAPTION }}>
+                  {fxTyped
+                    ? `${perUnit}. Yours; `
+                    : fxSource === "live"
+                      ? `${perUnit}, today's rate. `
+                      : fxSource === "reference"
+                        ? `${perUnit}, the ${fxReferenceMonth ?? "reference"} rate (today's couldn't be fetched). `
+                        : `${perUnit}, the last rate saved here. `}
+                  {fxTyped ? (
+                    <button type="button" className="underline underline-offset-2" onClick={() => setRate(fxToCad, false)}>use today&rsquo;s rate</button>
+                  ) : "Type one to lock it."}
                 </div>
               </div>
             )}
@@ -1251,52 +780,28 @@ export default function EstimateClient({
         )}
 
         {(emptyKeys.length > 0 || blankRows > 0) && (
-          <button
-            onClick={runSuggest}
-            disabled={finding}
-            className="w-full rounded-full py-3 text-[13.5px] mt-4"
-            style={
-              emptyKeys.length === FILLS.length
-                ? { background: INK, color: "#fff", opacity: finding ? 0.7 : 1 }
-                : { border: `1px solid rgba(26,26,46,0.22)`, color: INK, opacity: finding ? 0.7 : 1 }
-            }
-          >
+          <button type="button" onClick={runSuggest} disabled={finding}
+            className="w-full h-12 rounded-full mt-4 text-[15px] font-medium"
+            style={{ border: "1px solid rgba(26,26,46,0.22)", color: INK, opacity: finding ? 0.7 : 1 }}>
             {finding ? `Finding ${blankRows} ${blankRows === 1 ? "price" : "prices"}…` : "Budget from this journey"}
           </button>
         )}
 
-        {(filledKeys.length > 0 || a.excursionsTotal !== 0 || a.pointsCredit !== 0) && (
-          <button
-            onClick={runClear}
-            className="w-full text-[12px] mt-2.5"
-            style={{ color: "rgba(26,26,46,0.62)" }}
-          >
-            Clear all prices
-          </button>
+        {(filledKeys.length > 0 || a.pointsCredit !== 0) && (
+          <button type="button" onClick={runClear} className="block mx-auto mt-1 min-h-[44px] px-4 text-[14px]" style={{ color: CAPTION }}>Clear all prices</button>
         )}
 
         {prev && (
-          <button
-            onClick={undo}
-            className="w-full text-[12px] mt-2.5"
-            style={{ color: SIENNA }}
-          >
-            Undo
-          </button>
+          <button type="button" onClick={undo} className="block mx-auto min-h-[44px] px-4 text-[14px]" style={{ color: SIENNA }}>Undo</button>
         )}
 
-        {/* No Save button: every change saves itself. One quiet line says so,
-            and a failure offers the retry instead of a silent loss. */}
-        <p className="text-center text-[12.5px] mt-4 flex items-center justify-center gap-1.5" style={{ color: CAPTION }} aria-live="polite">
-          {status === "saving" && "Saving…"}
-          {status === "saved" && (<><Check size={13} weight="light" /> Saved</>)}
-          {status === "error" && (
-            <>
-              <span style={{ color: SIENNA }}>Couldn&apos;t save.</span>
-              <button type="button" className="underline underline-offset-2" onClick={() => void persistRef.current()}>Try again</button>
-            </>
-          )}
-        </p>
+        {/* Every change saves itself; only a failure speaks. */}
+        {status === "error" && (
+          <p className="text-center text-[13.5px] mt-3 flex items-center justify-center gap-1.5" aria-live="polite">
+            <span style={{ color: SIENNA }}>Couldn&apos;t save.</span>
+            <button type="button" className="underline underline-offset-2" style={{ color: CAPTION }} onClick={() => void persistRef.current()}>Try again</button>
+          </p>
+        )}
       </div>
     </div>
   );

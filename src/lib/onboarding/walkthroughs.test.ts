@@ -63,7 +63,7 @@ describe("the walkthroughs themselves", () => {
   it("points at the first anchor on screen, falling back in order", () => {
     const step = TOURS.budget.steps[0];
     expect(pickAnchor(step, (sel) => (sel.includes("budget-standard") ? "bar" : null))).toEqual({ el: "bar", text: "Tap Standard to see each cost." });
-    expect(pickAnchor(step, () => "tick")?.text).toContain("Tick a cost");
+    expect(pickAnchor(step, () => "tick")?.text).toContain("Type 0");
     expect(pickAnchor(step, () => null)).toBeNull();
   });
 });

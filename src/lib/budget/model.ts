@@ -103,6 +103,33 @@ export interface Assumptions {
   fxTyped?: boolean;
   /** The nights were typed on the Budget page; otherwise they follow the stays (lib/budget/stayNights, 12 Dec 2026). */
   nightsTyped?: boolean;
+  /** Prices typed as 0: not needed, so a suggestion leaves them alone (22 Dec 2026). The car and the dog say it with their own switches. */
+  notNeeded?: PriceKey[];
+}
+
+/** The unit prices a suggestion can fill, and a cruise's fare. */
+export type PriceKey = "flightPerPerson" | "nightlyRate" | "groceriesPerDay" | "perMealOut" | "carDayRate" | "dogNightlyRate" | "cruiseFarePerPerson";
+
+const SWITCH: Partial<Record<PriceKey, "carEnabled" | "dogEnabled">> = { carDayRate: "carEnabled", dogNightlyRate: "dogEnabled" };
+
+/**
+ * A price typed on the Budget page. There are no ticks (22 Dec 2026, Brennan: "do we need check boxes if
+ * the cost is zero?"): typing 0 takes the line off, typing a price brings it back. `typed` false puts an
+ * old figure back without saying anything about whether it is needed.
+ */
+export function withPrice(a: Assumptions, key: PriceKey, v: number, typed = true): Assumptions {
+  const next = { ...a, [key]: v };
+  const sw = SWITCH[key];
+  if (sw) return v > 0 ? { ...next, [sw]: true } : typed ? { ...next, [sw]: false } : next;
+  const others = (a.notNeeded ?? []).filter((k) => k !== key);
+  const list = v === 0 && typed ? [...others, key] : others;
+  return list.length || a.notNeeded ? { ...next, notNeeded: list } : next;
+}
+
+/** Prices still blank: not priced, and not said to be unneeded. */
+export function blankPrices(a: Assumptions): PriceKey[] {
+  const keys: PriceKey[] = ["flightPerPerson", "nightlyRate", "groceriesPerDay", "perMealOut", "carDayRate", "dogNightlyRate"];
+  return keys.filter((k) => a[k] === 0 && !(a.notNeeded ?? []).includes(k) && (!SWITCH[k] || a[SWITCH[k]!]));
 }
 
 export interface EstimateLine {
