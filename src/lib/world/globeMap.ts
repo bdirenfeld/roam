@@ -45,6 +45,8 @@ export interface Globe {
   whenReady: Promise<void>;
   /** Facing home, the whole globe in view (or the whole wall map, on a phone held sideways). */
   face: (homeLng: number) => void;
+  /** Move to a place, and say when it is there. */
+  fly: (to: import("mapbox-gl").EasingOptions, there: () => void) => void;
   /** One step out; the last step shows the whole world again. */
   zoomOut: () => void;
   remove: () => void;
@@ -72,8 +74,11 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
   // The wall map stays put with the whole world in view, and zoomed in it stops at its own edges
   // (Brennan, 22 Dec 2026: it slid off the screen). It never tilts or turns. A globe does all of it.
   const isWhole = () => map.getZoom() - fit < 0.05;
+  // A move of our own is let past the edges, which are for the finger: they are set for the zoom of
+  // the frame before, so on a slow phone they stopped it short of its place (22 Dec 2026).
+  let flying = false;
   const hold = () => {
-    if (!flat) return;
+    if (!flat || flying) return;
     if (isWhole()) map.dragPan.disable(); else map.dragPan.enable();
     map.setMaxBounds(wallBounds(el.clientWidth, el.clientHeight, map.getZoom()));
   };
@@ -154,6 +159,13 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
       });
     }),
     face: (lng) => { globe.homeLng = lng; map.stop(); map.jumpTo({ center: viewOf(lng).center, zoom: fit, bearing: 0, pitch: 0 }); },
+    fly: (to, there) => {
+      map.stop();
+      flying = true;
+      map.setMaxBounds(null as never);
+      map.once("moveend", () => { flying = false; hold(); there(); });
+      map.easeTo(to);
+    },
     zoomOut: () => {
       if (flat && map.getZoom() - 1 <= fit) map.easeTo({ center: viewOf(globe.homeLng).center, zoom: fit, duration: 300 });
       else map.zoomOut({ duration: 300 });

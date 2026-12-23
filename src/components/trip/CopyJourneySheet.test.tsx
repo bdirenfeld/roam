@@ -125,10 +125,10 @@ describe("the doors", () => {
     expect(items()).toEqual(["Copy to new dates", "Delete…"]);
   });
 
-  it("an upcoming card's ⋯ leads with Copy to new dates for the owner only", () => {
+  it("an upcoming card's ⋯ is Settings, Archive, Delete: Settings holds Copy to new dates (22 Dec 2026)", () => {
     const { unmount } = render(<TripCard trip={ny} owner />);
     fireEvent.click(screen.getByLabelText("Options for New York (Mia & Daddy)"));
-    expect(items()).toEqual(["Settings", "Copy to new dates", "Archive", "Delete…"]);
+    expect(items()).toEqual(["Settings", "Archive", "Delete…"]);
     unmount();
     render(<TripCard trip={ny} />);
     fireEvent.click(screen.getByLabelText("Options for New York (Mia & Daddy)"));

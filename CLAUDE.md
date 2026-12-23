@@ -2446,8 +2446,9 @@ Approved scope only. Find KEEPS its two-level filters (Activity / Food, then kin
   card-leg, add-leg (no stay the night before), add-leg-from (last night's stay).
 
 ## Copy to new dates (7 Oct 2026, mock t07)
-- Doors, owner only: a past journey row's ⋯ (`PastJourneysList`, new `ui/JourneyMenu`, 44px rows), the upcoming
-  card's ⋯ (`TripCard owner`), Journey settings' manage row. Sheet: `trip/CopyJourneySheet` (start = same weekday
+- Doors: Settings, and a past journey's ⋯ (which has no Settings). Not an upcoming card's ⋯: that menu is Settings / Archive / Delete, three rows (his call, 22 Dec 2026).
+- Doors, owner only: a past journey row's ⋯ (`PastJourneysList`, new `ui/JourneyMenu`, 44px rows) and
+  Journey settings' manage row. Sheet: `trip/CopyJourneySheet` (start = same weekday
   52 weeks on, end follows; ages a year older via `agesOn`; switch for saved places, hidden at 0).
 - `lib/trips/copyJourney` is the one rule (pure); `POST /api/trips/copy` writes as the user (RLS + explicit owner
   check): trip, days, cards in three statements, and `deleteJourney` on the new trip if days/cards are refused.
@@ -3073,7 +3074,7 @@ Settings (TripSettingsClient, both the phone overlay and the page) was rebuilt f
 - A phone held sideways (`isSideways` in lib/world/globe: wider than 1.2 × its height, so a keyboard never triggers it) gets a flat map of the whole world (`wallMap`). It is equirectangular on purpose: mercator filling the width cut off the top and bottom, and he saw it at once. `makeGlobe` switches the projection itself on Mapbox's resize; WorldMap's `sideways` only moves the controls (search is a round button, zoom goes top right). Computers always keep the globe.
 - TRAP: changing projection redraws the land a moment after the pins, so the map is hidden until "idle", then fades in. Behind it the screen is the map's own sea colour (`SEA`), which also hides the map's edges when it is dragged.
 - TRAP: a sideways phone is over 768px wide, so `md:` styles and MapPinPopup's computer card apply. Pass `small` to keep the phone's card. The computer's top bar (z-40) shows too: the phone's map sits at z-45 to cover it, and a test page without that bar hid the bug. His own phone is 715 × 338 sideways (dpr 2.5), under 768, so test that size as well.
-- With the whole world in view the wall map cannot be moved, and zoomed in it stops at its edges (`wallBounds`, `hold` in globeMap). His ruling, 22 Dec.
+- With the whole world in view the wall map cannot be moved, and zoomed in it stops at its edges (`wallBounds`, `hold` in globeMap). His ruling, 22 Dec. A move of our own goes through `globe.fly`, which lifts the edges until it lands: they lag a frame, and on a slow phone they stopped the map short so the card opened off the screen. Test with CDP CPU throttling.
 - The one-time scenes are drawn for a globe, so they wait while it is flat (WorldFx `flat`).
 - Pins (`pinSize`): three quarters size with the whole world in view, full size from zoom 3.2. Been with a journey to open is green, been without one is the same pin paler (`BEEN_SOFT`). This replaces hollow/filled, which he couldn't read. He rejected dots, push pins, and red and yellow the same day.
 

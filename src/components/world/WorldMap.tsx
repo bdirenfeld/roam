@@ -206,8 +206,8 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
 
   // A place card sits above its pin: bring the pin into the lower part of the view, then anchor.
   const anchorCard = useCallback((p: WorldPin) => {
-    const map = mapRef.current, el = box.current;
-    if (!map || !el) return;
+    const map = mapRef.current, globe = globeRef.current, el = box.current;
+    if (!map || !globe || !el) return;
     const toAnchor = () => {
       const pt = map.project([p.lng, p.lat]);
       const r = el.getBoundingClientRect();
@@ -215,8 +215,7 @@ export default function WorldMap({ trips: servedTrips, wishlist: initialWish, ho
       if (ringNext.current === p.key) { ringNext.current = null; ringAt(p.lng, p.lat); }
     };
     const h = el.clientHeight;
-    map.once("moveend", toAnchor);
-    map.easeTo({ center: [p.lng, p.lat], offset: [0, Math.round(h * (phone && isSideways(el.clientWidth, h) ? 0.36 : 0.18))], zoom: Math.max(map.getZoom(), 3.4), duration: 600 });
+    globe.fly({ center: [p.lng, p.lat], offset: [0, Math.round(h * (phone && isSideways(el.clientWidth, h) ? 0.36 : 0.18))], zoom: Math.max(map.getZoom(), 3.4), duration: 600 }, toAnchor);
   }, [ringAt, phone]);
 
   // Every card, a place's or a journey's, opens on its pin, phone and computer alike (10 Dec 2026:

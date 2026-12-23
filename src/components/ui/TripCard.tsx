@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { DotsThree, Archive, Trash, Copy, GearSix } from "@phosphor-icons/react";
+import { DotsThree, Archive, Trash, GearSix } from "@phosphor-icons/react";
 import TripCover from "./TripCover";
 import { createClient } from "@/lib/supabase/client";
 import { deleteJourney } from "@/lib/deleteJourney";
@@ -16,7 +16,6 @@ import Pieces from "./Pieces";
 import BookingMarks from "./BookingMarks";
 import { bookingsHref, type BookingMark } from "@/lib/booking/marks";
 import JourneyMenu from "./JourneyMenu";
-import CopyJourneySheet from "@/components/trip/CopyJourneySheet";
 import type { Trip } from "@/types/database";
 import { SAMPLE_NAME, SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
 import { useTripSettings } from "@/components/overlays/AppOverlays";
@@ -27,7 +26,7 @@ interface Props {
   // Where a tap goes, resolved upstream by lib/tripHref (the week on a
   // computer, the day on a phone). Falls back to the trip root when absent.
   href?: string;
-  /** The signed-in person owns it: only then does the ⋯ offer "Copy to new dates" (7 Oct 2026). */
+  /** The signed-in person owns it: only then does the ⋯ offer Settings. */
   owner?: boolean;
   /** Flights, stays, car: booked or not, in the photo's corner (25 Nov 2026). Absent: none drawn. */
   marks?: BookingMark[];
@@ -66,7 +65,6 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
   const { open: openSettings } = useTripSettings();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting,      setDeleting]      = useState(false);
-  const [copying,       setCopying]       = useState(false);
   useEscapeKey(() => setConfirmDelete(false), confirmDelete && !deleting);
 
   // The countdown at the end of the caption (6 Oct 2026, Brennan): "IN 5
@@ -205,23 +203,20 @@ export default function TripCard({ trip, href, owner = false, marks, marksPhoneD
 
         {menuOpen && (
           // No "Change cover" here (6 Oct 2026, Brennan: changing the cover
-          // isn't needed; covers are picked from the destination). Copy to new
-          // dates first, owner only (7 Oct 2026, mock t07).
+          // isn't needed; covers are picked from the destination), and no Copy
+          // to new dates (22 Dec 2026): Settings, right here, already has it.
           <JourneyMenu
             onClose={() => setMenuOpen(false)}
             items={[
               // Settings without going into the journey first (Brennan, 16 Nov 2026):
               // the same sheet, over the list; closing it leaves you on Journeys.
               ...(owner ? [{ label: "Settings", icon: <GearSix size={14} weight="light" className="text-gray-500" />, onSelect: () => openSettings(trip.id, { trip }) }] : []),
-              ...(owner ? [{ label: "Copy to new dates", icon: <Copy size={14} weight="light" className="text-gray-500" />, onSelect: () => setCopying(true) }] : []),
               { label: "Archive", icon: <Archive size={14} weight="light" className="text-gray-500" />, onSelect: handleArchive },
               { label: "Delete…", icon: <Trash size={14} weight="light" className="text-red-400" />, onSelect: () => setConfirmDelete(true), danger: true },
             ]}
           />
         )}
       </div>
-
-      {copying && <CopyJourneySheet trip={trip} onClose={() => setCopying(false)} />}
 
       {/* Delete confirmation — same sheet pattern as Past journeys */}
       {confirmDelete && (
