@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onOpenCard } from "@/lib/booking/openCard";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, cleanup, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -206,7 +207,7 @@ describe("uploads inside their row", () => {
     const f = file({});
     render(<ToBookSection tripId="nyc-a" files={[f]} onOpenFile={onOpenFile} />);
     await waitFor(() => expect(screen.getByTestId("to-book-flights").dataset.state).toBe("booked"));
-    expect(rowOf("flights").textContent).toBe("FlightsAir Canada · confirmation›");
+    expect(rowOf("flights").textContent).toBe("FlightsAir Canada›");
     await userEvent.click(rowOf("flights"));
     expect(onOpenFile).toHaveBeenCalledWith(f);
     expect(push).not.toHaveBeenCalled();
@@ -214,15 +215,26 @@ describe("uploads inside their row", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("booked with no file: the row opens the day its flight is on", async () => {
+  it("booked with no file: the row unfolds its flights, and one opens that flight's own card", async () => {
     journey = J_("New York (Mia & Daddy)");
     const leave = vi.fn();
     render(<ToBookSection tripId="nyc-b" onLeave={leave} />);
     await waitFor(() => expect(screen.getByTestId("to-book-flights").dataset.state).toBe("booked"));
     expect(rowOf("flights").textContent).toBe("Flights23 Jul and 26 Jul›");
     await userEvent.click(rowOf("flights"));
+    expect(leave).not.toHaveBeenCalled();
+    const line = screen.getByTestId("to-book-flights-items").querySelectorAll("button")[0];
+    // The screen underneath holds the card: it opens there, and nothing navigates.
+    const took = vi.fn(() => true);
+    const off = onOpenCard(took);
+    await userEvent.click(line);
+    off();
     expect(leave).toHaveBeenCalledTimes(1);
-    expect(push).toHaveBeenCalledWith(`/trips/nyc-b/days/${NY_OUT_DAY}`);
+    expect(took).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+    // It does not: go to the card's day and open it there.
+    await userEvent.click(line);
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^/trips/nyc-b/days/${NY_OUT_DAY}\\?card=`)));
   });
 
   it("two files on a row unfold under it, each opening on its own", async () => {
@@ -244,7 +256,7 @@ describe("uploads inside their row", () => {
     render(<ToBookSection tripId="nyc-d" files={[file({ id: "doc-1", source: "document", url: null })]} onRemoveDocument={remove} />);
     const flights = await screen.findByTestId("to-book-flights");
     await waitFor(() => expect(flights.dataset.state).toBe("booked"));
-    expect(rowOf("flights").textContent).toBe("FlightsAir Canada · confirmation›");
+    expect(rowOf("flights").textContent).toBe("FlightsAir Canada›");
     fireEvent.contextMenu(within(flights).getByRole("checkbox", { name: /^Flights: booked./ }));
     await userEvent.click(within(flights).getByRole("menuitem", { name: "Remove the upload" }));
     expect(remove).toHaveBeenCalledWith("doc-1");
@@ -413,7 +425,7 @@ describe("Did you book it? (7 Oct 2026, delight audit, mock approved)", () => {
     expect(screen.queryByText("Did you book it?")).toBeNull();
     await comeBack();
     const ask = screen.getByTestId("to-book-flights-ask");
-    expect(ask.textContent).toBe("FlightsDid you book it?YesNot yet");
+    expect(ask.textContent).toBe("FlightsBooked?YesNot yet");
     expect(screen.getByTestId("to-book-car-ask")).toBeTruthy();
     // Stays is booked (the villa): it never asks.
     expect(screen.queryByTestId("to-book-stays-ask")).toBeNull();
@@ -492,7 +504,7 @@ describe("a row with many bookings (17 Nov 2026)", () => {
     const list = screen.getByTestId("to-book-flights-items");
     expect(list.querySelectorAll("button")).toHaveLength(10);
     fireEvent.click(list.querySelectorAll("button")[0]);
-    expect(push).toHaveBeenCalledWith(`/trips/tuscany-a/days/${dayIds[0]}`);
+    expect(push).toHaveBeenCalledWith(`/trips/tuscany-a/days/${dayIds[0]}?card=f0`);
   });
 });
 

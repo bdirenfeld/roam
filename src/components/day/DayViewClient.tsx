@@ -1,4 +1,5 @@
 "use client";
+import { onOpenCard } from "@/lib/booking/openCard";
 import { otherStayNights } from "@/lib/stays/stayPick";
 import DayWalk from "@/components/fx/DayWalk";
 import { tripCities, cityWeatherAnchors } from "@/lib/trip/cities";
@@ -880,6 +881,14 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
       });
     }
   }, [localCards, myHome, readOnly, dayWithCards.date, handleCardUpdate]);
+  // A row in Bookings opens its booking's card, right here when the card is on this day (lib/booking/openCard).
+  useEffect(() => onOpenCard((id) => {
+    const card = localCards.find((c) => c.id === id);
+    if (!card) return false;
+    setSelectedCard(card);
+    setIsCardOpen(true);
+    return true;
+  }), [localCards]);
   // ?card=<id> opens that card (29 Nov 2026): a booking deadline in the Bookings sheet links to it.
   const cardFromUrl = useRef(false);
   useEffect(() => {

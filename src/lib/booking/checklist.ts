@@ -84,7 +84,7 @@ export interface CheckRow {
   /** The booking's own name: the airline, the hotel, the car company. */
   name: string | null;
   /** Each booking in the row, one line apiece (17 Nov 2026): a row with several unfolds to these. */
-  items: { label: string; dayId: string | null }[];
+  items: { label: string; dayId: string | null; cardId: string | null }[];
   /**
    * The Kayak search this row opens when it is open, worked out whatever the row's state (8 Dec 2026,
    * the connector's get_booking_links). `url` above is exactly `search.url` on an open row and null
@@ -331,10 +331,19 @@ export function checklistRows(input: CheckInput): CheckRow[] {
       line: planned ?? (homeAirport ? `${from} → ${to} · ${peopleLine(people)}` : "Add your home airport in Profile"),
       search: search({ kind: "flights", from: homeAirport, to: airports, out, back: trip.end_date, party }),
     };
-    const flightItems = flights.map(({ c, date }) => {
+    // Two people on the same flight are two cards and one line (22 Dec 2026: "1993 · 14 Mar" twice).
+    const seen = new Set<string>();
+    const flightItems = flights.filter(({ c, date }) => {
+      const num = str(c.details?.flight_number);
+      const key = `${num} ${date}`;
+      if (!num || !seen.has(key)) { seen.add(key); return true; }
+      return false;
+    }).map(({ c, date }) => {
       const num = str(c.details?.flight_number);
       const what = num ?? str(c.details?.title) ?? str(c.place?.title) ?? "Flight";
-      return { label: `${what} · ${short(date)}`, dayId: c.day_id ?? null };
+      // A bare number says nothing: "American Airlines 1993".
+      const line = str(c.details?.airline);
+      return { label: `${line && /^\d+$/.test(what) ? `${line} ` : ""}${what} · ${short(date)}`, dayId: c.day_id ?? null, cardId: c.id };
     });
     rows.push(row("flights", auto, open, { dayId: flights[0]?.c.day_id ?? null, name: airline }, flightItems, dates.length ? (airline && !many ? `${airline} · ${when}` : when) : null));
   }
@@ -400,13 +409,13 @@ export function checklistRows(input: CheckInput): CheckRow[] {
         : { line: `${town} · ${plural(nights.length, "night")}`, search: s };
     }
     const first = runs[0] ? mine.find((c) => c.id === runs[0].cardId) ?? null : null;
-    const stayItems = runs.map((r) => ({ label: `${r.title} · ${short(r.checkIn)} → ${short(r.checkOut)} · ${plural(r.nights, "night")}`, dayId: mine.find((c) => c.id === r.cardId)?.day_id ?? null }));
+    const stayItems = runs.map((r) => ({ label: `${r.title} · ${short(r.checkIn)} → ${short(r.checkOut)} · ${plural(r.nights, "night")}`, dayId: mine.find((c) => c.id === r.cardId)?.day_id ?? null, cardId: r.cardId }));
     rows.push(row("stays", auto, openRow, { dayId: first?.day_id ?? null, name: runs.length === 1 ? runs[0].title : null }, stayItems, runs.length ? `${runs.length === 1 ? runs[0].title : `${runs.length} hotels`} · ${plural(nights.length, "night")}` : null));
   }
 
   // ── Car ──────────────────────────────────────────────────────────────────
   {
-    const carItems = (list: typeof mine) => list.map((c) => ({ label: `${str(c.place?.title) ?? str(c.details?.title) ?? "Rental car"} · ${range(dateOf.get(c.day_id!)!, str(c.details?.drop_off) ?? trip.end_date)}`, dayId: c.day_id ?? null }));
+    const carItems = (list: typeof mine) => list.map((c) => ({ label: `${str(c.place?.title) ?? str(c.details?.title) ?? "Rental car"} · ${range(dateOf.get(c.day_id!)!, str(c.details?.drop_off) ?? trip.end_date)}`, dayId: c.day_id ?? null, cardId: c.id }));
     const cars = mine.filter(isRentalCar).sort((a, b) => dateOf.get(a.day_id!)!.localeCompare(dateOf.get(b.day_id!)!));
     const car = cars[0];
     const carName = car ? str(car.place?.title) ?? str(car.details?.title) : null;

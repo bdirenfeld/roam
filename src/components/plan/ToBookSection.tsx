@@ -38,6 +38,7 @@ import {
   checklistRows, costCurrencies, costLabel, needsAirports, readChecklist, readCosts, storeChecklist, withChoice,
   type CheckCard, type CheckInput, type CheckRow, type Choice, type Cost, type RowKey,
 } from "@/lib/booking/checklist";
+import { askOpenCard } from "@/lib/booking/openCard";
 import { whereToStayHref } from "@/lib/booking/search";
 import { toursRow } from "@/lib/booking/viator";
 import { CARD_COLUMNS, DAY_COLUMNS, HOME_COLUMNS, PEOPLE_COLUMNS, TRIP_COLUMNS } from "@/lib/booking/load";
@@ -277,11 +278,18 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
   const asks = asking(rows, asked);
   const tours = toursRow(data);
 
+  /** The booking's own card: on the screen underneath when it is there, else on its day. */
+  const goCard = (cardId: string, dayId: string) => {
+    onLeave?.();
+    if (!askOpenCard(cardId)) router.push(`/trips/${tripId}/days/${dayId}?card=${cardId}`);
+  };
+
   const tap = (r: CheckRow) => {
     const t = rowTap(r, files, stayInApp);
     if (t.kind === "stays") { goStays(); return; }
     if (t.kind === "file") { onOpenFile?.(t.file); return; }
     if (t.kind === "files" || t.kind === "list") { setUnfolded((u) => (u === r.key ? null : r.key)); return; }
+    if (t.kind === "card") { goCard(t.cardId, t.dayId); return; }
     if (t.kind === "day") { onLeave?.(); router.push(`/trips/${tripId}/days/${t.dayId}`); return; }
     setMenu(r.key);
   };
@@ -335,7 +343,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
               {/* Still to book, the line says what to do, so it may take a second line; done, it is cut short. */}
               <span className={`flex-1 min-w-0 text-[13px] leading-snug ${r.state === "open" ? "line-clamp-2" : "truncate"}`} style={{ color: CAPTION }}>{r.key === "stays" ? nightsFirst(rowLine(r, files)) : rowLine(r, files)}</span>
             </span>
-            <span aria-hidden="true" className="text-[17px] flex-shrink-0" style={{ color: FAINT }}>›</span>
+            <span aria-hidden="true" className="text-[17px] flex-shrink-0 transition-transform" style={{ color: FAINT, transform: unfolded === r.key ? "rotate(90deg)" : undefined }}>›</span>
           </>
         );
         // Back from Kayak and still ○: the question sits where the line was.
@@ -343,8 +351,8 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
         const question = asks.has(r.key) ? (
           <span className="flex-1 min-w-0 min-h-[44px] py-1.5 pl-1.5 flex items-center" data-testid={`to-book-${r.key}-ask`}>
             <span className={NAME} style={{ color: INK }}>{r.title}</span>
-            <span className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-snug" style={{ color: CAPTION }}>
-              <span>Did you book it?</span>
+            <span className="flex-1 min-w-0 flex items-center gap-x-2 whitespace-nowrap text-[13px] leading-snug" style={{ color: CAPTION }}>
+              <span>Booked?</span>
               {/* 44px tall to the finger, same look (7 Oct 2026, re-audit): the
                   Toast's Undo technique; sideways only half the 8px gap, so
                   Booked and Not yet never reach each other. */}
@@ -417,12 +425,12 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
                 </div>
               )}
             </div>
-            {/* Several bookings: one line each, a tap opens its day (17 Nov 2026). */}
+            {/* Several bookings: one line each, a tap opens its card (22 Dec 2026). */}
             {unfolded === r.key && tapsTo === "list" && (
-              <div className="pl-[38px] pb-2 grid" data-testid={`to-book-${r.key}-items`}>
+              <div className="pl-[40px] pb-2 grid" data-testid={`to-book-${r.key}-items`}>
                 {r.items.map((it, i) => (
-                  <button key={i} type="button" disabled={!it.dayId}
-                    onClick={() => { if (!it.dayId) return; onLeave?.(); router.push(`/trips/${tripId}/days/${it.dayId}`); }}
+                  <button key={i} type="button" disabled={!it.dayId || !it.cardId}
+                    onClick={() => { if (it.dayId && it.cardId) goCard(it.cardId, it.dayId); }}
                     className="text-left text-[13px] py-2 truncate" style={{ color: INK }}>
                     {it.label}
                   </button>
@@ -430,7 +438,7 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
               </div>
             )}
             {unfolded === r.key && canOpen.length > 0 && (
-              <div className="pl-[38px] pb-2 grid" data-testid={`to-book-${r.key}-files`}>
+              <div className="pl-[40px] pb-2 grid" data-testid={`to-book-${r.key}-files`}>
                 {canOpen.map((f) => (
                   <button key={f.id} type="button" onClick={() => onOpenFile?.(f)} className="text-left text-[13px] py-2 underline underline-offset-[3px] truncate" style={{ color: INK }}>
                     {f.fileName}
@@ -441,12 +449,14 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
             {costFor === r.key && (
               <form
                 data-testid="to-book-cost"
-                className="pb-3 pl-[38px]"
+                className="pb-3 pl-[40px]"
                 onSubmit={(e) => { e.preventDefault(); void saveCost(r.key, r.title); }}
               >
-                <label htmlFor={`cost-${r.key}`} className="block text-[12px] pb-1.5" style={{ color: CAPTION }}>What did it cost?</label>
-                {/* Wraps at a narrow width rather than running off the sheet
-                    (7 Oct 2026, re-audit): Save and Not now drop to a second line. */}
+                {/* Not now sits on the question's line: after Save it wrapped alone on a phone (22 Dec 2026). */}
+                <div className="flex items-center justify-between pb-1">
+                  <label htmlFor={`cost-${r.key}`} className="text-[12px]" style={{ color: CAPTION }}>What did it cost?</label>
+                  <button type="button" onClick={() => setCostFor(null)} className="relative px-2 py-1.5 text-[13px] whitespace-nowrap" style={{ color: CAPTION }}><span aria-hidden="true" data-testid="cost-later-target" className="absolute -inset-y-1.5 -inset-x-1" />Not now</button>
+                </div>
                 <div data-testid="to-book-cost-row" className="flex flex-wrap items-center gap-x-2 gap-y-2">
                   <input
                     id={`cost-${r.key}`}
@@ -471,9 +481,8 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
                     {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                   {/* 44px tall to the finger (7 Oct 2026, phone harness); sideways only half
-                      the row's 8px gap, so Save never takes the currency's tap or Not now's. */}
+                      the row's 8px gap, so Save never takes the currency's tap. */}
                   <button type="submit" className="relative px-3 py-1.5 rounded-full text-[13px] font-semibold" style={{ background: INK, color: "#F5F4F1" }}><span aria-hidden="true" data-testid="cost-save-target" className="absolute -inset-y-1.5 -inset-x-1" />Save</button>
-                  <button type="button" onClick={() => setCostFor(null)} className="relative px-2 py-1.5 text-[13px]" style={{ color: CAPTION }}><span aria-hidden="true" data-testid="cost-later-target" className="absolute -inset-y-1.5 -inset-x-1" />Not now</button>
                 </div>
               </form>
             )}

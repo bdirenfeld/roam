@@ -10,7 +10,7 @@ import { isPhone } from "@/lib/device";
 
 interface Props {
   params: Promise<{ tripId: string; dayId: string }>;
-  searchParams?: Promise<{ narrow?: string }>;
+  searchParams?: Promise<{ narrow?: string; card?: string }>;
 }
 
 export default async function DayPage({ params, searchParams }: Props) {
@@ -18,7 +18,8 @@ export default async function DayPage({ params, searchParams }: Props) {
   // A narrow screen sent here from the week (lib/plan/narrowDay) stays: a
   // phone on "Desktop site" looks like a computer, and the week would send
   // it straight back (19 Dec 2026).
-  const narrow = (await searchParams)?.narrow === "1";
+  const query = await searchParams;
+  const narrow = query?.narrow === "1";
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   // Guests get a read-only Day view; owners get the full editing surface.
@@ -29,7 +30,7 @@ export default async function DayPage({ params, searchParams }: Props) {
   // page. The week opens with this day in place. Guests and phones stay.
   const h = await headers();
   const phone = isPhone(h.get("user-agent"), h.get("sec-ch-ua-mobile"));
-  if (access !== "none" && !phone && !narrow) redirect(`/trips/${tripId}/plan?day=${dayId}`);
+  if (access !== "none" && !phone && !narrow) redirect(`/trips/${tripId}/plan?day=${dayId}${query?.card ? `&card=${encodeURIComponent(query.card)}` : ""}`);
   const servedAt = Date.now();
   // Parallel fetch — trip, all days, cards for today, hotel cards for all days
   const [

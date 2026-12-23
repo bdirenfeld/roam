@@ -52,9 +52,9 @@ describe("which row a file belongs to", () => {
 describe("the row's one line", () => {
   const ny = rowsOf(get("New York (Mia & Daddy)"));
   it("booked flights with an upload name the booking", () => {
-    expect(rowLine(ny.flights, [file({})])).toBe("Air Canada · confirmation");
+    expect(rowLine(ny.flights, [file({})])).toBe("Air Canada");
     // A document record (no file) still names it.
-    expect(rowLine(ny.flights, [file({ source: "document", url: null })])).toBe("Air Canada · confirmation");
+    expect(rowLine(ny.flights, [file({ source: "document", url: null })])).toBe("Air Canada");
     expect(rowLine(ny.flights, [file({ label: null })])).toBe("Confirmation uploaded");
   });
   it("no upload: the row's own line; Stays always names its hotel and nights", () => {
@@ -80,12 +80,12 @@ describe("what a tap on the row does", () => {
     const f = file({});
     expect(rowTap(ny.flights, [f], true)).toEqual({ kind: "file", file: f });
     expect(rowTap(ny.flights, [f, file({ id: "g" })], true)).toEqual({ kind: "files" });
-    expect(rowTap(ny.flights, [file({ source: "document", url: null })], true)).toEqual({ kind: "day", dayId: ny.flights.dayId });
+    expect(rowTap(ny.flights, [file({ source: "document", url: null })], true)).toEqual({ kind: "list" });
   });
-  it("booked with no file: every row, Stays too, opens the day its card is on (6 Oct 2026)", () => {
+  it("booked with no file: one booking opens its own card, several unfold (22 Dec 2026)", () => {
     expect(tus.stays.dayId).toBeTruthy();
-    expect(rowTap(tus.stays, [], true)).toEqual({ kind: "day", dayId: tus.stays.dayId });
-    expect(rowTap(ny.flights, [], true)).toEqual({ kind: "day", dayId: ny.flights.dayId });
+    expect(rowTap(tus.stays, [], true)).toEqual({ kind: "card", cardId: tus.stays.items[0].cardId, dayId: tus.stays.dayId });
+    expect(rowTap(ny.flights, [], true)).toEqual({ kind: "list" });
     expect(ny.flights.dayId).toBeTruthy();
   });
   it("Not needed, or marked booked with nothing to open: the mark's menu, never a dead tap", () => {
@@ -98,7 +98,7 @@ describe("what a tap on the row does", () => {
 
 describe("a row with several bookings (17 Nov 2026)", () => {
   it("three or more unfold to their list; a round trip still opens its confirmation", () => {
-    const row = (n: number) => ({ ...rowsOf(get("New York (Mia & Daddy)")).flights, items: Array.from({ length: n }, (_, i) => ({ label: `AC ${890 + i}`, dayId: "d1" })) });
+    const row = (n: number) => ({ ...rowsOf(get("New York (Mia & Daddy)")).flights, items: Array.from({ length: n }, (_, i) => ({ label: `AC ${890 + i}`, dayId: "d1", cardId: `c${i}` })) });
     expect(rowTap(row(3), [file({})], true)).toEqual({ kind: "list" });
     expect(rowTap(row(2), [file({})], true).kind).toBe("file");
   });

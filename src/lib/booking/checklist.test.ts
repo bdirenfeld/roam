@@ -371,10 +371,15 @@ describe("each booking, one line apiece, for the row to unfold (17 Nov 2026)", (
   const villa = t.cards.find((c) => c.place?.sub_type === "hotel")!;
   it("a stay lists its hotel with its dates and nights; ten flights list ten lines", () => {
     const r = rowsOf(t);
-    expect(r.stays.items).toEqual([{ label: "Villa Zambaldi · 24 Aug → 4 Sep · 11 nights", dayId: villa.day_id }]);
+    expect(r.stays.items).toEqual([{ label: "Villa Zambaldi · 24 Aug → 4 Sep · 11 nights", dayId: villa.day_id, cardId: villa.id }]);
     const flights = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ ...villa, id: `f${i}`, day_id: t.days[i].id, details: { flight_number: `AZ${100 + i}` }, place: { ...villa.place!, sub_type: "flight_departure" } }));
     const many = rowsOf({ ...t, cards: [...t.cards, ...flights] });
     expect(many.flights.items).toHaveLength(10);
-    expect(many.flights.items[0]).toEqual({ label: "AZ100 · 24 Aug", dayId: t.days[0].id });
+    expect(many.flights.items[0]).toEqual({ label: "AZ100 · 24 Aug", dayId: t.days[0].id, cardId: "f0" });
+  });
+  it("two people on one flight are one line, and a bare number carries its airline (22 Dec 2026)", () => {
+    const f = (id: string, day: number, no: string) => ({ ...villa, id, day_id: t.days[day].id, details: { flight_number: no, airline: "American Airlines" }, place: { ...villa.place!, sub_type: "flight_arrival" } });
+    const r = rowsOf({ ...t, cards: [...t.cards, f("a", 0, "1993"), f("b", 0, "1993"), f("c", 3, "1111"), f("d", 3, "1111")] });
+    expect(r.flights.items.map((i) => i.label)).toEqual(["American Airlines 1993 · 24 Aug", "American Airlines 1111 · 27 Aug"]);
   });
 });

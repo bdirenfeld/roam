@@ -68,14 +68,14 @@ export const openable = (files: BookingFile[]) => files.filter((f) => !!f.url);
 
 /**
  * The row's one line. A booked Flights or Car row with an upload names the
- * booking: "Air Canada · confirmation". Stays already names its hotel.
+ * booking: "Air Canada". Stays already names its hotel.
  */
 export function rowLine(row: CheckRow, files: BookingFile[]): string {
   if (row.state !== "booked" || row.key === "stays") return row.line;
   const mine = filesFor(row.key, files);
   if (!mine.length) return row.line;
   const label = row.name ?? mine.map((f) => f.label).find(Boolean) ?? null;
-  return label ? `${label} · confirmation` : "Confirmation uploaded";
+  return label ?? "Confirmation uploaded";
 }
 
 /** "Homewood Suites · 2 nights" as "2 nights · Homewood Suites": cut short, the name goes, not the nights (22 Dec 2026). */
@@ -91,13 +91,15 @@ export type RowTap =
   | { kind: "files" }
   // Several bookings in one row (17 Nov 2026): it unfolds to one line each.
   | { kind: "list" }
+  /** The booking's own card. */
+  | { kind: "card"; cardId: string; dayId: string }
   | { kind: "day"; dayId: string }
   | { kind: "menu" };
 
 /**
  * What a tap on the whole row does. Still to book: its Kayak search (Stays:
  * Roam's Where to stay). Booked: its confirmation file (several: they unfold
- * under the row), else Where to stay for Stays, else the day its card is on.
+ * under the row), else the booking's own card (several: one line each).
  * Not needed, or nothing to open: the mark's menu, so no tap is dead.
  */
 export function rowTap(row: CheckRow, files: BookingFile[], stayInApp: boolean): RowTap {
@@ -111,8 +113,10 @@ export function rowTap(row: CheckRow, files: BookingFile[], stayInApp: boolean):
   const can = openable(filesFor(row.key, files));
   if (can.length === 1) return { kind: "file", file: can[0] };
   if (can.length > 1) return { kind: "files" };
-  // A booked stay opens the day its hotel is on, like every other row. It
-  // used to open Where to stay, which read as "book another hotel" (6 Oct
-  // 2026, Brennan). Where to stay stays in the mark's menu.
+  // No file to open: the booking itself. It opened the day the card is on, so from that very day the
+  // sheet just closed (22 Dec 2026, Brennan: "doesn't work right"). Where to stay is in the mark's menu.
+  const items = row.items ?? [];
+  if (items.length > 1) return { kind: "list" };
+  if (items[0]?.cardId && items[0].dayId) return { kind: "card", cardId: items[0].cardId, dayId: items[0].dayId };
   return row.dayId ? { kind: "day", dayId: row.dayId } : { kind: "menu" };
 }

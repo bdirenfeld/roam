@@ -45,6 +45,7 @@ import { useToast } from "@/components/ui/Toast";
 import { gridTimes as cardTimes } from "@/lib/cardTime"; // the grid: a flight sits at takeoff
 import CardBottomSheet from "@/components/cards/CardBottomSheet";
 import DocumentsSheet from "./DocumentsSheet";
+import { onOpenCard } from "@/lib/booking/openCard";
 import AddTravelSheet from "./AddTravelSheet";
 import WeekHourMenu, { type HourMenuPick } from "./WeekHourMenu";
 import StartHere from "./StartHere";
@@ -391,6 +392,12 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   const shownRef = useRef(shown); shownRef.current = shown;
   // Where the journey goes, from its places: a new country re-runs the entry check.
   const weekCountries = useMemo(() => tripCountries(trip.destination, days.flatMap((d) => d.cards.map((c) => c.place?.address))), [trip.destination, days]);
+  // A row in Bookings opens its booking's card here (lib/booking/openCard).
+  useEffect(() => onOpenCard((id) => {
+    const card = daysRef.current.flatMap((d) => d.cards).find((c) => c.id === id);
+    if (card) setSelectedCard(card);
+    return !!card;
+  }), []);
   // ?day=<id> opens the week on that day, in place (27 Sep 2026): the day
   // page sends a computer here rather than showing the old agenda.
   useEffect(() => {
@@ -398,6 +405,9 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
     const i = daysRef.current.findIndex((d) => d.id === id); if (i < 0) return;
     setWeekIdx(pageOf(startsRef.current, i));
     setFocusDayId(id);
+    // A booking's own card, asked for from another screen (lib/booking/openCard).
+    const card = daysRef.current[i].cards.find((c) => c.id === searchParams.get("card"));
+    if (card) setSelectedCard(card);
   }, [searchParams]);
   const weeks = starts.length;
   const nDays = shown.length;
