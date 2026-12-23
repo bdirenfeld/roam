@@ -17,27 +17,28 @@ describe("the world map's globe", () => {
   });
 });
 
+function sideways() {
+  const on: Record<string, ((e?: unknown) => void)[]> = {}, log: string[] = [];
+  const add = (ev: string, f: (e?: unknown) => void) => { (on[ev] ??= []).push(f); };
+  const toggle = { enable: () => {}, disable: () => {}, enableRotation: () => {}, disableRotation: () => {} };
+  class FakeMap {
+    zoom = 0; dragPan = toggle; dragRotate = toggle; touchZoomRotate = toggle; touchPitch = toggle;
+    constructor(o: { zoom: number }) { this.zoom = o.zoom; }
+    on = add; once = add; stop = vi.fn(); getZoom() { return this.zoom; } getCenter() { return { lng: 0, lat: 0 }; }
+    getBearing() { return 0; } getPitch() { return 0; } isMoving() { return false; }
+    setMaxBounds(b: unknown) { log.push(b ? "held" : "free"); }
+    easeTo() { log.push("move"); this.zoom = 3.4; }
+  }
+  const el = document.createElement("div");
+  Object.defineProperties(el, { clientWidth: { value: 715 }, clientHeight: { value: 338 } });
+  const globe = makeGlobe({ Map: FakeMap } as never, el, -79, "pk.x", true);
+  log.length = 0;
+  return { globe, log, fire: (ev: string, fingers = 0) => (on[ev] ?? []).forEach((f) => f({ originalEvent: { touches: { length: fingers } } })) };
+}
+
 // 22 Dec 2026: on a slow phone the wall map's edges stopped it before it reached Buenos Aires,
 // and the card slid off the bottom of the screen.
 describe("a move to a place on the wall map", () => {
-  function sideways() {
-    const on: Record<string, (() => void)[]> = {}, log: string[] = [];
-    const add = (ev: string, f: () => void) => { (on[ev] ??= []).push(f); };
-    const toggle = { enable: () => {}, disable: () => {}, enableRotation: () => {}, disableRotation: () => {} };
-    class FakeMap {
-      zoom = 0; dragPan = toggle; dragRotate = toggle; touchZoomRotate = toggle; touchPitch = toggle;
-      constructor(o: { zoom: number }) { this.zoom = o.zoom; }
-      on = add; once = add; stop = vi.fn(); getZoom() { return this.zoom; } getCenter() { return { lng: 0, lat: 0 }; }
-      getBearing() { return 0; } getPitch() { return 0; }
-      setMaxBounds(b: unknown) { log.push(b ? "held" : "free"); }
-      easeTo() { log.push("move"); this.zoom = 3.4; }
-    }
-    const el = document.createElement("div");
-    Object.defineProperties(el, { clientWidth: { value: 715 }, clientHeight: { value: 338 } });
-    const globe = makeGlobe({ Map: FakeMap } as never, el, -79, "pk.x", true);
-    log.length = 0;
-    return { globe, log, fire: (ev: string) => (on[ev] ?? []).forEach((f) => f()) };
-  }
   it("lifts the edges for the whole move, and sets them again before the card is placed", () => {
     const { globe, log, fire } = sideways();
     globe.fly({ center: [-58, -34], zoom: 3.4 }, () => log.push("there"));
@@ -46,6 +47,20 @@ describe("a move to a place on the wall map", () => {
     fire("moveend");
     expect(log).toEqual(["free", "move", "held", "there"]);
     fire("zoom");
+    expect(log.at(-1)).toBe("held");
+  });
+});
+
+// 23 Dec 2026: "it works to a certain degree but stops before you can see the entire map".
+describe("two fingers on the wall map", () => {
+  it("no edges from the second finger down until both lift", async () => {
+    const { log, fire } = sideways();
+    fire("touchstart", 1); fire("zoom");
+    expect(log).toEqual(["held"]);
+    fire("touchstart", 2); fire("zoom"); fire("zoom"); fire("moveend");
+    expect(log).toEqual(["held", "free"]);
+    fire("touchend", 1); fire("touchend", 0);
+    await new Promise((res) => setTimeout(res, 5));
     expect(log.at(-1)).toBe("held");
   });
 });

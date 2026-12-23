@@ -79,8 +79,12 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
   // A move of our own is let past the edges, which are for the finger: they are set for the zoom of
   // the frame before, so on a slow phone they stopped it short of its place (22 Dec 2026).
   let flying = false;
+  // Two fingers down: no edges until they lift (23 Dec 2026, Brennan: pinching out "stops before you can
+  // see the entire map"). Mapbox also reads the edges as the furthest out you may zoom, and ours are
+  // where the MIDDLE of the map may go, so near the whole world they are tiny and it stopped short.
+  let pinching = false;
   const hold = () => {
-    if (!flat || flying) return;
+    if (!flat || flying || pinching) return;
     if (isWhole()) map.dragPan.disable(); else map.dragPan.enable();
     map.setMaxBounds(wallBounds(el.clientWidth, el.clientHeight, map.getZoom()));
   };
@@ -95,9 +99,31 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
   };
   if (flat) setHolds();
   map.on("zoom", hold);
+  const fingers = (e: { originalEvent: TouchEvent }) => e.originalEvent.touches.length;
+  map.on("touchstart", (e) => {
+    if (!flat || fingers(e) < 2) return;
+    pinching = true;
+    map.setMaxBounds(null as never);
+  });
+  // Lifted, and any glide done: back inside the edges, eased there rather than snapped.
+  const settle = () => {
+    if (!pinching || !flat || flying || map.isMoving()) return;
+    pinching = false;
+    const [[w, south], [e, north]] = wallBounds(el.clientWidth, el.clientHeight, map.getZoom());
+    const now = map.getCenter();
+    const to: [number, number] = isWhole() ? viewOf(globe.homeLng).center : [Math.min(e, Math.max(w, now.lng)), Math.min(north, Math.max(south, now.lat))];
+    if (Math.abs(now.lng - to[0]) < 0.01 && Math.abs(now.lat - to[1]) < 0.01) { hold(); return; }
+    flying = true;
+    map.once("moveend", () => { flying = false; hold(); });
+    map.easeTo({ center: to, ...(isWhole() ? { zoom: fit } : {}), duration: 200 });
+  };
+  let down = false;
+  map.on("touchstart", () => { down = true; });
+  for (const up of ["touchend", "touchcancel"] as const) map.on(up, (e) => { down = fingers(e) > 0; if (!down) setTimeout(settle, 0); });
+  map.on("moveend", () => { if (!down) settle(); });
   // Pinched back out: the whole world, where it belongs.
   map.on("zoomend", () => {
-    if (!flat || !isWhole()) return;
+    if (!flat || pinching || flying || !isWhole()) return;
     const { center } = viewOf(globe.homeLng), now = map.getCenter();
     if (Math.abs(now.lng - center[0]) > 0.5 || Math.abs(now.lat - center[1]) > 0.5) map.easeTo({ center, zoom: fit, duration: 200 });
   });
@@ -116,6 +142,7 @@ export function makeGlobe(mb: Mapbox, el: HTMLElement, homeLng: number, token: s
     fit = next.zoom;
     if (!turned && !resized) return;
     flat = next.flat;
+    pinching = false;
     map.setMinZoom(null);
     map.setMaxBounds(null as never);
     if (turned) {
