@@ -11,6 +11,7 @@
 // live near, and one hub per country. Unknown codes fall through to the
 // country, never to a guess.
 
+import { readHomeCity, type HomeCity } from "@/lib/homeCity";
 import { HOME_CURRENCY, homeCountryName, homeCurrencyFor } from "./currency";
 
 export interface HomeOrigin {
@@ -96,15 +97,17 @@ export function airportOrigin(raw: string | null | undefined): HomeOrigin | null
 }
 
 /**
- * Where this person's journeys start: home airport, then home country's hub,
+ * Where this person's journeys start: home airport, then home city, then home country's hub,
  * then the passport's, then Toronto. Pass the Profile fields as stored.
  */
 export function homeOriginFor(
   homeAirport: string | null | undefined,
+  city: HomeCity | null,
   ...countries: (string | null | undefined)[]
 ): HomeOrigin {
   const a = airportOrigin(homeAirport);
   if (a) return a;
+  if (city) return { lat: city.lat, lng: city.lng, label: city.name };
   for (const c of countries) {
     const name = homeCountryName(c);
     const hub = name ? COUNTRY_HUB[name] : null;
@@ -125,9 +128,9 @@ export async function loadHomeProfile(
 ): Promise<{ currency: string; origin: HomeOrigin }> {
   if (!userId) return { currency: HOME_CURRENCY, origin: TORONTO };
   try {
-    const { data } = await supabase.from("users").select("home_airport, home_country, passport_country").eq("id", userId).maybeSingle();
+    const { data } = await supabase.from("users").select("home_airport, home_city, home_country, passport_country").eq("id", userId).maybeSingle();
     const country = data?.home_country as string | null, passport = data?.passport_country as string | null;
-    return { currency: homeCurrencyFor(country, passport), origin: homeOriginFor(data?.home_airport as string | null, country, passport) };
+    return { currency: homeCurrencyFor(country, passport), origin: homeOriginFor(data?.home_airport as string | null, readHomeCity(data?.home_city), country, passport) };
   } catch {
     return { currency: HOME_CURRENCY, origin: TORONTO };
   }

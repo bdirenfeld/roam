@@ -17,6 +17,7 @@ import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import ProfileClient from "@/components/profile/ProfileClient";
 import { signOut } from "@/lib/auth-actions";
+import { readHomeCity, type HomeCity } from "@/lib/homeCity";
 import { forgetEverything } from "@/lib/offline/tripSync";
 
 export interface ProfileData {
@@ -25,6 +26,7 @@ export interface ProfileData {
   displayName: string;
   avatarUrl: string | null;
   homeAirport: string | null;
+  homeCity?: HomeCity | null;
   homeCountry: string | null;
   passportCountry: string | null;
   /** Private: only the drive times use it (migration 020). */
@@ -68,7 +70,7 @@ export default function ProfileForm({ initial = null, variant = "page", onDismis
       // travel-profile fields simply start empty.
       const { data: profile } = await supabase
         .from("users")
-        .select("name, avatar_url, home_airport, home_country, passport_country, home_address")
+        .select("name, avatar_url, home_airport, home_city, home_country, passport_country, home_address")
         .eq("id", user.id)
         .maybeSingle();
       if (cancelled) return;
@@ -83,6 +85,7 @@ export default function ProfileForm({ initial = null, variant = "page", onDismis
           "Guest",
         avatarUrl: profile?.avatar_url ?? (meta.avatar_url as string | undefined) ?? null,
         homeAirport: profile?.home_airport ?? null,
+        homeCity: readHomeCity(profile?.home_city),
         homeCountry: profile?.home_country ?? null,
         passportCountry: profile?.passport_country ?? null,
         homeAddress: (profile as { home_address?: string | null } | null)?.home_address ?? null,
@@ -169,6 +172,7 @@ export default function ProfileForm({ initial = null, variant = "page", onDismis
           <ProfileClient
             userId={data.userId}
             initialHomeAirport={data.homeAirport}
+            initialHomeCity={data.homeCity ?? null}
             initialHomeCountry={data.homeCountry}
             initialPassportCountry={data.passportCountry}
             initialHomeAddress={data.homeAddress ?? null}

@@ -22,15 +22,15 @@ vi.mock("@/app/(auth)/actions", () => ({ signOut: vi.fn() }));
 
 import ProfileForm from "./ProfileForm";
 
-const initial = { userId: "u1", email: "b@example.com", displayName: "Brennan Direnfeld", avatarUrl: null, homeAirport: "YYZ", homeCountry: "Canada", passportCountry: "Canada", homeAddress: "19 Cedar Springs Grove, North York, ON" };
+const initial = { userId: "u1", email: "b@example.com", displayName: "Brennan Direnfeld", avatarUrl: null, homeAirport: "YYZ", homeCity: { name: "Toronto", region: "Ontario", country: "Canada", lat: 43.65, lng: -79.38 }, homeCountry: "Canada", passportCountry: "Canada", homeAddress: "19 Cedar Springs Grove, North York, ON" };
 beforeEach(() => { help.opened = 0; });
 const show = (onDismiss = () => {}) => render(<ProfileForm variant="overlay" initial={initial} onDismiss={onDismiss} />);
 
 describe("Profile on the phone", () => {
-  it("the four facts are one a row, label then value, and a tap on them edits", () => {
+  it("the facts are one a row, label then value, and a tap on them edits", () => {
     show();
     const rows = screen.getByTestId("profile-rows");
-    expect(rows.textContent).toBe("Home airportYYZHome countryCanadaPassportCanadaHome address19 Cedar Springs Grove, North York, ON");
+    expect(rows.textContent).toBe("Home airportYYZHome cityToronto, OntarioHome countryCanadaPassportCanadaHome address19 Cedar Springs Grove, North York, ON");
     fireEvent.click(rows);
     expect(screen.queryByTestId("profile-rows")).toBeNull();
     expect(screen.getByDisplayValue("YYZ")).toBeTruthy();

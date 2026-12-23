@@ -246,7 +246,7 @@ offline, a card created offline is absent until it syncs. Known and accepted.
 the Estimate (loadEstimate reads the viewer's row; `fx_to_cad` is really "to home"), Bookings' "What did it cost?" default,
 and stay prices (SerpApi `currency`). Rates and the reference table convert to that home. Local prices keep the destination's currency.
 **7 Oct 2026:** the Budget's suggested prices are CAD priors scaled by `cadToHome` (live, else the table) and written with
-`homeSymbol`; distances start at `homeOriginFor(home_airport, home_country, passport)` (lib/budget/homeOrigin; YYZ/Canada = the old
+`homeSymbol`; distances start at `homeOriginFor(home_airport, home_city, home_country, passport)` (lib/budget/homeOrigin; YYZ/Canada = the old
 Toronto point, blank = Toronto). A typed rate saves `assumptions.fxBase` (the typist's home); a row without one is CAD-based and is
 carried into the viewer's home on load (`typedRateToHome`). WhereToStaySheet writes each price with its row's `currency`; the search's "Over your Estimate" flag and the accommodation basis line take `homeSymbol` too.
 `fetchRateToHome` tries exchangerate-api's open feed, then Frankfurter on `api.frankfurter.dev`
@@ -3162,4 +3162,4 @@ The day screen draws every day from a copy of the whole trip on the phone; the s
 
 - **Your year on a phone (23 Dec 2026)** is `phoneYear` in YearView: two boxes (open windows, weather), under md only. The computer keeps its card and timeline. A window he added carries its own x in the list; one a journey now covers is listed last, only to be removed. Help is the same look: outlined Ask a question, then one box.
 
-- **When to go (23 Dec 2026; was Your year)** is on everyone's Journeys once a journey has dates. `familyDates` null = not the household: long weekends come from `lib/yearView/holidays` (worked out by rule from users.home_country; Canada and the US so far), no birthdays, no school lane. `computeOpenWindows` takes the `calendar` to use. The section reads nothing until opened. The weather picker lists the wishlist but never adds to it or removes from it: the world map is where the wishlist is kept.
+- **When to go (23 Dec 2026; was Your year)** is on everyone's Journeys once a journey has dates. `familyDates` null = not the household: long weekends come from `lib/yearView/holidays` (worked out by rule from users.home_country, plus the province's or state's own from users.home_city; Canada and the US so far). **Home city** (lib/homeCity, migration 039) is one value on the person's row, picked in Profile or, while empty, from a row in When to go; both open `HomeCitySheet`, and picking fills in home_country. Its region counts only while home_country agrees. Here:, no birthdays, no school lane. `computeOpenWindows` takes the `calendar` to use. The section reads nothing until opened. The weather picker lists the wishlist but never adds to it or removes from it: the world map is where the wishlist is kept.

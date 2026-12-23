@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import HomeCitySheet from "@/components/profile/HomeCitySheet";
+import { homeCityLabel, type HomeCity } from "@/lib/homeCity";
 
 interface Props {
   userId: string;
   initialHomeAirport: string | null;
+  /** Picked here or in When to go; one value (lib/homeCity). */
+  initialHomeCity?: HomeCity | null;
   initialHomeCountry: string | null;
   initialPassportCountry: string | null;
   /** Private (migration 020): only "leave home" / "home around" on home flights use it. */
@@ -29,6 +33,7 @@ async function locateHome(address: string): Promise<{ lat: number; lng: number }
 export default function ProfileClient({
   userId,
   initialHomeAirport,
+  initialHomeCity = null,
   initialHomeCountry,
   initialPassportCountry,
   initialHomeAddress = null,
@@ -36,12 +41,15 @@ export default function ProfileClient({
   const [homeAddress, setHomeAddress] = useState(initialHomeAddress ?? "");
   const [savedAddress, setSavedAddress] = useState(initialHomeAddress ?? "");
   const [homeAirport, setHomeAirport] = useState(initialHomeAirport ?? "");
+  const [homeCity, setHomeCity] = useState<HomeCity | null>(initialHomeCity);
+  const [cityOpen, setCityOpen] = useState(false);
   const [homeCountry, setHomeCountry] = useState(initialHomeCountry ?? "");
   const [passportCountry, setPassportCountry] = useState(initialPassportCountry ?? "");
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [snapshot, setSnapshot] = useState<{
     airport: string;
+    city: HomeCity | null;
     country: string;
     passport: string;
   } | null>(null);
@@ -50,6 +58,7 @@ export default function ProfileClient({
   const enterEdit = () => {
     setSnapshot({
       airport: homeAirport,
+      city: homeCity,
       country: homeCountry,
       passport: passportCountry,
     });
@@ -61,6 +70,7 @@ export default function ProfileClient({
     if (snapshot) {
       setHomeAddress(savedAddress);
       setHomeAirport(snapshot.airport);
+      setHomeCity(snapshot.city);
       setHomeCountry(snapshot.country);
       setPassportCountry(snapshot.passport);
     }
@@ -90,6 +100,7 @@ export default function ProfileClient({
       .from("users")
       .update({
         home_airport: homeAirport.trim() || null,
+        home_city: homeCity,
         home_country: homeCountry.trim() || null,
         passport_country: passportCountry.trim() || null,
         ...home,
@@ -114,7 +125,7 @@ export default function ProfileClient({
               (the phone, 26 Nov 2026). The computer's window uses the same rows since
               26 Nov 2026: its "Travel profile" heading, Edit link and three-column box are gone. */}
           <button type="button" onClick={enterEdit} data-testid="profile-rows" aria-label="Edit your travel profile" className="w-full text-left active:opacity-70 md:hover:opacity-80 transition-opacity">
-            {([["Home airport", homeAirport], ["Home country", homeCountry], ["Passport", passportCountry], ["Home address", homeAddress]] as const).map(([label, value]) => (
+            {([["Home airport", homeAirport], ["Home city", homeCity ? homeCityLabel(homeCity) : ""], ["Home country", homeCountry], ["Passport", passportCountry], ["Home address", homeAddress]] as const).map(([label, value]) => (
               <span key={label} className="flex items-baseline justify-between gap-4 py-3 border-b border-[rgba(26,26,46,0.08)]">
                 <span className="text-[14px] text-[rgba(26,26,46,0.62)] flex-shrink-0">{label}</span>
                 <span className={`text-[15px] text-right min-w-0 truncate ${value ? "text-[#1A1A2E]" : "text-[rgba(26,26,46,0.35)]"}`}>{value || "Add"}</span>
@@ -145,6 +156,23 @@ export default function ProfileClient({
             onChange={setHomeAirport}
             placeholder="e.g. YYZ"
           />
+          <div>
+            <p className="block text-[12px] font-medium text-gray-400 mb-1.5">Home city</p>
+            <button
+              type="button"
+              onClick={() => setCityOpen(true)}
+              aria-label={homeCity ? `Home city: ${homeCityLabel(homeCity)}` : "Home city"}
+              className={`w-full px-3.5 py-3 text-left text-[15px] bg-gray-50 border border-gray-200 rounded-xl truncate ${homeCity ? "" : "text-gray-300"}`}
+            >
+              {homeCity ? homeCityLabel(homeCity) : "e.g. Toronto"}
+            </button>
+          </div>
+          {cityOpen && (
+            <HomeCitySheet
+              onClose={() => setCityOpen(false)}
+              onPick={(c) => { setHomeCity(c); if (c.country) setHomeCountry(c.country); setCityOpen(false); }}
+            />
+          )}
           <ProfileInput
             label="Home country"
             value={homeCountry}

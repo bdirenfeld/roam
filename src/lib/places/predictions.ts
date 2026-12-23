@@ -26,6 +26,9 @@ export interface ResolvedPlace {
   types: string[];
   /** The town it is in ("Kyoto"), for "Start a new trip · Kyoto" (30 Nov 2026). Empty when Google gives none. */
   city?: string;
+  /** Province or state ("Ontario") and country ("Canada"), for the home city. */
+  region?: string;
+  country?: string;
 }
 
 type AddressPart = { long_name?: string; types?: string[] };
@@ -35,13 +38,16 @@ export function cityOf(parts: AddressPart[] | undefined): string {
   return find("locality") || find("postal_town") || find("administrative_area_level_2") || find("administrative_area_level_1") || find("country") || "";
 }
 
-export async function fetchPredictions(input: string, token: string): Promise<Prediction[]> {
-  const params = new URLSearchParams({ input, sessiontoken: token });
+/** `types`: Google's filter, "(cities)" for towns only. */
+export async function fetchPredictions(input: string, token: string, types?: string): Promise<Prediction[]> {
+  const params = new URLSearchParams({ input, sessiontoken: token, ...(types ? { types } : {}) });
   const res = await fetch(`/api/places/autocomplete?${params}`);
   if (!res.ok) return [];
   const data = (await res.json()) as { predictions?: Prediction[] };
   return (data.predictions ?? []).slice(0, 6);
 }
+
+const partOf = (parts: AddressPart[] | undefined, type: string) => parts?.find((p) => p.types?.includes(type))?.long_name?.trim() ?? "";
 
 export async function fetchPlaceDetails(placeId: string, token: string): Promise<ResolvedPlace | null> {
   const res = await fetch(
@@ -69,6 +75,8 @@ export async function fetchPlaceDetails(placeId: string, token: string): Promise
     lat: loc.lat,
     lng: loc.lng,
     city: cityOf(data.result.address_components),
+    region: partOf(data.result.address_components, "administrative_area_level_1"),
+    country: partOf(data.result.address_components, "country"),
   };
 }
 

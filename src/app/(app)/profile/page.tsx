@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "@/components/ui/AppHeader";
 import ProfileForm from "@/components/profile/ProfileForm";
+import { readHomeCity } from "@/lib/homeCity";
 
 // The real route. The masthead dropdown and the mobile avatar now open the
 // same screen as an overlay, but /profile stays a page so a bookmark, a
@@ -33,6 +34,7 @@ export default async function ProfilePage() {
             displayName,
             avatarUrl,
             homeAirport: profile?.home_airport ?? null,
+            homeCity: readHomeCity(profile?.home_city),
             homeCountry: profile?.home_country ?? null,
             passportCountry: profile?.passport_country ?? null,
             homeAddress: profile?.home_address ?? null,

@@ -4,11 +4,11 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 
 /** When to go, for everyone (23 Dec 2026): a new person's first look, the home country, and a weather search that saves nothing. */
 
-const db = vi.hoisted(() => ({ country: null as string | null, reads: [] as string[], writes: [] as { table: string; kind: string; row?: unknown }[] }));
+const db = vi.hoisted(() => ({ country: null as string | null, city: null as unknown, place: null as unknown, reads: [] as string[], writes: [] as { table: string; kind: string; row?: unknown }[] }));
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
     from: (table: string) => {
-      const answer = () => ({ error: null, data: table === "users" ? { home_country: db.country } : table === "wishlist_destinations" ? [{ id: "w1", name: "Budapest", location: "Hungary", lat: 47.5, lng: 19, climate: null }] : [] });
+      const answer = () => ({ error: null, data: table === "users" ? { home_country: db.country, home_city: db.city } : table === "wishlist_destinations" ? [{ id: "w1", name: "Budapest", location: "Hungary", lat: 47.5, lng: 19, climate: null }] : [] });
       const b: Record<string, unknown> = {};
       for (const k of ["eq", "order", "single", "maybeSingle"]) b[k] = () => b;
       b.select = () => { db.reads.push(table); return b; };
@@ -24,7 +24,7 @@ vi.mock("@/components/overlays/AppOverlays", () => ({ NewJourneyLink: ({ childre
 vi.mock("@/lib/wishlist/climate", () => ({ fetchClimate: vi.fn(async () => []), seedClimateCache: vi.fn() }));
 vi.mock("@/lib/places/predictions", () => ({
   fetchPredictions: vi.fn(async () => [{ place_id: "g1", description: "Porto, Portugal" }]),
-  fetchPlaceDetails: vi.fn(async () => ({ name: "Porto", address: "Porto, Portugal", lat: 41.1, lng: -8.6 })),
+  fetchPlaceDetails: vi.fn(async () => db.place),
   resolvePlaceByName: vi.fn(async () => null),
   predMain: () => "Porto", predSecondary: () => "Portugal",
 }));
@@ -35,7 +35,7 @@ const trips = [{ id: "t", title: "Tuscany", destination: "Tuscany, Italy", desti
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 const phone = () => within(screen.getByTestId("year-phone"));
 
-beforeEach(() => { db.country = null; db.reads.length = 0; db.writes.length = 0; localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 23) }); });
+beforeEach(() => { db.country = null; db.city = null; db.place = { name: "Porto", address: "Porto, Portugal", lat: 41.1, lng: -8.6 }; db.reads.length = 0; db.writes.length = 0; localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 23) }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 async function open(household: { name: string; month: number; day: number; group: "family" }[] | null = null) {
@@ -53,28 +53,41 @@ describe("When to go", () => {
     expect(db.reads.sort()).toEqual(["travel_windows", "users", "wishlist_destinations"]);
   });
 
-  it("a new person: asked their country, and no one's birthdays, PA days or school breaks", async () => {
+  it("a new person: asked their city, and no one's birthdays, PA days or school breaks", async () => {
     await open();
-    expect(phone().getByText("Home country")).toBeTruthy();
+    expect(phone().getByText("Home city")).toBeTruthy();
     expect(phone().getByText("+ Add window")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/PA day|Winter break|Birthdays|School/);
   });
 
-  it("choosing Canada saves it to their profile and fills in the long weekends", async () => {
+  it("choosing Toronto saves the city and country to their profile, and Ontario's long weekends fill in", async () => {
+    db.place = { name: "Toronto", address: "", lat: 43.65, lng: -79.38, city: "Toronto", region: "Ontario", country: "Canada" };
     await open();
-    fireEvent.click(phone().getByText("Home country"));
-    fireEvent.click(screen.getByRole("button", { name: "Canada" }));
+    fireEvent.click(phone().getByText("Home city"));
+    const sheet = within(screen.getByRole("dialog", { name: "Home city" }));
+    fireEvent.change(sheet.getByLabelText("Search a city"), { target: { value: "Toronto" } });
+    fireEvent.click(await sheet.findByText("Porto")); // the lookup's one answer; its details are Toronto's
     await settle();
-    expect(db.writes).toEqual([{ table: "users", kind: "update", row: { home_country: "Canada" } }]);
-    expect(phone().queryByText("Home country")).toBeNull();
+    expect(db.writes).toEqual([{ table: "users", kind: "update", row: { home_city: { name: "Toronto", region: "Ontario", country: "Canada", lat: 43.65, lng: -79.38 }, home_country: "Canada" } }]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(phone().queryByText("Home city")).toBeNull();
+    expect(phone().getByText("Family Day")).toBeTruthy();
     expect(phone().getByText("Victoria Day")).toBeTruthy();
     expect(phone().queryByText("Labour Day")).toBeNull(); // the Tuscany journey covers it
   });
 
-  it("a country we have no holidays for shows as chosen, with nothing made up", async () => {
-    db.country = "Portugal";
+  it("a country already in Profile gives its holidays, and the city is still asked for", async () => {
+    db.country = "Canada";
     await open();
-    expect(phone().getByText("Portugal")).toBeTruthy();
+    expect(phone().getByText("Victoria Day")).toBeTruthy();
+    expect(phone().queryByText("Family Day")).toBeNull();
+    expect(phone().getByText("Home city")).toBeTruthy();
+  });
+
+  it("a city in a country we have no holidays for: not asked again, and nothing made up", async () => {
+    db.country = "Portugal"; db.city = { name: "Porto", region: "", country: "Portugal", lat: 41.1, lng: -8.6 };
+    await open();
+    expect(phone().queryByText("Home city")).toBeNull();
     expect(phone().queryAllByText(/· \d+ days/)).toHaveLength(0);
   });
 
@@ -82,7 +95,7 @@ describe("When to go", () => {
     await open([{ name: "Pat", month: 2, day: 3, group: "family" }]);
     expect(phone().getByText("Winter break")).toBeTruthy();
     expect(screen.getByText("Pat")).toBeTruthy();
-    expect(screen.queryByText("Home country")).toBeNull();
+    expect(screen.queryByText("Home city")).toBeNull();
     expect(db.reads).not.toContain("users");
   });
 

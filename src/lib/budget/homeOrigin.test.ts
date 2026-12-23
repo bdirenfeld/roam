@@ -5,6 +5,11 @@ import { HOME, greatCircleKm } from "./model";
 // The Budget measured every journey from Toronto (7 Oct 2026): a Londoner's
 // Paris weekend came out long-haul. The origin is the person's own now.
 describe("homeOriginFor: home airport, then home country, then passport, then Toronto", () => {
+  it("no airport: the home city itself, before the country’s main airport; an airport still wins (23 Dec 2026)", () => {
+    const halifax = { name: "Halifax", region: "Nova Scotia", country: "Canada", lat: 44.65, lng: -63.57 };
+    expect(homeOriginFor(null, halifax, "Canada")).toEqual({ lat: 44.65, lng: -63.57, label: "Halifax" });
+    expect(homeOriginFor("YVR", halifax, "Canada").label).toBe("Vancouver");
+  });
   it("reads an airport however it was typed", () => {
     expect(airportOrigin("LHR")!.label).toBe("London");
     expect(airportOrigin("lhr")!.label).toBe("London");
@@ -16,14 +21,14 @@ describe("homeOriginFor: home airport, then home country, then passport, then To
   });
 
   it("falls back to the home country's hub, then the passport's", () => {
-    expect(homeOriginFor(null, "United Kingdom").label).toBe("London");
-    expect(homeOriginFor("", "USA").label).toBe("New York");
-    expect(homeOriginFor(null, null, "Australian").label).toBe("Sydney");
-    expect(homeOriginFor("SFO", "USA").label).toBe("San Francisco");
+    expect(homeOriginFor(null, null, "United Kingdom").label).toBe("London");
+    expect(homeOriginFor("", null, "USA").label).toBe("New York");
+    expect(homeOriginFor(null, null, null, "Australian").label).toBe("Sydney");
+    expect(homeOriginFor("SFO", null, "USA").label).toBe("San Francisco");
   });
 
   it("a blank Profile, or a Torontonian, is measured from exactly where it always was", () => {
-    for (const o of [homeOriginFor(null), homeOriginFor("", null, null), homeOriginFor(null, "Canada"), homeOriginFor("YYZ", "Canada")]) {
+    for (const o of [homeOriginFor(null, null), homeOriginFor("", null, null, null), homeOriginFor(null, null, "Canada"), homeOriginFor("YYZ", null, "Canada")]) {
       expect(o.label).toBe("Toronto");
       expect([o.lat, o.lng]).toEqual([HOME.lat, HOME.lng]);
     }
@@ -31,7 +36,7 @@ describe("homeOriginFor: home airport, then home country, then passport, then To
 
   it("Paris is short-haul from London, long-haul from Toronto", () => {
     const paris = { lat: 48.8566, lng: 2.3522 };
-    const london = homeOriginFor("LHR");
+    const london = homeOriginFor("LHR", null);
     expect(greatCircleKm(london.lat, london.lng, paris.lat, paris.lng)).toBeLessThan(800);
     expect(greatCircleKm(TORONTO.lat, TORONTO.lng, paris.lat, paris.lng)).toBeGreaterThan(6000);
   });

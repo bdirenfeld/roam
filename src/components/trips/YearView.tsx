@@ -1,7 +1,7 @@
 "use client";
 
 // ── "When to go" ("Your year" until 23 Dec 2026) on the Journeys page ─────
-// Everyone has it: long weekends from their home country, windows they add,
+// Everyone has it: long weekends where they live, windows they add,
 // and a place's weather. Brennan's household alone also has the birthdays and
 // the school calendar below.
 // Rolling window (current month + next 11) with four lanes: journeys,
@@ -43,8 +43,9 @@ import { fetchClimate, seedClimateCache } from "@/lib/wishlist/climate";
 import type { MonthClimate } from "@/lib/wishlist/climate";
 import { fetchPredictions, fetchPlaceDetails, predMain, predSecondary } from "@/lib/places/predictions";
 import type { Prediction, ResolvedPlace } from "@/lib/places/predictions";
-import CountrySheet from "@/components/trips/CountrySheet";
-import { hasHolidays, holidaysFor } from "@/lib/yearView/holidays";
+import HomeCitySheet from "@/components/profile/HomeCitySheet";
+import { homeCityRow, readHomeCity, regionFor, type HomeCity } from "@/lib/homeCity";
+import { holidaysFor } from "@/lib/yearView/holidays";
 
 // Brennan's own "ideal times to travel", stored per-user in Supabase
 // (public.travel_windows, RLS own-row). Row shape also lives in
@@ -366,26 +367,27 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
     } catch {}
   };
 
-  // The home country, for everyone without the school calendar. undefined: not read yet.
-  const [country, setCountry] = useState<string | null | undefined>(undefined);
-  const [countryOpen, setCountryOpen] = useState(false);
+  // Where they live, for everyone without the school calendar: kept in Profile, asked for here
+  // while it is empty (lib/homeCity). undefined: not read yet.
+  const [home, setHome] = useState<{ country: string | null; city: HomeCity | null } | undefined>(undefined);
+  const [cityOpen, setCityOpen] = useState(false);
   useEffect(() => {
     if (household || !userId || openState !== true) return;
     let cancelled = false;
-    createClient().from("users").select("home_country").eq("id", userId).maybeSingle()
-      .then(({ data, error }: { data: { home_country: string | null } | null; error: unknown }) => {
-        if (!cancelled && !error) setCountry(data?.home_country?.trim() || null);
+    createClient().from("users").select("home_country, home_city").eq("id", userId).maybeSingle()
+      .then(({ data, error }: { data: { home_country: string | null; home_city: unknown } | null; error: unknown }) => {
+        if (!cancelled && !error) setHome({ country: data?.home_country?.trim() || null, city: readHomeCity(data?.home_city) });
       });
     return () => { cancelled = true; };
   }, [household, userId, openState]);
-  const pickCountry = async (name: string) => {
-    const before = country;
-    setCountryOpen(false);
-    setCountry(name);
-    const { error } = await createClient().from("users").update({ home_country: name }).eq("id", userId);
+  const pickCity = async (city: HomeCity) => {
+    const before = home;
+    setCityOpen(false);
+    setHome({ country: city.country || home?.country || null, city });
+    const { error } = await createClient().from("users").update(homeCityRow(city)).eq("id", userId);
     if (error) {
-      console.error("Failed to save the home country:", error);
-      setCountry(before);
+      console.error("Failed to save the home city:", error);
+      setHome(before);
       toast({ message: SAVE_FAILED });
     }
   };
@@ -760,11 +762,11 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
     () =>
       household
         ? SCHOOL_CALENDAR.filter((e) => parseDate(e.end) >= winStart && parseDate(e.start) <= winEnd)
-        : holidaysFor(country, winStart, winEnd),
-    [household, country, winStart, winEnd]
+        : holidaysFor(home?.country, regionFor(home?.city ?? null, home?.country), winStart, winEnd),
+    [household, home, winStart, winEnd]
   );
-  // The row that asks, until there is a country whose holidays we have.
-  const askCountry = !household && country !== undefined && !hasHolidays(country);
+  // The row that asks, until there is a city.
+  const askCity = !household && home !== undefined && !home.city;
 
   // ── Open windows — the reason this section exists ───────────────────────
   // Computation lives in lib/yearView/openWindows so the new-journey date
@@ -949,10 +951,10 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
 
       <h3 className="px-2 mb-1.5 text-[13px] font-medium" style={{ color: "rgba(26,26,46,0.62)" }}>Open windows</h3>
       <div className={`${BOXED_ROWS} overflow-hidden mb-4`}>
-        {askCountry && (
-          <button type="button" onClick={() => setCountryOpen(true)} className="w-full min-h-[46px] px-[15px] flex items-center text-left">
-            <span className="flex-1 font-medium">Home country</span>
-            <span className="ml-3 truncate text-[14px]" style={{ color: "rgba(26,26,46,0.62)" }}>{country ?? "Choose"}</span>
+        {askCity && (
+          <button type="button" onClick={() => setCityOpen(true)} className="w-full min-h-[46px] px-[15px] flex items-center text-left">
+            <span className="flex-1 font-medium">Home city</span>
+            <span className="ml-3 truncate text-[14px]" style={{ color: "rgba(26,26,46,0.62)" }}>Choose</span>
             <span aria-hidden="true" className="ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
           </button>
         )}
@@ -1524,10 +1526,10 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
                   </button>
                 )}
               </div>
-              {askCountry && (
-                <button type="button" onClick={() => setCountryOpen(true)} className="mt-1 flex items-center gap-2 py-[4px] text-[12px]" style={{ color: "rgba(26,26,46,0.75)" }}>
-                  <span className="font-semibold" style={{ color: "#1A1A2E" }}>Home country</span>
-                  <span>{country ?? "Choose"} ›</span>
+              {askCity && (
+                <button type="button" onClick={() => setCityOpen(true)} className="mt-1 flex items-center gap-2 py-[4px] text-[12px]" style={{ color: "rgba(26,26,46,0.75)" }}>
+                  <span className="font-semibold" style={{ color: "#1A1A2E" }}>Home city</span>
+                  <span>Choose ›</span>
                 </button>
               )}
               <div className="mt-1 columns-2 gap-x-10">
@@ -1885,7 +1887,7 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
     </section>
       )}
 
-      {countryOpen && <CountrySheet onPick={(n) => void pickCountry(n)} onClose={() => setCountryOpen(false)} />}
+      {cityOpen && <HomeCitySheet onPick={(c) => void pickCity(c)} onClose={() => setCityOpen(false)} />}
 
       {/* Undo toast — above the sheets (z-[60]) so it's reachable from them */}
       {undo && (

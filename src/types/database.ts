@@ -16,6 +16,8 @@ export interface User {
   email: string
   home_airport: string | null
   home_country: string | null
+  /** {name, region, country, lat, lng}; read it with lib/homeCity readHomeCity (migration 039). */
+  home_city?: unknown
   passport_country: string | null
   /** Home, for the drive to and from the airport (migration 020, 19 Nov 2026). Only the owner reads it. */
   home_address?: string | null
