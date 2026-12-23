@@ -7,7 +7,7 @@
 // same answer for its quick chips. Moved here verbatim so both callers see
 // one definition; YearView's rendering is unchanged.
 
-import { SCHOOL_CALENDAR } from "@/lib/yearView/schoolCalendar";
+import type { SchoolCalendarEntry } from "@/lib/yearView/schoolCalendar";
 
 // ── Date helpers (date-only, local — matches tripRecency's approach) ──────
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,13 +52,15 @@ export interface OpenWindowTrip {
 interface Args {
   trips: OpenWindowTrip[];
   travelWindows: TravelWindowRow[];
+  /** The days off to build from: the kids' school calendar, or a country's holidays (lib/yearView/holidays). */
+  calendar: SchoolCalendarEntry[];
   /** Today, date-only local. */
   todayD: Date;
   /** Last day of the rolling planning window. */
   winEnd: Date;
 }
 
-export function computeOpenWindows({ trips, travelWindows, todayD, winEnd }: Args): OpenWindow[] {
+export function computeOpenWindows({ trips, travelWindows, todayD, winEnd, calendar }: Args): OpenWindow[] {
   const activeTrips = trips.filter((t) => !t.archived && t.start_date && t.end_date);
   const overlapsTrip = (start: Date, end: Date) =>
     activeTrips.some(
@@ -66,10 +68,10 @@ export function computeOpenWindows({ trips, travelWindows, todayD, winEnd }: Arg
     );
 
   // Off-days that can chain onto a weekend: PA days + stat holidays
-  const singles = SCHOOL_CALENDAR.filter((e) => e.kind === "pa" || e.kind === "stat");
+  const singles = calendar.filter((e) => e.kind === "pa" || e.kind === "stat");
   const offSet = new Set(singles.map((e) => e.start));
   const isOff = (dt: Date) => isWeekend(dt) || offSet.has(isoOf(dt));
-  const breaks = SCHOOL_CALENDAR.filter((e) => e.kind === "break");
+  const breaks = calendar.filter((e) => e.kind === "break");
 
   const found: OpenWindow[] = [];
 
@@ -124,7 +126,7 @@ export function computeOpenWindows({ trips, travelWindows, todayD, winEnd }: Arg
     found.push({
       key,
       name:
-        statsInRun.length >= 2 ? "Easter" : statsInRun[0] ? statsInRun[0].label : "PA day",
+        statsInRun.some((e) => e.label === "Good Friday") ? "Easter" : statsInRun[0] ? statsInRun[0].label : "PA day",
       kind: "weekend",
       coreStart: runStart,
       coreEnd: runEnd,

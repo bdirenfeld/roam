@@ -1,6 +1,9 @@
 "use client";
 
-// ── "Your year" — 12-month planning strip on the Journeys page ────────────
+// ── "When to go" ("Your year" until 23 Dec 2026) on the Journeys page ─────
+// Everyone has it: long weekends from their home country, windows they add,
+// and a place's weather. Brennan's household alone also has the birthdays and
+// the school calendar below.
 // Rolling window (current month + next 11) with four lanes: journeys,
 // family birthdays, the TDSB school calendar, and a climate heat row for a
 // picked destination. The point of the section is the "open windows" —
@@ -36,11 +39,12 @@ import type { OpenWindow } from "@/lib/yearView/openWindows";
 import { stormSeasonFor } from "@/lib/yearView/stormSeasons";
 import { bugSeasonFor } from "@/lib/yearView/bugSeasons";
 import { hciTone } from "@/lib/yearView/hci";
-import { fetchClimate, compactAddress, seedClimateCache } from "@/lib/wishlist/climate";
+import { fetchClimate, seedClimateCache } from "@/lib/wishlist/climate";
 import type { MonthClimate } from "@/lib/wishlist/climate";
 import { fetchPredictions, fetchPlaceDetails, predMain, predSecondary } from "@/lib/places/predictions";
 import type { Prediction, ResolvedPlace } from "@/lib/places/predictions";
-import { fetchAbout } from "@/lib/world/about";
+import CountrySheet from "@/components/trips/CountrySheet";
+import { hasHolidays, holidaysFor } from "@/lib/yearView/holidays";
 
 // Brennan's own "ideal times to travel", stored per-user in Supabase
 // (public.travel_windows, RLS own-row). Row shape also lives in
@@ -61,16 +65,12 @@ interface WishlistDest {
   location: string | null;
   lat: number | null;
   lng: number | null;
-  drive_hours: number | null;
-  budget: string | null;
-  best_time: string | null;
-  why: string | null;
   // Precomputed monthly normals (12 elements, month-0 indexed). Null rows
   // lazy-fetch and self-heal by writing the result back.
   climate: MonthClimate[] | null;
 }
 
-const WISHLIST_COLS = "id, name, location, lat, lng, drive_hours, budget, best_time, why, climate";
+const WISHLIST_COLS = "id, name, location, lat, lng, climate";
 
 export interface YearViewTrip {
   id: string;
@@ -91,7 +91,10 @@ interface Props {
   // Passed from the server page, never imported here: a client component ships
   // whatever it imports to the browser, and these are Brennan's family's
   // birthdays (see lib/household.ts).
-  familyDates: FamilyDate[];
+  // Null for everyone else: no birthdays, and their country's holidays instead
+  // of the school calendar.
+  familyDates: FamilyDate[] | null;
+  userId: string | null;
 }
 
 const OPEN_KEY = "roam_year_view_open";
@@ -281,7 +284,10 @@ function buildCalendarCells(year: number, month: number): Array<string | null> {
   return cells;
 }
 
-export default function YearView({ trips, familyDates }: Props) {
+const NOBODY: FamilyDate[] = [];
+
+export default function YearView({ trips, familyDates: household, userId }: Props) {
+  const familyDates = household ?? NOBODY;
   // null until mounted — the body is client-only, so localStorage and the
   // viewport width can decide the default without a hydration mismatch.
   const [openState, setOpenState] = useState<boolean | null>(null);
@@ -303,10 +309,11 @@ export default function YearView({ trips, familyDates }: Props) {
   const [formStart, setFormStart] = useState("");
   const [formEnd, setFormEnd] = useState("");
   const [saving, setSaving] = useState(false);
-  // The wishlist — "places whose weather I care about". It lives inside the
-  // destination picker, decoupled from the open-windows planning path.
+  // The wishlist, to pick a place's weather from. The world map is where it is
+  // kept (Brennan, 23 Dec 2026): a search here used to add to it, and an x here
+  // took the pin off the map.
   const [wishlist, setWishlist] = useState<WishlistDest[]>([]);
-  // Undo window for the two instant deletes (wishlist place, ideal window)
+  // Undo for removing a window
   const [undo, setUndo] = useState<{ label: string; restore: () => Promise<void> } | null>(null);
   // A refused save says so in the app toast, not only the console
   // (6 Oct 2026, delight audit).
@@ -359,8 +366,34 @@ export default function YearView({ trips, familyDates }: Props) {
     } catch {}
   };
 
-  // ── Ideal travel windows: load, add, delete (RLS scopes to the user) ────
+  // The home country, for everyone without the school calendar. undefined: not read yet.
+  const [country, setCountry] = useState<string | null | undefined>(undefined);
+  const [countryOpen, setCountryOpen] = useState(false);
   useEffect(() => {
+    if (household || !userId || openState !== true) return;
+    let cancelled = false;
+    createClient().from("users").select("home_country").eq("id", userId).maybeSingle()
+      .then(({ data, error }: { data: { home_country: string | null } | null; error: unknown }) => {
+        if (!cancelled && !error) setCountry(data?.home_country?.trim() || null);
+      });
+    return () => { cancelled = true; };
+  }, [household, userId, openState]);
+  const pickCountry = async (name: string) => {
+    const before = country;
+    setCountryOpen(false);
+    setCountry(name);
+    const { error } = await createClient().from("users").update({ home_country: name }).eq("id", userId);
+    if (error) {
+      console.error("Failed to save the home country:", error);
+      setCountry(before);
+      toast({ message: SAVE_FAILED });
+    }
+  };
+
+  // ── Ideal travel windows: load, add, delete (RLS scopes to the user) ────
+  // Folded by default, and on everyone's Journeys: read only once open.
+  useEffect(() => {
+    if (openState !== true) return;
     let cancelled = false;
     const supabase = createClient();
     supabase
@@ -373,7 +406,7 @@ export default function YearView({ trips, familyDates }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [openState]);
 
   const handleAddWindow = async () => {
     if (saving || !formStart || !formEnd || formEnd < formStart) return;
@@ -411,6 +444,7 @@ export default function YearView({ trips, familyDates }: Props) {
 
   // ── Wishlist destinations ───────────────────────────────────────────────
   useEffect(() => {
+    if (openState !== true) return;
     let cancelled = false;
     const supabase = createClient();
     supabase
@@ -424,7 +458,7 @@ export default function YearView({ trips, familyDates }: Props) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [openState]);
 
   // Debounced place search for the weather destination picker
   useEffect(() => {
@@ -469,19 +503,6 @@ export default function YearView({ trips, familyDates }: Props) {
     setResults([]);
   };
 
-  // A search pick does two things: selects the place for the heat row
-  // (immediately — the picker closes before the insert lands) and saves it
-  // to the wishlist with its climate computed, unless an equivalent row is
-  // already there. "The wishlist is places whose weather I care about."
-  // The wishlist row's place, one of the user's places (bulk-import enriches it); none if it fails.
-  const linkPlace = async (googlePlaceId: string): Promise<string | null> => {
-    try {
-      const res = await fetch("/api/places/bulk-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ google_place_ids: [googlePlaceId] }) });
-      const body = (await res.json()) as { imported?: { place_id: string }[] };
-      return res.ok ? body.imported?.[0]?.place_id ?? null : null;
-    } catch { return null; }
-  };
-
   const handleSearchPick = async (p: Prediction) => {
     if (resolving) return;
     setResolving(true);
@@ -494,102 +515,6 @@ export default function YearView({ trips, familyDates }: Props) {
     setPickerOpen(false);
     setQuery("");
     setResults([]);
-
-    const alreadySaved = wishlist.some(
-      (d) =>
-        d.name.trim().toLowerCase() === name.trim().toLowerCase() ||
-        (d.lat != null &&
-          d.lng != null &&
-          Math.abs(d.lat - place.lat) < 0.05 &&
-          Math.abs(d.lng - place.lng) < 0.05)
-    );
-    if (alreadySaved) return;
-
-    const supabase = createClient();
-    const user = await getAuthUser(supabase);
-    if (!user) return;
-    // Climate computed up front so the new row behaves like a seeded one;
-    // a failed fetch still inserts (climate null).
-    const climateArr = await fetchClimate(place.lat, place.lng).catch(() => null);
-    const location = compactAddress(place.address, name);
-    // Its Google place (9 Dec 2026): the world map's pin card reads photo, website and rating from it.
-    const placeId = await linkPlace(p.place_id);
-    const { data, error } = await supabase
-      .from("wishlist_destinations")
-      .insert({
-        user_id: user.id,
-        name,
-        location,
-        lat: place.lat,
-        lng: place.lng,
-        drive_hours: null,
-        budget: null,
-        best_time: null,
-        why: null,
-        source: "app",
-        climate: climateArr,
-        place_id: placeId,
-      })
-      .select(WISHLIST_COLS)
-      .single();
-    if (error || !data) {
-      console.error("Failed to save wishlist place:", error);
-      toast({ message: SAVE_FAILED });
-      return;
-    }
-    const saved = data as WishlistDest;
-    // The world map's card description when Google has none (9 Dec 2026): Wikipedia, saved on the row.
-    // A query builder runs only once something awaits it (houseRules.test): .then, not void.
-    fetchAbout(name, place.lat, place.lng).then((about) => {
-      if (!about) return;
-      supabase.from("wishlist_destinations").update({ about }).eq("id", saved.id).then(({ error: aboutErr }) => {
-        if (aboutErr) console.error("Failed to save the description:", aboutErr);
-      });
-    });
-    setWishlist((prev) =>
-      [...prev, saved].sort((a, b) => a.name.localeCompare(b.name))
-    );
-    // The auto-save is a side effect of a weather check — say so, and let
-    // one tap take it back
-    showUndo(`Added ${name} to wishlist`, async () => {
-      const { error: delErr } = await supabase
-        .from("wishlist_destinations")
-        .delete()
-        .eq("id", saved.id);
-      if (!delErr) setWishlist((w) => w.filter((d) => d.id !== saved.id));
-    });
-  };
-
-  // Instant delete, but never silent: the × sits close to the row's own tap
-  // target, so a mis-tap must be recoverable. Rows are re-inserted with their
-  // original id, which keeps the climate column and any future references.
-  const handleRemovePlace = async (id: string) => {
-    const prev = wishlist;
-    const row = wishlist.find((d) => d.id === id) ?? null;
-    setWishlist((w) => w.filter((d) => d.id !== id));
-    const supabase = createClient();
-    const { error } = await supabase
-      .from("wishlist_destinations")
-      .delete()
-      .eq("id", id);
-    if (error) {
-      console.error("Failed to remove wishlist place:", error);
-      toast({ message: SAVE_FAILED });
-      setWishlist(prev); // put it back rather than lie about the delete
-      return;
-    }
-    if (row) {
-      showUndo(`Removed ${row.name}`, async () => {
-        const user = await getAuthUser(supabase);
-        if (!user) return;
-        const { error: reErr } = await supabase.from("wishlist_destinations").insert({
-          id: row.id, user_id: user.id, name: row.name, location: row.location,
-          lat: row.lat, lng: row.lng, drive_hours: row.drive_hours, budget: row.budget,
-          best_time: row.best_time, why: row.why, climate: row.climate,
-        });
-        if (!reErr) setWishlist((w) => (w.some((d) => d.id === row.id) ? w : [...w, row]));
-      });
-    }
   };
 
   // The destination chip appears in both the desktop lane and the mobile
@@ -831,24 +756,27 @@ export default function YearView({ trips, familyDates }: Props) {
   const bdayMaxLines = Math.max(1, ...birthdayGroups.map((g) => g.members.length));
   const bdayLaneHeight = 15 + bdayMaxLines * 11;
 
-  const schoolInWindow = useMemo(
+  const calendar = useMemo(
     () =>
-      SCHOOL_CALENDAR.filter(
-        (e) => parseDate(e.end) >= winStart && parseDate(e.start) <= winEnd
-      ),
-    [winStart, winEnd]
+      household
+        ? SCHOOL_CALENDAR.filter((e) => parseDate(e.end) >= winStart && parseDate(e.start) <= winEnd)
+        : holidaysFor(country, winStart, winEnd),
+    [household, country, winStart, winEnd]
   );
+  // The row that asks, until there is a country whose holidays we have.
+  const askCountry = !household && country !== undefined && !hasHolidays(country);
 
   // ── Open windows — the reason this section exists ───────────────────────
   // Computation lives in lib/yearView/openWindows so the new-journey date
   // picker can offer the same windows as quick chips.
   const openWindows = useMemo<OpenWindow[]>(
-    () => computeOpenWindows({ trips, travelWindows, todayD, winEnd }),
-    [trips, travelWindows, todayD, winEnd]
+    () => computeOpenWindows({ trips, travelWindows, todayD, winEnd, calendar }),
+    [trips, travelWindows, todayD, winEnd, calendar]
   );
 
   // ── Destination default: next upcoming journey, else Lisbon ─────────────
   useEffect(() => {
+    if (openState !== true || dest) return;
     const next = trips
       .filter((t) => !t.archived && t.end_date && parseDate(t.end_date) >= todayD)
       .sort((a, b) => a.start_date.localeCompare(b.start_date))[0];
@@ -875,9 +803,9 @@ export default function YearView({ trips, familyDates }: Props) {
     return () => {
       cancelled = true;
     };
-    // Run once — the default shouldn't chase later prop refreshes
+    // On opening — the default shouldn't chase later prop refreshes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [openState]);
 
   useEffect(() => {
     // Only once the section is open: it is folded by default, and the
@@ -995,7 +923,7 @@ export default function YearView({ trips, familyDates }: Props) {
 
   const isOpen = openState === true;
 
-  // ── The phone's Your year (23 Dec 2026, mock approved) ──────────────────
+  // ── The phone's When to go (23 Dec 2026, mock approved) ──────────────────
   // Two boxes of rows, like Settings and Budget: the open windows, then the
   // weather. A window he added himself carries its own ✕; one a journey now
   // covers is off the open list, so it stays below only to be removed.
@@ -1012,8 +940,8 @@ export default function YearView({ trips, familyDates }: Props) {
   const phoneYear = (
     <div className="md:hidden text-[15px]" style={{ color: "#1A1A2E" }} data-testid="year-phone">
       <div className="flex items-center justify-between px-2 mb-3">
-        <h2 className="text-[17px] font-semibold">Your year</h2>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close your year" className="relative w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
+        <h2 className="text-[17px] font-semibold">When to go</h2>
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close When to go" className="relative w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
           <span aria-hidden="true" className="absolute -inset-2" />
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
         </button>
@@ -1021,6 +949,13 @@ export default function YearView({ trips, familyDates }: Props) {
 
       <h3 className="px-2 mb-1.5 text-[13px] font-medium" style={{ color: "rgba(26,26,46,0.62)" }}>Open windows</h3>
       <div className={`${BOXED_ROWS} overflow-hidden mb-4`}>
+        {askCountry && (
+          <button type="button" onClick={() => setCountryOpen(true)} className="w-full min-h-[46px] px-[15px] flex items-center text-left">
+            <span className="flex-1 font-medium">Home country</span>
+            <span className="ml-3 truncate text-[14px]" style={{ color: "rgba(26,26,46,0.62)" }}>{country ?? "Choose"}</span>
+            <span aria-hidden="true" className="ml-2" style={{ color: "rgba(26,26,46,0.5)" }}>›</span>
+          </button>
+        )}
         {openWindows.map((w) => (
           <div key={`phone-${w.key}`} className="flex items-center px-[15px]">
             <NewJourneyLink seed={{ start: isoOf(w.start), end: isoOf(w.end) }} className="flex flex-1 min-w-0 items-center min-h-[46px] text-left">
@@ -1106,7 +1041,7 @@ export default function YearView({ trips, familyDates }: Props) {
               className="font-display italic text-sm md:text-[15px]"
               style={{ color: "rgba(26,26,46,0.62)" }}
             >
-              Your year
+              When to go
             </span>
             <svg
               width="11"
@@ -1142,11 +1077,11 @@ export default function YearView({ trips, familyDates }: Props) {
             color: "rgba(26,26,46,0.62)",
           }}
         >
-          Your year
+          When to go
         </span>
         <button
           onClick={() => setOpen(false)}
-          aria-label="Close your year"
+          aria-label="Close When to go"
           className="flex items-center justify-center"
           style={{ width: 28, height: 28, marginRight: -6, color: "rgba(26,26,46,0.35)" }}
         >
@@ -1310,7 +1245,7 @@ export default function YearView({ trips, familyDates }: Props) {
               )}
 
               {/* Birthdays lane — gold diamonds, names beneath */}
-              <div style={{ ...GRID, borderTop: LANE_BORDER }} className="items-center py-[5px]">
+              {household && <div style={{ ...GRID, borderTop: LANE_BORDER }} className="items-center py-[5px]">
                 <div style={{ ...LABEL_CELL, fontSize: 11, fontWeight: 600, color: "rgba(26,26,46,0.6)" }}>
                   Birthdays
                 </div>
@@ -1368,20 +1303,20 @@ export default function YearView({ trips, familyDates }: Props) {
                     );
                   })}
                 </div>
-              </div>
+              </div>}
 
-              {/* School lane — hatched breaks, PA dots, faint stat dots */}
-              <div style={{ ...GRID, borderTop: LANE_BORDER }} className="items-center py-[5px]">
+              {/* School lane — hatched breaks, PA dots, faint stat dots. Everyone else: their country's holidays. */}
+              {calendar.length > 0 && <div style={{ ...GRID, borderTop: LANE_BORDER }} className="items-center py-[5px]">
                 <div style={{ ...LABEL_CELL, fontSize: 11, fontWeight: 600, color: "rgba(26,26,46,0.6)" }}>
-                  School
-                  <small
+                  {household ? "School" : "Holidays"}
+                  {household && <small
                     style={{ display: "block", fontWeight: 400, fontSize: 9.5, color: "rgba(26,26,46,0.35)" }}
                   >
                     breaks &amp; PA days
-                  </small>
+                  </small>}
                 </div>
                 <div style={{ gridColumn: "2 / 14", position: "relative", height: 26 }}>
-                  {schoolInWindow
+                  {calendar
                     .filter((e) => e.kind === "break")
                     .map((e) => {
                       const left = posStart(maxDate(parseDate(e.start), winStart));
@@ -1411,7 +1346,7 @@ export default function YearView({ trips, familyDates }: Props) {
                         </div>
                       );
                     })}
-                  {schoolInWindow
+                  {calendar
                     .filter((e) => e.kind === "pa")
                     .map((e) => (
                       <div
@@ -1430,7 +1365,7 @@ export default function YearView({ trips, familyDates }: Props) {
                         }}
                       />
                     ))}
-                  {schoolInWindow
+                  {calendar
                     .filter((e) => e.kind === "stat")
                     .map((e) => (
                       <div
@@ -1449,7 +1384,7 @@ export default function YearView({ trips, familyDates }: Props) {
                       />
                     ))}
                 </div>
-              </div>
+              </div>}
 
               {/* Weather heat row — picked destination, months in window order */}
               <div
@@ -1557,7 +1492,7 @@ export default function YearView({ trips, familyDates }: Props) {
 
         {/* Open windows — the takeaway, in words. The rows flow into two columns so the section uses the card's
             width instead of leaving a sea of parchment on the right. */}
-        {openWindows.length > 0 && (
+        {(openWindows.length > 0 || !household) && (
           <div className="mt-2 pt-1.5 border-t border-[rgba(26,26,46,0.06)]">
               <div className="flex items-baseline justify-between">
                 <div
@@ -1589,6 +1524,12 @@ export default function YearView({ trips, familyDates }: Props) {
                   </button>
                 )}
               </div>
+              {askCountry && (
+                <button type="button" onClick={() => setCountryOpen(true)} className="mt-1 flex items-center gap-2 py-[4px] text-[12px]" style={{ color: "rgba(26,26,46,0.75)" }}>
+                  <span className="font-semibold" style={{ color: "#1A1A2E" }}>Home country</span>
+                  <span>{country ?? "Choose"} ›</span>
+                </button>
+              )}
               <div className="mt-1 columns-2 gap-x-10">
                 {openWindows.map((w, i) => {
                   // Tiny month prefix on the first row of each month so the
@@ -1662,7 +1603,7 @@ export default function YearView({ trips, familyDates }: Props) {
               onTouchEnd={pickerDrag.onTouchEnd}
               onTouchCancel={pickerDrag.onTouchCancel}
               role="dialog"
-              aria-label="Wishlist"
+              aria-label="Weather"
               className="fixed z-[60] bg-white flex flex-col bottom-0 left-0 right-0 rounded-t-2xl max-w-mobile mx-auto"
               style={{ maxHeight: "80vh", willChange: "transform" }}
             >
@@ -1673,85 +1614,45 @@ export default function YearView({ trips, familyDates }: Props) {
                 <div className="flex justify-center pt-3 pb-1">
                   <div className="w-9 h-1 bg-gray-200 rounded-full" />
                 </div>
-                <p className="text-center font-display italic text-base text-gray-900 pt-1 pb-2">
-                  Wishlist
-                </p>
-              </div>
-              {/* One scroll region: wishlist rows, then search beneath. The
-                  input deliberately has no autoFocus — a keyboard would bury
-                  the wishlist rows the sheet leads with. */}
-              <div className="flex-1 overflow-y-auto px-3 pb-8">
-                {wishlist.length > 0 && (
-                  <>
-                    {wishlist.map((d) => (
-                      <div key={d.id} className="group/wl relative">
-                        <button
-                          onClick={() => handlePickWishlist(d)}
-                          disabled={d.lat == null || d.lng == null}
-                          className="w-full text-left rounded-xl px-2 py-2 pr-9 hover:bg-gray-50 transition-colors disabled:opacity-40"
-                        >
-                          <div style={{ fontSize: 14, color: "#1A1A2E" }}>{d.name}</div>
-                          {d.location && d.location !== d.name && (
-                            <div
-                              className="truncate"
-                              style={{ fontSize: 11.5, color: "rgba(26,26,46,0.45)", marginTop: 1 }}
-                            >
-                              {d.location}
-                            </div>
-                          )}
-                        </button>
-                        <button
-                          onClick={() => handleRemovePlace(d.id)}
-                          aria-label={`Remove ${d.name} from wishlist`}
-                          className="absolute top-1/2 -translate-y-1/2 right-1 flex items-center justify-center rounded-full opacity-0 [@media(hover:hover)]:group-hover/wl:opacity-100 [@media(hover:none)]:opacity-40 transition-opacity"
-                          style={{ width: 28, height: 28, fontSize: 14, color: "rgba(26,26,46,0.45)" }}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                  </>
-                )}
-                <div className={`px-2 pb-1 ${wishlist.length > 0 ? "pt-3" : "pt-1"}`}>
-                  <input
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Search a city or region"
-                    className="w-full rounded-xl px-3 py-2.5"
-                    style={{
-                      fontSize: 14,
-                      border: "1px solid rgba(26,26,46,0.12)",
-                      background: "#FFFFFF",
-                      outline: "none",
-                    }}
-                  />
+                <div className="flex items-center px-5 pt-2 pb-2.5" style={{ color: "#1A1A2E" }}>
+                  <h2 className="flex-1 text-[17px] font-semibold">Weather</h2>
+                  <button type="button" onClick={() => setPickerOpen(false)} aria-label="Close" className="relative w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
+                    <span aria-hidden="true" className="absolute -inset-2" />
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M18 6L6 18M6 6l12 12" /></svg>
+                  </button>
                 </div>
-                {resolving || searching ? (
-                  <div style={{ fontSize: 12.5, color: "rgba(26,26,46,0.4)", padding: "10px 8px" }}>
-                    {resolving ? "Loading…" : "Searching…"}
-                  </div>
-                ) : results.length === 0 && query.trim().length >= 2 ? (
-                  <div style={{ fontSize: 12.5, color: "rgba(26,26,46,0.4)", padding: "10px 8px" }}>
-                    Nothing found
-                  </div>
-                ) : (
-                  results.map((p) => (
-                    <button
-                      key={p.place_id}
-                      onClick={() => handleSearchPick(p)}
-                      className="w-full text-left rounded-xl px-3 py-2.5 hover:bg-gray-50 transition-colors"
-                    >
-                      <div style={{ fontSize: 14, color: "#1A1A2E" }}>{predMain(p)}</div>
-                      {predSecondary(p) && (
-                        <div
-                          className="truncate"
-                          style={{ fontSize: 11.5, color: "rgba(26,26,46,0.45)", marginTop: 1 }}
-                        >
-                          {predSecondary(p)}
-                        </div>
-                      )}
-                    </button>
-                  ))
+              </div>
+              {/* No autoFocus: a keyboard would bury the wishlist under it. 16px, or an iPhone zooms the page. */}
+              <div className="flex-1 overflow-y-auto px-4 pb-8 text-[15px]" style={{ color: "#1A1A2E" }}>
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search a city or region"
+                  aria-label="Search a city or region"
+                  className="w-full rounded-xl px-3.5 py-2.5 text-[16px] outline-none border border-[rgba(26,26,46,0.14)] focus:border-[#1A1A2E] placeholder:text-[rgba(26,26,46,0.5)]"
+                />
+                {query.trim().length >= 2 ? (
+                  resolving || searching || results.length === 0 ? (
+                    <p className="px-2 pt-3 text-[13px]" style={{ color: "rgba(26,26,46,0.62)" }}>{resolving ? "Loading…" : searching ? "Searching…" : "Nothing found"}</p>
+                  ) : (
+                    <div className={`${BOXED_ROWS} overflow-hidden mt-3`}>
+                      {results.map((p) => (
+                        <button key={p.place_id} type="button" onClick={() => void handleSearchPick(p)} className="block w-full min-h-[46px] px-[15px] py-2 text-left">
+                          <span className="block truncate font-medium">{predMain(p)}</span>
+                          {predSecondary(p) && <span className="block truncate text-[13px]" style={{ color: "rgba(26,26,46,0.62)" }}>{predSecondary(p)}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )
+                ) : wishlist.length > 0 && (
+                  <>
+                    <h3 className="px-2 mt-4 mb-1.5 text-[13px] font-medium" style={{ color: "rgba(26,26,46,0.62)" }}>Wishlist</h3>
+                    <div className={`${BOXED_ROWS} overflow-hidden`}>
+                      {wishlist.map((d) => (
+                        <button key={d.id} type="button" onClick={() => handlePickWishlist(d)} disabled={d.lat == null || d.lng == null} className="block w-full min-h-[46px] px-[15px] text-left font-medium truncate disabled:opacity-40">{d.name}</button>
+                      ))}
+                    </div>
+                  </>
                 )}
               </div>
             </div>
@@ -1805,14 +1706,6 @@ export default function YearView({ trips, familyDates }: Props) {
                                 {d.location}
                               </div>
                             )}
-                          </button>
-                          <button
-                            onClick={() => handleRemovePlace(d.id)}
-                            aria-label={`Remove ${d.name} from wishlist`}
-                            className="absolute top-1/2 -translate-y-1/2 right-0.5 flex items-center justify-center rounded-full opacity-0 group-hover/wl:opacity-100 transition-opacity"
-                            style={{ width: 22, height: 22, fontSize: 12, color: "rgba(26,26,46,0.45)" }}
-                          >
-                            ×
                           </button>
                         </div>
                       ))}
@@ -1991,6 +1884,8 @@ export default function YearView({ trips, familyDates }: Props) {
 
     </section>
       )}
+
+      {countryOpen && <CountrySheet onPick={(n) => void pickCountry(n)} onClose={() => setCountryOpen(false)} />}
 
       {/* Undo toast — above the sheets (z-[60]) so it's reachable from them */}
       {undo && (

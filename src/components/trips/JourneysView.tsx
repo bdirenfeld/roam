@@ -47,17 +47,17 @@ export default function JourneysView({ data, arranged, phone }: { data: Journeys
                 </div>
               )}
 
-              {/* Your year sits with the journeys it describes, below them
-                  rather than above — it answers "when should we go", which is
-                  a question you sit down to ask, not something you pass on the
-                  way in. Only once a journey has real dates. */}
-              {/* Your year is drawn from Brennan's household — his family's
-                  birthdays and his kids' school calendar — so it is his alone.
-                  Everyone else would see his children's names and dates. */}
-              {hasDatedTrips && data.familyDates && (
+              {/* When to go sits with the journeys it describes, below them
+                  rather than above: a question you sit down to ask, not
+                  something you pass on the way in. Only once a journey has
+                  real dates. Everyone has it (23 Dec 2026); the birthdays and
+                  the school calendar are one household's, so `familyDates`
+                  is null for everyone else and neither is drawn. */}
+              {hasDatedTrips && (
                 <div className="-mx-4 md:mx-0">
                   <YearView
                     familyDates={data.familyDates}
+                    userId={userId}
                     trips={trips.map((t: Trip) => ({
                       id: t.id,
                       title: t.title,

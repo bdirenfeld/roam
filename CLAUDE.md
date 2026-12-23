@@ -1460,7 +1460,7 @@ the component mounted and you are looking at throttling, not a broken map.
 
 ## The adoption audit fixes (23 Sep 2026)
 
-- **Your year is Brennan's alone.** `lib/household.ts` → `isHouseholdOwner(userId)`. The family
+- **The birthdays and school calendar are Brennan's alone** (the section itself, now "When to go", is everyone's since 23 Dec 2026). `lib/household.ts` → `isHouseholdOwner(userId)`. The family
   birthdays (`lib/yearView/familyDates.ts`) are imported ONLY by the server page and passed to
   `YearView` as a prop — a client component ships whatever it imports to every browser.
   `household.test.ts` fails if YearView value-imports them again. The date picker's school chips
@@ -3161,3 +3161,5 @@ The day screen draws every day from a copy of the whole trip on the phone; the s
 - **Budget (22 Dec 2026): one box, no ticks.** Numbers are typed over in place (`Num` in EstimateClient). A typed 0 means not needed: the car and dog flip their own switches, the rest go in `assumptions.notNeeded`, and "Budget from this journey" skips them (`withPrice`, `blankPrices` in lib/budget/model). Unpriced shows a dash. Dog boarding renders only for `dogOwner` (a budget of theirs has it on). Excursions are edited in their own fold; the line follows the cards at the rate in use.
 
 - **Your year on a phone (23 Dec 2026)** is `phoneYear` in YearView: two boxes (open windows, weather), under md only. The computer keeps its card and timeline. A window he added carries its own x in the list; one a journey now covers is listed last, only to be removed. Help is the same look: outlined Ask a question, then one box.
+
+- **When to go (23 Dec 2026; was Your year)** is on everyone's Journeys once a journey has dates. `familyDates` null = not the household: long weekends come from `lib/yearView/holidays` (worked out by rule from users.home_country; Canada and the US so far), no birthdays, no school lane. `computeOpenWindows` takes the `calendar` to use. The section reads nothing until opened. The weather picker lists the wishlist but never adds to it or removes from it: the world map is where the wishlist is kept.

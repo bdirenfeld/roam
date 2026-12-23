@@ -3,8 +3,8 @@
 // TDSB school calendar his kids follow, and the open windows those two make.
 // Until 23 Sep 2026 every signed-in user with a dated journey saw all of it —
 // his children's names and birthdays included. These pieces are now shown to
-// his account only. When they become per-person (each user's own dates and
-// school board), this is the one switch to replace.
+// his account only. Everyone else's section ("When to go") uses their
+// country's holidays (lib/yearView/holidays) and has no birthdays.
 
 export const HOUSEHOLD_OWNER_ID = "ece938aa-db7b-4436-bb59-442cc0dc5e10";
 

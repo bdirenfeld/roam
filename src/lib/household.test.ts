@@ -36,9 +36,11 @@ describe("family dates stay on the server", () => {
     expect(src("components/trips/YearView.tsx")).not.toMatch(/import\s+(?!type\b)[^;]*yearView\/familyDates/);
   });
 
-  it("the Journeys page gates Your year on the household owner", () => {
+  it("everyone has When to go, but birthdays and the school calendar only with the household's dates", () => {
     const page = src("app/(app)/trips/page.tsx");
     expect(page).toMatch(/familyDates: isHouseholdOwner\(user\?\.id\) \? FAMILY_DATES : null/);
-    expect(src("components/trips/JourneysView.tsx")).toMatch(/data\.familyDates && \(/);
+    const year = src("components/trips/YearView.tsx");
+    expect(year).toMatch(/household\s*\? SCHOOL_CALENDAR\.filter/);
+    expect(year.match(/SCHOOL_CALENDAR/g)).toHaveLength(2); // the import and that one line
   });
 });

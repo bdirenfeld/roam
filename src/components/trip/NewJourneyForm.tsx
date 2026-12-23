@@ -32,6 +32,7 @@ import {
 } from "@/lib/yearView/openWindows";
 import type { OpenWindow, TravelWindowRow } from "@/lib/yearView/openWindows";
 import { isHouseholdOwner } from "@/lib/household";
+import { SCHOOL_CALENDAR } from "@/lib/yearView/schoolCalendar";
 import PartyPicker from "@/components/trip/PartyPicker";
 import SettingsGlyph from "./SettingsGlyph";
 import { BOXED_ROWS } from "@/components/ui/boxedRows";
@@ -349,7 +350,7 @@ export default function NewJourneyForm({
   const openWindows = useMemo(
     () =>
       isOwner
-        ? computeOpenWindows({ trips: pickerTrips, travelWindows: pickerWindows, todayD, winEnd })
+        ? computeOpenWindows({ trips: pickerTrips, travelWindows: pickerWindows, todayD, winEnd, calendar: SCHOOL_CALENDAR })
         : [],
     [isOwner, pickerTrips, pickerWindows, todayD, winEnd]
   );
