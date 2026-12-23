@@ -151,7 +151,7 @@ describe("MapPinPopup — the face (6 Oct 2026, designer audit)", () => {
     const { container } = render(<MapPinPopup card={bare} onClose={() => {}} onCardUpdate={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Show photos" }));
     expect(container.textContent).not.toMatch(/Add a note|Who recommended it\?|Open Google|Open ↗/);
-    expect(screen.getByTestId("pin-less")).toBeTruthy();
+    expect(screen.queryByTestId("pin-less")).toBeNull();
   });
 });
 
@@ -252,12 +252,14 @@ describe("MapPinPopup — the phone popup matches the cards (16 Nov 2026)", () =
     expect(screen.getByTestId("pin-type-pill").textContent).toContain("Dessert");
   });
 
-  it("Less is a clear button that folds back to the small card; the icons ride the more / less line", () => {
+  // 22 Dec 2026, Brennan: "just press the photo to make it bigger and smaller". No Less button.
+  it("pressing the photo folds back to the small card, with no Less button; the icons ride the more line", () => {
     render(<MapPinPopup card={vivoli} onClose={() => {}} onCardUpdate={() => {}} days={days} tripId="t1" />);
     expect(screen.getByTestId("pin-doors").closest("div")?.textContent).toContain("more");
     fireEvent.click(screen.getByRole("button", { name: "more" }));
     expect(screen.queryByRole("button", { name: "Show photos" })).toBeNull();
-    fireEvent.click(screen.getByTestId("pin-less"));
+    expect(screen.queryByTestId("pin-less")).toBeNull();
+    fireEvent.click(screen.getByTestId("pin-photo"));
     expect(screen.getByRole("button", { name: "Show photos" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "more" })).toBeTruthy();
   });
@@ -297,25 +299,26 @@ describe("MapPinPopup — the world map's card is the trip map's card, on a phon
     expect(move).toHaveBeenLastCalledWith("wish");
   });
 
-  it("opened, the switch and discs stay, and Remove is beside Less", () => {
+  it("opened, the switch and discs stay on their line, and Remove is not on it", () => {
     const w = world("wish"), close = vi.fn();
     render(<MapPinPopup card={place} onClose={close} wishlist={w} />);
     fireEvent.click(screen.getByRole("button", { name: "Show photos" }));
     expect(screen.getByTestId("pin-kind-switch")).toBeTruthy();
     expect(screen.getAllByTestId("pin-doors")).toHaveLength(1);
-    expect(screen.getByTestId("pin-remove").parentElement!.contains(screen.getByTestId("pin-less"))).toBe(true);
+    expect(screen.getByTestId("pin-kind-switch").parentElement!.contains(screen.getByTestId("pin-doors"))).toBe(true);
+    expect(screen.getByTestId("pin-kind-switch").parentElement!.contains(screen.getByTestId("pin-remove"))).toBe(false);
     fireEvent.click(screen.getByTestId("pin-remove"));
     expect(w.onRemove).toHaveBeenCalled();
     expect(close).toHaveBeenCalled();
   });
 
-  it("opened on a phone held sideways, the card widens for the photo beside the words, and narrows on Less", () => {
+  it("opened on a phone held sideways, the card widens for the photo beside the words, and narrows when the photo is pressed", () => {
     render(<MapPinPopup card={place} onClose={() => {}} wishlist={world("wish")} anchorPos={{ x: 400, y: 290 }} small />);
     const pop = document.querySelector<HTMLElement>("[data-pin-popup]")!;
     const narrow = parseInt(pop.style.width);
     fireEvent.click(screen.getByRole("button", { name: "Show photos" }));
     expect(parseInt(pop.style.width)).toBe(narrow + 190);
-    fireEvent.click(screen.getByTestId("pin-less"));
+    fireEvent.click(screen.getByTestId("pin-photo"));
     expect(parseInt(pop.style.width)).toBe(narrow);
   });
 

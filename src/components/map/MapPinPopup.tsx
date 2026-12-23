@@ -434,7 +434,8 @@ function CardBody({
   const removeLink = canRemove ? (
     <button type="button" onClick={handleTrashClick} data-testid="pin-remove"
       className="relative underline underline-offset-2 decoration-[rgba(26,26,46,0.25)] hover:text-gray-600 text-[11.5px] text-gray-400">
-      <span aria-hidden="true" className="absolute -inset-3" />Remove
+      {/* On the world map's card it sits under the ✕: its target grows down, not up into that one's. */}
+      <span aria-hidden="true" className={`absolute ${wishlist?.kind ? "-inset-x-3 -top-1 -bottom-3" : "-inset-3"}`} />Remove
     </button>
   ) : null;
   // Wishlist | Been, both in view with the one it is on lit, so moving a place back is the same tap
@@ -580,7 +581,7 @@ function CardBody({
           which resolves the photo reference server-side so no API key ever
           reaches the browser. */}
       {hero && (
-        <div className={beside ? "flex-none" : undefined} style={beside ? { width: BESIDE_W } : undefined}
+        <div data-testid="pin-photo" className={beside ? "flex-none" : undefined} style={beside ? { width: BESIDE_W } : undefined}
           onClick={(e) => { if (!desktop && !(e.target as HTMLElement).closest("button")) closeMore(); }}>
         <PlacePhotoGallery
           key={place.id}
@@ -591,6 +592,8 @@ function CardBody({
           title={place.title}
           height={beside ? BESIDE_H : 180}
         />
+        {/* Pressing the photo makes it small again; this says so to a screen reader. */}
+        {!desktop && <button type="button" onClick={closeMore} className="sr-only">Make the photo smaller</button>}
         </div>
       )}
 
@@ -620,7 +623,7 @@ function CardBody({
           always showing, behind the same confirm. */}
 
       {/* Content */}
-      <div className="p-2.5 md:p-3 overflow-y-auto flex-1 min-w-0">
+      <div className={`p-2.5 md:p-3 overflow-y-auto flex-1 min-w-0 ${beside ? "flex flex-col" : ""}`}>
 
         {/* Inline editor */}
         {isEditing && onCardUpdate && (
@@ -700,11 +703,13 @@ function CardBody({
                   {reviewCount !== null && <span className="font-normal text-gray-400">({reviewCountLabel(reviewCount)})</span>}
                 </span>
               )}
+              {/* The world map's opened card: Remove, out of the way at the end of this line. */}
+              {kindSwitch && !desktop && photosOpen && <span className="ml-auto pl-2 -mr-6 flex">{removeLink}</span>}
             </div>
           </div>
         </div>
 
-        {wishlist?.visited && <VisitedYear {...wishlist.visited} />}
+        {wishlist?.visited && <div className="mt-1.5"><VisitedYear {...wishlist.visited} /></div>}
 
         {summary && (
           <p data-testid="pin-google-summary" className="text-[12px] text-gray-700 mt-1.5 leading-snug">
@@ -765,18 +770,18 @@ function CardBody({
                 Open {sourceLabel(recLink.url)} ↗
               </a>
             )}
-            {!desktop && kindSwitch && (
-              <div className="mt-2 flex items-center">{kindSwitch}{doors && <span className="ml-auto">{doors}</span>}</div>
-            )}
-            <div className="mt-2 flex items-center gap-2">
-              {/* Back to the small card (16 Nov 2026: "you can't press anything to go back"). */}
+            {/* The small card's own line. The photo opens and closes the card (Brennan, 22 Dec 2026), so
+                there is no Less beside it: only a note opened on its own has one, with no photo to press. */}
+            <div className={`${beside ? "mt-auto pt-2" : "mt-2"} flex items-center gap-2 text-gray-400`}>
+              {!photosOpen && (
               <button onClick={closeMore} data-testid="pin-less" className="relative inline-flex items-center gap-1 h-[30px] px-3 rounded-full bg-gray-100 text-[12px] font-medium text-gray-700">
                 <span aria-hidden="true" className="absolute -inset-y-[7px] inset-x-0" />
                 <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 16 }}>expand_less</span>
                 Less
               </button>
-              {removeLink}
-              {doors && !kindSwitch && <span className="ml-auto">{doors}</span>}
+              )}
+              {!desktop && kindSwitch ? kindSwitch : removeLink}
+              {doors && <span className="ml-auto">{doors}</span>}
             </div>
           </>
         ) : (
@@ -1170,7 +1175,7 @@ function VisitedYear({ year, onSetYear }: { year: number | null; onSetYear: (yea
   };
   if (editing) {
     return (
-      <form onSubmit={(e) => { e.preventDefault(); save(); }} className="mt-1.5 flex items-center gap-1.5 text-[12px]" data-testid="pin-visited-edit">
+      <form onSubmit={(e) => { e.preventDefault(); save(); }} className="flex items-center gap-1.5 text-[12px]" data-testid="pin-visited-edit">
         <span className="text-gray-500">Visited</span>
         <input autoFocus inputMode="numeric" maxLength={4} value={draft} onChange={(e) => setDraft(e.target.value.replace(/D/g, ""))} onBlur={save}
           aria-label="Year visited" placeholder={String(thisYear)} className="w-[52px] rounded-md border border-gray-200 px-1.5 py-0.5 text-[16px] md:text-[12px] outline-none focus:border-gray-400" />
@@ -1178,7 +1183,7 @@ function VisitedYear({ year, onSetYear }: { year: number | null; onSetYear: (yea
     );
   }
   return (
-    <button type="button" onClick={() => setEditing(true)} data-testid="pin-visited" className="mt-1.5 block text-[12px] text-left" style={{ color: year ? "#374151" : "#9CA3AF" }}>
+    <button type="button" onClick={() => setEditing(true)} data-testid="pin-visited" className="block text-[12px] text-left" style={{ color: year ? "#374151" : "#9CA3AF" }}>
       {year ? <>Visited <span className="font-medium">{year}</span></> : "+ Add year"}
     </button>
   );
