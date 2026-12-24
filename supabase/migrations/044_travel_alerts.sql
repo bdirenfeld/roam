@@ -49,6 +49,7 @@ create table if not exists public.trip_alerts (
 );
 create index if not exists trip_alerts_open_idx on public.trip_alerts (id) where status = 'open';
 create index if not exists trip_alerts_user_idx on public.trip_alerts (user_id);
+create index if not exists trip_alerts_trip_idx on public.trip_alerts (trip_id);
 alter table public.trip_alerts enable row level security;
 revoke all on public.trip_alerts from anon, authenticated;
 
