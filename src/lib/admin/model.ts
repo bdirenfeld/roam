@@ -4,12 +4,15 @@
  */
 import { SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
 import type { Lives } from "./lives";
+import { wordingFor, type Wording } from "./wording";
 import { daysBetween, dm, monthsIn, shareOf, span, within } from "./period";
 
 export interface SnapPerson {
   id: string; name: string | null; email: string | null; joined: string; in: boolean; active: string[]; home: string | null; ai: boolean; errors: number;
   flag: "flagged" | "cleared" | null; blocked: string | null; skipped: string | null; skippedAt: string | null; repliesDone: string | null; note: string | null;
   lives?: Lives;
+  /** Where they came from (lib/signin/source), for people who joined since it was kept. */
+  source?: string;
 }
 export interface SnapTrip {
   id: string; owner: string; title: string | null; place: string | null; start: string | null; end: string | null; made: string; cover: string | null; party: number | null;
@@ -18,10 +21,14 @@ export interface SnapTrip {
 export interface Sale { user: string; plan: string; amount: number; currency: string | null; on: string }
 export interface Cost { month: string; what: string; amount: number; currency: string }
 /** Something Brennan sent someone. `read` = they closed it, answered it or used its button. */
-export interface SnapMessage { id: string; user: string; trip: string | null; step: string; channel: string; body: string; status: string; on: string; read: boolean }
+export interface SnapMessage { id: string; user: string; trip: string | null; step: string; channel: string; body: string; status: string; on: string; read: boolean;
+  /** From admin_tracking (lib/admin/results): when it reached them, and the first time they opened Roam and did what it asked after that. */
+  wording?: string | null; from?: string | null; back?: string | null; did?: string | null }
 export interface Snapshot {
   people: SnapPerson[]; trips: SnapTrip[]; guests: { user: string; trip: string }[]; sales: Sale[]; costs: Cost[];
   messages: SnapMessage[]; replies: { user: string; trip: string | null; body: string; at: string }[];
+  /** Migration 042 is in, so what happened after a message is known. */
+  tracked?: boolean;
 }
 
 /** One each, in the order people use Roam. */
@@ -38,7 +45,7 @@ export interface Person extends SnapPerson {
   /** The trip they are on today, their own or one they are a guest on. */
   now: SnapTrip | null;
 }
-export interface Model { today: string; first: string; people: Person[]; trips: Trip[]; sales: Sale[]; costs: Cost[]; byId: Map<string, Person> }
+export interface Model { today: string; first: string; people: Person[]; trips: Trip[]; sales: Sale[]; costs: Cost[]; byId: Map<string, Person>; tracked: boolean }
 
 /** Quiet for this long after one day of planning = stuck. */
 export const QUIET_DAYS = 14;
@@ -139,7 +146,7 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     p.messaged = p.messages.find((x) => x.step === p.why && daysBetween(x.on, today) < SENT_DAYS) ?? null;
   }
   const first = people.reduce((a, p) => (p.joined < a ? p.joined : a), today);
-  return { today, first, people, trips, sales, costs: s.costs, byId };
+  return { today, first, people, trips, sales, costs: s.costs, byId, tracked: !!s.tracked };
 }
 
 // ── The numbers ────────────────────────────────────────────────────────────
@@ -213,23 +220,27 @@ export function stateOf(p: Person): { text: string; act: boolean } {
 const SITE = "https://planwithroam.com";
 const firstName = (p: Person) => (/^[A-Z][a-z]+( |$)/.test(p.label) ? p.label.split(" ")[0] : "there");
 const toGo = (t: Trip, today: string) => (t.start ? awayIn(t, today).replace(/^in /, "").replace("tomorrow", "1 day") + " to " : "");
-/** Why they are stuck and what to say to them. Null when there is nothing to say. */
-export function nextStep(p: Person, today: string): { because: string; message: string; do: string } | null {
+/** Why they are stuck and what to say to them, in the wording this person gets (A or B). Null when there is nothing to say. */
+export function nextStep(p: Person, today: string, wording: Wording = wordingFor(p.id, p.why)): { because: string; message: string; do: string; wording: Wording } | null {
   const t = p.main, hi = `Hi ${firstName(p)}, `, place = t && !/trip|weekend|holiday|vacation|birthday|honeymoon/i.test(t.name) ? t.name : "your trip";
+  const b = wording === "B";
   switch (p.why) {
-    case "Sign in": return { do: "Help them sign in", because: "Signed up but never got in.", message: `${hi}it looks like you didn't get into Roam. You can try again here: ${SITE}\nReply to this if it doesn't work.` };
+    case "Sign in": return { wording, do: "Help them sign in", because: "Signed up but never got in.", message: b ? `${hi}your Roam account is ready and you haven't been in yet. Sign in here: ${SITE}\nIf something went wrong, reply and tell me.` : `${hi}it looks like you didn't get into Roam. You can try again here: ${SITE}\nReply to this if it doesn't work.` };
     case "First trip":
-      return t ? { do: "Help them start planning", because: `Made ${t.name} but added nothing to it.`, message: `${hi}I saw you started ${t.name}. Plan my trip can fill in the days for you: ${SITE}/trips/${t.id}/map?plan=1` }
-        : { do: "Ask where they're going", because: `Got in${p.sample ? " and has the sample trip," : ""} but never started a trip.`, message: `${hi}where are you going next? Pick a place and dates, and Plan my trip can fill in the days: ${SITE}/trips/new` };
+      return t ? { wording, do: "Help them start planning", because: `Made ${t.name} but added nothing to it.`, message: b ? `${hi}${t.name} is still empty. Do you want a first draft? Plan my trip can fill in the days: ${SITE}/trips/${t.id}/map?plan=1` : `${hi}I saw you started ${t.name}. Plan my trip can fill in the days for you: ${SITE}/trips/${t.id}/map?plan=1` }
+        : { wording, do: "Ask where they're going", because: `Got in${p.sample ? " and has the sample trip," : ""} but never started a trip.`, message: b ? `${hi}do you have a trip coming up? Put in the place and dates, and Plan my trip can fill in the days: ${SITE}/trips/new` : `${hi}where are you going next? Pick a place and dates, and Plan my trip can fill in the days: ${SITE}/trips/new` };
     case "Plan": {
-      const n = t!.planned + t!.saved;
-      return { do: `Help with ${plural(t!.empty, "empty day")}`, because: `Added ${plural(n, "thing")} to ${t!.name}, last on ${dm(t!.last)}. ${t!.start ? `They leave ${awayIn(t!, today)}.` : ""}`.trim(),
-        message: `${hi}${t!.start ? `${toGo(t!, today)}${place}, and ` : ""}${t!.empty} of your ${plural(t!.days, "day")} ${t!.empty === 1 ? "is" : "are"} still open. Plan my trip can fill ${t!.empty === 1 ? "it" : "them"} in: ${SITE}/trips/${t!.id}/map?plan=1` };
+      const n = t!.planned + t!.saved, { filled, days, empty } = t!;
+      const so = !filled ? (days === 1 ? "your day isn't planned yet" : `none of your ${days} days are planned yet`) : `${filled} of your ${days} days ${filled === 1 ? "is" : "are"} planned`;
+      return { wording, do: `Help with ${plural(t!.empty, "empty day")}`, because: `Added ${plural(n, "thing")} to ${t!.name}, last on ${dm(t!.last)}. ${t!.start ? `They leave ${awayIn(t!, today)}.` : ""}`.trim(),
+        // The countdown keeps the shape "11 days to Tuscany": note.ts counts it again on the day it is read.
+        message: b ? `${hi}${so}${t!.start ? ` and it's ${toGo(t!, today)}${place}` : ""}. Plan my trip can fill in ${!filled ? (days === 1 ? "your day" : "the days") : empty === 1 ? "the last one" : "the rest"}: ${SITE}/trips/${t!.id}/map?plan=1`
+          : `${hi}${t!.start ? `${toGo(t!, today)}${place}, and ` : ""}${t!.empty} of your ${plural(t!.days, "day")} ${t!.empty === 1 ? "is" : "are"} still open. Plan my trip can fill ${t!.empty === 1 ? "it" : "them"} in: ${SITE}/trips/${t!.id}/map?plan=1` };
     }
     case "Next trip": {
       const months = Math.max(1, Math.floor(daysBetween(t!.end ?? t!.start!, today) / 30.4));
       const ago = months === 1 ? "a month ago" : months < 12 ? `${months} months ago` : months < 24 ? "a year ago" : `${Math.floor(months / 12)} years ago`;
-      return { do: "Ask where they're going next", because: `${t!.name} is over and there isn't another trip yet.`, message: `${hi}${ago} you were ${place === "your trip" ? "on your trip" : `in ${place}`}. Where to next? ${SITE}/trips/new` };
+      return { wording, do: "Ask where they're going next", because: `${t!.name} is over and there isn't another trip yet.`, message: b ? `${hi}what's next after ${place}? Start it here: ${SITE}/trips/new` : `${hi}${ago} you were ${place === "your trip" ? "on your trip" : `in ${place}`}. Where to next? ${SITE}/trips/new` };
     }
     default: return null;
   }

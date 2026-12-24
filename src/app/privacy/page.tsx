@@ -20,9 +20,10 @@ export default function PrivacyPage() {
         <li><b>Ideas you save.</b> Links you send to Roam from other apps.</li>
         <li><b>How you use the app.</b> While Roam is being tested, Microsoft Clarity records how people move through it (taps, scrolling, which screens) so problems can be found and fixed. What you type is hidden from these recordings.</li>
         <li><b>Help while testing.</b> While Roam is being tested, its maker can open your journey, read only, to help when something goes wrong. Uploaded files are not opened this way.</li>
-        <li><b>Messages from us.</b> Roam&rsquo;s maker may message you about your journeys, inside Roam, by email or through an AI you connected, and sees whether the ones inside Roam or through your AI reached you. Reply stop to an email and the emails end.</li>
+        <li><b>Messages from us.</b> Roam&rsquo;s maker may message you about your journeys, inside Roam, by email or through an AI you connected, and sees whether the ones inside Roam or through your AI reached you, which wording you were sent, and whether you opened Roam, or made or added to a journey, in the weeks after. Reply stop to an email and the emails end.</li>
         <li><b>What you write to us.</b> Messages and pictures you send from Help, and what comes with them: the screen you were on, your device and language, Roam&rsquo;s version, whether you own or were invited to the journey, whether you have paid, any error Roam had just logged, and a code that finds the recording of that visit. Used to answer you and fix Roam. Messages are handled through Featurebase, a support service, which is given your name, email and Roam account id so your answer reaches you.</li>
-        <li><b>Usage counts.</b> The days you open Roam, and how many times a day you use the features that call outside services, so no one can run up the bill.</li>
+        <li><b>How you found Roam.</b> The link, website or journey invite that brought you here, kept as a short name such as &ldquo;Instagram&rdquo; when you ask to create an account.</li>
+        <li><b>Usage counts.</b> The days you open Roam and the last time each day, and how many times a day you use the features that call outside services, so no one can run up the bill.</li>
       </ul>
 
       <h2>Who else sees it</h2>
@@ -42,7 +43,7 @@ export default function PrivacyPage() {
       </ul>
 
       <h2>Cookies</h2>
-      <p>One cookie keeps you signed in. Microsoft Clarity sets cookies so a visit can be followed from screen to screen. There are no advertising cookies.</p>
+      <p>One cookie keeps you signed in. If a link or website brought you here, one cookie remembers which for 30 days. Microsoft Clarity sets cookies so a visit can be followed from screen to screen. There are no advertising cookies.</p>
 
       <p className="mt-8"><Link href="/terms">Terms of use</Link> · <Link href="/">Home</Link></p>
     </LegalPage>

@@ -1,9 +1,21 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
 import { DEV_PREVIEW_PREFIX, devPreviewAllowed } from '@/app/dev/phone/devOnly'
+import { SOURCE_COOKIE, SOURCE_DAYS, sourceOf } from '@/lib/signin/source'
 import { connectorCallAtRoot } from '@/lib/mcp/rootAddress'
 
+/** Where someone new came from, kept from their first page here until they have an account (lib/signin/source). */
 export async function middleware(request: NextRequest) {
+  const res = await route(request);
+  const { pathname: path, searchParams: params, host } = request.nextUrl, page = request.method === 'GET' && (request.headers.get('sec-fetch-dest') ?? 'document') === 'document';
+  // First touch wins, and someone signed in isn't new.
+  if (!page || request.cookies.has(SOURCE_COOKIE) || request.cookies.getAll().some((c) => /^sb-.+-auth-token/.test(c.name))) return res;
+  const source = sourceOf({ path, params, referrer: request.headers.get('referer'), host: request.headers.get('host') ?? host });
+  if (source) res.cookies.set(SOURCE_COOKIE, source, { path: '/', maxAge: SOURCE_DAYS * 86400, httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' });
+  return res;
+}
+
+async function route(request: NextRequest): Promise<NextResponse> {
   // Public, local-only sample screens. These IDs can never identify UUID trips.
   const path = request.nextUrl.pathname;
   // An AI app pointed at the bare address gets the connector (lib/mcp/rootAddress).

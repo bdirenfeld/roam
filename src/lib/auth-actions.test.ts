@@ -6,7 +6,7 @@ vi.mock("@/lib/signin/link", () => ({ sendSignInLink: h.link }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ auth: { signOut: h.signOut, signInWithOtp: h.otp } }) }));
 vi.mock("next/navigation", () => ({ redirect: h.redirect }));
-vi.mock("next/headers", () => ({ cookies: async () => ({}), headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (k === "roam_from" ? { value: "instagram-dm" } : undefined) }), headers: async () => new Headers() }));
 
 import { signInWithEmail, signOut } from "./auth-actions";
 
@@ -22,6 +22,8 @@ describe("a sign-in link by email", () => {
   afterEach(() => vi.unstubAllEnvs());
   it("goes out from Roam, and Supabase's two an hour is never touched", async () => {
     expect(await ask("sent")).toEqual({ sent: true, message: "Check ana@example.com for your sign-in link." });
+    // Sent along, because the link may open in a browser that never saw the outreach link.
+    expect(h.link.mock.calls[0][1]).toMatchObject({ email: "ana@example.com", source: "instagram-dm" });
     expect((await ask("wait")).sent).toBe(false);
     expect(h.otp).not.toHaveBeenCalled();
   });

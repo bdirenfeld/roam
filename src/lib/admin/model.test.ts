@@ -70,19 +70,28 @@ describe("where each person is", () => {
 
 describe("the message", () => {
   it("uses their name, trip and a link that opens the right screen", () => {
-    const s = nextStep(one(person(), [trip({ worked: ["2026-11-01"] })]), T)!;
+    const s = nextStep(one(person(), [trip({ worked: ["2026-11-01"] })]), T, "A")!;
     expect(s.message).toBe("Hi Olivia, 5 months to Italy, and 4 of your 8 days are still open. Plan my trip can fill them in: https://planwithroam.com/trips/t1/map?plan=1");
     expect(s.because).toBe("Added 11 things to Italy, last on 1 Nov. They leave in 5 months.");
   });
   it("reads right for one empty day, no name and no dates", () => {
-    const s = nextStep(one(person({ name: "roam-roan" }), [trip({ filled: 7, worked: ["2026-11-01"], start: null, end: null })]), T)!;
+    const s = nextStep(one(person({ name: "roam-roan" }), [trip({ filled: 7, worked: ["2026-11-01"], start: null, end: null })]), T, "A")!;
     expect(s.message).toContain("Hi there, 1 of your 8 days is still open. Plan my trip can fill it in:");
   });
-  it("never says anything odd to anyone, over 1,000 people", () => {
+  it("has a second wording that reads right at each step", () => {
+    const say = (o: Parameters<typeof person>[0], ts: Parameters<typeof trip>[0][]) => nextStep(one(person(o), ts.map((t) => trip(t))), T, "B")!.message.replace(/: https.*/, "");
+    const w = { worked: ["2026-11-01"] };
+    expect(say({}, [w])).toBe("Hi Olivia, 4 of your 8 days are planned and it's 5 months to Italy. Plan my trip can fill in the rest");
+    expect(say({}, [{ ...w, filled: 7, start: null, end: null }])).toBe("Hi Olivia, 7 of your 8 days are planned. Plan my trip can fill in the last one");
+    expect(say({}, [{ ...w, filled: 0 }])).toBe("Hi Olivia, none of your 8 days are planned yet and it's 5 months to Italy. Plan my trip can fill in the days");
+    expect(say({}, [])).toBe("Hi Olivia, do you have a trip coming up? Put in the place and dates, and Plan my trip can fill in the days");
+    expect(say({ in: false }, [])).toContain("your Roam account is ready and you haven't been in yet. Sign in here");
+  });
+  it("never says anything odd to anyone, in either wording, over 1,000 people", () => {
     const m = buildModel(madeUp(1000, T), T, []);
     let said = 0;
-    for (const p of m.people) {
-      const s = nextStep(p, T);
+    for (const p of m.people) for (const w of ["A", "B"] as const) {
+      const s = nextStep(p, T, w);
       expect(!!s, p.why).toBe((STOPS as readonly string[]).includes(p.why));
       if (!s) continue;
       said++;

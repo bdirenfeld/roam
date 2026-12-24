@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { REPLY_TO } from "@/lib/admin/email";
+import { recordSource } from "./recordSource";
 import { FROM_DEFAULT, sendInviteMail, type InviteMail } from "@/lib/invites/send";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -40,12 +41,14 @@ async function tooMany(db: Admin, email: string, ip: string, now: Date): Promise
 }
 
 /** "failed" means nothing went out, so the old way can still be tried. */
-export async function sendSignInLink(db: Admin, o: { email: string; ip: string; origin: string; key: string; from?: string; now?: Date }): Promise<"sent" | "wait" | "failed"> {
+export async function sendSignInLink(db: Admin, o: { email: string; ip: string; origin: string; key: string; from?: string; now?: Date; source?: string | null }): Promise<"sent" | "wait" | "failed"> {
   try {
     if (await tooMany(db, o.email, o.ip, o.now ?? new Date())) return "wait";
     const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email: o.email });
     const link = readLink(data?.properties?.hashed_token, data?.properties?.verification_type);
     if (error || !link) { console.error("[Roam] sign-in link:", error?.message ?? "no link"); return "failed"; }
+    // Someone new: where they came from is kept now, because the link may open in another browser.
+    if (link.type === "signup" && data.user && o.source !== undefined) await recordSource(db, data.user.id, o.source);
     const url = `${o.origin}/auth/email?${new URLSearchParams({ t: link.token_hash, k: link.type })}`;
     // Resend takes 10 a second from the whole app: in a rush, wait a turn instead of failing.
     for (let turn = 0; ; turn++) {

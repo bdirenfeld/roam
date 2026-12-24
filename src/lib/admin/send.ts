@@ -10,10 +10,11 @@ import { SENT_DAYS } from "./model";
 import { OWN_WORDS, forApp, isStep } from "./note";
 import { adminMail, cleanSubject } from "./email";
 import { MOST } from "./shown";
+import { readWording, saveWithWording } from "./wording";
 
 type Admin = ReturnType<typeof createAdminClient>;
 export type Sent = { sent: string[] } | { error: string; status: number };
-export interface Wanted { id?: unknown; userId?: unknown; tripId?: unknown; step?: unknown; subject?: unknown; body?: unknown }
+export interface Wanted { id?: unknown; userId?: unknown; tripId?: unknown; step?: unknown; subject?: unknown; body?: unknown; wording?: unknown }
 const no = (error: string, status: number): Sent => ({ error, status });
 const FAILED = "Couldn't send that. Try again.", HAD = "Already sent, or they're blocked. Reload the page.";
 const lately = () => new Date(Date.now() - SENT_DAYS * 86400000).toISOString();
@@ -24,7 +25,7 @@ export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Pr
   for (const m of list) {
     const text = cleanBody(m?.body);
     if (!text || !isUuid(m.id) || !isUuid(m.userId) || isAdmin(m.userId) || !isStep(m.step) || !(m.tripId == null || isUuid(m.tripId))) return no("Write a message first.", 400);
-    rows.push({ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, channel: ai ? "ai" : "app", ...forApp(text), ...(ai ? { body: text, button: null } : {}), status: "sent", sent_at: new Date().toISOString() });
+    rows.push({ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, wording: readWording(m.wording), channel: ai ? "ai" : "app", ...forApp(text), ...(ai ? { body: text, button: null } : {}), status: "sent", sent_at: new Date().toISOString() });
   }
   if (!rows.length || rows.length > MOST) return no("Write a message first.", 400);
   const who = rows.map((r) => r.user_id);
@@ -40,7 +41,7 @@ export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Pr
   const fresh = rows.filter((r) => !out.has(r.user_id) && (r.step === OWN_WORDS || !had.has(`${r.user_id} ${r.step}`)));
   // The screen was out of date: say so, never "sent".
   if (!fresh.length) return no(HAD, 409);
-  const { error } = await db.from("admin_messages").upsert(fresh, { onConflict: "id", ignoreDuplicates: true });
+  const { error } = await saveWithWording(fresh, (r) => db.from("admin_messages").upsert(r, { onConflict: "id", ignoreDuplicates: true }));
   return error ? no(FAILED, 503) : { sent: fresh.map((r) => r.id) };
 }
 
@@ -61,7 +62,7 @@ export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promis
   if (!to) return no("They have no email address.", 409);
   if (blocked.data?.length || (m.step !== OWN_WORDS && before.data?.some((b) => b.step === m.step))) return no(HAD, 409);
   // Saved first, so a message that went out is never missing from the history.
-  const saved = await db.from("admin_messages").insert({ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, channel: "email", subject, body, status: "sending" });
+  const saved = await saveWithWording([{ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, wording: readWording(m.wording), channel: "email", subject, body, status: "sending" }], (r) => db.from("admin_messages").insert(r[0]));
   if (saved.error) return no(FAILED, 503);
   const sent = await sendInviteMail(key, adminMail({ to, subject, body }));
   if (!sent.ok) {

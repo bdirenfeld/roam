@@ -54,7 +54,7 @@ describe("the admin", () => {
     expect(await pane().findByText("✓ Sent 24 Dec")).toBeTruthy();
     expect(document.querySelector(".pane .msg")!.textContent).toBe("Hi, Plan my trip can help.24 Dec");
     expect(pane().queryByRole("button", { name: "Send in Roam" })).toBeNull();
-    expect(sent[0]).toMatchObject({ url: "/api/admin/message", body: { messages: [{ step: "Plan", body: "Hi, Plan my trip can help: https://planwithroam.com/trips/new" }] } });
+    expect(sent[0]).toMatchObject({ url: "/api/admin/message", body: { messages: [{ step: "Plan", body: "Hi, Plan my trip can help: https://planwithroam.com/trips/new", wording: "Own" }] } });
   });
   it("never says sent when it wasn't", async () => {
     show(); openPlan();
@@ -70,7 +70,7 @@ describe("the admin", () => {
     expect((pane().getByLabelText("Subject") as HTMLInputElement).value).toBe("Your Roam account");
     fireEvent.click(pane().getByRole("button", { name: "Send email" }));
     expect(await pane().findByText("✓ Sent 24 Dec")).toBeTruthy();
-    expect(sent[0]).toMatchObject({ url: "/api/admin/email", body: { step: "Sign in", subject: "Your Roam account", body: expect.stringContaining("Reply to this if it doesn't work.") } });
+    expect(sent[0]).toMatchObject({ url: "/api/admin/email", body: { step: "Sign in", subject: "Your Roam account", body: expect.stringContaining("https://planwithroam.com"), wording: expect.stringMatching(/^[AB]$/) } });
     expect(document.querySelector(".pane .msg em")!.textContent).toBe("24 Dec · Email");
     fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".rail button")).find((b) => b.textContent!.startsWith("First trip"))!);
     fireEvent.click(pane().getByRole("button", { name: "Email" }));
@@ -113,7 +113,8 @@ describe("the admin", () => {
     expect(document.querySelector(".bt span")!.textContent).toBe(`Send ${n} now?`);
     fireEvent.click(screen.getByRole("button", { name: "Yes, send" }));
     await waitFor(() => expect(document.querySelector(".bt")).toBeNull());
-    const list = sent[0].body.messages as { userId: string }[];
+    const list = sent[0].body.messages as { userId: string; wording: string }[];
+    expect(new Set(list.map((x) => x.wording))).toEqual(new Set(["A", "B"]));
     expect([sent.length, list.length, new Set(list.map((x) => x.userId)).size]).toEqual([1, n, n]);
   });
   it("filters people by where they live, and says who's on a trip", () => {
@@ -132,6 +133,27 @@ describe("the admin", () => {
     fireEvent.click(screen.getByRole("button", { name: "On a trip now" }));
     fireEvent.click(screen.getByRole("button", { name: /^Show / }));
     expect(pane().getByText(/^until /)).toBeTruthy();
+  });
+  it("filters people by where they came from, and says so on the card", () => {
+    show(); fireEvent.click(screen.getByRole("button", { name: "People" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    fireEvent.change(screen.getByLabelText("Came from"), { target: { value: "instagram-dm" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Show / }));
+    expect(document.querySelector(".rail button:last-child small")!.textContent).toBe(String(snapshot.people.filter((p) => p.source === "instagram-dm").length));
+    expect(pane().getByText("Instagram DM")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Filter · 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(screen.getByRole("button", { name: /^Show 120 / })).toBeTruthy();
+  });
+  it("counts what happened after a message, by wording, only once that is known", () => {
+    const p = snapshot.people.find((x) => x.in)!, base = { user: p.id, trip: null, step: "Plan", channel: "email", body: "Second words", status: "sent", on: "2026-12-01", read: false };
+    const messages = [{ ...base, id: "m1", wording: "B", from: "2026-12-01T15:00:00Z", back: "2026-12-03T15:00:00Z", did: null }];
+    const { unmount } = render(<AdminApp snapshot={{ ...snapshot, messages }} today={T} leaveOut={NONE} waiting={0} />); openPlan();
+    expect(screen.queryByText(/^After a message/)).toBeNull(); unmount(); sessionStorage.clear();
+    render(<AdminApp snapshot={{ ...snapshot, messages, tracked: true }} today={T} leaveOut={NONE} waiting={0} />); openPlan();
+    const line = screen.getByRole("button", { name: /^Wording B/ });
+    expect(line.textContent).toBe("Wording B · Email1 sent · 1 came back · 0 planned something");
+    fireEvent.click(line); expect(line.textContent).toContain("Second words");
   });
   it("Block asks first", async () => {
     show();

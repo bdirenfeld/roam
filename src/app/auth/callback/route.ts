@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isNew, recordSource } from "@/lib/signin/recordSource";
+import { SOURCE_COOKIE } from "@/lib/signin/source";
 import { claimInvites, landingAfterSignIn } from "@/lib/invites/claim";
 
 export async function GET(request: Request) {
@@ -72,6 +74,9 @@ export async function GET(request: Request) {
   let invited: string | null = null;
   try { invited = await claimInvites(createAdminClient(), data.user.id, data.user.email); }
   catch (e) { console.error("[auth/callback] claiming invites failed:", e); }
+
+  // Someone new: where they came from. An emailed link has usually kept it already (lib/signin/link).
+  if (isNew(data.user.created_at)) await recordSource(createAdminClient(), data.user.id, cookieStore.get(SOURCE_COOKIE)?.value, !!invited || next.startsWith("/journey/"));
 
   // landingAfterSignIn also refuses anything but a relative path (no open redirect).
   return NextResponse.redirect(`${origin}${landingAfterSignIn(next, invited)}`);

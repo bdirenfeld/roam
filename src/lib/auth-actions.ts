@@ -6,6 +6,7 @@ import { cookies, headers } from "next/headers";
 import { siteUrl } from "@/lib/siteUrl";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendSignInLink } from "@/lib/signin/link";
+import { SOURCE_COOKIE } from "@/lib/signin/source";
 import { directGoogleHost, GOOGLE_COOKIE, startGoogle } from "@/lib/googleSignIn";
 
 // The live address, a branch's own test address, or localhost (lib/siteUrl).
@@ -84,7 +85,7 @@ export async function signInWithEmail(email: string, next?: string): Promise<{ s
   const key = process.env.RESEND_API_KEY;
   if (key) {
     const ip = ((await headers()).get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
-    const how = await sendSignInLink(createAdminClient(), { email: clean, ip, origin: (await returnTo()).replace(/\/auth\/callback$/, ""), key });
+    const how = await sendSignInLink(createAdminClient(), { email: clean, ip, origin: (await returnTo()).replace(/\/auth\/callback$/, ""), key, source: (await cookies()).get(SOURCE_COOKIE)?.value ?? null });
     if (how === "sent") return sent;
     if (how === "wait") return { sent: false, message: "Too many links asked for. Try again in an hour." };
   }

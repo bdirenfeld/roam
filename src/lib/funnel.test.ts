@@ -23,6 +23,7 @@ describe("funnel events", () => {
   it("reads the short links' utm_source and falls back to direct", () => {
     expect(sourceFromSearch("?utm_source=instagram")).toBe("instagram");
     expect(sourceFromSearch("utm_source=Reddit&x=1")).toBe("reddit");
+    expect(sourceFromSearch("?from=ig-dm")).toBe("instagram-dm");
     expect(sourceFromSearch("")).toBe("direct");
     expect(sourceFromSearch("?utm_source=")).toBe("direct");
     expect(sourceFromSearch("?utm_source=<script>")).toBe("direct");

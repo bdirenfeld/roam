@@ -42,6 +42,12 @@ describe("what the person sees", () => {
     expect(noteToShow(row(), [trip()], false, "2026-12-26")!.body).toContain("9 days to Tuscany");
     expect(noteToShow(row(), [trip()], false, "2027-01-03")!.body).toContain("1 day to Tuscany");
   });
+  it("counts down in the second wording too", () => {
+    const m = buildModel(snap([person()], [fxTrip({ id: ID, start: "2027-01-04", end: "2027-01-11", worked: ["2026-11-01"] })]), "2026-12-24", []);
+    const { body } = forApp(nextStep(m.people[0], "2026-12-24", "B")!.message);
+    expect(body).toContain("it's 11 days to Italy");
+    expect(noteToShow(row({ body }), [trip()], false, "2026-12-26")!.body).toContain("it's 9 days to Italy");
+  });
   it("is nothing while they are away, unless Brennan wrote it himself", () => {
     expect(noteToShow(row(), [trip()], false, "2027-01-04")).toBeNull();
     expect(noteToShow(row({ step: "Note", trip_id: null, link: null, body: "Carnival is tonight." }), [trip()], false, "2027-01-05")!.body).toBe("Carnival is tonight.");

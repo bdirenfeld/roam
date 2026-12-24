@@ -6,6 +6,8 @@
 //
 // Names are the funnel's stages, in order. Add a stage only when a question
 // needs it; a tag nobody reads is clutter in the dashboard too.
+import { cleanSource } from "@/lib/signin/source";
+
 export const FUNNEL = {
   landingView: "landing_view",
   landingDemo: "landing_demo", // "See a real trip" tapped
@@ -56,7 +58,7 @@ export function funnelEvent(name: FunnelEvent, win: ClarityWindow | undefined = 
  *  short links land on `/?utm_source=…`. Direct visits are tagged "direct" so
  *  the filter has a value to pick. */
 export function sourceFromSearch(search: string): string {
-  const v = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("utm_source")?.trim().toLowerCase();
+  const p = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search), v = (cleanSource(p.get("from")) ?? p.get("utm_source"))?.trim().toLowerCase();
   return v && /^[a-z0-9_-]{1,32}$/.test(v) ? v : "direct";
 }
 

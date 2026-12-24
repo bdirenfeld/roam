@@ -6,14 +6,18 @@ import { addressOf } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectFor } from "@/lib/admin/email";
 import { approvable, nextText, onText, waysTo, type By } from "@/lib/admin/shown";
+import { BY_NAME, DONE, UNKNOWN, WITHIN_DAYS, cameBack, didIt, resultsFor } from "@/lib/admin/results";
+import { OWN } from "@/lib/admin/wording";
+import { sourceName } from "@/lib/signin/source";
 import NoteCard from "@/components/notes/NoteCard";
 import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, Face, Row } from "./bits";
 
 export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock", value?: string) => Promise<string | null>;
 const BY: { by: By; label: string; send: string }[] = [{ by: "app", label: "In Roam", send: "Send in Roam" }, { by: "email", label: "Email", send: "Send email" }, { by: "ai", label: "AI", send: "Send to their AI" }];
-export interface Outgoing { p: Person; step: string; body: string; by: By; subject?: string }
+export interface Outgoing { p: Person; step: string; body: string; by: By; subject?: string; wording?: string }
 export type Send = (list: Outgoing[]) => Promise<string | null>;
+const dayOf = (at: string) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
 export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void }) {
   const [n, setN] = useState(60);
@@ -45,9 +49,22 @@ export function ApproveAll({ rows, list, today, send }: { rows: Person[]; list: 
       <button type="button" className="go" disabled={busy || !go.length} onClick={() => {
         if (!sure) { setErr(""); setSure(true); return; }
         setBusy(true);
-        void send(go.map((p) => ({ p, step: p.why, body: nextStep(p, today)!.message, by: "app" as const }))).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); });
+        void send(go.map((p) => { const s = nextStep(p, today)!; return { p, step: p.why, body: s.message, by: "app" as const, wording: s.wording }; })).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); });
       }}>{sure ? "Yes, send" : "Approve all"}</button>
     </div>
+  );
+}
+
+/** What people at this step did after each message, by wording and by how it was sent. A line opens the words. */
+export function AfterMessage({ m, step }: { m: Model; step: string }) {
+  const [open, setOpen] = useState<string | null>(null), rows = m.tracked && (STOPS as readonly string[]).includes(step) ? resultsFor(m, step) : [];
+  if (!rows.length) return null;
+  return (
+    <><h3>After a message, {WITHIN_DAYS} days</h3><div className="bx">{rows.map((r) => { const k = `${r.wording} ${r.channel}`; return (
+      <button key={k} type="button" className="rw" aria-expanded={open === k} onClick={() => setOpen(open === k ? null : k)}>
+        <span>{r.wording === OWN ? "Own words" : r.wording === UNKNOWN ? "Unknown wording" : `Wording ${r.wording}`} · {BY_NAME[r.channel] ?? r.channel}<em>{r.sent} sent{r.seen === null ? "" : ` · ${r.seen} seen`} · {r.back} came back · {r.did} {DONE[step]}</em>{open === k && <em>{r.body}</em>}</span>
+      </button>
+    ); })}</div></>
   );
 }
 
@@ -60,7 +77,9 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
   const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectFor(step ? p.why : OWN_WORDS, p.main?.name));
   const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note);
   const run = (a: Parameters<Act>[1], v?: string) => { setBusy(true); setErr(""); void act(p, a, v).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); }); };
-  const deliver = (kind: string) => { setBusy(true); setErr(""); void send([{ p, step: kind, body: text, by, ...(mail ? { subject } : {}) }]).then((e) => { setBusy(false); setErr(e ?? ""); if (!e) { setLook(false); setWriting(false); if (kind === OWN_WORDS) setText(""); } }); };
+  // Changed words count for neither wording.
+  const asWritten = !!step && text.trim() === step.message.trim() && (!mail || subject.trim() === subjectFor(p.why, p.main?.name));
+  const deliver = (kind: string) => { setBusy(true); setErr(""); void send([{ p, step: kind, body: text, by, wording: kind !== OWN_WORDS && asWritten ? step.wording : OWN, ...(mail ? { subject } : {}) }]).then((e) => { setBusy(false); setErr(e ?? ""); if (!e) { setLook(false); setWriting(false); if (kind === OWN_WORDS) setText(""); } }); };
   const how = ways.length > 1 && <div className="way" role="group" aria-label="Send by">{ways.map((w) => <button key={w.by} type="button" aria-pressed={by === w.by} disabled={busy} onClick={() => { setLook(false); setBy(w.by); }}>{w.label}</button>)}</div>;
   const box = <>{how}{look && by === "app" ? <div className="look"><NoteCard note={forApp(text)} onClose={() => setLook(false)} /></div> : <>{mail && <input aria-label="Subject" value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />}<textarea rows={6} aria-label="Message" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} /></>}</>;
   const go = (kind: string) => <button type="button" className="go" disabled={busy || !text.trim() || (mail && (!subject.trim() || !p.email))} onClick={() => deliver(kind)}>{BY.find((w) => w.by === by)!.send}</button>;
@@ -90,6 +109,7 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
         {p.now && <Row icon="flight" label={`On ${p.now.title || p.now.place || "a trip"}`} value={p.now.end ? `until ${dm(p.now.end)}` : ""} />}
         {addressOf(p.lives) && <Row icon="home" label={addressOf(p.lives)} />}
         {p.lives?.passport && <Row icon="badge" label={p.lives.passport} value="Passport" />}
+        {p.source && <Row icon="pin" label={sourceName(p.source)} value="Came from" />}
         {p.ai && <Row icon="link" label="AI connected" />}
         {p.errors > 0 && <Row icon="alert" label={`${p.errors} ${p.errors === 1 ? "error" : "errors"} in 30 days`} rust />}
         {p.guestOn && <Row icon="people" label={`Guest on ${p.guestOn}`} />}
@@ -97,7 +117,7 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
       {p.trips.length > 0 && <div className="bx">{p.trips.map((t) => (
         <button key={t.id} type="button" className="rw" onClick={() => openTrip(t)}><Cover src={t.cover} /><span>{t.name}<em>{t.start ? `${rangeLabel(t.start, t.end ?? t.start)} · ${t.filled} of ${t.days} days` : "No dates"}</em></span><i aria-hidden="true">›</i></button>
       ))}</div>}
-      {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.channel === "email" ? " · Email" : x.channel === "ai" ? " · AI" : ""}{x.read ? " · Seen" : ""}</em></span></div>)}</div>}
+      {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.channel === "email" ? " · Email" : x.channel === "ai" ? " · AI" : ""}{x.read ? " · Seen" : ""}{cameBack(x) ? ` · Back ${dm(dayOf(x.back!))}` : ""}{didIt(x) && DONE[x.step] ? ` · ${DONE[x.step].replace(/^./, (c) => c.toUpperCase())}` : ""}</em></span></div>)}</div>}
       {!step && p.in && p.why !== "Suspicious" && (writing
         ? <div className="bx actn">{box}{go(OWN_WORDS)}<div className="also">{see}<button type="button" onClick={() => { setWriting(false); setLook(false); }}>Cancel</button></div></div>
         : <button type="button" className="sec" onClick={() => setWriting(true)}>Write a message</button>)}
