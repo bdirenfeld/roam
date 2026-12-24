@@ -44,6 +44,55 @@ describe("the admin", () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1].body).toMatchObject({ action: "skip", value: "Plan" });
   });
+  const openPlan = () => fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".sk")).find((b) => b.textContent!.startsWith("Plan"))!);
+  it("sends the words on screen, once, and keeps them in the history", async () => {
+    show(); openPlan();
+    fireEvent.change(pane().getByLabelText("Message"), { target: { value: "Hi, Plan my trip can help: https://planwithroam.com/trips/new" } });
+    fireEvent.click(pane().getByRole("button", { name: "Preview" }));
+    expect(pane().getByRole("dialog", { name: "Message from Roam" }).textContent).toContain("Hi, Plan my trip can help.");
+    fireEvent.click(pane().getByRole("button", { name: "Send in Roam" }));
+    expect(await pane().findByText("✓ Sent 24 Dec")).toBeTruthy();
+    expect(document.querySelector(".pane .msg")!.textContent).toBe("Hi, Plan my trip can help.24 Dec");
+    expect(pane().queryByRole("button", { name: "Send in Roam" })).toBeNull();
+    expect(sent[0]).toMatchObject({ url: "/api/admin/message", body: { messages: [{ step: "Plan", body: "Hi, Plan my trip can help: https://planwithroam.com/trips/new" }] } });
+  });
+  it("never says sent when it wasn't", async () => {
+    show(); openPlan();
+    reply = () => new Response(JSON.stringify({ error: "Couldn't send that. Try again." }), { status: 503 });
+    fireEvent.click(pane().getByRole("button", { name: "Send in Roam" }));
+    expect((await pane().findByRole("alert")).textContent).toBe("Couldn't send that. Try again.");
+    expect(pane().getByRole("button", { name: "Send in Roam" })).toBeTruthy();
+  });
+  it("Approve all asks first, then sends one each", async () => {
+    show(); openPlan();
+    const n = Number(/^(\d+) messages ready$/.exec(document.querySelector(".bt span")!.textContent!)![1]);
+    // One box, not two: a shared key once drew it twice.
+    expect(document.querySelectorAll(".bt")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Approve all" }));
+    expect(sent).toHaveLength(0);
+    expect(document.querySelector(".bt span")!.textContent).toBe(`Send ${n} now?`);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, send" }));
+    await waitFor(() => expect(document.querySelector(".bt")).toBeNull());
+    const list = sent[0].body.messages as { userId: string }[];
+    expect([sent.length, list.length, new Set(list.map((x) => x.userId)).size]).toEqual([1, n, n]);
+  });
+  it("filters people by where they live, and says who's on a trip", () => {
+    show(); openPlan();
+    const everyone = () => document.querySelector<HTMLElement>(".rail button:last-child")!;
+    fireEvent.click(everyone());
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    fireEvent.change(screen.getByLabelText("City"), { target: { value: "London, Ontario" } });
+    const n = Number(/^Show ([\d,]+) /.exec(screen.getByRole("button", { name: /^Show / }).textContent!)![1].replace(",", ""));
+    fireEvent.click(screen.getByRole("button", { name: /^Show / }));
+    expect(n).toBeGreaterThan(0);
+    expect(everyone().querySelector("small")!.textContent).toBe(String(n));
+    expect(pane().getByText("London, Ontario, Canada")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Filter · 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "On a trip now" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Show / }));
+    expect(pane().getByText(/^until /)).toBeTruthy();
+  });
   it("Block asks first", async () => {
     show();
     fireEvent.click(screen.getByRole("button", { name: "People" }));

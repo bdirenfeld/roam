@@ -27,6 +27,9 @@ const ICONS = {
   bag: "M4 7h16v12H4zM9 7V5h6v2M4 12h16",
   mail: "M4 6h16v12H4zM4 7l8 6 8-6",
   link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+  home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
+  pin: "M12 21s6.5-5.8 6.5-11a6.5 6.5 0 1 0-13 0c0 5.2 6.5 11 6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z",
+  badge: "M6 3h12v18H6zM12 11a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 16h6",
   alert: "M12 4 3 19h18zM12 10v4M12 16.5v.5",
 } as const;
 export function Icon({ name }: { name: keyof typeof ICONS }) {

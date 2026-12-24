@@ -131,7 +131,7 @@ Something wrong with a payment? Open **Help** and send us a message.
 ### 11. Your account
 
 - **Sign in** with Google, or ask for a sign-in link by email. There is no password to remember.
-- **Profile** (your photo, top right) holds your home airport, home country, passport country and home address. Tap **Edit**, then **Save**. Only you see your home address.
+- **Profile** (your photo, top right) holds your home airport, home country, passport country and home address. Tap **Edit**, then **Save**.
 - **Archive a journey** to put it away without losing it. **Delete** removes it for good; there is no undo.
 - **Delete your account** from Profile. This deletes every journey, place, note and file of yours, and your sign-in. It cannot be undone. Journeys other people invited you to are not affected.
 

@@ -79,7 +79,7 @@ export function homeCountryName(raw: string | null | undefined): string | null {
     if (c) return COUNTRY_ALIASES[c.name.toLowerCase()] ?? c.name.toLowerCase();
     if (BY_COUNTRY[p]) return p;
   }
-  if (/(toronto|ontario|gta|quebec|montr[eé]al|vancouver)/i.test(raw)) return "canada";
+  if (/\b(toronto|ontario|gta|quebec|montr[eé]al|vancouver)\b/i.test(raw)) return "canada";
   return null;
 }
 

@@ -3,11 +3,13 @@
  * (admin_snapshot, migration 041) and everything on screen is worked out here.
  */
 import { SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
+import type { Lives } from "./lives";
 import { daysBetween, dm, monthsIn, shareOf, span, within } from "./period";
 
 export interface SnapPerson {
   id: string; name: string | null; email: string | null; joined: string; in: boolean; active: string[]; home: string | null; ai: boolean; errors: number;
   flag: "flagged" | "cleared" | null; blocked: string | null; skipped: string | null; skippedAt: string | null; repliesDone: string | null; note: string | null;
+  lives?: Lives;
 }
 export interface SnapTrip {
   id: string; owner: string; title: string | null; place: string | null; start: string | null; end: string | null; made: string; cover: string | null; party: number | null;
@@ -15,9 +17,11 @@ export interface SnapTrip {
 }
 export interface Sale { user: string; plan: string; amount: number; currency: string | null; on: string }
 export interface Cost { month: string; what: string; amount: number; currency: string }
+/** Something Brennan sent someone. `read` = they closed it, answered it or used its button. */
+export interface SnapMessage { id: string; user: string; trip: string | null; step: string; channel: string; body: string; status: string; on: string; read: boolean }
 export interface Snapshot {
   people: SnapPerson[]; trips: SnapTrip[]; guests: { user: string; trip: string }[]; sales: Sale[]; costs: Cost[];
-  messages: unknown[]; replies: { user: string; trip: string | null; body: string; at: string }[];
+  messages: SnapMessage[]; replies: { user: string; trip: string | null; body: string; at: string }[];
 }
 
 /** One each, in the order people use Roam. */
@@ -30,12 +34,16 @@ export type Phase = "Away now" | "Upcoming" | "Past" | "No dates";
 export interface Trip extends SnapTrip { name: string; country: string; who: Person; phase: Phase; empty: number; last: string }
 export interface Person extends SnapPerson {
   label: string; trips: Trip[]; last: string | null; sample: boolean; guestOn: string | null; paid: boolean;
-  why: Why; main: Trip | null; reached: number; worked: string[]; suspicion: string | null; skip: boolean;
+  why: Why; main: Trip | null; reached: number; worked: string[]; suspicion: string | null; skip: boolean; messages: SnapMessage[]; messaged: SnapMessage | null;
+  /** The trip they are on today, their own or one they are a guest on. */
+  now: SnapTrip | null;
 }
 export interface Model { today: string; first: string; people: Person[]; trips: Trip[]; sales: Sale[]; costs: Cost[]; byId: Map<string, Person> }
 
 /** Quiet for this long after one day of planning = stuck. */
 export const QUIET_DAYS = 14;
+/** Someone messaged about a step isn't asked again for this long. */
+export const SENT_DAYS = 14;
 /** Leaving within this many days with empty days = stuck. */
 export const SOON_DAYS = 42;
 /** Home for less than this: leave them alone. */
@@ -73,8 +81,8 @@ function whyOf(p: Person, today: string): { why: Why; main: Trip | null } {
   if (p.suspicion) return { why: "Suspicious", main };
   if (!p.in) return { why: "Sign in", main };
   if (!p.trips.length) return { why: p.guestOn ? "Guests" : "First trip", main };
-  // Someone who is away is never stuck, whatever else they have started.
-  if (ahead.some((t) => t.phase === "Away now")) return { why: "Doing well", main };
+  // Someone who is away is never stuck, whatever else they have started, on their own trip or as a guest.
+  if (p.now) return { why: "Doing well", main };
   if (ahead.length) {
     if (!p.trips.some((t) => t.planned + t.saved > 0)) return { why: "First trip", main };
     const stuck = ahead.find((t) => planStuck(t, today));
@@ -106,7 +114,7 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     const label = p.name || p.email || "Someone";
     const suspicion = p.blocked ? "Blocked" : p.flag === "cleared" ? null : p.flag === "flagged" ? "Flagged by you"
       : RUDE.test(label) || RUDE.test(p.email ?? "") ? "Offensive name" : THROWAWAY.test(p.email ?? "") ? "Throwaway email address" : null;
-    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false });
+    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false, messages: [], messaged: null, now: null });
   }
   const trips: Trip[] = [];
   for (const t of s.trips) {
@@ -117,12 +125,18 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     const trip: Trip = { ...t, worked, name: t.title || t.place || "Untitled", country: countryOf(t.place), who, phase: phaseOf(t, today), empty: Math.max(0, t.days - t.filled), last: worked[worked.length - 1] ?? t.made };
     who.trips.push(trip); trips.push(trip);
   }
+  for (const x of s.messages) byId.get(x.user)?.messages.push(x);
+  const awayOn = (t: SnapTrip | undefined) => (t && !t.archived && t.title !== SAMPLE_TITLE && phaseOf(t, today) === "Away now" ? t : null);
+  for (const g of s.guests) { const p = byId.get(g.user); if (p) p.now = awayOn(titles.get(g.trip)) ?? p.now; }
   const people = Array.from(byId.values());
   for (const p of people) {
+    p.now = p.trips.find((t) => awayOn(t)) ?? p.now;
     p.worked = Array.from(new Set(p.trips.flatMap((t) => t.worked))).sort();
     Object.assign(p, whyOf(p, today));
     p.reached = reachedOf(p, today);
     p.skip = !!p.skipped && p.skipped === p.why;
+    p.messages.sort((a, b) => b.on.localeCompare(a.on));
+    p.messaged = p.messages.find((x) => x.step === p.why && daysBetween(x.on, today) < SENT_DAYS) ?? null;
   }
   const first = people.reduce((a, p) => (p.joined < a ? p.joined : a), today);
   return { today, first, people, trips, sales, costs: s.costs, byId };
@@ -192,7 +206,7 @@ export function stateOf(p: Person): { text: string; act: boolean } {
     case "Plan": return { text: `${p.trips.length > 1 ? `${t!.name}: ` : ""}${t!.empty} of ${plural(t!.days, "day")} empty`, act: true };
     case "Next trip": return { text: "Trip over", act: true };
     case "Guests": return { text: `Guest on ${p.guestOn}`, act: false };
-    default: return { text: t?.phase === "Away now" ? "On the trip" : t?.phase === "Past" ? "Just back" : "Doing well", act: false };
+    default: return { text: p.now ? "On the trip" : t?.phase === "Past" ? "Just back" : "Doing well", act: false };
   }
 }
 
@@ -220,6 +234,9 @@ export function nextStep(p: Person, today: string): { because: string; message: 
     default: return null;
   }
 }
+
+/** Has a message waiting for Brennan's yes. Someone who never got in can't see one in Roam. */
+export const ready = (p: Person, today: string): boolean => p.in && !p.skip && !p.messaged && !!nextStep(p, today);
 
 /** The lists on People. */
 export const inList = (p: Person, list: string, today: string): boolean =>

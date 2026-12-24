@@ -8,17 +8,19 @@ export const metadata = { title: "Privacy · Roam" };
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy" updated="8 October 2026">
+    <LegalPage title="Privacy" updated="24 December 2026">
       <p>Roam is a travel planner. This page says what it keeps about you, why, and how to take it back.</p>
 
       <h2>What Roam keeps</h2>
       <ul>
         <li><b>Your sign-in.</b> Your name, email address and profile picture from Google, or your email address if you sign in by email. Nothing else from your Google account.</li>
         <li><b>Your journeys.</b> Destinations, dates, the places you save, the days you plan, notes, budgets, travellers&rsquo; names and ages, and the entry requirements Roam looks up for you.</li>
+        <li><b>Where you live.</b> Your home city, home country, home airport, passport country and home address, if you add them. Used for flights, the drive to the airport, holidays, currency and entry rules. Roam&rsquo;s maker can see them and uses them to send you messages that fit.</li>
         <li><b>Files you attach.</b> Booking confirmations and tickets you upload, stored privately and shown only to you and the people you share the journey with.</li>
         <li><b>Ideas you save.</b> Links you send to Roam from other apps.</li>
         <li><b>How you use the app.</b> While Roam is being tested, Microsoft Clarity records how people move through it (taps, scrolling, which screens) so problems can be found and fixed. What you type is hidden from these recordings.</li>
         <li><b>Help while testing.</b> While Roam is being tested, its maker can open your journey, read only, to help when something goes wrong. Uploaded files are not opened this way.</li>
+        <li><b>Messages from us.</b> Roam&rsquo;s maker may send you a message inside Roam about your journeys, and sees whether you opened it.</li>
         <li><b>What you write to us.</b> Messages and pictures you send from Help, and what comes with them: the screen you were on, your device and language, Roam&rsquo;s version, whether you own or were invited to the journey, whether you have paid, any error Roam had just logged, and a code that finds the recording of that visit. Used to answer you and fix Roam. Messages are handled through Featurebase, a support service, which is given your name, email and Roam account id so your answer reaches you.</li>
         <li><b>Usage counts.</b> The days you open Roam, and how many times a day you use the features that call outside services, so no one can run up the bill.</li>
       </ul>

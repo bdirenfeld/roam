@@ -97,3 +97,9 @@ describe("rates and signs for a home that is not Canada", () => {
     expect(unitName("EUR")).toBe("euros");
   });
 });
+
+describe("a home typed as a city", () => {
+  it("is Canada for the ones Roam knows, and only as a whole word", () => {
+    expect(["Toronto", "Vancouver BC", "the GTA", "Torontonia"].map(homeCountryName)).toEqual(["canada", "canada", "canada", null]);
+  });
+});

@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { cleanTripId } from "@/lib/adminView";
 import { agendaOrder } from "@/lib/agendaOrder";
 import { cardTimes } from "@/lib/cardTime";
+import { isShipMarker } from "@/lib/plan/cruiseDays";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ tri
   const cards = rows.map((x) => ({ ...x, place: (x.place_id && places.get(x.place_id)) || null }));
   const name = (x: (typeof cards)[number]) => x.place?.title || (typeof x.details?.title === "string" && x.details.title) || "Untitled";
   return NextResponse.json({
+    // On a cruise the ship is the stay.
+    ship: cards.some((x) => x.status === "in_itinerary" && isShipMarker(x as unknown as Parameters<typeof isShipMarker>[0])),
     days: ((d.data ?? []) as { id: string; date: string }[]).map((day) => ({
       date: day.date,
       items: cards.filter((x) => x.day_id === day.id && x.status === "in_itinerary").sort(agendaOrder).map((x) => ({ at: cardTimes(x).start?.slice(0, 5) ?? "", name: name(x) })),

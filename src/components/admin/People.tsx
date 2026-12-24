@@ -1,13 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { nextStep, stateOf, type Model, type Person, type Trip } from "@/lib/admin/model";
+import { STOPS, nextStep, ready, stateOf, type Model, type Person, type Trip } from "@/lib/admin/model";
+import { addressOf } from "@/lib/admin/lives";
+import { OWN_WORDS, forApp } from "@/lib/admin/note";
+import NoteCard from "@/components/notes/NoteCard";
 import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, Face, Row } from "./bits";
 
 export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock", value?: string) => Promise<string | null>;
+export interface Outgoing { p: Person; step: string; body: string }
+export type Send = (list: Outgoing[]) => Promise<string | null>;
 export const onText = (p: Person, today: string) => (!p.last ? "Never" : p.last === today ? "Today" : dm(p.last));
-const nextText = (p: Person, today: string) => (p.skip ? "Not now" : p.why === "Suspicious" ? (p.blocked ? "–" : "Decide") : nextStep(p, today)?.do ?? "–");
+const nextText = (p: Person, today: string) => (p.skip ? "Not now" : p.messaged ? "✓ Sent" : p.why === "Suspicious" ? (p.blocked ? "–" : "Decide") : nextStep(p, today)?.do ?? "–");
 
 export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void }) {
   const [n, setN] = useState(60);
@@ -17,23 +22,43 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
     return <><div className="bx flat">{shown.map((p) => { const s = stateOf(p); return (
-      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `On ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div><div className="l"><em className={s.act ? "warn" : ""}>{s.text}</em></div></div></button>
+      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `On ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div><div className="l"><em className={p.messaged ? "up" : s.act ? "warn" : ""}>{p.messaged ? "✓ Sent" : s.text}</em></div></div></button>
     ); })}</div>{more}</>;
   }
-  return <><table className="pt"><thead><tr><th>Person</th><th>Where they are</th><th>Next step</th><th>Last on</th></tr></thead><tbody>
+  return <><table className="pt"><thead><tr><th>Person</th><th>Where they are</th><th>City</th><th>Province</th><th>Country</th><th>Next step</th><th>Last on</th></tr></thead><tbody>
     {shown.map((p) => { const s = stateOf(p); return (
       <tr key={p.id} className={p === sel ? "sel" : ""} onClick={() => pick(p)}>
-        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className={s.act ? "warn" : ""}>{s.text}</td><td>{nextText(p, m.today)}</td><td className="s">{onText(p, m.today)}</td>
+        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className={s.act ? "warn" : ""}>{s.text}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td><td>{nextText(p, m.today)}</td><td className="s">{onText(p, m.today)}</td>
       </tr>); })}
   </tbody></table>{more}</>;
 }
 
+/** Every message on this list, approved together. Asks once more before it sends. */
+export function ApproveAll({ rows, list, today, send }: { rows: Person[]; list: string; today: string; send: Send }) {
+  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+  const go = (STOPS as readonly string[]).includes(list) ? rows.filter((p) => ready(p, today)).slice(0, 200) : [];
+  if (go.length < 2 && !err) return null;
+  return (
+    <div className="bt"><span>{err ? <b className="dn" role="alert">{err}</b> : sure ? `Send ${go.length} now?` : `${go.length} messages ready`}</span>
+      {sure && <button type="button" className="sec" onClick={() => setSure(false)}>Cancel</button>}
+      <button type="button" className="go" disabled={busy || !go.length} onClick={() => {
+        if (!sure) { setErr(""); setSure(true); return; }
+        setBusy(true);
+        void send(go.map((p) => ({ p, step: p.why, body: nextStep(p, today)!.message }))).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); });
+      }}>{sure ? "Yes, send" : "Approve all"}</button>
+    </div>
+  );
+}
+
 /** One person: who they are, where they are stuck, what to say, and what Brennan has decided. */
-export function PersonCard({ m, p, act, openTrip }: { m: Model; p: Person; act: Act; openTrip: (t: Trip) => void }) {
-  const step = nextStep(p, m.today);
+export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person; act: Act; send: Send; openTrip: (t: Trip) => void }) {
+  const step = nextStep(p, m.today), [look, setLook] = useState(false), [writing, setWriting] = useState(false);
   const [text, setText] = useState(step?.message ?? ""), [copied, setCopied] = useState(false), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note);
   const run = (a: Parameters<Act>[1], v?: string) => { setBusy(true); setErr(""); void act(p, a, v).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); }); };
+  const deliver = (kind: string) => { setBusy(true); setErr(""); void send([{ p, step: kind, body: text }]).then((e) => { setBusy(false); setErr(e ?? ""); if (!e) { setLook(false); setWriting(false); if (kind === OWN_WORDS) setText(""); } }); };
+  const box = look ? <div className="look"><NoteCard note={forApp(text)} onClose={() => setLook(false)} /></div> : <textarea rows={6} aria-label="Message" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} />;
+  const see = <button type="button" disabled={!text.trim()} onClick={() => setLook(!look)}>{look ? "Edit" : "Preview"}</button>;
   const copy = () => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }, () => setErr("Couldn't copy. Select the message and copy it."));
   return (
     <>
@@ -48,15 +73,19 @@ export function PersonCard({ m, p, act, openTrip }: { m: Model; p: Person; act: 
       )}
       {step && (
         <div className="bx actn"><h4>Stuck at: {p.why}</h4><p>{step.because}</p>
-          {p.skip ? <button type="button" className="sec" disabled={busy} onClick={() => run("unskip")}>Bring this back</button> : <>
-            <textarea rows={6} aria-label="Message" value={text} onChange={(e) => setText(e.target.value)} />
-            <button type="button" className="go" disabled={!text.trim()} onClick={copy}>{copied ? "Copied" : "Copy message"}</button>
-            <button type="button" className="sec" disabled={busy} onClick={() => run("skip", p.why)}>Not now</button>
+          {p.skip ? <button type="button" className="sec" disabled={busy} onClick={() => run("unskip")}>Bring this back</button> : p.messaged ? <p className="up">✓ Sent {dm(p.messaged.on)}</p> : <>
+            {box}
+            {/* Someone who never got in can't see a message inside Roam. */}
+            {p.in && <button type="button" className="go" disabled={busy || !text.trim()} onClick={() => deliver(p.why)}>Send in Roam</button>}
+            <div className="also">{p.in && see}<button type="button" disabled={!text.trim()} onClick={copy}>{copied ? "Copied" : "Copy"}</button><button type="button" disabled={busy} onClick={() => run("skip", p.why)}>Not now</button></div>
           </>}
         </div>
       )}
       <div className="bx">
         <Row icon="mail" label={p.email ?? "No email"} value={p.paid ? "Customer" : "Free"} />
+        {p.now && <Row icon="flight" label={`On ${p.now.title || p.now.place || "a trip"}`} value={p.now.end ? `until ${dm(p.now.end)}` : ""} />}
+        {addressOf(p.lives) && <Row icon="home" label={addressOf(p.lives)} />}
+        {p.lives?.passport && <Row icon="badge" label={p.lives.passport} value="Passport" />}
         {p.ai && <Row icon="link" label="AI connected" />}
         {p.errors > 0 && <Row icon="alert" label={`${p.errors} ${p.errors === 1 ? "error" : "errors"} in 30 days`} rust />}
         {p.guestOn && <Row icon="people" label={`Guest on ${p.guestOn}`} />}
@@ -64,6 +93,10 @@ export function PersonCard({ m, p, act, openTrip }: { m: Model; p: Person; act: 
       {p.trips.length > 0 && <div className="bx">{p.trips.map((t) => (
         <button key={t.id} type="button" className="rw" onClick={() => openTrip(t)}><Cover src={t.cover} /><span>{t.name}<em>{t.start ? `${rangeLabel(t.start, t.end ?? t.start)} · ${t.filled} of ${t.days} days` : "No dates"}</em></span><i aria-hidden="true">›</i></button>
       ))}</div>}
+      {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.read ? " · Seen" : ""}</em></span></div>)}</div>}
+      {!step && p.in && p.why !== "Suspicious" && (writing
+        ? <div className="bx actn">{box}<button type="button" className="go" disabled={busy || !text.trim()} onClick={() => deliver(OWN_WORDS)}>Send in Roam</button><div className="also">{see}<button type="button" onClick={() => { setWriting(false); setLook(false); }}>Cancel</button></div></div>
+        : <button type="button" className="sec" onClick={() => setWriting(true)}>Write a message</button>)}
       {noting ? <><textarea rows={3} placeholder="Note" aria-label="Note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />{note.trim() !== (p.note ?? "") && <button type="button" className="sec" disabled={busy} onClick={() => run("note", note)}>Save note</button>}</>
         : <button type="button" className="sec" onClick={() => setNoting(true)}>Add a note</button>}
       {p.why !== "Suspicious" && <button type="button" className="sec" disabled={busy} onClick={() => run("flag")}>Flag as suspicious</button>}

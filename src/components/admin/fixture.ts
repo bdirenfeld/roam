@@ -28,6 +28,8 @@ export function madeUp(n: number, today: string): Snapshot {
     }
     if (R() < 0.12) s.sales.push({ user: id, plan: R() < 0.4 ? "year" : "trip", amount: 0, currency: "cad", on: isoOf(T0 - Math.floor(R() * (ago + 1))) });
   }
+  const HOMES = [["Toronto", "Ontario", "Canada"], ["Vancouver", "British Columbia", "Canada"], ["London", "England", "United Kingdom"], ["London", "Ontario", "Canada"], ["Singapore", "", "Singapore"]];
+  s.people.forEach((p, i) => { if (i % 3) { const [city, region, country] = HOMES[i % 5]; p.lives = { address: i % 5 === 1 ? `${i} Robson St, Vancouver, BC V6B 2A7, Canada` : "", city, region, country, passport: i % 2 ? country : "" }; } });
   for (const x of s.sales) x.amount = x.plan === "year" ? 7000 : 2995;
   for (let i = 0; i < 24; i++) s.costs.push({ month: `${step(today.slice(0, 7), -i)}-01`, what: "Everything", amount: 20000 - i * 500, currency: "cad" });
   return s;

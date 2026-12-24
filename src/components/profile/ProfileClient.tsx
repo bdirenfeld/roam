@@ -12,7 +12,7 @@ interface Props {
   initialHomeCity?: HomeCity | null;
   initialHomeCountry: string | null;
   initialPassportCountry: string | null;
-  /** Private (migration 020): only "leave home" / "home around" on home flights use it. */
+  /** "Leave home" / "home around" on home flights use it, and Brennan's admin shows it. */
   initialHomeAddress?: string | null;
 }
 
@@ -186,7 +186,7 @@ export default function ProfileClient({
             placeholder="e.g. Canada"
           />
           <ProfileInput
-            label="Home address · only you see this, for the drive to the airport"
+            label="Home address"
             value={homeAddress}
             onChange={setHomeAddress}
             placeholder="e.g. 123 Main St, Toronto"

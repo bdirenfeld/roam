@@ -20,21 +20,22 @@ export function TripList({ m, rows, sel, wide, pick, sort, setSort }: { m: Model
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
     return <><div className="bx flat">{shown.map((t) => { const w = awayIn(t, m.today); return (
-      <button key={t.id} type="button" className="row" onClick={() => pick(t)}><Cover src={t.cover} /><div className="in"><div className="l"><strong>{t.name}</strong><span className={soon(w) ? "soon" : ""}>{w}</span></div><div className="l"><em>{t.who.label}</em><em>{dates(t)}</em></div>{t.days > 0 && <div className="bar"><DayBar days={t.days} filled={t.filled} />{t.filled} of {t.days} days</div>}</div></button>
+      <button key={t.id} type="button" className="row" onClick={() => pick(t)}><Cover src={t.cover} /><div className="in"><div className="l"><strong>{t.name}</strong><span className={soon(w) ? "soon" : ""}>{w}</span></div><div className="l"><em>{t.who.label}{t.country && !t.name.includes(t.country) ? ` · ${t.country}` : ""}</em><em>{dates(t)}</em></div>{t.days > 0 && <div className="bar"><DayBar days={t.days} filled={t.filled} />{t.filled} of {t.days} days</div>}</div></button>
     ); })}</div>{more}</>;
   }
   const H = ({ k, label }: { k: Sort; label: string }) => <th aria-sort={sort === k ? "descending" : "none"}><button type="button" onClick={() => setSort(k)}>{label}{sort === k ? " ↓" : ""}</button></th>;
-  return <><table className="tt"><thead><tr><th>Trip</th><H k="Trip date" label="When" /><H k="Most planned" label="Days planned" /><H k="Last planned" label="Last planned" /></tr></thead><tbody>
+  return <><table className="tt"><thead><tr><th>Trip</th><th>Country</th><th>People</th><H k="Trip date" label="When" /><H k="Most planned" label="Days planned" /><H k="Last planned" label="Last planned" /></tr></thead><tbody>
     {shown.map((t) => { const w = awayIn(t, m.today); return (
       <tr key={t.id} className={t === sel ? "sel" : ""} onClick={() => pick(t)}>
         <td><button type="button" className="t"><Cover src={t.cover} /><span>{t.name}<small>{t.who.label}</small></span></button></td>
+        <td>{t.country}</td><td>{t.party}</td>
         <td><span className={soon(w) ? "soon" : ""}>{w}</span><small>{dates(t)}</small></td>
         <td>{t.days > 0 && <div className="bar"><DayBar days={t.days} filled={t.filled} />{t.filled} of {t.days}</div>}</td><td className="s">{last(t, m.today)}</td>
       </tr>); })}
   </tbody></table>{more}</>;
 }
 
-type Plan = { days: { date: string; items: { at: string; name: string }[] }[]; saved: string[] };
+type Plan = { ship?: boolean; days: { date: string; items: { at: string; name: string }[] }[]; saved: string[] };
 const weekday = (d: string) => `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[new Date(d + "T12:00:00Z").getUTCDay()]} ${dm(d)}`;
 
 export function TripCard({ m, t, openPerson }: { m: Model; t: Trip; openPerson: (p: Person) => void }) {
@@ -45,6 +46,7 @@ export function TripCard({ m, t, openPerson }: { m: Model; t: Trip; openPerson: 
     fetch(`/api/admin/trip/${t.id}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j: Plan) => { if (!off) setPlan(j); }).catch(() => { if (!off) setPlan("failed"); });
     return () => { off = true; };
   }, [t.id]);
+  const ship = !!plan && plan !== "failed" && !!plan.ship;
   // Empty days in a row read as one line.
   const groups: { from: string; to: string; items: Plan["days"][number]["items"] }[] = [];
   if (plan && plan !== "failed") for (const d of plan.days) { const g = groups[groups.length - 1]; if (!d.items.length && g && !g.items.length) g.to = d.date; else groups.push({ from: d.date, to: d.date, items: d.items }); }
@@ -53,8 +55,9 @@ export function TripCard({ m, t, openPerson }: { m: Model; t: Trip; openPerson: 
       <h2>{t.name}</h2><p className="sub">{t.start ? `${dates(t)} ${t.start.slice(0, 4)} · ${awayIn(t, m.today)}` : "No dates"}</p>
       <div className="bx">
         <Row icon="people" label={t.who.label} value={onText(t.who, m.today)} onClick={() => openPerson(t.who)} />
+        {t.country && <Row icon="pin" label={t.place ?? t.country} value={t.party ? `${t.party} ${t.party === 1 ? "person" : "people"}` : ""} />}
         <Row icon="flight" label={t.flight ? "Flights in" : "No flights"} rust={!t.flight && !over} />
-        <Row icon="bag" label={t.stay ? "Stay in" : "No place to stay"} rust={!t.stay && !over} />
+        <Row icon="bag" label={t.stay ? "Stay in" : ship ? "On the ship" : "No place to stay"} rust={!t.stay && !ship && !over} />
         <Row icon="calendar" label={`${t.filled} of ${t.days} days planned`} rust={t.filled < t.days / 2 && !over} />
       </div>
       <a className="go" href={`/admin/view/${t.id}`}>Open trip</a>

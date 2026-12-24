@@ -12,6 +12,7 @@ import ErrorReporter from "@/components/ui/ErrorReporter";
 import AdminViewBanner from "@/components/ui/AdminViewBanner";
 import HelpHost from "@/components/help/HelpHost";
 import OpenMark from "@/components/admin/OpenMark";
+import NoteHost from "@/components/notes/NoteHost";
 import DailyFx from "@/components/fx/DailyFx";
 import PlanEndFx from "@/components/fx/PlanEndFx";
 import StayCurrent from "@/components/ui/StayCurrent";
@@ -61,6 +62,7 @@ export default function AppLayout({
         {/* Help for the doors outside a journey, and the unread dot. */}
         <HelpHost />
         <OpenMark />
+        <NoteHost />
         {/* The once-a-day animation on a phone: a holiday, a birthday or the
             weather where the journey is (components/fx/DailyFx.tsx). */}
         <DailyFx />
