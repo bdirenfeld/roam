@@ -67,10 +67,10 @@ describe("the admin", () => {
     show();
     fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".sk")).find((b) => b.textContent!.startsWith("Sign in"))!);
     expect(pane().queryByRole("button", { name: /In Roam|Send in Roam|Preview|Copy/ })).toBeNull();
-    expect((pane().getByLabelText("Subject") as HTMLInputElement).value).toBe("Your Roam account");
+    expect((pane().getByLabelText("Subject") as HTMLInputElement).value).toBe("Daniel, your Roam account is ready");
     fireEvent.click(pane().getByRole("button", { name: "Send email" }));
     expect(await pane().findByText("✓ Sent 24 Dec")).toBeTruthy();
-    expect(sent[0]).toMatchObject({ url: "/api/admin/email", body: { step: "Sign in", subject: "Your Roam account", body: expect.stringContaining("https://planwithroam.com"), wording: expect.stringMatching(/^[AB]$/) } });
+    expect(sent[0]).toMatchObject({ url: "/api/admin/email", body: { step: "Sign in", subject: "Daniel, your Roam account is ready", body: expect.stringContaining("https://planwithroam.com"), wording: expect.stringMatching(/^[AB]$/) } });
     expect(document.querySelector(".pane .msg em")!.textContent).toBe("24 Dec · Email");
     fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".rail button")).find((b) => b.textContent!.startsWith("First trip"))!);
     fireEvent.click(pane().getByRole("button", { name: "Email" }));

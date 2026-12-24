@@ -10,6 +10,7 @@ import { SENT_DAYS } from "./model";
 import { OWN_WORDS, forApp, isStep } from "./note";
 import { adminMail, cleanSubject } from "./email";
 import { MOST } from "./shown";
+import { rangeLabel } from "./period";
 import { readWording, saveWithWording } from "./wording";
 import { giveBackAlert, takeAlert } from "./alerts";
 
@@ -73,7 +74,11 @@ export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promis
   // Saved first, so a message that went out is never missing from the history.
   const saved = await saveWithWording([{ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, wording: readWording(m.wording), channel: "email", subject, body, status: "sending" }], (r) => db.from("admin_messages").insert(r[0]));
   if (saved.error) { if (alert) await giveBackAlert(db, alert); return no(FAILED, 503); }
-  const sent = await sendInviteMail(key, adminMail({ to, subject, body }));
+  // The trip the message is about, shown as its photo, name and dates. Missing is fine: the words still go.
+  const about = isUuid(m.tripId) ? (await db.from("trips").select("title, destination, start_date, end_date, cover_image_url").eq("id", m.tripId).eq("user_id", m.userId).maybeSingle()).data : null;
+  const name = (about?.title || about?.destination || "").trim();
+  const trip = name ? { name, dates: about?.start_date ? `${rangeLabel(about.start_date, about.end_date ?? about.start_date)} ${(about.end_date ?? about.start_date).slice(0, 4)}` : null, cover: about?.cover_image_url ?? null } : null;
+  const sent = await sendInviteMail(key, adminMail({ to, subject, body, joined: who.data.user?.created_at ?? null, trip }));
   if (!sent.ok) {
     await db.from("admin_messages").delete().eq("id", m.id);
     if (alert) await giveBackAlert(db, alert);

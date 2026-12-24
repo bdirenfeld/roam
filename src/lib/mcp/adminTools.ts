@@ -15,7 +15,7 @@ import { MOST, METRICS, approvable, exact, metric, nextText, onText, peopleOrder
 import { before, daysBetween, monthEnd, monthsIn, periodName, presets, span, within } from "@/lib/admin/period";
 import { addressOf, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
-import { cleanSubject, subjectFor } from "@/lib/admin/email";
+import { cleanSubject, subjectOf } from "@/lib/admin/email";
 import { sendEmail, sendNotes } from "@/lib/admin/send";
 import { DONE, cameBack, didIt } from "@/lib/admin/results";
 import { OWN } from "@/lib/admin/wording";
@@ -162,7 +162,7 @@ function offer(p: Person, by: By, today: string, own: { body: string | null; sub
   const body = own.body ?? step?.message;
   if (!body) return "Not stuck, so there is no suggested message: write one";
   const kind = step ? p.why : OWN_WORDS;
-  return { p, step: kind, body, subject: by === "email" ? own.subject ?? subjectFor(kind, p.main?.name) : null, wording: !step ? null : own.body || own.subject ? OWN : step.wording };
+  return { p, step: kind, body, subject: by === "email" ? own.subject ?? subjectOf(p, kind) : null, wording: !step ? null : own.body || own.subject ? OWN : step.wording };
 }
 const outText = (o: Out, by: By) => ({ ...brief(o.p), step: o.step, trip: o.p.main?.name ?? null, ...(o.subject ? { subject: o.subject } : {}), message: o.body, ...(by === "app" ? { shown_in_roam: forApp(o.body) } : {}) });
 

@@ -168,14 +168,14 @@ describe("sending", () => {
   it("email goes to one person, with the subject shown, and a failure is never called sent", async () => {
     expect((await raw("admin_send", { people: [ANA, BO], by: "email" })).text).toMatch(/one person at a time/);
     const args = { people: ["Cy"], by: "email" }, p = await ask("admin_send", args) as Out & { would_send: { subject: string; message: string }[] };
-    expect(p.would_send[0]).toMatchObject({ email: "cy@example.com", subject: "Your Roam account" });
+    expect(p.would_send[0]).toMatchObject({ email: "cy@example.com", subject: "Cy, your Roam account is ready" });
     expect(mail.sent).toEqual([]);
     mail.ok = false;
     expect((await raw("admin_send", { ...args, confirm: p.confirm })).isError).toBe(true);
     s.tables.admin_messages = []; mail.ok = true; mail.sent = [];
     expect(await ask("admin_send", { ...args, confirm: p.confirm })).toMatchObject({ sent: true, to: [{ name: "Cy Moss" }] });
     expect(mail.sent).toHaveLength(1);
-    expect(mail.sent[0]).toMatchObject({ to: ["cy@example.com"], subject: "Your Roam account" });
+    expect(mail.sent[0]).toMatchObject({ to: ["cy@example.com"], subject: "Cy, your Roam account is ready" });
     expect(mail.sent[0].text).toContain(p.would_send[0].message);
   });
   it("never guesses between two people, and refuses words that would be cut short", async () => {

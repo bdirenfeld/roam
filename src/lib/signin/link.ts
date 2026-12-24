@@ -3,6 +3,7 @@
  * app, so the third person to ask got an error. Supabase still makes the one-time link; Resend carries it.
  */
 import { createHash } from "node:crypto";
+import { esc, mailButton, mailShell } from "@/lib/mail/shell";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { REPLY_TO } from "@/lib/admin/email";
 import { recordSource } from "./recordSource";
@@ -19,11 +20,11 @@ export function readLink(token: unknown, type: unknown): { token_hash: string; t
 }
 
 export function signInMail(to: string, url: string, from?: string): InviteMail {
-  const once = "The link works once, for an hour.";
+  const once = "The link works once, for an hour.", NOT_YOU = "Someone entered this address at planwithroam.com. Not you? Ignore this email.";
   return {
     from: from ?? FROM_DEFAULT, to: [to], reply_to: REPLY_TO, subject: "Sign in to Roam",
-    text: `Sign in to Roam: ${url}\n\n${once}\n`,
-    html: `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1A1A2E;line-height:1.5;max-width:440px"><p style="font-size:22px;font-weight:700;margin:0 0 18px">Roam</p><a href="${url.replace(/&/g, "&amp;")}" style="display:inline-block;background:#1A1A2E;color:#fff;text-decoration:none;font-size:16px;font-weight:600;padding:13px 28px;border-radius:99px">Sign in</a><p style="font-size:14px;color:#6B6B7B;margin:18px 0 0">${once}</p></div>`,
+    text: `Sign in to Roam as ${to}: ${url}\n\n${once}\n\n${NOT_YOU}\n`,
+    html: mailShell({ preview: `Sign in as ${to}. ${once}`, inner: `<p style="margin:0;font-size:16px">Sign in as ${esc(to)}</p>${mailButton("Sign in", url)}<p style="margin:14px 0 0;font-size:14px;color:#6B6B7B;text-align:center">${once}</p>`, foot: NOT_YOU }),
   };
 }
 

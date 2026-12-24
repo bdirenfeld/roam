@@ -4,7 +4,7 @@ import { useState } from "react";
 import { STOPS, nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
-import { subjectFor } from "@/lib/admin/email";
+import { subjectOf } from "@/lib/admin/email";
 import { approvable, nextText, onText, waysTo, type By } from "@/lib/admin/shown";
 import { BY_NAME, DONE, UNKNOWN, WITHIN_DAYS, cameBack, didIt, resultsFor } from "@/lib/admin/results";
 import { OWN } from "@/lib/admin/wording";
@@ -77,11 +77,11 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model;
   const [text, setText] = useState(step?.message ?? ""), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   // Someone who never got in can't see a message inside Roam: theirs is an email.
   const ways = BY.filter((w) => waysTo(p).includes(w.by));
-  const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectFor(step ? p.why : OWN_WORDS, p.main?.name));
+  const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectOf(p, step ? p.why : OWN_WORDS));
   const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note);
   const run = (a: Parameters<Act>[1], v?: string) => { setBusy(true); setErr(""); void act(p, a, v).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); }); };
   // Changed words count for neither wording.
-  const asWritten = !!step && text.trim() === step.message.trim() && (!mail || subject.trim() === subjectFor(p.why, p.main?.name));
+  const asWritten = !!step && text.trim() === step.message.trim() && (!mail || subject.trim() === subjectOf(p, p.why));
   const deliver = (kind: string) => { setBusy(true); setErr(""); void send([{ p, step: kind, body: text, by, wording: kind !== OWN_WORDS && asWritten ? step.wording : OWN, ...(mail ? { subject } : {}) }]).then((e) => { setBusy(false); setErr(e ?? ""); if (!e) { setLook(false); setWriting(false); if (kind === OWN_WORDS) setText(""); } }); };
   const how = ways.length > 1 && <div className="way" role="group" aria-label="Send by">{ways.map((w) => <button key={w.by} type="button" aria-pressed={by === w.by} disabled={busy} onClick={() => { setLook(false); setBy(w.by); }}>{w.label}</button>)}</div>;
   const box = <>{how}{look && by === "app" ? <div className="look"><NoteCard note={forApp(text)} onClose={() => setLook(false)} /></div> : <>{mail && <input aria-label="Subject" value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />}<textarea rows={6} aria-label="Message" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} /></>}</>;
