@@ -89,6 +89,8 @@ export async function signInWithEmail(email: string, next?: string): Promise<{ s
 
 export async function signOut() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  // This device only (23 Dec 2026). Supabase's default ends every session, so signing out on the phone
+  // logged the computer out too, and its saved trips went with it.
+  await supabase.auth.signOut({ scope: "local" });
   redirect("/login");
 }

@@ -31,7 +31,6 @@ const LIB = path.resolve(__dirname);
 const GRANDFATHERED = new Set([
   "api/guard.ts",
   "attachmentCount.ts",
-  "auth-actions.ts",
   "budget/load.ts",
   "companion/prompt.ts",
   "companion/skeleton.ts",
