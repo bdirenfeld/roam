@@ -325,10 +325,11 @@ export function checklistRows(input: CheckInput): CheckRow[] {
     // City names, not the airport list: the codes stay in the Kayak link.
     const from = airportCity(homeAirport) ?? homeAirport;
     const to = airportCity(airports[0]) ?? airports[0] ?? destName;
-    const planned = unbooked.length ? `Planned for ${unbooked.length > 2 ? range(unbooked[0], unbooked[unbooked.length - 1]) : unbooked.map(short).join(" and ")} · not booked` : null;
+    // One line on a phone (24 Dec 2026): the dates alone. The empty circle says it is not booked.
+    const planned = unbooked.length ? `${unbooked.length > 2 ? range(unbooked[0], unbooked[unbooked.length - 1]) : unbooked.map(short).join(" and ")}` : null;
     // No home airport: flightsUrl's plain flights page, the same as before.
     const open = {
-      line: planned ?? (homeAirport ? `${from} → ${to} · ${peopleLine(people)}` : "Add your home airport in Profile"),
+      line: planned ?? (homeAirport ? `${from} → ${to} · ${peopleLine(people)}` : "Add your home airport"),
       search: search({ kind: "flights", from: homeAirport, to: airports, out, back: trip.end_date, party }),
     };
     // Two people on the same flight are two cards and one line (22 Dec 2026: "1993 · 14 Mar" twice).
@@ -401,9 +402,9 @@ export function checklistRows(input: CheckInput): CheckRow[] {
       const lastTime = stayRuns(input.days.map((d) => ({ date: d.date, cards: again.filter((c) => c.day_id === d.id) })), trip.end_date)
         .find((r) => r.checkIn <= checkIn && checkIn < r.checkOut);
       openRow = lastTime
-        ? { line: `${lastTime.title} · ${range(lastTime.checkIn, lastTime.checkOut)} · book again`, search: s }
+        ? { line: `Book again · ${lastTime.title}`, search: s }
         : plannedRun && !covered.size
-        ? { line: `${plannedRun.title} planned · not booked`, search: s }
+        ? { line: `${plannedRun.title} · ${plural(plannedRun.nights, "night")}`, search: s }
         : covered.size
         ? { line: `${covered.size} of ${nights.length} nights booked`, search: s }
         : { line: `${town} · ${plural(nights.length, "night")}`, search: s };
@@ -444,9 +445,9 @@ export function checklistRows(input: CheckInput): CheckRow[] {
     const at = code ?? kayakPlace(englishTown(town));
     // Seats for the whole party (Kayak's filter); ten or more need two cars.
     rows.push(row("car", auto, {
-      // A car card not marked Booked says it is planned, not where to search (28 Nov 2026).
+      // A car card not marked Booked says its dates, not where to search (28 Nov 2026).
       line: car && !carBooked
-        ? `Planned for ${range(dateOf.get(car.day_id!)!, str(lastCar.details?.drop_off) ?? trip.end_date)} · not booked`
+        ? range(dateOf.get(car.day_id!)!, str(lastCar.details?.drop_off) ?? trip.end_date)
         : `${code ? `${airportCity(code) ?? code} airport` : englishTown(town)} · ${plural(people, "seat")}${twoCars(people) ? ", two cars" : ""}`,
       search: search({ kind: "car", at, pickUp, pickUpHour, dropOff: trip.end_date, dropOffHour: 10, people }),
     }, { dayId: car?.day_id ?? null, name: carName }, carItems(cars), carLine));

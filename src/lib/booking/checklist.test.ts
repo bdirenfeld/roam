@@ -95,14 +95,14 @@ describe("New York (Mia & Daddy): everything but a car is on the days", () => {
   it("a rental car on a day ticks Car once it is marked Booked; before that it is planned, not booked (28 Nov 2026)", () => {
     const pick = { id: "car1", day_id: input.days[0].id, place_id: null, status: "in_itinerary", confirmed: true, details: { title: "Pick up rental car · Hertz", drop_off: "2026-07-26" }, place: { sub_type: "transit", title: "Hertz", address: null } };
     expect(rowsOf({ ...input, cards: [...input.cards, pick] }).car).toMatchObject({ state: "booked", line: "Hertz · 23–26 Jul", name: "Hertz", dayId: input.days[0].id, auto: "booked" });
-    expect(rowsOf({ ...input, cards: [...input.cards, { ...pick, confirmed: false }] }).car).toMatchObject({ state: "open", line: "Planned for 23–26 Jul · not booked", auto: null });
+    expect(rowsOf({ ...input, cards: [...input.cards, { ...pick, confirmed: false }] }).car).toMatchObject({ state: "open", line: "23–26 Jul", auto: null });
   });
 });
 
 describe("New York (Oct): an owner with no home airport", () => {
   const r = rowsOf(get("New York", { airports: ["JFK", "LGA", "EWR"] }));
   it("Flights says where to fix it and opens Kayak's plain flights page", () => {
-    expect(r.flights).toMatchObject({ state: "open", line: "Add your home airport in Profile", url: "https://www.kayak.com/flights" });
+    expect(r.flights).toMatchObject({ state: "open", line: "Add your home airport", url: "https://www.kayak.com/flights" });
   });
   it("two people, one room: no rooms segment", () => {
     expect(r.stays.url).toMatch(/\/2026-10-30\/2026-11-01\/2adults$/);
@@ -124,7 +124,7 @@ describe("Last Week of Summer (at home in Toronto)", () => {
 describe("Australia (flights on the days, no hotel)", () => {
   const r = rowsOf(get("Australia", { airports: ["SYD"] }));
   it("Flights not marked Booked are planned, not booked; marked, they tick; Stays and Car stay open (28 Nov 2026)", () => {
-    expect(r.flights).toMatchObject({ state: "open", line: "Planned for 15 Feb and 20 Feb · not booked" });
+    expect(r.flights).toMatchObject({ state: "open", line: "15 Feb and 20 Feb" });
     const a = get("Australia", { airports: ["SYD"] });
     const booked = rowsOf({ ...a, cards: a.cards.map((c) => ({ ...c, confirmed: true })) });
     expect(booked.flights).toMatchObject({ state: "booked", line: "15 Feb and 20 Feb" });
@@ -153,12 +153,12 @@ describe("only what is marked Booked ticks a row (28 Nov 2026: 'It says everythi
   const base = get("Tuscany", { airports: ["PSA"] });
   const tus: CheckInput = { ...base, trip: { ...base.trip, start_date: "2027-08-24", end_date: "2027-09-05", booking_checklist: null }, days: tusDays, cards };
   const r = rowsOf(tus);
-  it("Flights: planned for 24 Aug and 5 Sep, not booked", () => expect(r.flights).toMatchObject({ state: "open", line: "Planned for 24 Aug and 5 Sep · not booked" }));
+  it("Flights: planned for 24 Aug and 5 Sep, not booked", () => expect(r.flights).toMatchObject({ state: "open", line: "24 Aug and 5 Sep" }));
   it("Stays: the villa covers every night but the one on the plane", () => expect(r.stays).toMatchObject({ state: "booked", line: "Villa Zambaldi · 11 nights" }));
-  it("Car: the van is planned, not booked", () => expect(r.car).toMatchObject({ state: "open", line: "Planned for 25 Aug – 5 Sep · not booked" }));
+  it("Car: the van is planned, not booked", () => expect(r.car).toMatchObject({ state: "open", line: "25 Aug – 5 Sep" }));
   it("a villa not marked Booked names itself on the open row", () => {
     const unbooked = rowsOf({ ...tus, cards: cards.map((c) => (c.id === "villa" ? { ...c, confirmed: false } : c)) });
-    expect(unbooked.stays).toMatchObject({ state: "open", line: "Villa Zambaldi planned · not booked" });
+    expect(unbooked.stays).toMatchObject({ state: "open", line: "Villa Zambaldi · 11 nights" });
   });
   it("a row ticked by hand shows its dates, not Marked booked", () => {
     const hand = rowsOf({ ...tus, trip: { ...tus.trip, booking_checklist: { flights: "booked", car: "booked" } } });
@@ -333,8 +333,8 @@ describe("a copy of New York (Mia & Daddy) a year on (7 Oct 2026, copy to new da
     expect(r.flights.url).toContain("/flights/YYZ-LGA/");
     expect(r.flights.line).toBe("Toronto → New York · 3 people");
   });
-  it("Stays is open and names last time's hotel: '11 Howard · 22–25 Jul · book again'", () => {
-    expect(r.stays).toMatchObject({ state: "open", line: "11 Howard · 22–25 Jul · book again" });
+  it("Stays is open and names last time's hotel: 'Book again · 11 Howard'", () => {
+    expect(r.stays).toMatchObject({ state: "open", line: "Book again · 11 Howard" });
     expect(r.stays.url).toContain("/2027-07-22/2027-07-25/");
   });
   it("once the stay is booked (the card sheet's switch), it ticks itself again", () => {

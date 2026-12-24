@@ -310,8 +310,8 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
           <>
             <span className="flex-1 min-w-0 flex items-baseline">
               <span className={NAME} style={{ color: r.state === "skip" ? CAPTION : INK }}>{r.title}</span>
-              {/* Still to book, the line says what to do, so it may take a second line; done, it is cut short. */}
-              <span className={`flex-1 min-w-0 text-[13px] leading-snug ${r.state === "open" ? "line-clamp-2" : "truncate"}`} style={{ color: CAPTION }}>{r.key === "stays" ? nightsFirst(rowLine(r, files)) : rowLine(r, files)}</span>
+              {/* Always one line (24 Dec 2026). */}
+              <span className={"flex-1 min-w-0 text-[13px] leading-snug truncate"} style={{ color: CAPTION }}>{r.key === "stays" ? nightsFirst(rowLine(r, files)) : rowLine(r, files)}</span>
             </span>
             <span aria-hidden="true" className="text-[17px] flex-shrink-0 transition-transform" style={{ color: FAINT, transform: unfolded === r.key ? "rotate(90deg)" : undefined }}>›</span>
           </>
