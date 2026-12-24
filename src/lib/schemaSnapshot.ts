@@ -27,6 +27,10 @@
  * so refresh it in the same change as the migration, not afterwards.
  */
 export const SCHEMA: Record<string, string[]> = {
+  admin_costs: ["month", "what", "amount", "currency"],
+  admin_messages: ["id", "user_id", "trip_id", "step", "channel", "subject", "body", "button", "link", "status", "created_at", "sent_at", "read_at"],
+  admin_people: ["user_id", "flag", "blocked_at", "skipped_step", "skipped_at", "replies_done_at", "note", "updated_at"],
+  app_opens: ["user_id", "day", "opens"],
   api_usage: ["user_id", "route", "day", "count"],
   been_places: ["id", "user_id", "name", "lat", "lng", "year", "source", "created_at", "place_id", "about"],
   card_attachments: ["id", "card_id", "trip_id", "file_name", "file_type", "file_url", "file_size", "parsed_data", "parse_status", "created_at", "file_path"],

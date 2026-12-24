@@ -37,7 +37,7 @@ export default async function FeedbackPage() {
     <main className="min-h-screen bg-white">
       <div className="sticky top-0 z-20 h-14 flex items-center gap-3.5 px-4 md:px-7" style={{ background: "#1A1A2E", color: "#fff" }}>
         <a href="/trips" className="font-display text-[21px]">Roam</a>
-        <a href="/admin" className="text-[13px] underline underline-offset-4">Journeys</a>
+        <a href="/admin" className="text-[13px] underline underline-offset-4">Dashboard</a>
         <span className="text-[13px]">Feedback</span>
       </div>
       {error ? <p className="p-7 text-[14px]" style={{ color: "#B0541F" }}>Couldn&apos;t load the messages. Try again.</p> : <FeedbackInbox items={items} />}

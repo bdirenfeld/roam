@@ -10,19 +10,19 @@ import { ADMIN_USER_IDS } from "@/lib/adminView";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("the door to the feedback inbox", () => {
-  it("is Brennan's: a link to the inbox, with how many are waiting", async () => {
+describe("the door to the admin", () => {
+  it("is Brennan's: a link to the dashboard, with how many are waiting", async () => {
     who.id = ADMIN_USER_IDS[0];
     vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, json: () => Promise.resolve({ waiting: 2 }) }));
     render(<AdminDoor />);
-    const a = await screen.findByText("Feedback inbox · 2 waiting");
-    expect(a.getAttribute("href")).toBe("/admin/feedback");
+    const a = await screen.findByText("Admin · 2 waiting");
+    expect(a.getAttribute("href")).toBe("/admin");
   });
   it("still shows when the count can't be had", async () => {
     who.id = ADMIN_USER_IDS[0];
     vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
     render(<AdminDoor />);
-    expect(await screen.findByText("Feedback inbox")).toBeTruthy();
+    expect(await screen.findByText("Admin")).toBeTruthy();
   });
   it("is not there for anyone else, and asks the server nothing", async () => {
     who.id = "11111111-1111-4111-8111-111111111111";

@@ -1,8 +1,8 @@
 "use client";
 
-// Brennan's own way into the feedback inbox (24 Nov 2026): the avatar menu on a
-// computer, Profile on a phone. It was only reachable by typing the address.
-// Nobody else sees it, and /admin/feedback is a 404 for them anyway.
+// Brennan's own way into the admin (24 Nov 2026): the avatar menu on a computer,
+// Profile on a phone. It opened the feedback inbox until 24 Dec 2026; now the
+// dashboard, whose header has Feedback. Nobody else sees it, and /admin is a 404 for them anyway.
 import { useEffect, useState, type CSSProperties } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { isAdmin } from "@/lib/adminView";
@@ -21,5 +21,5 @@ export default function AdminDoor({ className, style }: { className?: string; st
     return () => { off = true; };
   }, []);
   if (waiting === null) return null;
-  return <a href="/admin/feedback" data-testid="admin-door" className={className} style={style}>Feedback inbox{waiting ? ` · ${waiting} waiting` : ""}</a>;
+  return <a href="/admin" data-testid="admin-door" className={className} style={style}>Admin{waiting ? ` · ${waiting} waiting` : ""}</a>;
 }
