@@ -92,7 +92,7 @@ describe("the same answers as the screens", () => {
     const got = await ask("admin_messages") as { by_step: unknown[]; not_recorded: string[] };
     expect(got.by_step).toEqual([{ step: "Plan", by: "app", sent: 1, seen: 1 }, { step: "Plan", by: "email", sent: 1, seen: "not recorded" }, { step: "Plan", by: "ai", sent: 1, seen: 0 }]);
     expect(got.not_recorded.join()).toMatch(/Whether a message is what made someone come back/);
-    expect(((await ask("admin_numbers")).not_recorded as string[]).join()).toMatch(/Where new people came from/);
+    expect(((await ask("admin_numbers")).not_recorded as string[]).join()).toMatch(/Where people who joined before 24 Dec 2026 came from/);
     expect(((await ask("admin_money")).not_recorded as string[]).join()).toMatch(/reaches the bank/);
     const ana = await ask("admin_person", { person: "ana" }) as { messages: { days_used_after: string[] }[] };
     expect(ana.messages[0].days_used_after).toEqual(["2026-12-22"]);
@@ -131,6 +131,17 @@ describe("sending", () => {
     s.snapshot!.messages = [{ id: saved, user: EVE, trip: null, step: "Note", channel: "app", body: "x", status: "sent", on: T, read: false }];
     expect((await raw("admin_send", { ...args, confirm })).text).toMatch(/already used/);
     expect(writes(s)).toHaveLength(1);
+  });
+  it("keeps which wording went out, so what happened after it can be counted", async () => {
+    const { confirm } = await ask("admin_send", { step: "Plan" });
+    await ask("admin_send", { step: "Plan", confirm });
+    const rows = s.tables.admin_messages as { user_id: string; wording: string | null }[];
+    expect(rows.map((r) => r.user_id).sort()).toEqual([ANA, BO].sort());
+    for (const r of rows) expect(["A", "B"]).toContain(r.wording);
+    const own = { people: [ANA], message: "Need a hand with the last days?" }, again = fake({ snapshot: s.snapshot! }), db = { db: fakeDb(again), userId: ME, key: null };
+    const first = JSON.parse((await callTool(db, "admin_send", own)).text) as { confirm: string };
+    await callTool(db, "admin_send", { ...own, confirm: first.confirm });
+    expect(again.tables.admin_messages).toMatchObject([{ user_id: ANA, step: "Plan", wording: "Own" }]);
   });
   it("a yes to one list or wording is no yes to another: nothing goes, and there is a new preview", async () => {
     const { confirm } = await ask("admin_send", { people: [ANA], message: "One" });

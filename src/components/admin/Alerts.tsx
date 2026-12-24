@@ -6,7 +6,8 @@ import { warningSubject, warningText } from "@/lib/admin/alerts";
 import { countryName } from "@/lib/alerts/countries";
 import { firstName, type Person, type PersonAlert } from "@/lib/admin/model";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
-import type { By, Send } from "./People";
+import type { By } from "@/lib/admin/shown";
+import type { Send } from "./People";
 
 /** One travel warning for one trip, with the message to approve. The same box as the other steps. */
 export default function AlertBox({ p, a, ways, send, skip }: { p: Person; a: PersonAlert; ways: { by: By; label: string; send: string }[]; send: Send; skip: (a: PersonAlert) => Promise<string | null> }) {

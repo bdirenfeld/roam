@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
+import { STOPS, nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectFor } from "@/lib/admin/email";

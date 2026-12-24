@@ -17,6 +17,9 @@ import { addressOf, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives"
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { cleanSubject, subjectFor } from "@/lib/admin/email";
 import { sendEmail, sendNotes } from "@/lib/admin/send";
+import { DONE, cameBack, didIt } from "@/lib/admin/results";
+import { OWN } from "@/lib/admin/wording";
+import { sourceName } from "@/lib/signin/source";
 import { NOTE_MOST, decide } from "@/lib/admin/decide";
 import { tripPlan } from "@/lib/admin/tripPlan";
 import { CONFIRM_MINUTES, confirmCode, confirms, idFor } from "./confirm";
@@ -33,8 +36,8 @@ interface AdminTool {
 
 /** What Roam has no record of, in words the owner can be told. When one starts being recorded, take it out here. */
 export const NOT_RECORDED = {
-  source: "Where new people came from.",
-  worked: "Whether a message is what made someone come back or carry on.",
+  source: "Where people who joined before 24 Dec 2026 came from.",
+  worked: "Whether a message is what made someone come back or carry on: only that they did, within 14 days of it. Nothing for messages sent before 24 Dec 2026.",
   email: "Whether an email was opened, and replies to an email: those go to the admin@planwithroam.com mailbox, not Roam.",
   opens: "Opening Roam before 24 Dec 2026. Earlier days come from sign-ins and planning, so a visit where nothing changed is missing.",
   cost: "What a bill was for beyond the name it was given (AI, maps and photos, hosting).",
@@ -122,7 +125,7 @@ const talkOut = (m: Model, c: Conversation) => {
 };
 const row = (m: Model, p: Person) => ({
   ...brief(p), where_they_are: stateOf(p).text, stuck_at: nextStep(p, m.today) ? p.why : null, because: nextStep(p, m.today)?.because ?? null, next_step: nextText(p, m.today),
-  trip: p.main?.name ?? null, leaves: p.main?.start ?? null, last_on: onText(p, m.today), joined: p.joined, paid: p.paid, lives: livesLine(p.lives) || null,
+  trip: p.main?.name ?? null, leaves: p.main?.start ?? null, last_on: onText(p, m.today), joined: p.joined, came_from: p.source ? sourceName(p.source) : null, paid: p.paid, lives: livesLine(p.lives) || null,
 });
 const tripRow = (t: Trip, today: string) => ({ id: t.id, name: t.name, place: t.place, start: t.start, end: t.end, when: awayIn(t, today), days: t.days, days_planned: t.filled, archived: t.archived });
 /** Seen means a different thing each way, and nothing at all for email. */
@@ -145,7 +148,7 @@ function dashboard(m: Model, per: string, who: Who) {
 const bought = (m: Model, per: string, who: Who) => (["trip", "year"] as const).map((k) => { const s = numbers(m, per, who).sales.filter((x) => x.plan === k); return { what: planText(k), sales: s.length, total: exact(s.reduce((a, x) => a + x.amount, 0)) }; });
 
 // ── Sending ─────────────────────────────────────────────────────────────────
-interface Out { p: Person; step: string; body: string; subject: string | null }
+interface Out { p: Person; step: string; body: string; subject: string | null; /** A or B as Roam wrote it; Own when the words are his. */ wording: string | null }
 /** The message for one person, or why they can't have one: what the screen would offer, and nobody who is on a trip. */
 function offer(p: Person, by: By, today: string, own: { body: string | null; subject: string | null }): Out | string {
   const step = nextStep(p, today);
@@ -159,7 +162,7 @@ function offer(p: Person, by: By, today: string, own: { body: string | null; sub
   const body = own.body ?? step?.message;
   if (!body) return "Not stuck, so there is no suggested message: write one";
   const kind = step ? p.why : OWN_WORDS;
-  return { p, step: kind, body, subject: by === "email" ? own.subject ?? subjectFor(kind, p.main?.name) : null };
+  return { p, step: kind, body, subject: by === "email" ? own.subject ?? subjectFor(kind, p.main?.name) : null, wording: !step ? null : own.body || own.subject ? OWN : step.wording };
 }
 const outText = (o: Out, by: By) => ({ ...brief(o.p), step: o.step, trip: o.p.main?.name ?? null, ...(o.subject ? { subject: o.subject } : {}), message: o.body, ...(by === "app" ? { shown_in_roam: forApp(o.body) } : {}) });
 
@@ -237,7 +240,7 @@ const TOOLS: AdminTool[] = [
         trips: p.trips.map((t) => tripRow(t, m.today)),
         payments: m.sales.filter((s) => s.user === p.id).map((s) => ({ on: s.on, what: planText(s.plan), amount: exact(s.amount) })),
         days_used: p.active.length,
-        messages: p.messages.map((x) => ({ on: x.on, by: x.channel, about: x.step, text: x.body, status: x.status, seen: seen(x), days_used_after: p.active.filter((d) => d > x.on).sort() })),
+        messages: p.messages.map((x) => ({ on: x.on, by: x.channel, about: x.step, text: x.body, status: x.status, seen: seen(x), ...(m.tracked ? { wording: x.wording ?? null, came_back_within_14_days: cameBack(x), did_it_within_14_days: didIt(x) ? DONE[x.step] ?? true : false } : {}), days_used_after: p.active.filter((d) => d > x.on).sort() })),
         wrote_in_help_last_90_days: all.snapshot.replies.filter((r) => r.user === p.id).sort((x, y) => y.at.localeCompare(x.at)).map((r) => ({ at: r.at, trip: tripName(m, r.trip), text: r.body })),
         waiting_for_an_answer: all.missing.includes("who is waiting for an answer") ? null : talk.length > 0,
         ...foot(all, [NOT_RECORDED.worked, NOT_RECORDED.email, NOT_RECORDED.opens, NOT_RECORDED.help, NOT_RECORDED.source, ...(p.errors ? [NOT_RECORDED.errors] : [])]),
@@ -308,7 +311,7 @@ const TOOLS: AdminTool[] = [
         return { sent: false, ...(code ? { changed: "Nothing was sent. Who would get it or what it says has changed since that preview, or it is too old. This is the new one." } : {}),
           by: BY_NAME[by], count: to.length, would_send: to.map((o) => outText(o, by)), cannot, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: AGAIN, ...foot(all) };
       }
-      const list = to.map((o) => ({ id: idFor(code, o.p.id), userId: o.p.id, tripId: o.step === OWN_WORDS ? null : o.p.main?.id ?? null, step: o.step, subject: o.subject, body: o.body }));
+      const list = to.map((o) => ({ id: idFor(code, o.p.id), userId: o.p.id, tripId: o.step === OWN_WORDS ? null : o.p.main?.id ?? null, step: o.step, subject: o.subject, body: o.body, wording: o.wording }));
       const done = by === "email" ? await sendEmail(c.db, c.userId, list[0]) : await sendNotes(c.db, list, by);
       if ("error" in done) throw failed(done);
       const went = new Set(done.sent), got = to.filter((_, i) => went.has(list[i].id)), not = to.filter((_, i) => !went.has(list[i].id));
