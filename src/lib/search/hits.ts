@@ -28,6 +28,8 @@ export interface Hit {
   address: string;
   rating: number | null;
   reviews: number | null;
+  /** 1 to 4, Google's $ to $$$$. Null when it has none, or it is free. */
+  price?: number | null;
   blurb: string | null;
   /** Monday first: "Monday: 12:00 – 3:00 PM". Null when Google has none. */
   hours: string[] | null;
@@ -73,6 +75,7 @@ export interface GooglePlace {
   [fact: string]: unknown;
 }
 
+const PRICE: Record<string, number> = { PRICE_LEVEL_INEXPENSIVE: 1, PRICE_LEVEL_MODERATE: 2, PRICE_LEVEL_EXPENSIVE: 3, PRICE_LEVEL_VERY_EXPENSIVE: 4 };
 const moment = (m: Partial<Moment>): Moment => ({ day: m.day ?? 0, hour: m.hour ?? 0, minute: m.minute ?? 0 });
 
 /** One Google place as Roam keeps it, or null when it is shut for good or has no spot on the map. */
@@ -91,6 +94,7 @@ export function toHit(p: GooglePlace): Hit | null {
   return {
     placeId: p.id, name, kind: p.primaryTypeDisplayName?.text ?? null, primary: p.primaryType ?? null, types: p.types ?? [],
     lat, lng, address: p.formattedAddress ?? "", rating: p.rating ?? null, reviews: p.userRatingCount ?? null,
+    price: PRICE[p.priceLevel ?? ""] ?? null,
     blurb: p.editorialSummary?.text ?? null,
     hours: p.regularOpeningHours?.weekdayDescriptions?.length ? p.regularOpeningHours.weekdayDescriptions : null,
     periods: periods?.length ? periods.filter((x) => x.open).map((x) => ({ open: moment(x.open!), ...(x.close ? { close: moment(x.close) } : {}) })) : null,
@@ -101,7 +105,9 @@ export function toHit(p: GooglePlace): Hit | null {
 }
 
 /** Roam's own kind for a place, from its main type first: Google's newer names include "italian_restaurant" and "playground". */
-export function kindOf(h: { primary?: string | null; types?: string[]; name: string }): { type: CardType; sub_type: string } {
+export function kindOf(h: { primary?: string | null; types?: string[]; name: string; title?: string | null }): { type: CardType; sub_type: string } {
+  // Something with a name of its own at a venue is an event, whatever the venue is.
+  if (h.title) return { type: "activity", sub_type: "event" };
   const p = h.primary ?? "";
   if (/restaurant$|^(pizzeria|steak_house|diner|bistro|food_court)$/.test(p)) return { type: "food", sub_type: "restaurant" };
   if (/^(ice_cream_shop|dessert_shop|dessert_restaurant|candy_store|chocolate_shop|confectionery)$/.test(p)) return { type: "food", sub_type: "dessert" };

@@ -10,7 +10,7 @@ import type { Hit } from "@/lib/search/hits";
 /** The photo references a map search already holds for a place (api/search), so a row's photo needs no second lookup.
  *  Read from the shared answer, never from the caller: this store is everyone's. */
 async function searchRefs(key: string | null, gid: string | null): Promise<string[] | undefined> {
-  if (!key?.startsWith("search|map1|") || !gid) return undefined;
+  if (!key?.startsWith("search|map2|") || !gid) return undefined;
   try {
     const { data } = await createAdminClient().from("find_cache").select("results").eq("key", key).maybeSingle();
     return (data as { results?: { v?: Hit[] } } | null)?.results?.v?.find((h) => h.placeId === gid)?.photoRefs;

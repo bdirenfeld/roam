@@ -54,11 +54,36 @@ describe("what a typed search means", () => {
     expect(ask("vegetarian pizza").text).toBe("vegetarian pizza");
   });
   it("turns a wish for ideas into words Google can answer", () => {
-    expect(ask("something fun tonight").text).toBe("things to do");
+    expect(ask("something fun tonight").text).toBe("things to do at night");
     expect(ask("cool things for me to do in Pisa").text).toBe("things to do in Pisa");
     expect(ask("cool things for me to do on my Tuscany trip").text).toBe("things to do");
     expect(ask("best things to do with kids").text).toBe("things to do with kids");
     expect(ask("best pizza place").text).toBe("best pizza place");
+  });
+  it("heard the rain (a parent in Tuscany, 23 Dec 2026)", () => {
+    expect(ask("what can we do tomorrow if it rains", { today: "2027-08-25" })).toMatchObject({ text: "indoor activities and museums", date: "2027-08-26" });
+    expect(ask("rainy day with the kids").text).toBe("indoor activities and museums for kids");
+    expect(ask("rain jacket shop").text).toBe("rain jacket shop");
+  });
+  it("knows their place by part of its name, and nobody's when several share it", () => {
+    const louvre = { title: "Louvre Museum", lat: 48.86, lng: 2.33 };
+    expect(ask("coffee near the Louvre", { spots: [louvre, villa] }).near).toEqual(louvre);
+    expect(ask("coffee near the Louvre on Friday", { spots: [louvre] }).near).toEqual(louvre);
+    expect(ask("bar near Piazza", { spots: [{ title: "Piazza Uno", lat: 1, lng: 1 }, { title: "Piazza Due", lat: 2, lng: 2 }] }).near).toBeNull();
+    expect(ask("parking near the museum", { spots: [louvre] }).near).toBeNull();
+  });
+  it("open now is open at this hour, when they are there", () => {
+    expect(ask("supermarket open now", { today: "2027-08-25", hourNow: 21.5 })).toMatchObject({ text: "supermarket", hour: 21.5, strict: true, date: "2027-08-25" });
+    expect(ask("supermarket open now", { hourNow: 21.5 })).toMatchObject({ hour: null, strict: false, date: null });
+  });
+  it("leaves plain things to do to what travellers say", () => {
+    expect(ask("things to do").ideas).toBe(true);
+    expect(ask("cool things for me to do on my Tuscany trip").ideas).toBe(true);
+    for (const q of ["things to do in Pisa", "something fun tonight", "pizza", "things to do near the villa"]) expect(ask(q).ideas).toBe(false);
+  });
+  it("asks for what is on, not for venues", () => {
+    for (const q of ["concert tickets", "festivals", "what's on", "events this weekend"]) expect(ask(q).events).toBe(true);
+    for (const q of ["concerts in Florence", "pizza", "eventually"]) expect(ask(q).events).toBe(false);
   });
   it("knows a question about the trip's hotel from a search for hotels", () => {
     for (const q of ["find me a hotel that makes the most sense given my trip", "where should we stay", "best villa for our itinerary", "hotel for us"]) expect(ask(q).stay).toBe("trip");

@@ -71,7 +71,6 @@ describe("the search on the plan board", () => {
     render(<WeekMap {...props} wide />);
     ask();
     expect(seen.open).toHaveBeenCalledTimes(2);
-    expect(seen.props.wide).toBe(true);
   });
   it("no Find places button, and Start here is told while the search is open", () => {
     setWidth(true);

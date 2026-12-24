@@ -22,6 +22,10 @@ export interface Ask {
   nearMe: boolean;
   /** Somewhere to sleep: "hotel with a pool" lists them, "the best hotel for our trip" is Where to stay's own question. */
   stay: "list" | "trip" | null;
+  /** What is on while they are there: Find's events, with tickets, not a list of venues. */
+  events: boolean;
+  /** "Things to do", with no place, night or rain to it: what travellers recommend answers better than a text search. */
+  ideas: boolean;
 }
 
 const FACT_WORDS: [Fact, RegExp][] = [
@@ -60,13 +64,23 @@ const FOR_TRIP = /\b(where (should|do|can) (we|i) (stay|sleep)|where to (stay|sl
 const EATING: Fact[] = ["menuForChildren", "servesVegetarianFood", "reservable", "takeout", "delivery"];
 const EATERY = /restaurant|pizz|cafe|café|coffee|\bbar\b|\bbars\b|pub|food|trattoria|osteria|sushi|ramen|burger|brunch|breakfast|lunch|dinner|eat|gelat|bakery|steak|seafood|pasta|tapas|hotel/i;
 /** Words that ask for ideas. Google matches them as names and finds nothing. */
+const EVENTS = /\b(events?|festivals?|concerts?|gigs?|what'?s on)\b/i;
+const RAIN = /\b(rain(s|y|ing)?|indoors?|bad weather)\b/i;
 const VAGUE = /\b((some|any)(thing|where)|(cool|fun|best|good|nice|great) (things?|stuff|places?)( to (do|see|go|visit))?|what (should|can|could|do) (we|i)( do| see)?|things? to (do|see))\b/i;
 
 const plusDay = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 export const weekdayOf = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").toLowerCase();
 
-export function readAsk(q: string, ctx: { dates: string[]; today: string; spots: Spot[]; stay: Spot | null }): Ask {
+/** One of their places named by part: "near the Louvre" for Louvre Museum. A word many of them share is nobody's. */
+function partOf(low: string, spots: Spot[]): Spot | null {
+  const w = low.match(/\b(?:near|by|around|close to|next to) (?:the |our )?([^,.!?]+?)(?= (?:on|for|with|tonight|tomorrow|today|after|before|at)\b|\s*$)/)?.[1]?.trim();
+  if (!w || w.length < 4 || /^(hotel|villa|apartment|house|flat|airbnb|station|beach|airport|center|centre|museum|park|church|here|me)$/.test(w)) return null;
+  const hit = spots.filter((s) => new RegExp(`(^|\\W)${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(\\W|$)`).test(plain(s.title)));
+  return new Set(hit.map((s) => s.title)).size === 1 ? hit[0] : null;
+}
+
+export function readAsk(q: string, ctx: { dates: string[]; today: string; spots: Spot[]; stay: Spot | null; hourNow?: number }): Ask {
   let text = ` ${q.trim().replace(/\s+/g, " ")} `;
   const cut = (re: RegExp) => { const m = text.match(re); if (m) text = text.replace(re, " "); return m; };
   const { dates, today } = ctx;
@@ -81,6 +95,8 @@ export function readAsk(q: string, ctx: { dates: string[]; today: string; spots:
     const at = low.indexOf(plain(own.title));
     // Accents can change a string's length when taken off; then the words stay in, which does no harm.
     if (low.length === text.length) text = (text.slice(0, at) + " " + text.slice(at + own.title.length)).replace(/\b(near|by|around|close to|next to|from)\s+(the\s+)?(?=\s|$)/i, " ");
+  } else if ((near = partOf(low, ctx.spots)) !== null) {
+    // "Near the Louvre" is their Louvre Museum. The words stay in: Google knows the name too.
   } else if (ctx.stay && cut(/\b(near|by|around|close to|next to|walking distance (of|from|to))\s+(the |our |my )?(hotel|villa|apartment|flat|airbnb|house|place we'?re staying|where we'?re staying)\b/i)) near = ctx.stay;
   else if (cut(/\b(near|around|close to) (me|us|here)\b|\bnearby\b/i)) nearMe = true;
 
@@ -89,7 +105,8 @@ export function readAsk(q: string, ctx: { dates: string[]; today: string; spots:
   // "Tonight" months ahead means an evening, not this evening at home.
   const there = dates.includes(today) ? today : null;
   if (cut(/\btonight\b/i)) { date = there; hour = 19.5; }
-  else if (cut(/\b(today|right now|open now|now)\b/i)) date = there;
+  else if (cut(/\b(right now|open now|now)\b/i)) { date = there; if (there && ctx.hourNow !== undefined) { hour = ctx.hourNow; strict = true; } }
+  else if (cut(/\btoday\b/i)) date = there;
   else if (cut(/\btomorrow\b/i)) date = dates.find((d) => d === plusDay(today, 1)) ?? null;
   const pick = (day: number, mon: string) => {
     const md = `-${String(MONTHS.indexOf(mon.slice(0, 3).toLowerCase()) + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
@@ -127,9 +144,10 @@ export function readAsk(q: string, ctx: { dates: string[]; today: string; spots:
   text = text || q.trim();
   const stay = STAY.test(text) ? (FOR_TRIP.test(q) ? "trip" : "list") : null;
   if (!stay && kept.some((f) => EATING.includes(f)) && !EATERY.test(text)) text = `restaurant ${text}`;
-  if (!stay && !EATERY.test(text) && VAGUE.test(text)) {
+  if (!stay && !EATERY.test(text) && (VAGUE.test(text) || /^(if )?(it )?rain(s|y|ing)?$/i.test(text) || (RAIN.test(text) && /\b(day|days|do)\b/i.test(text)))) {
     const town = text.match(/\bin [^,]+$/i)?.[0].replace(/\b(my|our|the) .*$/i, "").trim() ?? "";
-    text = [facts.includes("goodForChildren") ? "things to do with kids" : "things to do", /^in \S/.test(town) ? town : ""].filter(Boolean).join(" ");
+    text = [RAIN.test(q) ? `indoor activities and museums${facts.includes("goodForChildren") ? " for kids" : ""}` : facts.includes("goodForChildren") ? "things to do with kids" : hour !== null && hour >= 18 ? "things to do at night" : "things to do", /^in \S/.test(town) ? town : ""].filter(Boolean).join(" ");
   }
-  return { text, facts: kept, date, hour, strict, near, nearMe, stay };
+  const ideas = !stay && (text === "things to do" || text === "things to do with kids") && date === null && near === null && !nearMe;
+  return { text, facts: kept, date, hour, strict, near, nearMe, stay, events: !stay && EVENTS.test(q) && !/\bin [A-Z]/.test(q.trim()), ideas };
 }

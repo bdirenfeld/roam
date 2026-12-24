@@ -44,16 +44,33 @@ const search = async (q: string) => { await tapBox(); await act(async () => { fi
 const rows = () => screen.queryAllByTestId("search-row");
 
 describe("the map's search", () => {
-  it("empty, it offers this trip's own questions, and a tap answers one", async () => {
+  it("tapping the box opens nothing: no ideas, no buttons (vetoed twice, 23 Dec 2026); typing drops the list", async () => {
     render(<Host />);
     await tapBox();
-    const offers = screen.getAllByTestId("search-offer").map((e) => e.textContent);
-    expect(offers[0]).toBe("Dinner on Tue 24 Aug");
-    expect(offers).toEqual(["Dinner on Tue 24 Aug", "Things to do in Lucca", "Rainy day with kids", "Events on your dates"]);
-    await act(async () => { fireEvent.click(screen.getAllByTestId("search-offer")[0]); });
-    expect(calls.find((c) => c.url === "/api/search")!.body).toMatchObject({ q: "restaurant for dinner", lat: 43.84, lng: 10.45 });
+    expect(screen.queryByTestId("search-list")).toBeNull();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    await act(async () => { fireEvent.change(box(), { target: { value: "giu" } }); });
+    expect(screen.getByTestId("search-list")).toBeTruthy();
+    await act(async () => { fireEvent.pointerDown(screen.getByTestId("search-list")); });
+    expect(screen.queryByTestId("search-list")).toBeTruthy();
+    // A tap on the map puts it away.
+    await act(async () => { fireEvent.pointerDown(document.body); });
+    expect(screen.queryByTestId("search-list")).toBeNull();
+    expect(box().value).toBe("");
+  });
+  it("searches round where they sleep, on the day they name", async () => {
+    render(<Host />);
+    await search("dinner on Wed 25 Aug");
+    expect(calls.find((c) => c.url === "/api/search")!.body).toMatchObject({ q: "dinner", lat: 43.84, lng: 10.45 });
     expect(rows()).toHaveLength(3);
-    expect(box().value).toBe("Dinner on Tue 24 Aug");
+    expect(box().value).toBe("dinner on Wed 25 Aug");
+  });
+  it("things to do, and what's on, are answered by travellers and tickets", async () => {
+    render(<Host />);
+    await search("things to do");
+    expect(calls.filter((c) => c.url === "/api/find").map((c) => c.body!.subType)).toEqual(["self_directed", "self_directed"]);
+    await search("concerts");
+    expect(calls.filter((c) => c.url === "/api/find").at(-1)!.body!.subType).toBe("event");
   });
   it("says what they already have: the day it is on, or a tick", async () => {
     render(<Host />);
@@ -89,7 +106,11 @@ describe("the map's search", () => {
     render(<Host />);
     await search("trattoria");
     await act(async () => { fireEvent.click(rows()[0].querySelector("button")!); });
-    expect(screen.getByRole("link", { name: "Directions" }).getAttribute("href")).toContain("43.845,10.5");
+    // The first tap shows which pin it is; the list stays (23 Dec 2026).
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(rows()).toHaveLength(3);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Details ›" })); });
+    expect(screen.getByRole("link", { name: "Directions ↗" }).getAttribute("href")).toContain("43.845,10.5");
     setWidth(780 - 65, 338);
     expect(screen.getByRole("region", { name: "New One" })).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Search results" }).style.width).toBe("46%");
@@ -145,6 +166,37 @@ describe("the map's search", () => {
     expect(el.getAttribute("data-search")).toBe("sheet");
     vi.useRealTimers();
   });
+  it("every event has a link, in the list and in its details", async () => {
+    const ev = { name: "Piazza Napoleone", address: "Lucca", lat: 43.84, lng: 10.5, rating: 4.5, reviews: 1, why: "Sat 28 Aug.", from: "travellers", kids: true, types: [] };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url === "/api/find" ? { results: [{ ...ev, placeId: "e1", title: "Summer Festival", source: { name: "luccasummer.com", url: "https://luccasummer.com" } }, { ...ev, placeId: "e2", name: "Villa Reale", lat: 43.9, title: "Night Market", source: null }] } : {}))));
+    render(<Host />);
+    await search("festivals");
+    const tap = (i: number) => act(async () => { fireEvent.click(rows()[i].querySelector("button")!); });
+    await tap(0);
+    expect(screen.getByRole("link", { name: /luccasummer/ }).getAttribute("href")).toBe("https://luccasummer.com");
+    await tap(1);
+    expect(screen.getByRole("link", { name: /Look it up/ }).getAttribute("href")).toMatch(/google\.com\/search\?q=Night%20Market/);
+    await tap(1);
+    expect(screen.getByRole("region", { name: "Night Market" }).querySelector('a[href*="google.com/search"]')).toBeTruthy();
+  });
+  it("on the week's map it stays inside, whatever the width, and the ✕ closes it", async () => {
+    let size2: () => void = () => {}; let width = 1200;
+    vi.stubGlobal("ResizeObserver", class { constructor(f: () => void) { size2 = f; } observe() { size2(); } disconnect() {} });
+    const el = document.createElement("div"); Object.defineProperty(el, "clientWidth", { get: () => width });
+    const map = { current: { getContainer: () => el, getCenter: () => ({ lng: 0, lat: 0 }), getZoom: () => 5, on: vi.fn(), off: vi.fn() } };
+    const seen: string[] = [];
+    render(<MapSearch host="week" trip={trip} days={days} cards={cards} hadPlaces mapRef={map} mbRef={{ current: null }} ready className="" {...host} onPhase={(p) => seen.push(p)} onSaved={() => {}} onRemoved={() => {}} />);
+    await search("trattoria");
+    const dialog = () => screen.getByRole("dialog", { name: "Search results" });
+    expect(dialog().style.left).toBe("12px");
+    await act(async () => { width = 500; size2(); });
+    // Under the map, inside it: never hung off its side.
+    expect(dialog().style.bottom).toBe("0px");
+    expect(dialog().style.right).toBe("0px");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Clear search" })); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(seen.at(-1)).toBe("idle");
+  });
   it("never leaves an empty list unexplained", async () => {
     render(<Host />);
     hits = [];
@@ -153,6 +205,11 @@ describe("the map's search", () => {
     status = 502;
     await search("sushi");
     expect(screen.getByText("Couldn’t search just now. Try again.")).toBeTruthy();
+    // And trying again is a tap.
+    status = 200; hits = [hit("n1", "New One")];
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: /Try again/ })); });
+    expect(rows()).toHaveLength(1);
+    hits = [];
     status = 429;
     await search("ramen");
     expect(screen.getByText("Search is resting until tomorrow.")).toBeTruthy();

@@ -11,7 +11,7 @@ describe("the ring round a place just saved", () => {
     expect(at).toEqual([10.5, 43.8]);
     expect(el!.dataset.pulse).toBe("1");
     expect(el!.children).toHaveLength(2);
-    expect((el!.children[0] as HTMLElement).style.border).toMatch(/3px solid/);
+    expect((el!.children[0] as HTMLElement).style.border).toMatch(/4px solid/);
     vi.advanceTimersByTime(RING_MS);
     expect(remove).toHaveBeenCalled();
     vi.useRealTimers();

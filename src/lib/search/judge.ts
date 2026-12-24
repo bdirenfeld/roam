@@ -35,9 +35,14 @@ export function openTill(periods: Period[] | null, weekday: number, hour: number
   return s ? clock(s.b) : false;
 }
 
+/** The grey line: "★ 4.4 · $$ · 4.8 km from the villa". */
+export const greyLine = (h: Hit, away: string): string => [h.rating != null ? `★ ${h.rating.toFixed(1)}` : null, h.price ? "$".repeat(h.price) : null, away].filter(Boolean).join(" · ");
+
 export interface Row { hit: Hit; why: string; miss: string; sub: string }
 
 const FOODISH = /restaurant|cafe|bar|bakery|pizzeria|coffee|food|ice_cream|dessert/;
+/** A place people rate badly waits: each half star under 3.8 is about two places down the list. */
+const poor = (h: Hit) => (h.rating !== null && h.rating < 3.8 && (h.reviews ?? 0) >= 5 ? (3.8 - h.rating) * 4 : 0);
 /** Never what a traveller is looking for unless they ask for it by name. */
 const ODD = /^(pet_store|corporate_office|real_estate_agency|insurance_agency|gas_station|school|primary_school|secondary_school|university|car_dealer|car_repair|storage|funeral_home|consultant|manufacturer|wholesaler|warehouse_store|apartment_complex|housing_complex|child_care_agency|preschool|toy_store|home_goods_store|furniture_store|building_materials_store)$/;
 const oddFor = (h: Hit, q: string) => !!h.primary && ODD.test(h.primary) && !h.primary.split("_").some((w) => w.length > 2 && w !== "store" && new RegExp(`\\b${w}`, "i").test(q));
@@ -49,6 +54,8 @@ export function judge(hits: Hit[], ask: Ask, opts: { kids: boolean; day: string;
   // Asked for a kids' menu, a park is no answer.
   const eating = ask.facts.some((f) => f === "menuForChildren" || f === "servesVegetarianFood" || f === "reservable");
   const kept = hits.filter((h) => !oddFor(h, opts.q) && (!eating || FOODISH.test(`${h.primary ?? ""} ${h.types.join(" ")}`)));
+  // A kids' menu matters when most of what came back is somewhere to eat, not for the café in a list of supermarkets.
+  const meals = opts.kids && hits.filter((h) => FOODISH.test(`${h.primary ?? ""} ${h.types.join(" ")}`)).length * 2 > hits.length && !/market|grocer|shop/i.test(opts.q);
   const judged = (kept.length ? kept : hits).map((h, i) => {
     const yes: string[] = [], no: string[] = [];
     let met = 0;
@@ -61,7 +68,7 @@ export function judge(hits: Hit[], ask: Ask, opts: { kids: boolean; day: string;
     }
     const food = FOODISH.test([h.primary ?? "", ...h.types].join(" "));
     let bonus = 0;
-    if (opts.kids && food && !ask.facts.includes("menuForChildren") && !ask.facts.includes("goodForChildren")) {
+    if (meals && food && !ask.facts.includes("menuForChildren") && !ask.facts.includes("goodForChildren")) {
       if (h.facts.menuForChildren) { yes.push(FACT_LABEL.menuForChildren); bonus = 4; }
       else if (h.facts.goodForChildren) { yes.push(FACT_LABEL.goodForChildren); bonus = 2; }
     }
@@ -75,10 +82,10 @@ export function judge(hits: Hit[], ask: Ask, opts: { kids: boolean; day: string;
     }
     if (!yes.length && h.why) yes.push(h.why);
     if (!yes.length && h.kind) yes.push(h.kind);
-    const sub = [h.rating != null ? `★ ${h.rating.toFixed(1)}` : null, opts.away(h)].filter(Boolean).join(" · ");
+    const sub = greyLine(h, opts.away(h));
     const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
     const miss = no.join(" · ");
-    return { hit: h, why: up(yes.join(" · ")), miss: yes.length ? miss : up(miss), sub, met, shut, order: i - bonus + (opts.far?.(h) ?? 0) };
+    return { hit: h, why: up(yes.join(" · ")), miss: yes.length ? miss : up(miss), sub, met, shut, order: i - bonus + (opts.far?.(h) ?? 0) + poor(h) };
   });
   const open = judged.filter((r) => !r.shut);
   // A day was named: a shut place only shows when too little else does.

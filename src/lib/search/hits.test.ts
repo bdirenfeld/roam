@@ -8,6 +8,8 @@ describe("a Google place as Roam keeps it", () => {
     const h = toHit(g)!;
     expect(h.facts).toEqual({ menuForChildren: true, allowsDogs: false });
     expect(h.photoRefs).toEqual(["REF1"]);
+    expect(h.price).toBeNull();
+    expect(["INEXPENSIVE", "MODERATE", "EXPENSIVE", "VERY_EXPENSIVE", "FREE"].map((l) => toHit({ ...g, priceLevel: `PRICE_LEVEL_${l}` })!.price)).toEqual([1, 2, 3, 4, null]);
   });
   it("drops a place shut for good, or with nowhere to pin", () => {
     expect(toHit({ ...g, businessStatus: "CLOSED_PERMANENTLY" })).toBeNull();
@@ -25,6 +27,7 @@ describe("a Google place as Roam keeps it", () => {
     expect(k("supermarket")).toBe("logistics/grocery");
     expect(k("art_museum")).toBe("activity/museum");
     expect(k("", ["museum", "tourist_attraction"])).toBe("activity/museum");
+    expect(Object.values(kindOf({ primary: "stadium", types: ["stadium"], name: "Arena", title: "Mannarino" })).join("/")).toBe("activity/event");
     expect(k("made_up_type", ["point_of_interest"])).toBe("activity/self_directed");
   });
 });

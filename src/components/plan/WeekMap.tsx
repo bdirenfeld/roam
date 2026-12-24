@@ -576,7 +576,6 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         <MapSearch
           ref={searchRef}
           host="week"
-          wide={wide}
           trip={trip}
           days={days}
           cards={cards}
@@ -585,7 +584,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
           mapRef={mapRef}
           ready={ready}
           mbRef={mbRef}
-          className={wide ? "absolute top-3 left-3 w-[400px]" : "absolute top-3 left-3 right-[60px] max-w-md"}
+          className={`absolute top-3 left-3 right-[60px] ${searching === "idle" ? "max-w-md" : "max-w-[360px]"}`}
           onPickName={handlePlaceSelect}
           onPickOwn={(c) => {
             setSelected(c); setAnchor(anchorFor(c));
@@ -613,7 +612,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         />
       )}
       {/* Filter — the Map tab's phone control, bottom-left, rows open upward */}
-      <div className={`absolute left-3 bottom-8 z-10 flex-col gap-2 ${wide && searching !== "idle" ? "hidden" : "flex"}`}>
+      <div className={`absolute left-3 bottom-8 z-10 flex-col gap-2 ${searching !== "idle" ? "hidden" : "flex"}`}>
         {filterOpen && (
           <div className="flex flex-col gap-2">
             {subRows.length > 0 && (

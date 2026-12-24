@@ -23,7 +23,7 @@ There are three ways to add a place:
 
 - **On a day:** tap **Add a place** and search. You can search your saved places or anywhere.
 - **On the map:** use the search box at the top of the map.
-- **Search on the map:** tap the search box for ideas for your trip, or type what you want, like "pizza with outdoor tables". Tap **+** on the ones you like.
+- **Search on the map:** type what you want, like "pizza with outdoor tables". Tap **+** on the ones you like.
 
 A saved place shows as a pin on the map. Open the pin and tap **Put on a day** to schedule it.
 

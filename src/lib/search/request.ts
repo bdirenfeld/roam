@@ -24,5 +24,5 @@ export function googleBody(b: SearchBody): Record<string, unknown> {
 /** About a kilometre apart is the same search, so two people at one villa share an answer. */
 export function searchKeyParts(b: SearchBody): (string | number)[] {
   const r = (n: number) => n.toFixed(2);
-  return b.box ? ["map1", b.q, r(b.box.s), r(b.box.w), r(b.box.n), r(b.box.e)] : ["map1", b.q, r(b.lat), r(b.lng), b.radius];
+  return b.box ? ["map2", b.q, r(b.box.s), r(b.box.w), r(b.box.n), r(b.box.e)] : ["map2", b.q, r(b.lat), r(b.lng), b.radius];
 }

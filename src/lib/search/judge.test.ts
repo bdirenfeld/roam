@@ -6,7 +6,7 @@ import type { Ask } from "./ask";
 const p = (day: number, a: number, b: number): Period => ({ open: { day, hour: a, minute: 0 }, close: { day: b > 24 ? (day + 1) % 7 : day, hour: b % 24, minute: b >= 24 ? 0 : 30 } });
 const evenings = [0, 1, 2, 3, 4, 5, 6].map((d) => p(d, 19, 22));
 const hit = (name: string, over: Partial<Hit> = {}): Hit => ({ placeId: name, name, kind: "Restaurant", primary: "restaurant", types: ["restaurant"], lat: 0, lng: 0, address: "", rating: 4.5, reviews: 200, blurb: null, hours: null, periods: evenings, website: null, maps: null, facts: {}, ...over });
-const ask = (over: Partial<Ask> = {}): Ask => ({ text: "x", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null, ...over });
+const ask = (over: Partial<Ask> = {}): Ask => ({ text: "x", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null, events: false, ideas: false, ...over });
 const opts = { kids: false, day: "2027-08-24", away: () => "2 km", q: "restaurant" };
 
 describe("open then?", () => {
@@ -23,6 +23,9 @@ describe("open then?", () => {
 });
 
 describe("does it answer the question?", () => {
+  it("says what it costs, when Google knows", () => {
+    expect(judge([hit("A", { price: 3 }), hit("B")], ask(), opts).rows.map((r) => r.sub)).toEqual(["★ 4.5 · $$$ · 2 km", "★ 4.5 · 2 km"]);
+  });
   it("leads with what fits and says what does not", () => {
     const { head, rows } = judge([hit("No word"), hit("Terrace", { facts: { outdoorSeating: true } }), hit("Inside", { facts: { outdoorSeating: false } })], ask({ facts: ["outdoorSeating"] }), opts);
     expect(head).toBeNull();
@@ -35,6 +38,9 @@ describe("does it answer the question?", () => {
     // Not a park that never shuts.
     const park = hit("Park", { primary: "park", types: ["park"], kind: "Park", periods: [{ open: { day: 0, hour: 0, minute: 0 } }] });
     expect(judge([park, hit("Menu")], ask({ facts: ["menuForChildren"], hour: 23.25, strict: true }), opts).rows.map((r) => r.hit.name)).toEqual(["Menu"]);
+  });
+  it("a shop people rate 2.0 does not come first", () => {
+    expect(judge([hit("Bad", { rating: 2 }), hit("Good")], ask(), opts).rows.map((r) => r.hit.name)).toEqual(["Good", "Bad"]);
   });
   it("puts near before far when Google does not", () => {
     const km: Record<string, number> = { Far: 12, Near: 2 };
@@ -49,8 +55,11 @@ describe("does it answer the question?", () => {
     expect(judge([hit("A")], tue, opts).rows[0].why).toBe("Open Tue till 10:30 PM");
   });
   it("with children along, a kids' menu goes first, and only for food", () => {
-    const { rows } = judge([hit("Plain"), hit("Kids", { facts: { menuForChildren: true } }), hit("Museum", { primary: "museum", types: ["museum"], kind: "Museum", facts: { goodForChildren: true } })], ask(), { ...opts, kids: true });
-    expect(rows.map((r) => `${r.hit.name}: ${r.why}`)).toEqual(["Kids: Kids’ menu", "Plain: Restaurant", "Museum: Museum"]);
+    const { rows } = judge([hit("Plain"), hit("Kids", { facts: { menuForChildren: true } }), hit("Third"), hit("Museum", { primary: "museum", types: ["museum"], kind: "Museum", facts: { goodForChildren: true } })], ask(), { ...opts, kids: true });
+    expect(rows.map((r) => `${r.hit.name}: ${r.why}`)).toEqual(["Kids: Kids’ menu", "Plain: Restaurant", "Third: Restaurant", "Museum: Museum"]);
+    // Nor does the café in a list of supermarkets come first for having one.
+    const shop = (n: string) => hit(n, { primary: "supermarket", types: ["supermarket"], kind: "Supermarket" });
+    expect(judge([shop("Coop"), shop("Lidl"), hit("Autogrill", { facts: { menuForChildren: true } })], ask(), { ...opts, kids: true, q: "supermarket" }).rows[0].hit.name).toBe("Coop");
   });
   it("no pet shop on a rainy day, but one when you ask for it", () => {
     const pet = hit("Aquarium", { primary: "pet_store", types: ["pet_store"], kind: "Pet store" });

@@ -2,15 +2,17 @@
 
 // ── The map's one search (23 Dec 2026) ────────────────────────────────────
 // The search bar and Find places, folded together (Brennan: "remove the find
-// places button … incorporate it into the search bar itself"). Empty, it
-// offers this trip's own questions; typed, your own places come first, then
-// the search, then places by that name. Results are a list with a line that
-// answers the question, and small pins; + saves to the map, never to a day
+// places button … incorporate it into the search bar itself"). Nothing opens
+// until you type; then your own places come first, then the search, then
+// places by that name. Results are a list with a line that
+// answers the question, and small pins; a tap shows which pin it is, and only
+// Details opens it; + saves to the map, never to a day
 // ("I don't even think it makes sense to put it on a day").
 // One component in every shape, so turning the phone loses nothing: a sheet
 // under the map upright, a panel on the left sideways, on an iPad and on a
-// computer, and over the week when the map is the week's narrow one. An iPad
-// held upright is a big phone.
+// computer. An iPad held upright is a big phone, and so is the week's map when
+// it is narrow. Always inside the map: hung off its side, over the week, the
+// list "hovers outside of the map" and there was no way out of it.
 // Mock: https://claude.ai/artifact/4f21rmmsWr8sURTmhKWh6c
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
@@ -37,9 +39,10 @@ import { dayChip, spansMonths } from "@/lib/dayChip";
 import { searchCountries } from "@/lib/entry/countries";
 import { predMain, predSecondary, type Prediction } from "@/lib/places/predictions";
 import { readAsk, type Ask, type Spot } from "@/lib/search/ask";
-import { judge, type Row } from "@/lib/search/judge";
+import { greyLine, judge, type Row } from "@/lib/search/judge";
 import { kindOf, type Hit } from "@/lib/search/hits";
-import { called, dayCentre, stayOn, suggestions, type Suggestion } from "@/lib/search/suggest";
+import { called, dayCentre, stayOn } from "@/lib/search/where";
+import { linkFor } from "@/lib/search/link";
 import type { Box } from "@/lib/search/request";
 import { RowPhoto } from "./PlacePhoto";
 import PlacePanel from "./PlacePanel";
@@ -48,21 +51,30 @@ import { saveHit } from "./saveHit";
 export type SearchPhase = "idle" | "typing" | "results";
 export interface MapSearchHandle { open: () => void; back: () => void }
 
-/** sheet: phone or iPad upright (a card floating on an iPad's tall map was "gross"). side: phone sideways. left: iPad sideways, computer. beside: over the week, next to its map. */
-type Shape = "sheet" | "side" | "left" | "beside";
+/** sheet: phone or iPad upright (a card floating on an iPad's tall map was "gross"). side: phone sideways. left: iPad sideways, computer. */
+type Shape = "sheet" | "side" | "left";
+/** Narrower than this, the week's map puts the list under it instead of beside the pins. */
+const WEEK_NARROW = 700;
 const UPRIGHT = "(max-width: 767px), (max-width: 1100px) and (orientation: portrait)";
 const SIDEWAYS = "(max-width: 767px) and (orientation: landscape)";
 
-function useShape(host: "map" | "week", wide: boolean): Shape {
-  const [shape, setShape] = useState<Shape>(host === "week" ? (wide ? "left" : "beside") : "sheet");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function useShape(host: "map" | "week", mapRef: { current: any }, ready: boolean): Shape {
+  const [shape, setShape] = useState<Shape>(host === "week" ? "left" : "sheet");
   useEffect(() => {
-    if (host === "week") { setShape(wide ? "left" : "beside"); return; }
+    if (host === "week") {
+      const el = mapRef.current?.getContainer?.() as HTMLElement | undefined;
+      if (!el || typeof ResizeObserver === "undefined") return;
+      const ro = new ResizeObserver(() => { if (el.clientWidth) setShape(el.clientWidth < WEEK_NARROW ? "sheet" : "left"); });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
     const a = window.matchMedia(UPRIGHT), b = window.matchMedia(SIDEWAYS);
     const apply = () => setShape(b.matches ? "side" : a.matches ? "sheet" : "left");
     apply();
     a.addEventListener("change", apply); b.addEventListener("change", apply);
     return () => { a.removeEventListener("change", apply); b.removeEventListener("change", apply); };
-  }, [host, wide]);
+  }, [host, mapRef, ready]);
   return shape;
 }
 
@@ -71,7 +83,7 @@ interface Run {
   label: string;
   /** Google's words, or null when Find's own picks answer. */
   text: string | null;
-  find?: Suggestion["find"];
+  find?: "self_directed" | "event";
   ask: Ask;
   at: Spot;
   /** Distances are from here. */
@@ -80,11 +92,11 @@ interface Run {
   box: Box | null;
 }
 type Shown = Hit & { photo?: string | null };
-interface Answer { hits: Shown[]; key: string | null; done: boolean; reading?: boolean; failed?: string }
+interface Answer { hits: Shown[]; key: string | null; done: boolean; reading?: boolean; failed?: string; partial?: boolean }
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").toLowerCase();
 const FAR_KM = 60;
-const NO_ASK: Ask = { text: "", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null };
+const NO_ASK: Ask = { text: "", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null, events: false, ideas: false };
 const RESTING = "Search is resting until tomorrow.";
 const FAILED = "Couldn’t search just now. Try again.";
 
@@ -114,7 +126,6 @@ interface Props {
   days: Day[];
   cards: Card[];
   host: "map" | "week";
-  wide?: boolean;
   /** The day picked on the map, if one is. */
   activeDate?: string | null;
   hadPlaces: boolean;
@@ -137,10 +148,10 @@ interface Props {
 }
 
 const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
-  trip, days, cards, host, wide = false, activeDate = null, hadPlaces, mapRef, mbRef, ready, className, onPickName, onPickOwn, onSaved, onRemoved, onStays, onPhase,
+  trip, days, cards, host, activeDate = null, hadPlaces, mapRef, mbRef, ready, className, onPickName, onPickOwn, onSaved, onRemoved, onStays, onPhase,
 }, ref) {
-  const shape = useShape(host, wide);
-  const phone = shape === "sheet" || shape === "side";
+  const shape = useShape(host, mapRef, ready);
+  const phone = host === "map" && shape !== "left";
   const today = useTodayStr() ?? trip.start_date;
   const { toast } = useToast();
   const router = useRouter();
@@ -148,6 +159,8 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   const [typing, setTyping] = useState(false);
   const [run, setRun] = useState<Run | null>(null);
   const [answers, setAnswers] = useState<Record<number, Answer>>({});
+  /** The one shown on the map, and the one whose details are open. */
+  const [pickId, setPickId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [tall, setTall] = useState(false);
   const [moved, setMoved] = useState(false);
@@ -157,6 +170,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   const [mine, setMine] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Set<string>>(() => new Set());
   const root = useRef<HTMLDivElement>(null);
+  const drop = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -169,7 +183,6 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
 
   // iPhone share by paste (5 Oct 2026): a row in the empty search.
   const [iphone, setIphone] = useState(false);
-  const [pasteMiss, setPasteMiss] = useState(false);
   useEffect(() => { setIphone(wantsPasteRow(navigator.userAgent)); }, []);
   const goShare = (text: string | null | undefined) => {
     const link = pastedSocialLink(text);
@@ -182,7 +195,6 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   const months = useMemo(() => spansMonths(dates), [dates]);
   const pinned = useMemo(() => cards.filter((c) => c.place?.lat != null && c.place?.lng != null), [cards]);
   const base = useMemo(() => (phase === "idle" ? null : findBases(cards, trip)[0] ?? null), [cards, trip, phase]);
-  const offers = useMemo(() => (typing ? suggestions(trip, days, cards, today, activeDate) : []), [typing, trip, days, cards, today, activeDate]);
   const kids = hasChildren(trip.party_ages, [], trip.party_size ?? 0, trip.start_date);
   const dayOf = (c: Card) => days.find((d) => d.id === c.day_id)?.date ?? null;
   const typed = run && q === run.label ? "" : q.trim();
@@ -225,7 +237,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   const go = (r: Omit<Run, "id">) => {
     const id = nextId.current++;
     const next: Run = { ...r, id };
-    setRun(next); setQ(r.label); setTyping(false); setOpenId(null); setTall(false); setMoved(false);
+    setRun(next); setQ(r.label); setTyping(false); setPickId(null); setOpenId(null); setTall(false); setMoved(false);
     keep.current = 0;
     if (scroller.current) scroller.current.scrollTop = 0;
     settlePage();
@@ -241,7 +253,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
           got[mode] = j?.results ?? [];
           const all = got.google !== undefined && got.travellers !== undefined;
           const hits = combineFind(got.travellers, got.google).map(fromFind);
-          put(id, { hits, done: all, reading: !all && hits.length > 0, failed: all && !hits.length ? bad : undefined });
+          put(id, { hits, done: all, reading: !all && hits.length > 0, failed: all && !hits.length ? bad : undefined, partial: all && hits.length > 0 && !!bad });
         })();
       }
       return;
@@ -256,29 +268,27 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   };
   const home = (): Spot | null => (base ? { title: base.stayName ?? base.label, lat: base.lat, lng: base.lng }
     : trip.destination_lat != null && trip.destination_lng != null ? { title: (trip.destination ?? "").split(",")[0], lat: trip.destination_lat, lng: trip.destination_lng } : null);
-  const goOffer = (s: Suggestion) => {
-    const from = s.from === s.at.title ? s.at : home() ?? s.at;
-    go({ label: s.label, text: s.text ?? null, find: s.find, ask: { ...NO_ASK, date: s.date ?? null, hour: s.hour ?? null }, at: s.at, from, radius: 15000, box: null });
-  };
   const goTyped = async () => {
     const words = q.trim();
     if (words.length < 2) return;
     if (run && words === run.label) { setTyping(false); settlePage(); return; }
     const when = activeDate ?? (dates.includes(today) ? today : null);
     const sleptAt = (d: string | null) => (d ? stayOn(d, cards, days) : null);
-    const ask = readAsk(words, { dates, today, spots: pinned.map((c) => ({ title: c.place!.title, lat: c.place!.lat!, lng: c.place!.lng! })), stay: sleptAt(when) ?? (base?.stayName ? home() : null) });
+    const ask = readAsk(words, { dates, today, spots: pinned.map((c) => ({ title: c.place!.title, lat: c.place!.lat!, lng: c.place!.lng! })), stay: sleptAt(when) ?? (base?.stayName ? home() : null), hourNow: new Date().getHours() + new Date().getMinutes() / 60 });
     // "The hotel that makes most sense for our trip" is a question about the trip, not the map.
     if (ask.stay === "trip") { end(); onStays(); return; }
+    // What is on, and what to do in general, are Find's to answer: tickets and dates, and what travellers say.
+    if ((ask.events || ask.ideas) && base) { go({ label: words, text: null, find: ask.events ? "event" : "self_directed", ask: { ...NO_ASK, date: ask.date }, at: { title: base.label, lat: base.lat, lng: base.lng }, from: home()!, radius: 15000, box: null }); return; }
     let me: Spot | null = null;
     if (ask.nearMe && navigator.geolocation) {
       setLocating(true);
       me = await new Promise<Spot | null>((ok) => navigator.geolocation.getCurrentPosition((p) => ok({ title: "you", lat: p.coords.latitude, lng: p.coords.longitude }), () => ok(null), { timeout: 8000, maximumAge: 60000 }));
       setLocating(false);
-      if (!me) toast({ message: "Your location is off, so this is around the map." });
     }
     // Zoomed in somewhere by hand, that is where they mean. Where the last search left the map is not.
     const map = mapRef.current;
-    const c = map && (ask.nearMe || (byHand.current && map.getZoom() >= 10)) ? map.getCenter() : null;
+    const c = map && (ask.nearMe || byHand.current) && map.getZoom() >= 10 ? map.getCenter() : null;
+    if (ask.nearMe && !me) toast({ message: c ? "Your location is off, so this is around the map." : "Your location is off, so this is near where you’re staying." });
     const at = me ?? ask.near ?? (ask.date ? dayCentre(ask.date, cards, days) : null) ?? (c ? { title: "", lat: c.lat, lng: c.lng } : null) ?? (when ? dayCentre(when, cards, days) : null) ?? home();
     if (!at) { toast({ message: "Set where the journey is going in Settings first." }); return; }
     let from = me ?? ask.near ?? sleptAt(ask.date ?? when) ?? home() ?? at;
@@ -292,15 +302,15 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     if (!run || !answer) return { rows: [], head: null };
     // "65 km from the villa" says nothing about a gelato in Florence.
     const elsewhere = run.radius > 15000 && !run.box;
-    // Nor does "64 km from Tuscany": the middle of a region is nowhere. A town is, while you are near it.
+    // Nor does "8 km from Tuscany": the middle of a region is nowhere.
     const card = pinned.find((c) => c.place!.lat === run.from.lat && c.place!.lng === run.from.lng);
     const exact = run.from.title === "you" || !!card;
     const name = card?.place?.sub_type === "hotel" || card?.place?.sub_type === "accommodation" ? called(run.from.title) : run.from.title;
-    const away = (h: Hit) => { const d = km(run.from, h); return !run.from.title || (elsewhere && d > 30) || (!exact && d > 15) ? "" : distanceLine(run.from, h, name); };
+    const away = (h: Hit) => { const d = km(run.from, h); return !run.from.title || (elsewhere && d > 30) || !exact ? "" : distanceLine(run.from, h, name); };
     // Google leans towards a spot but only a little: near enough counts for more here, most of all round a place they named.
     const round = run.at.title === run.from.title;
     const far = (h: Hit) => (run.box || elsewhere ? 0 : km(run.at, h) * (round ? 1 : 0.5));
-    if (run.text === null) return { head: null, rows: answer.hits.map((h) => ({ hit: h, why: h.why ?? "", miss: "", sub: [h.rating != null ? `★ ${h.rating.toFixed(1)}` : null, away(h)].filter(Boolean).join(" · ") })) };
+    if (run.text === null) return { head: null, rows: answer.hits.map((h) => ({ hit: h, why: h.why ?? "", miss: "", sub: greyLine(h, away(h)) })) };
     return judge(answer.hits, run.ask, { kids: kids && !run.ask.stay, day: dates.includes(today) ? today : trip.start_date, away, far, q: `${run.label} ${run.text}` });
   }, [run, answer, kids, dates, today, trip.start_date, pinned]);
   const cardOf = useCallback((h: Hit): Card | null => (mine[h.placeId] ? cards.find((c) => c.id === mine[h.placeId]) ?? null : null) ?? savedCardForPlace(cards, h.placeId), [cards, mine]);
@@ -327,11 +337,21 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     if (!map || !c) return;
     if (!inView(map.project([lng, lat]), c.box.width, c.box.height, { ...c.hidden, top: 56 }, 24)) map.easeTo({ center: [lng, lat], offset: centreOffset(c.hidden), duration: 600 });
   });
-  const openRow = useRef<(id: string) => void>(() => undefined);
-  openRow.current = (id) => {
+  const hitOf = (id: string) => rows.find((r) => r.hit.placeId === id)?.hit;
+  /** Show which pin it is: it grows and rings, the map comes to it if it is hidden, and the list stays. */
+  const pick = useRef<(id: string, fromMap?: boolean) => void>(() => undefined);
+  pick.current = (id, fromMap = false) => {
+    const h = hitOf(id);
+    if (!h) return;
+    setPickId(id); setOpenId((o) => (o ? id : null)); setTall(false); setTyping(false);
+    reveal(h.lng, h.lat);
+    ringAt(mbRef.current, mapRef.current, h.lng, h.lat, RING[kindOf(h).type], 1);
+    if (fromMap) window.requestAnimationFrame(() => scroller.current?.querySelector(`[data-gid="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  };
+  const openRow = (id: string) => {
     if (!openId && scroller.current) keep.current = scroller.current.scrollTop;
-    setOpenId(id); setTall(false); setTyping(false);
-    const h = rows.find((r) => r.hit.placeId === id)?.hit;
+    setPickId(id); setOpenId(id); setTall(false); setTyping(false);
+    const h = hitOf(id);
     if (h) reveal(h.lng, h.lat);
   };
 
@@ -350,7 +370,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
       wrapper.dataset.result = "1";
       inner.title = h.title ?? h.name;
       inner.style.transition = "transform 150ms ease, scale 300ms cubic-bezier(.3,1.6,.5,1)";
-      wrapper.addEventListener("click", (e) => { e.stopPropagation(); openRow.current(h.placeId); });
+      wrapper.addEventListener("click", (e) => { e.stopPropagation(); pick.current(h.placeId, true); });
       held.set(h.placeId, { marker: new mb.Marker({ element: wrapper, anchor: "center" }).setLngLat([h.lng, h.lat]).addTo(map), wrapper, inner, face });
     }
     held.forEach((p, id) => { if (!seen.has(id)) { p.marker.remove(); held.delete(id); } });
@@ -360,11 +380,11 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     for (const { hit: h } of rows) {
       const p = pins.current.get(h.placeId);
       if (!p) continue;
-      const on = h.placeId === openId, has = busy.has(h.placeId) || !!cardOf(h);
-      p.inner.style.setProperty("scale", on ? "1.25" : has ? "1" : "0.68");
+      const on = h.placeId === (openId ?? pickId), has = busy.has(h.placeId) || !!cardOf(h);
+      p.inner.style.setProperty("scale", on ? "1.4" : has ? "1" : "0.68");
       p.wrapper.style.zIndex = on ? "9" : has ? "6" : "4";
     }
-  }, [rows, openId, busy, cardOf, ready]);
+  }, [rows, openId, pickId, busy, cardOf, ready]);
   // The place distances are measured from stays whole on the map; everything else of theirs is put away (globals.css).
   useEffect(() => {
     const map = mapRef.current, mb = mbRef.current;
@@ -407,7 +427,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
       const room = Math.min(40, c.box.height / 10);
       const padding = { top: (shape === "left" ? 0 : 60) + room, bottom: c.hidden.bottom + room, left: c.hidden.left + room, right: c.hidden.right + room };
       // Only the zoom is taken from cameraForBounds: its centre leaves the padding out, and the villa sat under the list.
-      const cam = map.cameraForBounds(b, { padding, maxZoom: 15.5 });
+      const cam = map.cameraForBounds(b, { padding, maxZoom: rows.length > 1 ? 15.5 : 13 });
       if (cam) map.easeTo({ center: b.getCenter(), zoom: cam.zoom, offset: centreOffset(padding), duration: turned ? 0 : 800 });
     }, turned ? 150 : 30);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -449,7 +469,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     if (busy.has(id)) return;
     if (card) {
       // Only what was just added comes off with a tap; one saved before is opened, not lost.
-      if (mine[id] !== card.id) { openRow.current(id); return; }
+      if (mine[id] !== card.id) { openRow(id); return; }
       const { error } = await queuedDelete("cards", { id: card.id });
       if (error) { toast({ message: "Couldn’t take it off. Try again." }); return; }
       setMine((p) => { const n = { ...p }; delete n[id]; return n; });
@@ -474,8 +494,8 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   };
 
   // ── opening, stepping back ─────────────────────────────────
-  const start = () => { if (typing) return; token.current = crypto.randomUUID(); setPasteMiss(false); setTyping(true); };
-  const wipe = () => { setRun(null); setOpenId(null); setQ(""); setTall(false); setMoved(false); setNames([]); fitted.current = ""; rest.current = null; };
+  const start = () => { if (typing) return; token.current = crypto.randomUUID(); setTyping(true); };
+  const wipe = () => { setRun(null); setPickId(null); setOpenId(null); setQ(""); setTall(false); setMoved(false); setNames([]); fitted.current = ""; rest.current = null; };
   const end = () => { wipe(); setTyping(false); settlePage(); };
   const closePlace = () => { setOpenId(null); window.requestAnimationFrame(() => { if (scroller.current) scroller.current.scrollTop = keep.current; }); };
   const back = () => {
@@ -483,24 +503,29 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   };
   useImperativeHandle(ref, () => ({ open: () => { wipe(); start(); input.current?.focus(); }, back }));
   useEscapeKey(back, phase !== "idle");
-  // On a computer a click anywhere else puts the list away.
+  // A tap anywhere else puts the list away.
   const leave = useRef(back); leave.current = back;
   useEffect(() => {
-    if (!typing || phone) return;
-    const out = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) leave.current(); };
+    if (!typing) return;
+    const out = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      // The back disc steps back by itself; twice would leave the search.
+      if (!root.current?.contains(t) && !drop.current?.contains(t) && !t.closest?.('[aria-label="Back"]')) leave.current();
+    };
     document.addEventListener("pointerdown", out);
     return () => document.removeEventListener("pointerdown", out);
-  }, [typing, phone]);
+  }, [typing]);
 
   // The handle, as every other sheet here: drag up for more list, down for more map; a tap switches.
   const dragY = useRef<number | null>(null);
   const touchedAt = useRef(0);
 
   const row = (r: Row) => {
-    const h = r.hit as Shown, card = cardOf(h), date = card ? dayOf(card) : null, on = !!card || busy.has(h.placeId), name = h.title ?? h.name;
+    const h = r.hit as Shown, picked = h.placeId === pickId, card = cardOf(h), date = card ? dayOf(card) : null, on = !!card || busy.has(h.placeId), name = h.title ?? h.name, link = picked ? linkFor(h, dates[0] ?? null) : null;
     return (
-      <div key={h.placeId} data-testid="search-row" className="flex items-center">
-        <button type="button" onClick={() => openRow.current(h.placeId)} className="flex-1 min-w-0 flex items-center gap-3 pl-2.5 py-2.5 text-left hover:bg-gray-50 active:bg-gray-100">
+      <div key={h.placeId} data-testid="search-row" data-gid={h.placeId} className="flex items-center" style={picked ? { background: "#F8F6F0" } : undefined}>
+        <div className="flex-1 min-w-0">
+        <button type="button" onClick={() => (picked ? openRow(h.placeId) : pick.current(h.placeId))} aria-label={picked ? `${name}, details` : `${name}, show on the map`} className={`w-full min-w-0 flex items-center gap-3 pl-2.5 pt-2.5 text-left ${picked ? "pb-0" : "pb-2.5 hover:bg-gray-50"} active:opacity-70`}>
           <RowPhoto gid={h.placeId} searchKey={answer?.key ?? null} given={h.photo} food={kindOf(h).type === "food"} />
           <span className="flex-1 min-w-0">
             <span className="block truncate text-[14px] font-semibold text-[#1A1A2E]">{name}</span>
@@ -508,6 +533,13 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
             <span className="block truncate text-[12px] text-activity/60">{r.sub}</span>
           </span>
         </button>
+        {picked && (
+          <div className="ml-[70px] flex gap-5 text-[13px] font-medium text-[#B0541F]">
+            <button type="button" onClick={() => openRow(h.placeId)} className="min-h-[38px]">Details ›</button>
+            {link && <a href={link.url} target="_blank" rel="noreferrer" className="min-h-[38px] min-w-0 inline-flex items-center"><span className="truncate">{link.label}</span><span className="flex-shrink-0">&nbsp;↗</span></a>}
+          </div>
+        )}
+        </div>
         {date ? (
           <span className="flex-shrink-0 mx-2.5 px-2.5 h-7 grid place-items-center rounded-full text-[12px] font-semibold whitespace-nowrap" style={{ background: "#E7F3EC", color: "#1D7A55" }}>{dayChip(date, months)}</span>
         ) : (
@@ -519,21 +551,15 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     );
   };
 
-  const list = typing && (
-    <div data-testid="search-list" style={phone ? undefined : { boxShadow: "0 4px 20px rgba(0,0,0,0.12)" }}
-      className={phone ? "absolute inset-0 z-[64] bg-white overflow-y-auto overscroll-contain px-3 pt-[60px] pb-4" : "mt-1.5 max-h-[calc(100dvh-160px)] overflow-y-auto rounded-2xl"}>
-      {!typed && iphone && (
-        <div className={`${BOX} mb-3`} style={EDGE}>
-          <button type="button" data-testid="paste-link-row" className={LINE} onMouseDown={(e) => e.preventDefault()} onClick={async () => {
-            setPasteMiss(false);
-            // On iPhone this shows the system Paste button first.
-            try { if (!goShare(await navigator.clipboard.readText())) setPasteMiss(true); } catch { setPasteMiss(true); }
-          }}>Paste a TikTok or Instagram link</button>
-          {pasteMiss && <p className="px-3.5 py-2.5 text-[12px] text-gray-500">In TikTok or Instagram, tap Share, then Copy link, and try again.</p>}
-        </div>
-      )}
+  /** Nothing opens until you type (23 Dec 2026): a page of ideas "blocks the whole map", and a line of buttons under the
+   *  box was "those little things underneath … I thought we vetoed that". Do not offer ideas here again.
+   *  Only an iPhone's empty box says something: Paste a link, its way to share from TikTok (5 Oct 2026). */
+  const paste = iphone && !typed;
+  const list = typing && (typed.length >= 2 || paste) && (
+    <div ref={phone ? drop : undefined} data-testid="search-list" style={{ boxShadow: "0 4px 20px rgba(0,0,0,0.14)" }}
+      className={phone ? "absolute z-[64] top-[56px] inset-x-3 max-h-[46dvh] overflow-y-auto overscroll-contain rounded-2xl bg-white" : "mt-1.5 max-h-[calc(100dvh-160px)] overflow-y-auto rounded-2xl"}>
       {own.length > 0 && (
-        <div data-testid="search-own" className={`${BOX} ${phone ? "mb-3" : "rounded-b-none"}`} style={EDGE}>
+        <div data-testid="search-own" className={`${BOX} rounded-b-none`} style={EDGE}>
           {own.map((c) => {
             const d = dayOf(c);
             return (
@@ -545,8 +571,15 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
           })}
         </div>
       )}
-      <div className={`${BOX} ${!phone && own.length ? "rounded-t-none border-t-0" : ""}`} style={EDGE}>
-        {typed.length >= 2 ? (
+      <div className={`${BOX} ${own.length ? "rounded-t-none border-t-0" : ""}`} style={EDGE}>
+        {paste && (
+          <button type="button" data-testid="paste-link-row" className={LINE} onMouseDown={(e) => e.preventDefault()} onClick={async () => {
+            const miss = () => toast({ message: "In TikTok or Instagram, tap Share, then Copy link, and try again." });
+            // On iPhone this shows the system Paste button first.
+            try { if (!goShare(await navigator.clipboard.readText())) miss(); } catch { miss(); }
+          }}>Paste a TikTok or Instagram link</button>
+        )}
+        {typed.length >= 2 && (
           <>
             <button type="button" data-testid="search-go" className={LINE} onClick={() => void goTyped()}>
               <span className="flex-shrink-0 text-activity/50"><Glyph d={LENS} size={15} /></span>
@@ -567,12 +600,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
               </button>
             ))}
           </>
-        ) : offers.map((s) => (
-          <button key={s.label} type="button" data-testid="search-offer" className={LINE} onClick={() => goOffer(s)}>
-            <span className="flex-1 min-w-0 truncate">{s.label}</span>
-            <span className="flex-shrink-0 text-activity/50"><Glyph d={NEXT} size={13} w={2.5} /></span>
-          </button>
-        ))}
+        )}
       </div>
     </div>
   );
@@ -580,11 +608,10 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   const week = host === "week";
   const place = {
     sheet: { left: 0, right: 0, bottom: 0, // An opened place is as tall as what it says, so nothing of it is cut off.
-      ...(opened ? { height: "auto", maxHeight: "calc(100% - 60px)" } : { height: tall ? "calc(100dvh - 60px)" : "50%", transition: "height 220ms ease" }), boxShadow: "0 -8px 24px rgba(26,26,46,0.18)" },
+      ...(opened ? { height: "auto", maxHeight: "calc(100% - 60px)" } : { height: tall ? "calc(100% - 60px)" : "50%", transition: "height 220ms ease" }), boxShadow: "0 -8px 24px rgba(26,26,46,0.18)" },
     // The panels end where their content does, and scroll once it is longer than the map.
     side: { left: 12, top: 56, maxHeight: "calc(100% - 68px)", width: "46%", boxShadow: "0 8px 24px rgba(26,26,46,0.18)" },
-    left: { left: week ? 12 : 24, top: week ? 60 : 66, maxHeight: "calc(100% - 82px)", width: 400, maxWidth: "calc(100% - 48px)", boxShadow: "0 12px 32px rgba(26,26,46,0.22)" },
-    beside: { right: "calc(100% + 10px)", top: 12, maxHeight: "calc(100% - 24px)", width: 400, boxShadow: "0 12px 32px rgba(26,26,46,0.22)" },
+    left: { left: week ? 12 : 24, top: week ? 60 : 66, maxHeight: "calc(100% - 82px)", width: week ? 360 : 400, maxWidth: "calc(100% - 48px)", boxShadow: "0 12px 32px rgba(26,26,46,0.22)" },
   }[shape];
   const shown = opened ? cardOf(opened.hit) : null;
   const shownDay = shown ? dayOf(shown) : null;
@@ -611,11 +638,11 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
             className="flex-1 min-w-0 self-stretch bg-transparent text-[13px] text-gray-900 placeholder:text-gray-400 outline-none text-ellipsis"
           />
           {locating && <span role="status" className="flex-shrink-0 pr-3 text-[12px] text-activity/60">Finding you…</span>}
-          {!locating && (q || run || typing) && (
-            <button type="button" aria-label={q || run ? "Clear search" : "Close search"} className="relative flex-shrink-0 w-9 self-stretch grid place-items-center text-gray-400 hover:text-gray-600"
+          {!locating && (q || run) && (
+            <button type="button" aria-label="Clear search" className="relative flex-shrink-0 w-9 self-stretch grid place-items-center text-gray-400 hover:text-gray-600"
               onMouseDown={(e) => e.preventDefault()}
-              // On a computer the ✕ is the way out; under a phone's list it clears for another go, and a second tap closes.
-              onClick={() => { if ((q || run) && (phone || typing)) { wipe(); start(); input.current?.focus(); } else end(); }}>
+              // On a computer the ✕ is the way out; on a phone it clears for another go, and a tap on the map closes.
+              onClick={() => { if (phone || typing) { wipe(); start(); input.current?.focus(); } else end(); }}>
               <span aria-hidden="true" className="absolute -inset-y-1 inset-x-0" />
               <Glyph d={CROSS} size={13} w={2.5} />
             </button>
@@ -626,13 +653,13 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
       {phone && list}
       {run && !typing && moved && !openId && (
         <button type="button" onClick={searchHere} className="absolute z-[24] top-[60px] h-[34px] px-4 rounded-full text-[13px] font-medium text-white -translate-x-1/2 whitespace-nowrap"
-          style={{ background: "#1A1A2E", boxShadow: "0 2px 8px rgba(0,0,0,0.25)", left: shape === "side" ? "calc(73% + 6px)" : shape === "left" ? "calc(50% + 206px)" : "50%" }}>
+          style={{ background: "#1A1A2E", boxShadow: "0 2px 8px rgba(0,0,0,0.25)", left: shape === "side" ? "calc(73% + 6px)" : shape === "left" ? (week ? "calc(50% + 180px)" : "calc(50% + 206px)") : "50%" }}>
           <span aria-hidden="true" className="absolute -inset-1.5" />Search here
         </button>
       )}
       {run && (
         <div ref={panel} role="dialog" aria-label="Search results" style={place}
-          className={`absolute z-[62] bg-white flex flex-col overflow-hidden ${shape === "sheet" ? "rounded-t-2xl" : "rounded-2xl"} ${typing && phone ? "invisible" : ""}`}>
+          className={`absolute z-[62] bg-white flex flex-col overflow-hidden ${shape === "sheet" ? "rounded-t-2xl" : "rounded-2xl"}`}>
           {shape === "sheet" && !opened && (
             <button type="button" aria-label={tall ? "Show more map" : "Show more results"} className="flex-shrink-0 flex justify-center pt-3 pb-2.5" style={{ touchAction: "none" }}
               onTouchStart={(e) => { dragY.current = e.touches[0].clientY; }}
@@ -655,7 +682,9 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
             <div ref={scroller} data-testid="search-scroll" className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${shape === "sheet" ? "" : "pt-2.5"}`}>
               <div className="px-2.5 pb-4" aria-live="polite">
                 {head && <p className="px-1 pb-2.5 text-[14px] font-medium text-[#1A1A2E]">{head}</p>}
-                {answer?.failed ? <p className="px-1 py-3 text-[14px] text-[#B0541F]">{answer.failed}</p>
+                {answer?.failed ? (answer.failed === FAILED
+                  ? <button type="button" onClick={() => go(run)} className="px-1 py-3 text-left text-[14px] text-[#B0541F] underline underline-offset-2">{FAILED}</button>
+                  : <p className="px-1 py-3 text-[14px] text-[#B0541F]">{answer.failed}</p>)
                   : !rows.length && <p className="px-1 py-3 text-[14px] text-activity/60">{!answer?.done ? "Looking…" : run.box ? "Nothing here. Try another part of the map." : "Nothing found. Try other words."}</p>}
                 {(rows.length > 0 || stays) && (
                   <div className={BOX} style={EDGE}>
@@ -668,6 +697,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
                     {rows.map(row)}
                   </div>
                 )}
+                {answer?.partial && <p className="px-1 pt-3 text-[12.5px] text-activity/60">Couldn’t load everything just now.</p>}
                 {answer?.reading && <p className="px-1 pt-3 text-[12.5px] text-activity/60">Adding what travellers recommend…</p>}
               </div>
             </div>
