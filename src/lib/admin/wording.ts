@@ -5,8 +5,12 @@ export type Wording = (typeof WORDINGS)[number];
 export const OWN = "Own";
 export const readWording = (v: unknown): string | null => (v === OWN || (WORDINGS as readonly unknown[]).includes(v) ? (v as string) : null);
 
-/** Always the same one for the same person and step; about half get each. */
-export function wordingFor(userId: string, step: string): Wording {
+/** Off until Brennan has read and approved the B wordings in `nextStep` (24 Dec 2026): until then everyone gets A. */
+export const SECOND_WORDING_ON = false;
+
+/** Always the same one for the same person and step; about half get each once the second wording is on. */
+export function wordingFor(userId: string, step: string, both: boolean = SECOND_WORDING_ON): Wording {
+  if (!both) return "A";
   let h = 2166136261;
   const key = `${step}|${userId}`;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;

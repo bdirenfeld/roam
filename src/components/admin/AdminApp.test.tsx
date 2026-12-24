@@ -114,7 +114,8 @@ describe("the admin", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, send" }));
     await waitFor(() => expect(document.querySelector(".bt")).toBeNull());
     const list = sent[0].body.messages as { userId: string; wording: string }[];
-    expect(new Set(list.map((x) => x.wording))).toEqual(new Set(["A", "B"]));
+    // The second wording is off until Brennan approves it.
+    expect(new Set(list.map((x) => x.wording))).toEqual(new Set(["A"]));
     expect([sent.length, list.length, new Set(list.map((x) => x.userId)).size]).toEqual([1, n, n]);
   });
   it("filters people by where they live, and says who's on a trip", () => {
