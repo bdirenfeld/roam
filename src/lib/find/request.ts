@@ -29,7 +29,8 @@ export function warmPlan(bases: FindBase[], categories: string[], endDate: strin
   for (const base of bases.slice(0, 1)) {
     for (const subType of categories.filter((c) => WARM_CATEGORIES.includes(c))) {
       out.push({ base, subType, mode: "google" });
-      out.push({ base, subType, mode: "travellers" });
+      // Travellers' picks only for "Things to do": the map's search (23 Dec 2026) shows no others.
+      if (subType === "self_directed") out.push({ base, subType, mode: "travellers" });
     }
   }
   return out;

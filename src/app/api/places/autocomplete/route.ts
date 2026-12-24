@@ -44,8 +44,9 @@ export async function GET(request: NextRequest) {
     // for what is somewhere, not a name. Autocomplete only matches names and
     // answered with camps in New Jersey, so text search runs alongside and
     // leads (lib/places/searchIntent, 27 Sep 2026). Not for the destination
-    // field, which asks for (regions).
-    const text = !types && isCategorySearch(input) ? textSearch(input, key, lat, lng) : Promise.resolve([]);
+    // field, which asks for (regions), nor the map's search, which asks for
+    // names alone (23 Dec 2026): it looks places up itself, once, when asked.
+    const text = !types && searchParams.get("names") !== "1" && isCategorySearch(input) ? textSearch(input, key, lat, lng) : Promise.resolve([]);
     const [res, found] = await Promise.all([fetch(url.toString(), { next: { revalidate: 0 } }), text]);
     const data = await res.json() as { predictions?: { place_id: string }[] } & Record<string, unknown>;
     if (found.length) {

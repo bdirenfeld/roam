@@ -69,6 +69,14 @@ export function createTrainingState(reset = false, options?: { key?: string; tab
       const kind = typeof body.subType === 'string' ? body.subType : 'self_directed';
       return { results: catalog().filter(p => p.sub_type === kind && (!ask || p.title.toLowerCase().includes(ask))).map(p => ({ placeId: p.id, name: p.title, address: p.address, lat: p.lat, lng: p.lng, types: p.type === 'food' ? ['restaurant'] : ['museum'], from: 'google', why: 'Real location · sample suggestion; availability is not checked.' })) };
     }
+    if (url.pathname === '/api/search') {
+      // The practice city's own places: a word of the search in the name or the kind, else all of them.
+      const words = String(body.q ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 3);
+      const all = catalog();
+      const hit = all.filter(p => words.some(w => `${p.title} ${p.sub_type}`.toLowerCase().includes(w)));
+      return { key: '', hits: (hit.length ? hit : all).slice(0, 8).map(p => ({ placeId: p.id, name: p.title, kind: null, primary: null, address: p.address, lat: p.lat, lng: p.lng, types: p.type === 'food' ? ['restaurant'] : ['museum'], rating: null, reviews: null, blurb: null, hours: null, periods: null, website: null, maps: null, facts: {} })) };
+    }
+    if (url.pathname === '/api/places/photos') return { urls: [], thumbs: [] };
     if (url.pathname === '/api/places/bulk-import') {
       const ids = body.google_place_ids as string[] ?? [];
       const imported = catalog().filter(p => ids.includes(p.id));

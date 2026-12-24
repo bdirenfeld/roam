@@ -14,7 +14,7 @@ describe("one Find request for the sheet and the warm-up alike", () => {
   it("warms only the four most-used categories, for the main base, and nothing for a trip that is over", () => {
     const jobs = warmPlan([lucca, pisa, florence], ["self_directed", "beach", "coffee", "event"], "2027-09-04", "2026-09-30");
     // $20 in a morning (1 Oct 2026): beach and events wait to be tapped; Pisa and Florence too.
-    expect(jobs.map((j) => `${j.base.label} ${j.subType} ${j.mode}`)).toEqual(["Lucca self_directed google", "Lucca self_directed travellers", "Lucca coffee google", "Lucca coffee travellers"]);
+    expect(jobs.map((j) => `${j.base.label} ${j.subType} ${j.mode}`)).toEqual(["Lucca self_directed google", "Lucca self_directed travellers", "Lucca coffee google"]);
     expect(warmPlan([lucca], ["beach"], "2026-03-12", "2026-09-30")).toEqual([]);
   });
 });

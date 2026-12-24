@@ -31,8 +31,8 @@ export default function JourneyPointer({ screen, step, replay, onSkip, onNext }:
       let anchor: Element | undefined;
       let text = '';
       if (step === 'find') {
-        anchor = button('Find places') ?? search;
-        text = 'Somewhere in mind? Search above. Looking for ideas? Try Find places.';
+        anchor = search;
+        text = 'Search for a place here, or tap it for ideas.';
       } else if (step === 'plan') {
         anchor = button('Plan my trip');
         text = replay ? 'Plan my trip puts your saved places onto days. You can adjust the plan afterwards.' : 'Place saved. Let’s put it on a day.';

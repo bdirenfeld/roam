@@ -67,7 +67,12 @@ const seen = vi.hoisted(() => ({} as Record<string, Record<string, unknown>>));
 vi.mock("./MapPinPopup", () => ({ default: (p: Record<string, unknown>) => { seen.popup = p; return null; } }));
 const lookup = vi.hoisted(() => vi.fn(async () => null));
 vi.mock("./lookupPlace", () => ({ lookupPlace: lookup, TEMP_PIN_SVG: "" }));
-vi.mock("./PlaceSearch", () => ({ default: (p: Record<string, unknown>) => { seen.search = p; return null; } }));
+const searchApi = vi.hoisted(() => ({ open: vi.fn(), back: vi.fn() }));
+vi.mock("./search/MapSearch", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
+  // eslint-disable-next-line react/display-name
+  return { default: forwardRef((p: Record<string, unknown>, ref) => { useImperativeHandle(ref, () => searchApi); seen.search = { ...p, onPlaceSelect: p.onPickName }; return null; }) };
+});
 vi.mock("./AddToTripSheet", () => ({ default: (p: Record<string, unknown>) => { seen.add = p; return null; } }));
 vi.mock("./WhereToStaySheet", () => ({ default: () => null }));
 vi.mock("@/components/plan/ConfirmationPreviewSheet", () => ({ default: () => null }));
@@ -92,7 +97,8 @@ beforeEach(() => {
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
 });
 
-/** The row along the bottom of the map: Filter and Find places (no Plan my trip since 19 Dec 2026). */
+const phase = async (p: string) => { await act(async () => { (seen.search.onPhase as (p: string) => void)(p); }); };
+/** The row along the bottom of the map: Filter and Day (no Plan my trip since 19 Dec 2026, no Find places since 23 Dec). */
 const bottomRow = () => screen.getByRole("button", { name: /^Filter/ }).closest("div.absolute") as HTMLElement;
 
 describe("the phone Map", { timeout: 20000 }, () => {
@@ -122,59 +128,63 @@ describe("the phone Map", { timeout: 20000 }, () => {
     expect(screen.queryByRole("button", { name: /Plan my trip|Create my trip|Plan it for me/ })).toBeNull();
   });
 
-  it("with Find open, Filter sits above the half sheet, not under it (bug 2)", async () => {
+  it("no Find places button: it lives in the search, and searching puts the bottom row away and back (23 Dec 2026)", async () => {
     await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
-    // jsdom garbles the env() half of the value, so the 16 px is what is read.
-    expect(bottomRow().style.bottom).toMatch(/^calc\(16px/);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Find places" })); });
-    expect(screen.getByRole("dialog", { name: "Find places" })).toBeTruthy();
-    // The half sheet is 50dvh from the bottom of the screen; the row clears it.
-    expect(bottomRow().style.bottom).toBe("calc(50dvh + 12px)");
-    // Find is the open sheet, so its own chip is not offered twice.
     expect(screen.queryByRole("button", { name: "Find places" })).toBeNull();
-    // Raised to 88dvh the sheet is for reading; the row steps aside rather than hide under it.
-    await act(async () => { sheets.find.onTall(true); });
-    expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
-    await act(async () => { sheets.find.onTall(false); });
-    expect(bottomRow().style.bottom).toBe("calc(50dvh + 12px)");
-    // Closed: back at the bottom, both.
-    await act(async () => { sheets.find.onClose(); });
-    expect(screen.queryByRole("dialog", { name: "Find places" })).toBeNull();
-    expect(bottomRow().style.bottom).toMatch(/^calc\(16px/);
-    expect(screen.getByRole("button", { name: "Find places" })).toBeTruthy();
+    const row = bottomRow();
+    expect(row.style.display).toBe("");
+    await phase("results");
+    expect(row.style.display).toBe("none");
+    await phase("idle");
+    expect(row.style.display).toBe("");
+  });
+
+  it("while searching, Back steps back through the search; otherwise it leaves the map", async () => {
+    await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
+    expect(screen.getByRole("link", { name: "Back" }).getAttribute("href")).toBe("/trips/t1");
+    await phase("typing");
+    expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Back" })); });
+    expect(searchApi.back).toHaveBeenCalled();
+  });
+
+  it("a new journey's Find places (?find=1) opens the search", async () => {
+    query = new URLSearchParams("find=1");
+    await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
+    query = new URLSearchParams();
+    expect(searchApi.open).toHaveBeenCalled();
   });
 
   // 7 Oct 2026, Brennan: "If you delete a pin from a map ... the legend at the
-  // bottom disappears on mobile." With Find open the toast stood 8px above the
-  // half sheet, which is where this row rides, so "Removed from the map · Undo"
+  // bottom disappears on mobile." The toast stood where this row is, so "Removed from the map · Undo"
   // covered it. The row is marked for the toast to stand above (ui/Toast toastClearTop).
-  it("the bottom row is a control the toast stands above, never on (pin removed with Find open)", async () => {
+  it("the bottom row is a control the toast stands above, never on", async () => {
     await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
     expect(bottomRow().hasAttribute("data-toast-clear")).toBe(true);
     // And the Toast reads that same marker.
     expect(readFileSync("src/components/ui/Toast.tsx", "utf8")).toContain('querySelectorAll<HTMLElement>("[data-toast-clear]")');
   });
 
-  it("a place saved in Find lands on the map at once, without a reload (Hanoi, 2 Oct 2026)", async () => {
+  it("a place saved from the search lands on the map at once, without a reload (Hanoi, 2 Oct 2026)", async () => {
     vi.stubEnv("NEXT_PUBLIC_MAPBOX_TOKEN", "pk.test");
     await act(async () => { render(<FullMapClient trip={trip} days={days} cards={[]} />); });
     expect(screen.getByText(/^Nothing on the map yet$/)).toBeTruthy();
     // The 45-word first-visit intro and its Got it are gone (6 Oct 2026, delight audit).
     expect(screen.queryByText("Start your map")).toBeNull();
     expect(screen.queryByRole("button", { name: "Got it" })).toBeNull();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Find places" })); });
-    // Find open: its sheet says what to do, so the empty-map card steps aside.
+    // Searching: the list says what to do, so the empty-map card steps aside.
+    await phase("results");
     expect(screen.queryByText(/^Nothing on the map yet$/)).toBeNull();
-    await act(async () => { sheets.find.onClose(); });
+    expect(seen.search.hadPlaces).toBe(false);
+    await act(async () => { (seen.search.onSaved as (c: Card) => void)(cards[0]); });
+    expect(seen.search.hadPlaces).toBe(true);
+    await phase("idle");
+    expect(screen.queryByText(/^Nothing on the map yet$/)).toBeNull();
+    // Undone from the list: it goes again, with nothing said over the results.
+    toast.mockClear();
+    await act(async () => { (seen.search.onRemoved as (id: string) => void)(cards[0].id); });
     expect(screen.getByText(/^Nothing on the map yet$/)).toBeTruthy();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Find places" })); });
-    await act(async () => { sheets.find.onSaved(cards[0]); });
-    expect(screen.queryByText(/^Nothing on the map yet$/)).toBeNull();
-    // Saving the same place again (or the refresh bringing it back) doesn't double it.
-    await act(async () => { sheets.find.onSaved(cards[0]); });
-    // Closed again: the pin is on the map, so the empty-map card stays gone.
-    await act(async () => { sheets.find.onClose(); });
-    expect(screen.queryByText(/^Nothing on the map yet$/)).toBeNull();
+    expect(toast).not.toHaveBeenCalled();
     vi.unstubAllEnvs();
   });
 
@@ -189,15 +199,10 @@ describe("the phone Map", { timeout: 20000 }, () => {
     vi.unstubAllEnvs();
   });
 
-  it("closing Find puts a page the keyboard scrolled back at the top, so the header shows (3 Oct 2026)", async () => {
-    await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Find places" })); });
-    const scrollTo = vi.fn();
-    window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
-    Object.defineProperty(window, "scrollY", { value: 140, configurable: true });
-    await act(async () => { sheets.find.onClose(); });
-    expect(scrollTo).toHaveBeenCalledWith(0, 0);
-    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+  it("a map still loading when you search does not jump back to the whole trip, nor to where you stand (23 Dec 2026)", () => {
+    const src = readFileSync("src/components/map/FullMapClient.tsx", "utf8");
+    expect(src).toMatch(/if \(!touched && !searchedRef\.current\) frame\(\)/);
+    expect(src).toMatch(/distKm <= 50 && !searchedRef\.current/);
   });
 
   it("every way onto a day from the map goes through the fresh push, never a bare router.push", () => {
@@ -205,12 +210,6 @@ describe("the phone Map", { timeout: 20000 }, () => {
     // Plan my trip's day and the pick tray's day: both were bare pushes on 2 Oct 2026.
     expect(src).not.toMatch(/router\.push\([^)]*days/);
     expect((src.match(/freshPush\(/g) ?? []).length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("Mapbox's own zoom and locate ride above Find's half sheet too, as they do above Where to stay", () => {
-    // No token in tests, so the canvas is not drawn; the class and the rule are read instead.
-    expect(readFileSync("src/components/map/FullMapClient.tsx", "utf8")).toMatch(/findOpen && !findTall \? "find-open"/);
-    expect(readFileSync("src/app/globals.css", "utf8")).toMatch(/\.find-open \.mapboxgl-ctrl-bottom-right \{ bottom: 50dvh; \}/);
   });
 
   it("the pick tray shows at every width: Pick more and a long press start picking on a computer too (6 Oct 2026, taps audit)", () => {
@@ -225,11 +224,8 @@ describe("the phone Map", { timeout: 20000 }, () => {
 });
 
 describe("map search: a place already on the map (6 Oct 2026, taps audit)", () => {
-  it("tells the search which results are pinned, and a tap on one opens its pin, not the add sheet", async () => {
+  it("a tap on one opens its pin, not the add sheet", async () => {
     await act(async () => { render(<FullMapClient trip={trip} days={days} cards={cards} />); });
-    const ids = seen.search.savedPlaceIds as Set<string>;
-    expect(ids.has("gc1")).toBe(true);
-    expect(ids.has("gnew")).toBe(false);
     lookup.mockClear();
     await act(async () => { await (seen.search.onPlaceSelect as (id: string, t: string) => Promise<void>)("gc1", "tok"); });
     expect(lookup).not.toHaveBeenCalled();
@@ -270,17 +266,6 @@ describe("the journey's first place (7 Oct 2026, delight audit)", () => {
     expect(toast.mock.calls.at(-1)![0].message).toBe("Saved to your map.");
   });
 
-  it("Find is told whether the map already has a place, so its first save matches", async () => {
-    vi.stubEnv("NEXT_PUBLIC_MAPBOX_TOKEN", "pk.test");
-    let r!: ReturnType<typeof render>;
-    await act(async () => { r = render(<FullMapClient trip={trip} days={days} cards={[]} />); });
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Find places" })); });
-    expect((sheets.find as unknown as { hadPlaces: boolean }).hadPlaces).toBe(false);
-    await act(async () => { sheets.find.onSaved(cards[0]); });
-    expect((sheets.find as unknown as { hadPlaces: boolean }).hadPlaces).toBe(true);
-    r.unmount();
-    vi.unstubAllEnvs();
-  });
 });
 
 describe("one pin put on a day gets a time, like the lasso (7 Oct 2026, taps audit)", () => {
@@ -425,9 +410,9 @@ describe("the Day button (23 Dec 2026)", () => {
     expect(btn("Day")).toBeTruthy();
   });
 
-  it("Find steps in front of it, as it does of the other chips", async () => {
+  it("searching puts it away", async () => {
     await show();
-    await click("Find places");
+    await act(async () => { (seen.search.onPhase as (p: string) => void)("typing"); });
     expect(screen.queryByRole("button", { name: "Day" })).toBeNull();
   });
 });

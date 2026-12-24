@@ -9,9 +9,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } fr
 import { useRouter, useSearchParams } from "next/navigation";
 import MapPinPopup from "./MapPinPopup";
 import { popupPanY } from "@/lib/map/popupRoom";
-import { savedCardForPlace, savedPlaceIds } from "@/lib/map/savedPlace";
+import { savedCardForPlace } from "@/lib/map/savedPlace";
 import { SIDEBAR_SUB_TYPES, GROUPS } from "./MapSidebar";
-import PlaceSearch from "./PlaceSearch";
+import MapSearch, { type MapSearchHandle, type SearchPhase } from "./search/MapSearch";
 import { lookupPlace, TEMP_PIN_SVG } from "./lookupPlace";
 import AddToTripSheet from "./AddToTripSheet";
 import WhereToStaySheet from "./WhereToStaySheet";
@@ -47,7 +47,6 @@ import { PARK_MS, PARK_UNDER_MAP_MS, coverWithDayMap, holdPicture, keepParked, l
 import { legLines, iconSubType } from "@/lib/travel/leg";
 import { drawLegs, legStarts } from "@/lib/map/legLayer";
 import { tapFilter } from "@/lib/map/tapFilter";
-import { pulseAt, showAt } from "@/lib/map/pulse";
 import { boxCentre, stayGlide } from "@/lib/map/glide";
 import { framePins } from "@/lib/map/framePins";
 import { isRealPlace } from "@/lib/map/journeyFrame";
@@ -62,7 +61,6 @@ import { takeCreateFlag } from "@/lib/plan/createOnce";
 import { replanMode, type ReplanMode } from "@/lib/plan/replan";
 // Loaded when first opened, not with the map (29 Sep 2026).
 const PlanMyTripSheet = dynamic(reloadOnStale(() => import("@/components/plan/PlanMyTripSheet")), { ssr: false });
-const FindSheet = dynamic(reloadOnStale(() => import("@/components/plan/FindSheet")), { ssr: false });
 
 // Purple circular pin for search result previews
 
@@ -105,10 +103,10 @@ type MarkerEntry = { marker: any; type: CardType; cardRef: { current: Card } };
 const MARKERS = new Map<string, MarkerEntry>();
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-/** The map's bottom chips (Filter, Plan my trip, Find places), 28px drawn and
+/** The map's bottom chips (Filter, Day), 28px drawn and
  *  44 to the finger (6 Oct 2026, taps audit): 4px each side (half the 8px
  *  gap), only 4px up (Filter's open pill rows sit 8px above), 12px down into
- *  the space under the row — which is also the gap above Find's half sheet. */
+ *  the space under the row. */
 const CHIP_TARGET = "absolute -inset-x-1 -top-1 -bottom-3";
 
 // userAvatarUrl stays in Props for the page that passes it; the avatar disc
@@ -118,11 +116,12 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   const [creating, setCreating] = useState(false);
   // Replan this journey (Settings): what to clear before planning (lib/plan/replan).
   const [replan, setReplan] = useState<ReplanMode | null>(null);
-  const [findOpen, setFindOpen] = useState(false);
-  // Find's phone half sheet raised to 88dvh (FindSheet onTall): the bottom row steps aside.
-  const [findTall, setFindTall] = useState(false);
-  const findPinRef = useRef<{ remove: () => void } | null>(null);
-  // Find, searched ahead in the background so it opens with its answers (hooks/useWarmFind).
+  // The one search (23 Dec 2026, components/map/search): Find places lives inside it.
+  const searchRef = useRef<MapSearchHandle>(null);
+  const [searching, setSearching] = useState<SearchPhase>("idle");
+  /** Searched before the map had finished loading: it must not jump back to the whole trip then (23 Dec 2026). */
+  const searchedRef = useRef(false);
+  // "Things to do", searched ahead in the background so it opens with its answers (hooks/useWarmFind).
   useWarmFind(trip, cards, !readOnly);
   // Also shown while Plan my trip's cards are still where it put them: the sheet can take them off.
   const mapContainerRef  = useRef<HTMLDivElement>(null);
@@ -215,8 +214,8 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   const stayMarkersRef = useRef<{ remove: () => void }[]>([]);
   useEffect(() => {
     if (searchParams.get("stays") === "1" && !readOnly) setShowStays(true);
-    // A new journey's "Find places" on the phone's day (StartHere) lands here with Find open.
-    if (searchParams.get("find") === "1" && !readOnly) setFindOpen(true);
+    // A new journey's "Find places" (StartHere) lands here with the search open.
+    if (searchParams.get("find") === "1" && !readOnly) searchRef.current?.open();
     // ...and its "Plan my trip" (10 Oct 2026) lands here with the planner open.
     if (searchParams.get("plan") === "1" && !readOnly) setPlanOpen(true);
     // Create my trip from the phone's empty day (19 Dec 2026): the draft is made here, then the day opens.
@@ -1046,7 +1045,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
                 Math.cos(pos.coords.latitude   * (Math.PI / 180)) *
                 Math.sin(dLng / 2) ** 2;
               const distKm = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-              if (distKm <= 50) geolocate.trigger();
+              if (distKm <= 50 && !searchedRef.current) geolocate.trigger();
             },
             () => { /* permission denied or unavailable — stay at destination */ },
             { timeout: 5000, maximumAge: 60_000 },
@@ -1054,7 +1053,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
         }
 
         setMapReady(true);
-        if (!touched) frame();
+        if (!touched && !searchedRef.current) frame();
       };
       if (ready?.loaded) void onLoad(); else map.once("load", onLoad);
 
@@ -1104,7 +1103,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
 
         {/* Map canvas */}
         {hasToken ? (
-          <div ref={mapContainerRef} className={showStays && !readOnly && !isDesktop ? "stays-open" : findOpen && !findTall ? "find-open" : undefined} style={{ position: "absolute", inset: 0, right: panelOpen ? 400 : 0 }} />
+          <div ref={mapContainerRef} className={showStays && !readOnly && !isDesktop ? "stays-open" : undefined} style={{ position: "absolute", inset: 0, right: panelOpen ? 400 : 0 }} />
         ) : (
           <div style={{ position: "absolute", inset: 0 }} className="bg-gray-50 flex flex-col items-center justify-center gap-1">
             <p className="text-sm font-medium text-gray-500">Map unavailable</p>
@@ -1139,14 +1138,25 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
           />
         ) : (
           <>
-            <Link href={`/trips/${trip.id}`} aria-label="Back" className={`${MAP_DISC} left-3 top-3`} style={MAP_DISC_STYLE}>
-              {/* 44px to the finger round the 36px disc (16 Nov 2026, phone sweep). */}
-              <span aria-hidden="true" data-testid="map-back-target" className="absolute -inset-1" />
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="15 18 9 12 15 6" />
-              </svg>
-            </Link>
-            <div className={`${MAP_DISC} right-3 top-3`} style={MAP_DISC_STYLE}>
+            {searching === "idle" ? (
+              <Link href={`/trips/${trip.id}`} aria-label="Back" className={`${MAP_DISC} left-3 top-3`} style={MAP_DISC_STYLE}>
+                {/* 44px to the finger round the 36px disc (16 Nov 2026, phone sweep). */}
+                <span aria-hidden="true" data-testid="map-back-target" className="absolute -inset-1" />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </Link>
+            ) : (
+              // Searching: one step back, not off the map.
+              <button type="button" aria-label="Back" onClick={() => searchRef.current?.back()} className={`${MAP_DISC} left-3 top-3`} style={{ ...MAP_DISC_STYLE, zIndex: 67 }}>
+                {/* 44px to the finger round the 36px disc (16 Nov 2026, phone sweep). */}
+                <span aria-hidden="true" className="absolute -inset-1" />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+            )}
+            <div className={`${MAP_DISC} right-3 top-3`} style={{ ...MAP_DISC_STYLE, zIndex: 67 }}>
               <AppMenu
                 variant="mobile"
                 tripId={trip.id}
@@ -1190,7 +1200,35 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
 
         {/* Place search — the add-a-place entry; owner only */}
         {!readOnly && (
-          <PlaceSearch onPlaceSelect={handlePlaceSelect} destination={trip.destination} lat={trip.destination_lat} lng={trip.destination_lng} savedPlaceIds={savedPlaceIds(localCards.filter(isRealPlace))} />
+          <MapSearch
+            ref={searchRef}
+            host="map"
+            trip={trip}
+            days={days}
+            cards={localCards}
+            activeDate={activeDay?.date ?? null}
+            hadPlaces={hasRealPins}
+            mapRef={mapInstRef}
+            ready={mapReady}
+            mbRef={mbRef}
+            className="absolute top-3 left-[60px] right-[60px] md:top-4 md:left-6 md:right-6 md:landscape:right-auto md:landscape:w-[400px] min-[1101px]:right-auto min-[1101px]:w-[400px]"
+            onPickName={handlePlaceSelect}
+            onPickOwn={handleSidebarCardSelect}
+            // The pin lands now: localCards is seeded once from the server and ignores router.refresh (his Hanoi trip, 2 Oct 2026).
+            onSaved={(c) => { registerNewCard(c); router.refresh(); }}
+            // Quietly: the + beside it is back, which is the way to undo it.
+            onRemoved={(id) => {
+              const m = MARKERS.get(id); if (m) { m.marker.remove(); MARKERS.delete(id); }
+              setLocalCards((prev) => prev.filter((c) => c.id !== id));
+            }}
+            onStays={() => setShowStays(true)}
+            onPhase={(p) => {
+              setSearching(p);
+              if (p !== "idle") searchedRef.current = true;
+              // One thing at a time: the search puts the calendar, the Filter, an open pin and Where to stay away.
+              if (p !== "idle") { setFilterOpen(false); setDayOpen(false); setShowStays(false); deselectPin(); setSelectedCard(null); }
+            }}
+          />
         )}
 
         {/* Filter button + pill bar — bottom-left, expands upward. View-only
@@ -1204,15 +1242,11 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
           // "Removed from the map · Undo" over the row; ui/Toast toastClearTop).
           data-toast-clear=""
           // The bar that used to sit under this is gone (24 Sep 2026); clear the
-          // phone's home indicator instead. With Find's half sheet up (50dvh,
-          // z-70) the row rides just above it; it sat underneath for as long as
-          // Find was open, and its ✕ scrolls away (2 Oct 2026, Brennan: "I can't
-          // see buttons ... at the bottom. They just basically disappeared").
-          // Raised to 88dvh the sheet is for reading, and the row steps aside.
+          // phone's home indicator instead. Away while searching: the results are there.
           style={{
             zIndex: 10,
-            bottom: findOpen ? "calc(50dvh + 12px)" : "calc(16px + env(safe-area-inset-bottom, 0px))",
-            ...(findOpen && findTall ? { display: "none" } : null),
+            bottom: "calc(16px + env(safe-area-inset-bottom, 0px))",
+            ...(searching === "idle" ? null : { display: "none" }),
           }}
         >
           {/* Pill rows — rendered above the button (flex-col, first child = top) */}
@@ -1334,61 +1368,20 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
 
           {/* Filter button — always at bottom of the stack; Plan my trip
               beside it while saved places are off the days (28 Sep 2026). */}
-          {dayOpen && !findOpen && !showStays && (
+          {dayOpen && !showStays && (
             <MapDayCalendar ref={calendarRef} days={days} cards={localCards} pickable={pickable} activeDayId={activeDayId}
               onPick={(d) => setActiveDayId((now) => (now === d.id ? null : d.id))} onClose={() => setDayOpen(false)} />
           )}
           <div className="flex items-center gap-2">
           <FilterToggle open={filterOpen} narrowed={filterNarrowed} onClick={() => { setDayOpen(false); setFilterOpen((v) => !v); }} targetClassName={CHIP_TARGET} walk="map-filter" />
           {/* Every screen, guests too: it only changes what is shown. Not on a trip with nothing planned. */}
-          {days.length > 1 && pickable.size > 0 && !findOpen && !showStays && (
+          {days.length > 1 && pickable.size > 0 && !showStays && (
             <DayChip label={activeDay ? dayChip(activeDay.date, true) : null} open={dayOpen} targetClassName={CHIP_TARGET}
               onClick={() => { setFilterOpen(false); deselectPin(); setSelectedCard(null); setDayOpen((v) => !v); }}
               onClear={() => { deselectPin(); setSelectedCard(null); setActiveDayId(null); setDayOpen(false); }} />
           )}
-          {/* On every trip (1 Oct 2026); the sheet explains a full or empty one.
-              Desktop only (Brennan, 15 Nov 2026): planning happens on the computer;
-              the phone is for being on the trip. Same for Find places below. */}
-          {/* Not while Find is the open sheet: one door, not two. */}
-          {!readOnly && !filterOpen && !findOpen && (
-            <button
-              onClick={() => setFindOpen(true)}
-              data-desktop-only="find-places"
-              className="relative hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium"
-              style={{ backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", background: "rgba(255,255,255,0.9)", color: "#1A1A2E" }}
-            >
-              <span aria-hidden="true" className={CHIP_TARGET} />
-              Find places
-            </button>
-          )}
           </div>
         </div>
-        {findOpen && (
-          <FindSheet trip={trip} days={days} cards={cards} hadPlaces={hasRealPins} onClose={() => {
-              setFindOpen(false); setFindTall(false);
-              // Android Chrome scrolls the page to make room for the keyboard
-              // when Find's search is typed in, and leaves it there: the header
-              // (back, search, ⋯) sat off the top with a white band below the
-              // map (3 Oct 2026). The map is a full-screen page; put it back.
-              if (typeof window !== "undefined" && window.scrollY !== 0) window.scrollTo(0, 0);
-            }}
-            onTall={setFindTall}
-            // The place open in Find, as a purple pin above the sheet (lib/map/pulse).
-            onFocus={(r) => {
-              findPinRef.current?.remove(); findPinRef.current = null;
-              if (r && Number.isFinite(r.lat) && Number.isFinite(r.lng)) findPinRef.current = showAt(mbRef.current, mapInstRef.current, r.lng, r.lat, document.querySelector('[role="dialog"][aria-label="Find places"]'), r.title ?? r.name);
-            }}
-            onSaved={(c) => {
-              findPinRef.current?.remove(); findPinRef.current = null;
-              // The pin lands now: localCards is seeded once from the server and
-              // ignores router.refresh, so a Find save only showed after a reload
-              // (his Hanoi trip, 2 Oct 2026). Same path as the map's own search.
-              if (!localCards.some((x) => x.id === c.id)) registerNewCard(c);
-              router.refresh();
-              // The half sheet leaves the top of the map showing; the new pin is ringed there (lib/map/pulse).
-              if (c.place?.lng != null && c.place?.lat != null) pulseAt(mbRef.current, mapInstRef.current, c.place.lng, c.place.lat, document.querySelector('[role="dialog"][aria-label="Find places"]'));
-            }} />
-        )}
         {planOpen && (
           <PlanMyTripSheet
             trip={trip}
@@ -1416,17 +1409,14 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
             showed "Filter" and no words (new-journey audit, Sep 2026). The
             45-word first-visit "Start your map" intro and its "Got it" went
             (6 Oct 2026, delight audit): the one line says it. */}
-        {/* Not while Find is open: its sheet already says what to do, and the
-            card covered the map the pin is meant to land on (2 Oct 2026). */}
-        {!hasRealPins && !readOnly && hasToken && !findOpen && (
+        {!hasRealPins && !readOnly && hasToken && searching === "idle" && (
           <div
             data-guidance-empty-map
             className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-10 w-[min(340px,calc(100%-32px))] bg-white rounded-2xl shadow-sheet border border-gray-100 px-5 py-4"
           >
             <p className="text-[14px] font-semibold text-gray-900">Nothing on the map yet</p>
             <p className="text-[13px] text-gray-500 leading-[1.55] mt-1">
-              <span className="hidden md:inline">Tap Find places below, or search above.</span>
-              <span className="md:hidden">Search above.</span>
+              Search above.
             </p>
           </div>
         )}

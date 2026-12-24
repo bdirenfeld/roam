@@ -1,25 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
+import { render, screen, cleanup, act } from "@testing-library/react";
 import type { Card, Day, Trip } from "@/types/database";
 
 /**
- * Find on the plan board between 768 and 1023px (6 Oct 2026, taps audit).
- * The map panel beside the week is `hidden lg:block`, and Find opened docked
- * inside that panel, so "Find places" did nothing at tablet / narrow-laptop
- * width (and Start here stepped aside for a sheet nobody could see). Below lg
- * Find now opens as the phone's half sheet, on the page itself.
+ * The search on the plan board (23 Dec 2026). The map panel beside the week is
+ * `hidden lg:block`, so a search opened there below lg did nothing (6 Oct 2026,
+ * taps audit). Below lg a new journey's "Find places" goes to the full map instead.
  */
-
-// The lazy sheets: a stub that keeps the dock it was given.
-const seen = vi.hoisted(() => ({ dock: "unset" as string | undefined }));
-vi.mock("next/dynamic", () => ({
-  default: () => function LazySheet(props: Record<string, unknown>) {
-    if ("onDrafted" in props) return <div role="dialog" aria-label="Plan my trip" />;
-    seen.dock = props.dock as string | undefined;
-    return <div role="dialog" aria-label="Find places" data-dock={String(props.dock)} />;
-  },
-}));
+const seen = vi.hoisted(() => ({ props: {} as Record<string, unknown>, open: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: seen.push }) }));
+vi.mock("next/dynamic", () => ({ default: () => () => null }));
 vi.mock("mapbox-gl", () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const inert: any = new Proxy(function () {}, {
@@ -34,7 +25,11 @@ vi.mock("@phosphor-icons/react", () => ({ Funnel: () => null, Heart: () => null 
 vi.mock("@/hooks/useWarmFind", () => ({ useWarmFind: () => undefined }));
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/components/map/MapPinPopup", () => ({ default: () => null }));
-vi.mock("@/components/map/PlaceSearch", () => ({ default: () => null }));
+vi.mock("@/components/map/search/MapSearch", async () => {
+  const { forwardRef, useImperativeHandle } = await import("react");
+  // eslint-disable-next-line react/display-name
+  return { default: forwardRef((p: Record<string, unknown>, ref) => { useImperativeHandle(ref, () => ({ open: seen.open, back: () => {} })); seen.props = p; return null; }) };
+});
 vi.mock("@/components/map/AddToTripSheet", () => ({ default: () => null }));
 vi.mock("@/components/map/WhereToStaySheet", () => ({ default: () => null }));
 vi.mock("@/components/map/MapSidebar", () => ({ GROUPS: [] }));
@@ -53,34 +48,47 @@ const props = {
   onHover: () => {}, onCardUpdate: () => {}, onCardCreated: () => {}, onCardDelete: () => {}, onDraftCreated: () => {},
 };
 
-beforeEach(() => { seen.dock = "unset"; });
+beforeEach(() => { seen.open.mockClear(); seen.push.mockClear(); });
 afterEach(cleanup);
 
-describe("Find on the plan board", () => {
-  it("below lg, opens as the half sheet on the page, not docked inside the hidden map panel", () => {
+const ask = () => act(() => { window.dispatchEvent(new Event("roam:open-find")); });
+
+describe("the search on the plan board", () => {
+  it("below lg, Find places goes to the full map, where the search can be seen", () => {
     setWidth(false);
-    const { container } = render(<div className="hidden lg:block"><WeekMap {...props} /></div>);
-    act(() => { window.dispatchEvent(new Event("roam:open-find")); });
-    const sheet = screen.getByRole("dialog", { name: "Find places" });
-    expect(seen.dock).toBeUndefined();
-    // On the page, outside the panel that is display:none below lg.
-    expect(container.contains(sheet)).toBe(false);
-    expect(sheet.parentElement).toBe(document.body);
+    render(<WeekMap {...props} />);
+    ask();
+    expect(seen.open).not.toHaveBeenCalled();
+    expect(seen.push).toHaveBeenCalledWith("/trips/t1/map?find=1");
   });
-
-  it("from lg, still docks beside the map (unchanged)", () => {
+  it("from lg, or with the map widened, it opens here", () => {
     setWidth(true);
-    const { container } = render(<WeekMap {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Find places" }));
-    const sheet = screen.getByRole("dialog", { name: "Find places" });
-    expect(seen.dock).toBe("beside");
-    expect(container.contains(sheet)).toBe(true);
-  });
-
-  it("with the map widened (shown at every width), docks inside it", () => {
+    const r = render(<WeekMap {...props} />);
+    ask();
+    expect(seen.open).toHaveBeenCalledTimes(1);
+    r.unmount();
     setWidth(false);
     render(<WeekMap {...props} wide />);
-    act(() => { window.dispatchEvent(new Event("roam:open-find")); });
-    expect(seen.dock).toBe("inside");
+    ask();
+    expect(seen.open).toHaveBeenCalledTimes(2);
+    expect(seen.props.wide).toBe(true);
+  });
+  it("no Find places button, and Start here is told while the search is open", () => {
+    setWidth(true);
+    render(<WeekMap {...props} />);
+    expect(screen.queryByRole("button", { name: "Find places" })).toBeNull();
+    const heard: boolean[] = [];
+    const on = (e: Event) => heard.push((e as CustomEvent<boolean>).detail);
+    window.addEventListener("roam:find-open", on);
+    act(() => { (seen.props.onPhase as (p: string) => void)("typing"); });
+    act(() => { (seen.props.onPhase as (p: string) => void)("idle"); });
+    window.removeEventListener("roam:find-open", on);
+    expect(heard).toEqual([true, false]);
+  });
+  it("a hotel question goes to Where to stay", () => {
+    setWidth(true);
+    render(<WeekMap {...props} />);
+    act(() => { (seen.props.onStays as () => void)(); });
+    expect(seen.push).toHaveBeenCalledWith("/trips/t1?stays=1");
   });
 });

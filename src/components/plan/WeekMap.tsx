@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
 import { useWarmFind } from "@/hooks/useWarmFind";
@@ -23,10 +23,7 @@ import { firstPlaceLine, hasPlacedCard } from "@/lib/map/firstPlace";
 // Loaded when first opened: they were in every week page's download (29 Sep 2026).
 const PlanMyTripSheet = dynamic(reloadOnStale(() => import("./PlanMyTripSheet")), { ssr: false });
 import { stackOrder, restack } from "@/lib/map/pinStack";
-import { pulseAt, showAt } from "@/lib/map/pulse";
 import { boxCentre, stayGlide } from "@/lib/map/glide";
-const FindSheet = dynamic(reloadOnStale(() => import("./FindSheet")), { ssr: false });
-import { searchCountries } from "@/lib/entry/countries";
 import { dayChip, spansMonths } from "@/lib/dayChip";
 import { startZoomFor } from "@/lib/places/regions";
 import "mapbox-gl/dist/mapbox-gl.css";
@@ -35,7 +32,7 @@ import { makeMaterialPinElement } from "@/lib/mapPins";
 import { iconSubType } from "@/lib/travel/leg";
 import MapPinPopup from "@/components/map/MapPinPopup";
 import { popupPanY } from "@/lib/map/popupRoom";
-import PlaceSearch from "@/components/map/PlaceSearch";
+import MapSearch, { type MapSearchHandle, type SearchPhase } from "@/components/map/search/MapSearch";
 import AddToTripSheet, { type PlaceResult } from "@/components/map/AddToTripSheet";
 import { lookupPlace } from "@/components/map/lookupPlace";
 import { TEMP_PIN_SVG } from "@/components/map/lookupPlace";
@@ -125,15 +122,21 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
   const [creating, setCreating] = useState(false);
   // Replan this journey (Settings): what to clear before planning (lib/plan/replan).
   const [replan, setReplan] = useState<ReplanMode | null>(null);
-  // Find (29 Sep 2026): places for what a base is short of.
-  const [findOpen, setFindOpen] = useState(false);
-  const findPinRef = useRef<{ remove: () => void } | null>(null);
-  // A new journey's "Find places" (StartHere, on the week) opens Find here.
+  // The one search (23 Dec 2026, components/map/search): Find places lives inside it.
+  const router = useRouter();
+  const searchRef = useRef<MapSearchHandle>(null);
+  const [searching, setSearching] = useState<SearchPhase>("idle");
+  // A new journey's "Find places" (StartHere, on the week) opens it here. Below
+  // lg this map's panel is hidden (the week stands alone): the full map has it
+  // there (6 Oct 2026, taps audit: a search opened in a hidden box did nothing).
   useEffect(() => {
-    const open = () => setFindOpen(true);
+    const open = () => {
+      if (wide || window.matchMedia("(min-width: 1024px)").matches) searchRef.current?.open();
+      else router.push(`/trips/${trip.id}/map?find=1`);
+    };
     window.addEventListener("roam:open-find", open);
     return () => window.removeEventListener("roam:open-find", open);
-  }, []);
+  }, [wide, router, trip.id]);
   // ...and its "Plan my trip" (10 Oct 2026) opens the planner here.
   useEffect(() => {
     const open = () => { setCreating(false); setPlanOpen(true); };
@@ -155,22 +158,9 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
   // ...and the week hides Start here while Find is open, so "Find places" is
   // not on screen twice (2 Oct 2026).
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent("roam:find-open", { detail: findOpen }));
-  }, [findOpen]);
+    window.dispatchEvent(new CustomEvent("roam:find-open", { detail: searching !== "idle" }));
+  }, [searching]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent("roam:find-open", { detail: false })); }, []);
-  // Below lg this map's panel is hidden (the week stands alone), so a Find
-  // docked against it opened inside a hidden box and "Find places" did
-  // nothing at 768–1023px. There it opens as the phone's half sheet, on the
-  // page itself (6 Oct 2026, taps audit).
-  const [lg, setLg] = useState(true);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const apply = () => setLg(mq.matches);
-    apply();
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, []);
-  const findDocked = wide || lg;
   // Find, searched ahead in the background so it opens with its answers (hooks/useWarmFind).
   useWarmFind(trip, cards, !readOnly);
   // Also shown while Plan my trip's cards are still where it put them: the sheet can take them off.
@@ -506,21 +496,6 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
 
   const close = useCallback(() => { setSelected(null); setAnchor(null); }, []);
 
-  const findSheet = (
-    <FindSheet trip={trip} days={days} cards={cards} dock={findDocked ? (wide ? "inside" : "beside") : undefined} onClose={() => setFindOpen(false)}
-      // The place open in Find, as a purple pin; gone on Back, another place, Save or close (lib/map/pulse).
-      onFocus={(r) => {
-        findPinRef.current?.remove(); findPinRef.current = null;
-        if (r && Number.isFinite(r.lat) && Number.isFinite(r.lng)) findPinRef.current = showAt(mbRef.current, mapRef.current, r.lng, r.lat, document.querySelector('[role="dialog"][aria-label="Find places"]'), r.title ?? r.name);
-      }}
-      onSaved={(c) => {
-        findPinRef.current?.remove(); findPinRef.current = null;
-        onCardCreated(c);
-        // The new pin, ringed where it landed (lib/map/pulse).
-        if (c.place?.lng != null && c.place?.lat != null) pulseAt(mbRef.current, mapRef.current, c.place.lng, c.place.lat, document.querySelector('[role="dialog"][aria-label="Find places"]'));
-      }} />
-  );
-
   return (
     <div className="relative h-full min-h-0 border-l" style={{ borderColor: "rgba(26,26,46,0.10)" }}>
       <div ref={containerRef} className="absolute inset-0" onClick={close} />
@@ -597,15 +572,31 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
       {!process.env.NEXT_PUBLIC_MAPBOX_TOKEN && (
         <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-500">Map unavailable</div>
       )}
-      {!readOnly && <PlaceSearch
-        onPlaceSelect={handlePlaceSelect}
-        destination={trip.destination}
-        lat={trip.destination_lat}
-        lng={trip.destination_lng}
-        getBias={() => { const c = mapRef.current?.getCenter(); return c ? { lat: c.lat, lng: c.lng } : null; }}
-        countries={searchCountries(trip.destination, cards.map((c) => c.place?.address))}
-        positionClassName="absolute top-3 left-3 right-[60px] max-w-md"
-      />}
+      {!readOnly && (
+        <MapSearch
+          ref={searchRef}
+          host="week"
+          wide={wide}
+          trip={trip}
+          days={days}
+          cards={cards}
+          activeDate={days.find((d) => d.id === activeDayId)?.date ?? null}
+          hadPlaces={hasPlacedCard(cards)}
+          mapRef={mapRef}
+          ready={ready}
+          mbRef={mbRef}
+          className={wide ? "absolute top-3 left-3 w-[400px]" : "absolute top-3 left-3 right-[60px] max-w-md"}
+          onPickName={handlePlaceSelect}
+          onPickOwn={(c) => {
+            setSelected(c); setAnchor(anchorFor(c));
+            mapRef.current?.easeTo({ center: [c.place!.lng!, c.place!.lat!], zoom: Math.max(mapRef.current.getZoom(), 13), duration: DAY_GLIDE_MS });
+          }}
+          onSaved={onCardCreated}
+          onRemoved={onCardDelete}
+          onStays={() => router.push(`/trips/${trip.id}?stays=1`)}
+          onPhase={(p) => { setSearching(p); if (p !== "idle") { setFilterOpen(false); close(); } }}
+        />
+      )}
       {pending && (
         <AddToTripSheet
           place={pending}
@@ -622,7 +613,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
         />
       )}
       {/* Filter — the Map tab's phone control, bottom-left, rows open upward */}
-      <div className="absolute left-3 bottom-8 z-10 flex flex-col gap-2">
+      <div className={`absolute left-3 bottom-8 z-10 flex-col gap-2 ${wide && searching !== "idle" ? "hidden" : "flex"}`}>
         {filterOpen && (
           <div className="flex flex-col gap-2">
             {subRows.length > 0 && (
@@ -671,18 +662,12 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
           {filterOpen ? "Done" : "Filter"}
           {!filterOpen && narrowed > 0 && <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold" style={{ background: "#B0541F", color: "#FFFFFF" }}>{narrowed}</span>}
         </button>
-        {!filterOpen && onDraftCreated && (
-          <button onClick={() => setFindOpen(true)} className={`flex items-center gap-1.5 ${PILL}`} style={{ backdropFilter: "blur(8px)", background: "rgba(255,255,255,0.9)", color: "#1A1A2E", boxShadow: "0 1px 4px rgba(0,0,0,0.15)" }}>
-            Find places
-          </button>
-        )}
         </div>
       </div>
       {planOpen && onDraftCreated && (
         // Its Undo is the sheet's own "Journey planned · Undo" (19 Dec 2026).
         <PlanMyTripSheet trip={trip} days={days} cards={cards} onClose={() => { setPlanOpen(false); setCreating(false); setReplan(null); }} onDrafted={onDraftCreated} create={creating} replan={creating ? replan : null} />
       )}
-      {findOpen && (findDocked ? findSheet : createPortal(findSheet, document.body))}
       {showStays && onCloseStays && (
         <WhereToStaySheet
           panel

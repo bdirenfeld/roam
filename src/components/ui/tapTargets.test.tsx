@@ -81,11 +81,8 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
 
   it("every listed control has its target, and the tight ones are held back", () => {
     const src = (p: string) => readFileSync(p, "utf8");
-    const find = src("src/components/plan/FindSheet.tsx");
-    expect(find).toMatch(/data-testid="find-close-target"/);
-    expect(find).toMatch(/data-testid="find-save-target" className="absolute -inset-1\.5"/);
-    // Chips: half their 6px gap, no more.
-    expect(find.match(/className="absolute -inset-\[3px\]"/g)?.length).toBe(2);
+    // The map's search: + fills its row's end, 50 wide and as tall as the row.
+    expect(src("src/components/map/search/MapSearch.tsx")).toMatch(/w-\[50px\] self-stretch min-h-\[48px\]/);
     const sheet = src("src/components/cards/CardBottomSheet.tsx");
     // Five discs share DISC_TARGET; the ⋯ reaches 44 wide on its own (16 Nov 2026, phone sweep).
     expect(sheet.match(/className=\{DISC_TARGET\}/g)?.length).toBe(5);
@@ -96,8 +93,8 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     expect(pin).toMatch(/data-testid="pin-close-target" className="absolute -top-2 -right-2 -bottom-2 -left-1"/);
     expect(pin).toMatch(/data-testid="pin-heart-target"/);
     const map = src("src/components/map/FullMapClient.tsx");
-    // Find places here (Plan my trip left the map, 19 Dec 2026); the Filter hands the same target to the shared chip (9 Dec 2026).
-    expect(map.match(/className=\{CHIP_TARGET\}/g)?.length).toBe(1);
+    // Filter and Day each hand the target to their shared chip (9 and 23 Dec 2026).
+    expect(map).toMatch(/<DayChip [^\n]*targetClassName=\{CHIP_TARGET\}/);
     expect(map).toMatch(/<FilterToggle [^\n]*targetClassName=\{CHIP_TARGET\}/);
     expect(src("src/components/map/FilterPills.tsx")).toMatch(/data-testid="filter-target" className=\{targetClassName\}/);
     expect(map).toMatch(/data-testid="pick-close-target"/);
