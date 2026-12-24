@@ -64,9 +64,14 @@ const FOR_TRIP = /\b(where (should|do|can) (we|i) (stay|sleep)|where to (stay|sl
 const EATING: Fact[] = ["menuForChildren", "servesVegetarianFood", "reservable", "takeout", "delivery"];
 const EATERY = /restaurant|pizz|cafe|café|coffee|\bbar\b|\bbars\b|pub|food|trattoria|osteria|sushi|ramen|burger|brunch|breakfast|lunch|dinner|eat|gelat|bakery|steak|seafood|pasta|tapas|hotel/i;
 /** Words that ask for ideas. Google matches them as names and finds nothing. */
-const EVENTS = /\b(events?|festivals?|concerts?|gigs?|what'?s on)\b/i;
+const EVENTS = /\b(events?|festivals?|concerts?|gigs?|what['’]?s (on|happening|going on))\b/i;
 const RAIN = /\b(rain(s|y|ing)?|indoors?|bad weather)\b/i;
-const VAGUE = /\b((some|any)(thing|where)|(cool|fun|best|good|nice|great) (things?|stuff|places?)( to (do|see|go|visit))?|what (should|can|could|do) (we|i)( do| see)?|things? to (do|see))\b/i;
+const VAGUE = /\b((some|any)(thing|where)|(cool|fun|best|good|nice|great) (things?|stuff|places?)( to (do|see|go|visit))?|what (should|can|could|do) (we|i)( do| see)?|things? to (do|see)|must[- ]sees?|(top|main|best) (sights|attractions)|not (to )?miss|bored|fun for (the |our )?(kids|children|family))\b/i;
+/** Hungry or thirsty, said as people say it. Google takes the sentence for a name. */
+const HUNGRY = /\b((where|what) (should|can|could|do|shall) (we|i) eat|(where|somewhere|anywhere|a place|places) to eat|(i['’]?m|we['’]?re|i am|we are) (hungry|starving)|date night)\b/i;
+const THIRSTY = /\b((somewhere|anywhere|where|a place|places)( to go)? (for|to (get|have|grab)) (a |some )?drinks?)\b/i;
+/** Only a time and nothing else: "this evening". */
+const ONLY_WHEN = /^(tonight|today|tomorrow|(this|tomorrow) (morning|afternoon|evening|weekend))$/i;
 
 const plusDay = (d: string, n: number) => new Date(Date.parse(d + "T12:00:00Z") + n * 86_400_000).toISOString().slice(0, 10);
 export const weekdayOf = (d: string) => new Date(d + "T12:00:00Z").getUTCDay();
@@ -104,7 +109,17 @@ export function readAsk(q: string, ctx: { dates: string[]; today: string; spots:
   let date: string | null = null, hour: number | null = null, strict = false;
   // "Tonight" months ahead means an evening, not this evening at home.
   const there = dates.includes(today) ? today : null;
-  if (cut(/\btonight\b/i)) { date = there; hour = 19.5; }
+  // "After dinner" is later than dinner, and is not a search for one.
+  const later = /\bafter (dinner|supper)\b/i.test(text), midday = /\bafter lunch\b/i.test(text);
+  if (later || midday) { cut(/\bafter (dinner|supper|lunch)\b/i); hour = later ? 21.5 : 14.5; }
+  const part = cut(/\b(?:this |tomorrow )(morning|afternoon|evening)\b/i);
+  if (part) {
+    date = /tomorrow/i.test(part[0]) ? dates.find((d) => d === plusDay(today, 1)) ?? null : there;
+    hour = { morning: 10, afternoon: 14.5, evening: 19.5 }[part[1].toLowerCase()] ?? null;
+  } else if (!EVENTS.test(q) && cut(/\bthis weekend\b/i)) {
+    // Today if it is the weekend already, else the Saturday coming. Events keep the whole stretch.
+    date = there && [0, 6].includes(weekdayOf(today)) ? today : there ? dates.find((d) => d > today && weekdayOf(d) === 6) ?? null : null;
+  } else if (cut(/\btonight\b/i)) { date = there; hour ??= 19.5; }
   else if (cut(/\b(right now|open now|now)\b/i)) { date = there; if (there && ctx.hourNow !== undefined) { hour = ctx.hourNow; strict = true; } }
   else if (cut(/\btoday\b/i)) date = there;
   else if (cut(/\btomorrow\b/i)) date = dates.find((d) => d === plusDay(today, 1)) ?? null;
@@ -142,7 +157,10 @@ export function readAsk(q: string, ctx: { dates: string[]; today: string; spots:
   const kept = facts.includes("menuForChildren") ? facts.filter((f) => f !== "goodForChildren") : facts;
   text = text.replace(/\s+/g, " ").replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s+(near|on|in|at|for|and|with|open)$/i, "").trim();
   text = text || q.trim();
-  const stay = STAY.test(text) ? (FOR_TRIP.test(q) ? "trip" : "list") : null;
+  if (HUNGRY.test(text)) text = text.replace(HUNGRY, "restaurant").replace(/\s+/g, " ").trim();
+  else if (THIRSTY.test(text)) text = text.replace(THIRSTY, "bar").replace(/\s+/g, " ").trim();
+  else if (ONLY_WHEN.test(q.trim())) text = "things to do";
+  const stay = STAY.test(text) && !/\b(day ?trips?|things to do|from (the|our|my) (villa|hotel|house|apartment))\b/i.test(text) ? (FOR_TRIP.test(q) ? "trip" : "list") : null;
   if (!stay && kept.some((f) => EATING.includes(f)) && !EATERY.test(text)) text = `restaurant ${text}`;
   if (!stay && !EATERY.test(text) && (VAGUE.test(text) || /^(if )?(it )?rain(s|y|ing)?$/i.test(text) || (RAIN.test(text) && /\b(day|days|do)\b/i.test(text)))) {
     const town = text.match(/\bin [^,]+$/i)?.[0].replace(/\b(my|our|the) .*$/i, "").trim() ?? "";

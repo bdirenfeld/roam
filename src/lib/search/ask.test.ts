@@ -43,7 +43,6 @@ describe("what a typed search means", () => {
     expect(ask("Monaco").date).toBeNull();
     expect(ask("sat nav shop").date).toBeNull();
     expect(ask("the wedding cake shop").date).toBeNull();
-    expect(ask("tonight").text).toBe("tonight");
   });
   it("tonight, months ahead, is an evening and not this evening at home", () => {
     expect(ask("dinner tonight")).toMatchObject({ date: null, hour: 19.5 });
@@ -59,6 +58,29 @@ describe("what a typed search means", () => {
     expect(ask("cool things for me to do on my Tuscany trip").text).toBe("things to do");
     expect(ask("best things to do with kids").text).toBe("things to do with kids");
     expect(ask("best pizza place").text).toBe("best pizza place");
+  });
+  it("hears the part of the day, on the trip and before it (23 Dec 2026)", () => {
+    const fri = { today: "2027-08-27" };
+    expect(ask("things to do this afternoon", fri)).toMatchObject({ text: "things to do", date: "2027-08-27", hour: 14.5, ideas: false });
+    expect(ask("dinner this evening", fri)).toMatchObject({ text: "dinner", date: "2027-08-27", hour: 19.5 });
+    expect(ask("what should we do tomorrow morning", fri)).toMatchObject({ text: "things to do", date: "2027-08-28", hour: 10 });
+    expect(ask("fun for the kids this weekend", fri)).toMatchObject({ text: "things to do with kids", date: "2027-08-28" });
+    expect(ask("market this weekend", { today: "2027-08-29" }).date).toBe("2027-08-29");
+    expect(ask("what can we do after dinner tonight", fri)).toMatchObject({ text: "things to do at night", date: "2027-08-27", hour: 21.5 });
+    for (const q of ["tonight", "this evening"]) expect(ask(q, fri)).toMatchObject({ text: "things to do at night", date: "2027-08-27" });
+    // Months ahead there is no "this afternoon" on the trip.
+    expect(ask("things to do this afternoon")).toMatchObject({ text: "things to do", date: null, hour: 14.5 });
+  });
+  it("hears hungry and thirsty", () => {
+    for (const q of ["where should we eat tonight", "I'm hungry", "somewhere to eat", "date night"]) expect(ask(q, { today: "2027-08-27" }).text).toBe("restaurant");
+    expect(ask("somewhere for a drink")).toMatchObject({ text: "bar", ideas: false });
+    expect(ask("somewhere to eat with a terrace").facts).toEqual(["outdoorSeating"]);
+  });
+  it("a day trip from the villa is not a villa, and must sees are ideas", () => {
+    expect(ask("best day trip from the villa").stay).toBeNull();
+    expect(ask("villa with a pool").stay).toBe("list");
+    for (const q of ["must see", "top sights", "what should we not miss"]) expect(ask(q).ideas).toBe(true);
+    expect(ask("what's happening tonight").events).toBe(true);
   });
   it("heard the rain (a parent in Tuscany, 23 Dec 2026)", () => {
     expect(ask("what can we do tomorrow if it rains", { today: "2027-08-25" })).toMatchObject({ text: "indoor activities and museums", date: "2027-08-26" });
