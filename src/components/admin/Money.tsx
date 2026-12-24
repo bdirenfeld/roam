@@ -80,9 +80,9 @@ export default function Money({ m, per, who, setPer, picks, openPerson, saveCost
       </div>
       <aside>
         <div className="bx tot">
-          <div><span>Customers paid</span><b>{exact(paid)}</b></div>
-          <div><span>Stripe&apos;s cut, about</span><b>{exact(-cut)}</b></div>
-          <div className="sum"><span>You keep, about</span><b>{exact(paid - cut)}</b></div>
+          <div><span>Revenue</span><b>{exact(paid)}</b></div>
+          <div><span>Stripe fees (est.)</span><b>{exact(-cut)}</b></div>
+          <div className="sum"><span>Net revenue (est.)</span><b>{exact(paid - cut)}</b></div>
         </div>
         <Split m={m} per={per} who={who} />
         <h3>Bills</h3>

@@ -30,3 +30,16 @@ describe("what the screens and the connector both say", () => {
     expect(metric(m, "New people", "2026-10", "Everyone", "2026-10").people).toHaveLength(2);
   });
 });
+
+describe("the lines behind a graph", () => {
+  it("start at 0, end at or above the tallest bar, in even whole steps", async () => {
+    const { axis } = await import("./shown");
+    expect([1, 7, 10, 22, 83, 100, 1234].map((t) => axis(t))).toEqual([[0, 1], [0, 2, 4, 6, 8], [0, 2, 4, 6, 8, 10], [0, 5, 10, 15, 20, 25], [0, 20, 40, 60, 80, 100], [0, 20, 40, 60, 80, 100], [0, 500, 1000, 1500]]);
+    expect(axis(0)).toEqual([0, 1]);
+    for (let t = 1; t < 3000; t += 7) { const a = axis(t); expect(a[a.length - 1]).toBeGreaterThanOrEqual(t); expect(a.length).toBeLessThanOrEqual(6); }
+  });
+  it("a percentage never goes past 100", async () => {
+    const { axis } = await import("./shown");
+    for (let t = 0; t <= 100; t++) expect(axis(t, 100).pop()).toBeLessThanOrEqual(100);
+  });
+});

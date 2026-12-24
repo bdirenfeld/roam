@@ -162,7 +162,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
             <div className="mid">
               <div className="top"><label><input type="search" value={q} onChange={(e) => search(e.target.value)} placeholder={tab === "People" ? "Search people" : "Search people or trips"} aria-label={tab === "People" ? "Search people" : "Search people or trips"} /></label>{canFilter && <button type="button" className={`fbtn${picked ? " on" : ""}`} onClick={() => setFiltering(true)}>Filter{picked ? ` · ${picked}` : ""}</button>}</div>
               <div className="tabs" ref={top}>{lists.map(button)}</div>
-              {tab === "People" && <ApproveAll key={`approve ${list}`} rows={peopleRows} list={list} today={today} send={send} />}
+              {tab === "People" && <ApproveAll key={`approve ${list}`} rows={peopleRows} list={list} today={today} send={send} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />}
               {tab === "People" && <AfterMessage key={`after ${list}`} m={m} step={list} />}
               {wide !== null && (tab === "People"
                 ? <PeopleList key={list + lower} m={m} rows={peopleRows} sel={shut ? null : person} wide={wide} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />

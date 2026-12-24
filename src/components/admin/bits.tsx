@@ -59,6 +59,12 @@ export function Over({ label, onClose, children }: { label: string; onClose: () 
     document.addEventListener("keydown", k, true);
     return () => document.removeEventListener("keydown", k, true);
   }, [onClose]);
+  // The page behind stays still while the box is open (24 Dec 2026: it slid under his finger on the phone).
+  useEffect(() => {
+    const el = document.documentElement, was = el.style.overflow;
+    el.style.overflow = "hidden";
+    return () => { el.style.overflow = was; };
+  }, []);
   return (
     <div className="over" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="card" role="dialog" aria-modal="true" aria-label={label}><Shut onClick={onClose} />{children}</div>

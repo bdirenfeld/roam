@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { STEPS, STOPS, matches, numbers, type Model, type Person, type Who } from "@/lib/admin/model";
 import { MONTHS, before, monthsIn, periodName, span, step } from "@/lib/admin/period";
-import { METRICS, metric, type Metric } from "@/lib/admin/shown";
+import { METRICS, axis, metric, type Metric } from "@/lib/admin/shown";
 import { Change, MoneyBox, Split } from "./Money";
 import { Face, Over } from "./bits";
 import { WARNING } from "@/lib/admin/alerts";
@@ -51,11 +51,12 @@ function Graph({ m, k, per, who, last, onClose, openPerson }: { m: Model; k: Met
   const whole = monthsIn(per).length === 1 && !per.includes("..");
   const [at, setAt] = useState(whole ? per : last), [over, setOver] = useState<string | null>(null);
   const cur = m.today.slice(0, 7), end = at > step(cur, -12) ? cur : step(at, 6), months = Array.from({ length: 12 }, (_, i) => step(end, i - 11));
-  const vals = months.map((x) => metric(m, k, x, who, per)), top = Math.max(1, ...vals.map((x) => x.v)), shown = metric(m, k, over ?? at, who, per), list = metric(m, k, at, who, per).people;
+  const vals = months.map((x) => metric(m, k, x, who, per)), pct = k === "Came back", ticks = axis(Math.max(1, ...vals.map((x) => x.v)), pct ? 100 : undefined), top = ticks[ticks.length - 1], shown = metric(m, k, over ?? at, who, per), list = metric(m, k, at, who, per).people;
   return (
     <Over label={k} onClose={onClose}>
       <div className="gh"><span>{k}, {periodName(over ?? at)}</span><b>{shown.text}</b></div>
       <div className="ch gc">
+        <div className="ax" aria-hidden="true">{ticks.map((t) => <p key={t} style={{ bottom: `${(t / top) * 100}%` }}><u>{pct ? `${t}%` : t.toLocaleString("en-CA")}</u></p>)}</div>
         {months.map((x, i) => (
           <button key={x} type="button" className={x === at ? "cur" : ""} aria-label={`${periodName(x)}: ${vals[i].text}`} onMouseEnter={() => setOver(x)} onMouseLeave={() => setOver(null)} onClick={() => { setAt(x); setOver(null); }}>
             <div><i style={{ height: `${Math.max((vals[i].v / top) * 100, vals[i].v ? 3 : 0)}%` }} />{vals[i].v > 0 && <b style={{ bottom: `${(vals[i].v / top) * 100}%` }}>{vals[i].text}</b>}</div>

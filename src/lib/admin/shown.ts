@@ -20,6 +20,13 @@ export function metric(m: Model, k: Metric, per: string, who: Who, viewed: strin
   return { v, text: `${v}%`, people: n.placed.slice().sort((a, b) => +came.has(b) - +came.has(a)).map((p) => [p, came.has(p) ? `Planned on ${p.worked.length} days` : "Planned on one day"]) };
 }
 
+/** The lines behind a graph: 0 up to a round number at or above the tallest bar, in at most 5 even steps. `most` stops a percentage at 100. */
+export function axis(top: number, most = Infinity): number[] {
+  const t = Math.max(1, Math.min(Math.ceil(top), most)), pow = Math.pow(10, Math.floor(Math.log10(t)));
+  const step = [0.2, 0.5, 1, 2, 5, 10].map((x) => x * pow).find((x) => Number.isInteger(x) && Math.ceil(t / x) <= 5) ?? t;
+  return Array.from({ length: Math.ceil(t / step) + 1 }, (_, i) => i * step);
+}
+
 /** The order of a list on People: Plan by who leaves first, Everyone by newest, the rest by who was on last. */
 export const peopleOrder = (list: string) => (a: Person, b: Person): number =>
   (list === "Plan" ? (a.main?.start ?? "9999").localeCompare(b.main?.start ?? "9999") : list === "Everyone" ? b.joined.localeCompare(a.joined) : (b.last ?? "").localeCompare(a.last ?? "")) || a.label.localeCompare(b.label);

@@ -11,7 +11,7 @@ import { OWN } from "@/lib/admin/wording";
 import { sourceName } from "@/lib/signin/source";
 import NoteCard from "@/components/notes/NoteCard";
 import { dm, rangeLabel } from "@/lib/admin/period";
-import { Cover, Face, Row } from "./bits";
+import { Cover, Face, Over, Row } from "./bits";
 import AlertBox from "./Alerts";
 
 export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock", value?: string) => Promise<string | null>;
@@ -40,12 +40,12 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
 }
 
 /** Every message on this list, approved together. Asks once more before it sends. */
-export function ApproveAll({ rows, list, today, send }: { rows: Person[]; list: string; today: string; send: Send }) {
-  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
+export function ApproveAll({ rows, list, today, send, pick }: { rows: Person[]; list: string; today: string; send: Send; pick?: (p: Person) => void }) {
+  const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [see, setSee] = useState(false);
   const go = approvable(rows, list, today);
   if (go.length < 2 && !err) return null;
-  return (
-    <div className="bt"><span>{err ? <b className="dn" role="alert">{err}</b> : sure ? `Send ${go.length} now?` : `${go.length} messages ready`}</span>
+  return (<>
+    <div className="bt"><span>{err ? <b className="dn" role="alert">{err}</b> : sure ? `Send ${go.length} now?` : <button type="button" className="see" onClick={() => setSee(true)}>{`${go.length} messages ready`}</button>}</span>
       {sure && <button type="button" className="sec" onClick={() => setSure(false)}>Cancel</button>}
       <button type="button" className="go" disabled={busy || !go.length} onClick={() => {
         if (!sure) { setErr(""); setSure(true); return; }
@@ -53,7 +53,9 @@ export function ApproveAll({ rows, list, today, send }: { rows: Person[]; list: 
         void send(go.map((p) => { const s = nextStep(p, today)!; return { p, step: p.why, body: s.message, by: "app" as const, wording: s.wording }; })).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); });
       }}>{sure ? "Yes, send" : "Approve all"}</button>
     </div>
-  );
+      {/* Who gets one, and what it says (24 Dec 2026: he couldn't tell from the count). */}
+      {see && <Over label="Messages ready" onClose={() => setSee(false)}><h2>{go.length} messages ready</h2><div className="bx">{go.map((p) => <button key={p.id} type="button" className="rw msg" onClick={() => { setSee(false); pick?.(p); }}><Face name={p.label} /><span>{p.label}<em>{nextStep(p, today)!.message}</em></span><i aria-hidden="true">›</i></button>)}</div></Over>}
+  </>);
 }
 
 /** What people at this step did after each message, by wording and by how it was sent. A line opens the words. */
