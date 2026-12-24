@@ -4,6 +4,7 @@ import type { Row } from "@/lib/search/judge";
 import { weekdayOf } from "@/lib/search/ask";
 import { kindOf } from "@/lib/search/hits";
 import { linkFor } from "@/lib/search/link";
+import { rowPhoto } from "./PlacePhoto";
 import { subTypeLabel } from "@/lib/subTypeLabel";
 import { closedOnTrip, placeBlurb } from "@/lib/find/detail";
 
@@ -34,7 +35,7 @@ export default function PlacePanel({ row, searchKey, date, dates, label, saved, 
 }) {
   const h = row.hit;
   /** Null until they are in; none at all takes the photo's space away. */
-  const [photos, setPhotos] = useState<string[] | null>(null);
+  const [photos, setPhotos] = useState<string[] | null>(() => { const p = rowPhoto(row.hit.placeId); return p ? [p] : null; });
   const [at, setAt] = useState(0);
   const strip = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const [extra, setExtra] = useState<Extra | null>(null);
@@ -97,7 +98,7 @@ export default function PlacePanel({ row, searchKey, date, dates, label, saved, 
           {at < count - 1 && arrow(1)}
         </div>
       )}
-      <div ref={body} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-2.5 pb-1.5">
+      <div ref={body} data-pull-scroll className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pt-2.5 pb-1.5">
         <div className="flex items-center gap-2.5">
           {none && back}
           <h2 className="min-w-0 text-[17px] font-bold leading-tight text-[#1A1A2E]">{h.title ?? h.name}</h2>

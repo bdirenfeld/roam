@@ -8,7 +8,7 @@ export const CLIENT_SCREENS = [
   "card-cost", "card-closed", "card-late", "card-fit", "card-leg",
   "add-leg", "add-leg-from",
   "time", "time-cleared",
-  "bookings-open", "bookings-asking", "bookings-booked",
+  "bookings-open", "bookings-booked",
   "toasts", "toasts-second",
   "past-menu", "copy-sheet", "copy-sheet-dates",
   "map", "map-one",

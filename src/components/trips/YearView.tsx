@@ -927,7 +927,7 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
 
   // ── The phone's When to go (23 Dec 2026, mock approved) ──────────────────
   // Two boxes of rows, like Settings and Budget: the open windows, then the
-  // weather. A window he added himself carries its own ✕; one a journey now
+  // weather. No heading on either: the rows say what they are (Brennan: "do we really need the 'open windows' copy"). A window he added himself carries its own ✕; one a journey now
   // covers is off the open list, so it stays below only to be removed.
   const covered = idealInWindow.filter((w) => !openWindows.some((o) => o.key === `ideal-${w.id}`));
   const removeWindow = (id: string, name: string) => (
@@ -949,7 +949,6 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
         </button>
       </div>
 
-      <h3 className="px-2 mb-1.5 text-[13px] font-medium" style={{ color: "rgba(26,26,46,0.62)" }}>Open windows</h3>
       <div className={`${BOXED_ROWS} overflow-hidden mb-4`}>
         {askCity && (
           <button type="button" onClick={() => setCityOpen(true)} className="w-full min-h-[46px] px-[15px] flex items-center text-left">
@@ -979,7 +978,6 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
         <button type="button" onClick={openAddSheet} className="w-full min-h-[46px] px-[15px] text-left font-medium" style={{ color: "#B0541F" }}>+ Add window</button>
       </div>
 
-      <h3 className="px-2 mb-1.5 text-[13px] font-medium" style={{ color: "rgba(26,26,46,0.62)" }}>Weather</h3>
       <div className={`${BOXED_ROWS} overflow-hidden`}>
         <button type="button" onClick={openPicker} title="Change destination" className="w-full min-h-[46px] px-[15px] flex items-center text-left">
           <span className="flex-1 min-w-0 truncate font-medium">{dest?.label ?? "…"}</span>
@@ -1039,10 +1037,7 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
             aria-expanded={false}
             className="flex items-center gap-1.5 mt-7 mb-3 md:mt-10"
           >
-            <span
-              className="font-display italic text-sm md:text-[15px]"
-              style={{ color: "rgba(26,26,46,0.62)" }}
-            >
+            <span className="text-[15px] font-semibold text-[#1A1A2E]">
               When to go
             </span>
             <svg

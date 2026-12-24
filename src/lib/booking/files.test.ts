@@ -109,6 +109,6 @@ describe("nightsFirst (22 Dec 2026)", () => {
     expect(nightsFirst("Homewood Suites by Hilton London Ontario · 2 nights")).toBe("2 nights · Homewood Suites by Hilton London Ontario");
     expect(nightsFirst("Lucca · 1 night")).toBe("1 night · Lucca");
     expect(nightsFirst("3 of 12 nights booked")).toBe("3 of 12 nights booked");
-    expect(nightsFirst("Marked booked")).toBe("Marked booked");
+    expect(nightsFirst("Booked")).toBe("Booked");
   });
 });

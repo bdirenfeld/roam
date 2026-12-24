@@ -127,6 +127,39 @@ describe("the map's search", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(box().value).toBe("");
   });
+  it("a swipe down goes back one step: details, list, map (23 Dec 2026)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<Host />);
+    await search("trattoria");
+    const swipe = (el: Element, from: number, to: number) => act(async () => { fireEvent.touchStart(el, { touches: [{ clientY: from }] }); fireEvent.touchMove(el, { touches: [{ clientY: to }] }); fireEvent.touchEnd(el, { changedTouches: [{ clientY: to }] }); vi.advanceTimersByTime(300); });
+    const list = () => screen.getByTestId("search-scroll");
+    await act(async () => { fireEvent.click(rows()[0].querySelector("button")!); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Details ›" })); });
+    await swipe(screen.getByRole("region", { name: "New One" }), 300, 420);
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(rows()).toHaveLength(3);
+    // A small pull, or a pull in the middle of the list, is only scrolling.
+    await swipe(list(), 300, 330);
+    list().scrollTop = 200;
+    await swipe(list(), 300, 500);
+    expect(rows()).toHaveLength(3);
+    list().scrollTop = 0;
+    await swipe(list(), 300, 420);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(box().value).toBe("");
+    vi.useRealTimers();
+  });
+  it("the ✕ over results closes them; while typing it only clears", async () => {
+    render(<Host />);
+    await search("trattoria");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Clear search" })); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await tapBox();
+    await act(async () => { fireEvent.change(box(), { target: { value: "giu" } }); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Clear search" })); });
+    expect(box().value).toBe("");
+    expect(document.activeElement).toBe(box());
+  });
   it("typing finds their own places first, then offers the search, then places by name", async () => {
     render(<Host />);
     await tapBox();

@@ -40,7 +40,7 @@ export const config = {
     // manifest.json and sw.js are public static files. Running them through
     // session handling redirects them for an unauthenticated fetch, and Chrome
     // can't install or update a PWA whose manifest 307s — which is what kept
-    // the share target from appearing.
-    '/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // the share target from appearing. The google….html file is how Google checks who owns the site; it must stay.
+    '/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|google76adfb545b912c79.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }

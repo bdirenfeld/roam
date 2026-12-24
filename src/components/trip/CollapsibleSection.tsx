@@ -34,8 +34,7 @@ export default function CollapsibleSection({
         aria-expanded={open}
       >
         <span
-          className="font-display italic text-sm md:text-[15px]"
-          style={{ color: "rgba(26,26,46,0.62)" }}
+          className="text-[15px] font-semibold text-[#1A1A2E]"
         >
           {label}
         </span>

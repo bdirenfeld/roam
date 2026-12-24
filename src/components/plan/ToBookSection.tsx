@@ -8,16 +8,14 @@
 //     its Kayak search (Stays: Roam's Where to stay); booked opens its
 //     confirmation file, else the day its card is on (Stays too: Where to
 //     stay read as "book another hotel", 6 Oct 2026).
-//   - The MARK opens the small menu: Booked / Not needed / Clear, "What did it
-//     cost?" after a hand Booked (the budget counts it, lib/budget/booked).
+//   - The MARK is one tap each: booked, not needed, back to ○ (23 Dec 2026, mock approved after a menu, an ✕ and an
+//     Edit screen were each "adding more stuff"). Held, it opens what is rarely wanted: the cost, the file.
 //   - Each row is one line, in the box Settings' rows sit in (22 Dec 2026, Brennan: "too big and
 //     cumbersome"). Gone with it: "Book N on Kayak" (the rows open Kayak), "Add one yourself"
 //     ("the whole point is to upload"; a file Roam can't read still opens the sheet to type it in)
 //     and the "Everything's booked" line (the ticks say it).
-//   - Back from Kayak: each row that opened a Kayak tab and is still ○ asks
-//     "Did you book it?" in place of its line — Yes (the menu's Booked,
-//     then "What did it cost?") or Not yet (7 Oct 2026, delight audit, mock
-//     approved; lib/booking/didYouBook). Where to stay is in-app: never asks.
+//   - Back from Kayak nothing is asked (23 Dec 2026: "you could book something outside of Kayak … that question just
+//     seems odd"). It asked "Booked?" from 7 Oct 2026. Do not bring it back.
 //   - "Upload a booking" is one button at the top (27 Nov 2026, mock approved:
 //     "one button is better"; it was a quiet link under Book on Kayak, "at the very
 //     bottom"). Roam reads the file and puts it in its row, so one button serves
@@ -43,7 +41,6 @@ import { whereToStayHref } from "@/lib/booking/search";
 import { toursRow } from "@/lib/booking/viator";
 import { CARD_COLUMNS, DAY_COLUMNS, HOME_COLUMNS, PEOPLE_COLUMNS, TRIP_COLUMNS } from "@/lib/booking/load";
 import { filesFor, nightsFirst, openable, otherFiles, rowLine, rowTap, type BookingFile } from "@/lib/booking/files";
-import { asking, readOpened, sessionStore, withOpened, withoutOpened, writeOpened } from "@/lib/booking/didYouBook";
 
 const INK = "#1A1A2E";
 const CAPTION = "rgba(26,26,46,0.62)";
@@ -125,8 +122,8 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
   const [data, setData] = useState<Loaded | null>(null);
   const [airports, setAirports] = useState<string[] | null>(airportsAsked.get(tripId) ?? null);
   const [menu, setMenu] = useState<RowKey | null>(null);
-  // The circle is a checkbox (28 Nov 2026, mock approved): a tap ticks or unticks; a long press
-  // (or a right click) opens the rest — Not needed, what it cost, the confirmation.
+  // A tap on the circle moves it on: booked, not needed, back to ○. A long press (or a right
+  // click) opens the rest — what it cost, the confirmation.
   const pressTimer = useRef<number | null>(null);
   const longPressed = useRef(false);
   // A row with several files unfolds them under it.
@@ -135,37 +132,6 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
   const [costFor, setCostFor] = useState<RowKey | null>(null);
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("");
-  // "Did you book it?" (7 Oct 2026, delight audit): rows that opened a Kayak
-  // tab (kept in sessionStorage, so a reload keeps them), and the ones asking
-  // now that the person is back on Roam's tab.
-  const opened = useRef<RowKey[]>([]);
-  const [asked, setAsked] = useState<RowKey[]>([]);
-
-  useEffect(() => {
-    // A reload of Roam's tab means they are back: the remembered rows ask.
-    opened.current = readOpened(sessionStore(), tripId);
-    setAsked(opened.current);
-    const back = () => { if (document.visibilityState !== "hidden") setAsked(opened.current); };
-    document.addEventListener("visibilitychange", back);
-    window.addEventListener("focus", back);
-    return () => { document.removeEventListener("visibilitychange", back); window.removeEventListener("focus", back); };
-  }, [tripId]);
-
-  /** Rows whose Kayak tab just opened: they ask once the person is back. */
-  const remember = useCallback((keys: RowKey[]) => {
-    if (!keys.length) return;
-    opened.current = withOpened(opened.current, keys);
-    writeOpened(sessionStore(), tripId, opened.current);
-    setAsked((a) => a.filter((k) => !keys.includes(k)));
-  }, [tripId]);
-
-  /** Answered (or chosen from the menu): the row stops asking. */
-  const forget = useCallback((key: RowKey) => {
-    opened.current = withoutOpened(opened.current, key);
-    writeOpened(sessionStore(), tripId, opened.current);
-    setAsked((a) => withoutOpened(a, key));
-  }, [tripId]);
-
   useEffect(() => {
     let cancelled = false;
     const supabase = createClient();
@@ -225,8 +191,8 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
     return !error;
   }, [data]);
 
-  /** One write with a toast and Undo; a refusal puts the old checklist back. */
-  const write = useCallback(async (next: Record<string, unknown>, message: string) => {
+  /** One write with a toast and Undo (no message, no toast); a refusal puts the old checklist back and always says so. */
+  const write = useCallback(async (next: Record<string, unknown>, message: string | null) => {
     if (!data) return false;
     const raw = data.trip.booking_checklist ?? {};
     const before = storeChecklist(readChecklist(raw), readCosts(raw));
@@ -235,24 +201,23 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
       toast({ message: "Couldn't save that. Try again." });
       return false;
     }
-    toast({ message, undo: async () => { if (!(await save(before))) toast({ message: "Couldn't undo that. Try again." }); } });
+    if (message) toast({ message, undo: async () => { if (!(await save(before))) toast({ message: "Couldn't undo that. Try again." }); } });
     return true;
   }, [data, save, toast]);
 
-  const choose = useCallback(async (key: RowKey, choice: Choice | null, title: string, opts: { message?: string; askCost?: boolean } = {}) => {
+  const choose = useCallback(async (key: RowKey, choice: Choice | null, title: string, opts: { message?: string | null; askCost?: boolean } = {}) => {
     setMenu(null);
-    forget(key);
     if (!data) return;
     const raw = data.trip.booking_checklist ?? {};
     const ok = await write(
       storeChecklist(withChoice(readChecklist(raw), key, choice), readCosts(raw)),
-      opts.message ?? (choice === "booked" ? `${title}: booked` : choice === "skip" ? `${title}: not needed` : choice === "open" ? `${title}: not booked yet` : `${title}: cleared`),
+      opts.message !== undefined ? opts.message : (choice === "booked" ? `${title}: booked` : choice === "skip" ? `${title}: not needed` : choice === "open" ? `${title}: not booked yet` : `${title}: cleared`),
     );
     // Booked by hand from the menu: what did it cost? Optional — the budget counts it if given.
     // A tick on the circle does not ask (it would open the phone's keyboard on every tick).
     if (ok && choice === "booked" && opts.askCost !== false) { setCostFor(key); setAmount(""); setCurrency(data.currency); }
     else setCostFor(null);
-  }, [data, write, forget]);
+  }, [data, write]);
 
   const saveCost = useCallback(async (key: RowKey, title: string) => {
     if (!data) return;
@@ -275,7 +240,6 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
   const stayInApp = data.trip.cruise !== true;
   const others = otherFiles(files);
   const currencies = costCurrencies(data.currency, data.local).options;
-  const asks = asking(rows, asked);
   const tours = toursRow(data);
 
   /** The booking's own card: on the screen underneath when it is there, else on its day. */
@@ -291,14 +255,20 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
     if (t.kind === "files" || t.kind === "list") { setUnfolded((u) => (u === r.key ? null : r.key)); return; }
     if (t.kind === "card") { goCard(t.cardId, t.dayId); return; }
     if (t.kind === "day") { onLeave?.(); router.push(`/trips/${tripId}/days/${t.dayId}`); return; }
+    // Not needed: a tap anywhere on it brings it back.
+    if (r.state === "skip") { tick(r); return; }
     setMenu(r.key);
   };
 
-  /** One tap on the circle: ticked becomes unticked, anything else becomes ticked. Where the cards
-   *  already tick the row, unticking saves "Not booked yet" and ticking just clears that. */
+  /** One tap on the circle: ○, booked, not needed, and round again. A choice that is what the cards
+   *  already say is no choice at all, so it is cleared rather than saved. */
+  const NEXT_STATE: Record<CheckRow["state"], CheckRow["state"]> = { open: "booked", booked: "skip", skip: "open" };
   const tick = (r: CheckRow) => {
-    if (r.state === "booked") void choose(r.key, r.auto === "booked" ? "open" : null, r.title, { message: `${r.title}: not booked`, askCost: false });
-    else void choose(r.key, r.auto === "booked" ? null : "booked", r.title, { message: `${r.title}: booked`, askCost: false });
+    const to = NEXT_STATE[r.state];
+    void choose(r.key, to === (r.auto ?? "open") ? null : to, r.title, {
+      // Quiet: the row says it and another tap undoes it. Unless a typed cost goes with it, which a tap can't bring back.
+      message: r.cost ? `${r.title}: ${STATE_WORDS[to]}` : null, askCost: false,
+    });
   };
   const endPress = () => { if (pressTimer.current) { window.clearTimeout(pressTimer.current); pressTimer.current = null; } };
 
@@ -346,27 +316,6 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
             <span aria-hidden="true" className="text-[17px] flex-shrink-0 transition-transform" style={{ color: FAINT, transform: unfolded === r.key ? "rotate(90deg)" : undefined }}>›</span>
           </>
         );
-        // Back from Kayak and still ○: the question sits where the line was.
-        // Not a link any more, so its two buttons are not inside one.
-        const question = asks.has(r.key) ? (
-          <span className="flex-1 min-w-0 min-h-[44px] py-1.5 pl-1.5 flex items-center" data-testid={`to-book-${r.key}-ask`}>
-            <span className={NAME} style={{ color: INK }}>{r.title}</span>
-            <span className="flex-1 min-w-0 flex items-center gap-x-2 whitespace-nowrap text-[13px] leading-snug" style={{ color: CAPTION }}>
-              <span>Booked?</span>
-              {/* 44px tall to the finger, same look (7 Oct 2026, re-audit): the
-                  Toast's Undo technique; sideways only half the 8px gap, so
-                  Booked and Not yet never reach each other. */}
-              <button type="button" onClick={() => void choose(r.key, "booked", r.title)} className="relative px-2.5 py-[3px] rounded-full font-semibold" style={{ color: GREEN, boxShadow: `inset 0 0 0 1.5px ${GREEN}` }}>
-                <span aria-hidden="true" data-testid="ask-booked-target" className="absolute -inset-y-[11px] -inset-x-1" />
-                Yes
-              </button>
-              <button type="button" onClick={() => forget(r.key)} className="relative px-1.5 py-[3px]" style={{ color: CAPTION }}>
-                <span aria-hidden="true" data-testid="ask-not-yet-target" className="absolute -inset-y-[11px] -inset-x-1" />
-                Not yet
-              </button>
-            </span>
-          </span>
-        ) : null;
         const docs = mine.filter((f) => f.source === "document");
         return (
           <div key={r.key} className="pl-4 pr-3.5">
@@ -381,8 +330,8 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
                 onContextMenu={(e) => { e.preventDefault(); endPress(); longPressed.current = true; setMenu(r.key); }}
                 onClick={() => { if (longPressed.current) { longPressed.current = false; return; } tick(r); }}
                 role="checkbox"
-                aria-checked={r.state === "booked"}
-                aria-label={`${r.title}: ${STATE_WORDS[r.state]}. Tap to ${r.state === "booked" ? "untick" : "tick"}, hold for more`}
+                aria-checked={r.state === "skip" ? "mixed" : r.state === "booked"}
+                aria-label={`${r.title}: ${STATE_WORDS[r.state]}. Tap for ${STATE_WORDS[NEXT_STATE[r.state]]}, hold for more`}
                 className="-ml-[10px] w-11 h-11 grid place-items-center flex-shrink-0 select-none"
                 style={{ WebkitTouchCallout: "none" }}
               >
@@ -390,11 +339,11 @@ export default function ToBookSection({ tripId, onLeave, files = [], onOpenFile,
               </button>
               {/* A Kayak search is a real link (an iPhone always lets a link
                   open a tab); everything else is a button. */}
-              {question ?? (tapped.kind === "kayak" ? (
-                <a href={tapped.url} target="_blank" rel="noopener noreferrer" onClick={() => remember([r.key])} data-testid={`to-book-${r.key}-row`} className={rowClass}>{body}</a>
+              {tapped.kind === "kayak" ? (
+                <a href={tapped.url} target="_blank" rel="noopener noreferrer" data-testid={`to-book-${r.key}-row`} className={rowClass}>{body}</a>
               ) : (
                 <button type="button" onClick={() => tap(r)} data-testid={`to-book-${r.key}-row`} className={rowClass}>{body}</button>
-              ))}
+              )}
               {menu === r.key && (
                 <div role="menu" ref={(el) => el?.scrollIntoView?.({ block: "nearest" })} className="absolute left-0 top-[46px] z-20 bg-white rounded-xl overflow-hidden grid text-[13px] min-w-[180px]"
                   style={{ border: `1px solid ${RULE}`, boxShadow: "0 8px 24px rgba(0,0,0,.18)" }}>

@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 
 const HAD = new Map<string, string | null>();
+/** The small photo a row already has, to stand in while the place's big ones arrive. */
+export const rowPhoto = (gid: string): string | null => HAD.get(gid) ?? null;
 
 /** A result's photo, asked for only once the row is on screen (each is paid for once, ever). */
 export function RowPhoto({ gid, searchKey, given, food }: { gid: string; searchKey: string | null; given?: string | null; food: boolean }) {

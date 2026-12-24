@@ -117,34 +117,60 @@ describe("Bookings: three rows, one mark each", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("the circle is a checkbox (28 Nov 2026): a tap ticks with Undo and asks nothing; a tap again unticks", async () => {
+  it("one tap each on the circle (23 Dec 2026): booked, not needed, back to ○; nothing is asked and nothing pops up", async () => {
     journey = J_("Tuscany");
     render(<ToBookSection tripId="tuscany-tick" />);
     const flights = await screen.findByTestId("to-book-flights");
     await userEvent.click(within(flights).getByRole("checkbox", { name: /^Flights: still to book./ }));
     expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: { flights: "booked" } });
     await waitFor(() => expect(screen.getByTestId("to-book-flights").dataset.state).toBe("booked"));
-    expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Flights: booked", undo: expect.any(Function) }));
     expect(screen.queryByTestId("to-book-cost")).toBeNull();
     expect(screen.queryByRole("menu")).toBeNull();
     await userEvent.click(within(screen.getByTestId("to-book-flights")).getByRole("checkbox", { name: /^Flights: booked./ }));
+    expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: { flights: "skip" } });
+    await waitFor(() => expect(screen.getByTestId("to-book-flights").dataset.state).toBe("skip"));
+    expect(rowOf("flights").textContent).toContain("Not needed");
+    await userEvent.click(within(screen.getByTestId("to-book-flights")).getByRole("checkbox", { name: /^Flights: not needed./ }));
     expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: {} });
     await waitFor(() => expect(screen.getByTestId("to-book-flights").dataset.state).toBe("open"));
+    expect(toast).not.toHaveBeenCalled();
   });
 
-  it("unticking a row its Booked cards tick saves Not booked yet; ticking it again clears that", async () => {
+  it("a tap that would drop what it cost offers Undo", async () => {
+    const t = J_("Tuscany");
+    journey = { ...t, trip: { ...t.trip, booking_checklist: { car: "booked", costs: { car: { amount: 400, currency: "CAD" } } } } };
+    render(<ToBookSection tripId="tuscany-cost-undo" />);
+    const car = await screen.findByTestId("to-book-car");
+    await userEvent.click(within(car).getByRole("checkbox"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: "Car: not needed", undo: expect.any(Function) })));
+    await (toast.mock.calls[0][0] as { undo: () => Promise<void> }).undo();
+    expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: { car: "booked", costs: { car: { amount: 400, currency: "CAD" } } } });
+  });
+
+  it("back from Kayak, nothing is asked (23 Dec 2026)", async () => {
+    journey = J_("Tuscany");
+    render(<ToBookSection tripId="tuscany-kayak" />);
+    await flightsReady();
+    fireEvent.click(rowOf("flights"));
+    fireEvent(document, new Event("visibilitychange"));
+    fireEvent(window, new Event("focus"));
+    expect(rowOf("flights").textContent).toBe("FlightsToronto → Pisa · 7 people›");
+    expect(screen.getByTestId("to-book").textContent).not.toMatch(/Booked\?|Not yet/);
+  });
+
+  it("a row its cards already tick goes round too, and lands back on what the cards say", async () => {
     journey = J_("Tuscany");
     render(<ToBookSection tripId="tuscany-untick" />);
-    const stays = await screen.findByTestId("to-book-stays");
-    await userEvent.click(within(stays).getByRole("checkbox", { name: /^Stays: booked./ }));
-    expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: { stays: "open" } });
-    await waitFor(() => expect(screen.getByTestId("to-book-stays").dataset.state).toBe("open"));
-    expect(toast).toHaveBeenLastCalledWith(expect.objectContaining({ message: "Stays: not booked" }));
-    await userEvent.click(within(screen.getByTestId("to-book-stays")).getByRole("checkbox", { name: /^Stays: still to book./ }));
-    expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: {} });
+    const circle = () => within(screen.getByTestId("to-book-stays")).getByRole("checkbox");
+    await screen.findByTestId("to-book-stays");
+    for (const [state, saved] of [["skip", { stays: "skip" }], ["open", { stays: "open" }], ["booked", {}]] as const) {
+      await userEvent.click(circle());
+      expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: saved });
+      await waitFor(() => expect(screen.getByTestId("to-book-stays").dataset.state).toBe(state));
+    }
   });
 
-  it("the mark opens Booked / Not needed; Not needed saves, dashes the row, and offers Undo", async () => {
+  it("held, the mark opens its menu; Not needed saves, dashes the row, and offers Undo", async () => {
     journey = J_("Tuscany");
     render(<ToBookSection tripId="tuscany-b" />);
     const car = await screen.findByTestId("to-book-car");
@@ -159,9 +185,10 @@ describe("Bookings: three rows, one mark each", () => {
     expect(rowOf("car").tagName).toBe("BUTTON");
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: "Car: not needed", undo: expect.any(Function) }));
 
-    // A choice is set, so the menu now offers Clear; a tap on the dashed row opens it too.
+    // A tap anywhere on the dashed row brings it back.
     await userEvent.click(rowOf("car"));
-    expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Booked", "Not needed", "Clear"]);
+    await waitFor(() => expect(screen.getByTestId("to-book-car").dataset.state).toBe("open"));
+    expect(screen.queryByRole("menu")).toBeNull();
 
     const undo = (toast.mock.calls[0][0] as { undo: () => Promise<void> }).undo;
     await undo();
@@ -327,7 +354,7 @@ describe("Stays opening Where to stay", () => {
     render(<ToBookSection tripId="tuscany-n" onImport={() => {}} />);
     await waitFor(() => expect(screen.getByTestId("to-book-car").dataset.state).toBe("skip"));
     expect(screen.getByRole("button", { name: "Upload a booking" })).toBeTruthy();
-    expect(rowOf("flights").textContent).toBe("FlightsMarked booked›");
+    expect(rowOf("flights").textContent).toBe("FlightsBooked›");
   });
 });
 
@@ -391,7 +418,7 @@ describe("What did it cost?", () => {
     await userEvent.click(within(await screen.findByTestId("to-book-cost")).getByRole("button", { name: "Not now" }));
     expect(screen.queryByTestId("to-book-cost")).toBeNull();
     expect(queuedUpdate).toHaveBeenCalledTimes(1);
-    expect(rowOf("car").textContent).toBe("CarMarked booked›");
+    expect(rowOf("car").textContent).toBe("CarBooked›");
   });
 });
 
@@ -404,90 +431,6 @@ describe("Not booked yet (6 Oct 2026: it didn't let me clear my stays)", () => {
     fireEvent.contextMenu(within(stays).getByRole("checkbox", { name: /^Stays: booked/ }));
     await userEvent.click(within(stays).getByRole("menuitem", { name: "Not booked yet" }));
     await waitFor(() => expect(screen.getByTestId("to-book-stays").dataset.state).toBe("open"));
-  });
-});
-
-describe("Did you book it? (7 Oct 2026, delight audit, mock approved)", () => {
-  /** The person comes back to Roam's tab. */
-  const comeBack = async () => {
-    const { act } = await import("@testing-library/react");
-    await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
-  };
-  beforeEach(() => { window.sessionStorage.clear(); });
-
-  it("two rows tapped, then back on Roam's tab: the rows that opened Kayak ask, in place of their line", async () => {
-    journey = J_("Tuscany");
-    render(<ToBookSection tripId="tuscany-ask" />);
-    await flightsReady();
-    fireEvent.click(rowOf("flights"));
-    fireEvent.click(rowOf("car"));
-    // Not before they come back.
-    expect(screen.queryByText("Did you book it?")).toBeNull();
-    await comeBack();
-    const ask = screen.getByTestId("to-book-flights-ask");
-    expect(ask.textContent).toBe("FlightsBooked?YesNot yet");
-    expect(screen.getByTestId("to-book-car-ask")).toBeTruthy();
-    // Stays is booked (the villa): it never asks.
-    expect(screen.queryByTestId("to-book-stays-ask")).toBeNull();
-    // Kept for a reload of the tab.
-    expect(JSON.parse(window.sessionStorage.getItem("roam:bookings-opened:tuscany-ask")!)).toEqual(["flights", "car"]);
-  });
-
-  it("a row tapped on its own (a real Kayak link) asks too; Booked writes what the menu's Booked writes and opens the cost", async () => {
-    journey = J_("Tuscany");
-    render(<ToBookSection tripId="tuscany-ask2" />);
-    await flightsReady();
-    await userEvent.click(rowOf("car"));
-    await comeBack();
-    const ask = screen.getByTestId("to-book-car-ask");
-    expect(screen.queryByTestId("to-book-flights-ask")).toBeNull();
-    // Each answer is 44px to the finger without changing its look (7 Oct 2026, re-audit).
-    for (const [name, id] of [["Yes", "ask-booked-target"], ["Not yet", "ask-not-yet-target"]] as const) {
-      const button = within(ask).getByRole("button", { name });
-      const target = within(ask).getByTestId(id);
-      expect(target.parentElement).toBe(button);
-      expect(target.getAttribute("aria-hidden")).toBe("true");
-      expect(target.className).toContain("-inset-y-[11px]");
-      expect(target.className).toContain("-inset-x-1");
-      expect(button.className).toContain("relative");
-    }
-    await userEvent.click(within(ask).getByTestId("ask-booked-target"));
-    expect(queuedUpdate).toHaveBeenLastCalledWith("trips", { id: journey.id }, { booking_checklist: { car: "booked" } });
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ message: "Car: booked", undo: expect.any(Function) }));
-    await waitFor(() => expect(screen.getByTestId("to-book-car").dataset.state).toBe("booked"));
-    const form = await screen.findByTestId("to-book-cost");
-    expect(within(form).getByRole("button", { name: "Not now" })).toBeTruthy();
-    expect(screen.queryByTestId("to-book-car-ask")).toBeNull();
-    expect(window.sessionStorage.getItem("roam:bookings-opened:tuscany-ask2")).toBeNull();
-    // Answered: coming back again does not ask again.
-    await comeBack();
-    expect(screen.queryByText("Did you book it?")).toBeNull();
-  });
-
-  it("Not yet clears the question and leaves ○, with no write", async () => {
-    journey = J_("Tuscany");
-    render(<ToBookSection tripId="tuscany-ask3" />);
-    await flightsReady();
-    await userEvent.click(rowOf("flights"));
-    await comeBack();
-    await userEvent.click(within(screen.getByTestId("to-book-flights-ask")).getByRole("button", { name: "Not yet" }));
-    expect(screen.queryByTestId("to-book-flights-ask")).toBeNull();
-    expect(screen.getByTestId("to-book-flights").dataset.state).toBe("open");
-    expect(rowOf("flights").textContent).toBe("FlightsToronto → Pisa · 7 people›");
-    expect(queuedUpdate).not.toHaveBeenCalled();
-    await comeBack();
-    expect(screen.queryByText("Did you book it?")).toBeNull();
-  });
-
-  it("a reload keeps it; a row booked meanwhile never asks", async () => {
-    const t = J_("Tuscany");
-    journey = { ...t, trip: { ...t.trip, booking_checklist: { car: "booked" } } };
-    window.sessionStorage.setItem("roam:bookings-opened:tuscany-ask4", JSON.stringify(["flights", "car"]));
-    render(<ToBookSection tripId="tuscany-ask4" />);
-    await screen.findByTestId("to-book-flights-ask");
-    expect(screen.getByTestId("to-book-car").dataset.state).toBe("booked");
-    expect(screen.queryByTestId("to-book-car-ask")).toBeNull();
-    expect(rowOf("car").textContent).toBe("CarMarked booked›");
   });
 });
 

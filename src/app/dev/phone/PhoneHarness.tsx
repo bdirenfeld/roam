@@ -18,7 +18,6 @@ import CreateCardSheet from "@/components/plan/CreateCardSheet";
 import PastJourneysList from "@/components/trip/PastJourneysList";
 import CopyJourneySheet from "@/components/trip/CopyJourneySheet";
 import FullMapClient from "@/components/map/FullMapClient";
-import { openedKey } from "@/lib/booking/didYouBook";
 import { welcomeHomeKey } from "@/lib/trips/welcomeHome";
 import { installStub, type StubConfig } from "./stub";
 import type { ClientScreen } from "./screens";
@@ -121,7 +120,6 @@ function Screen({ screen }: { screen: ClientScreen }) {
   // A state that sits behind a tap: the harness makes the tap.
   useClickWhenReady(
     screen === "time-cleared" ? { scope: "[data-preview-time]", text: "Clear time" }
-      : screen === "bookings-asking" ? { scope: "[data-testid='to-book-car-ask']", text: "Booked" }
       : null,
   );
   // The hand-add screens: search "mfuwe bus" and pick the station.
@@ -168,8 +166,6 @@ export default function PhoneHarness({ screen }: { screen: ClientScreen }) {
     // Only this preview's own keys: "shown once" and "did you book it?" memories.
     try {
       localStorage.removeItem(welcomeHomeKey(TRIP_ID));
-      sessionStorage.removeItem(openedKey(TRIP_ID));
-      if (screen === "bookings-asking") sessionStorage.setItem(openedKey(TRIP_ID), JSON.stringify(["flights", "car"]));
     } catch { /* storage blocked: the screen still renders */ }
     installStub(stubFor(screen));
     setReady(true);

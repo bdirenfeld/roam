@@ -14,7 +14,7 @@
 //   /dev/phone/add-leg-from    the same with last night's stay: From set, four pills, none picked
 //   /dev/phone/time            time sheet
 //   /dev/phone/time-cleared    time sheet after Clear time
-//   /dev/phone/bookings-open | bookings-asking | bookings-booked
+//   /dev/phone/bookings-open | bookings-booked
 //   /dev/phone/shared          the shared journey page
 //   /dev/phone/toasts | toasts-second
 //   /dev/phone/map | map-one    the full Map over real Mapbox tiles: four pins, or one (removing it empties the map)

@@ -36,17 +36,17 @@ function phone(container: HTMLElement) {
 }
 
 describe("Past journeys, phone rows", () => {
-  it("shows the cover in a 36px circle, the title in ink and the start month + year", () => {
+  it("shows the cover in a 40px square with soft corners, the title in ink and the start month + year", () => {
     const { container } = render(<PastJourneysList trips={[past]} hrefByTrip={{ cr: "/trips/cr/plan" }} />);
     const row = within(phone(container));
     const img = row.getByRole("img", { name: "Costa Rica" });
     expect(img.getAttribute("src")).toBe("https://example.com/cr.jpg");
-    expect(img.className).toMatch(/w-9/);
-    expect(img.className).toMatch(/h-9/);
-    expect(img.className).toMatch(/rounded-full/);
+    expect(img.className).toMatch(/w-10/);
+    expect(img.className).toMatch(/h-10/);
+    expect(img.className).toMatch(/rounded-\[10px\]/);
     const title = row.getByText("Costa Rica", { selector: "p" });
     expect(title.style.color).toBe("rgb(26, 26, 46)");
-    expect(row.getByText("MAR 2026")).toBeTruthy();
+    expect(row.getByText("Mar 2026")).toBeTruthy();
     // The whole row still opens the journey.
     expect(img.closest("a")?.getAttribute("href")).toBe("/trips/cr/plan");
   });
@@ -56,12 +56,12 @@ describe("Past journeys, phone rows", () => {
     expect(within(phone(container)).queryByLabelText(/Delete/)).toBeNull();
   });
 
-  it("an archived row keeps Restore, loses the bin, and falls back to a quiet circle", () => {
+  it("an archived row keeps Restore, loses the bin, and falls back to a quiet square", () => {
     const { container } = render(<PastJourneysList trips={[archived]} hrefByTrip={{}} />);
     const row = within(phone(container));
     expect(row.getByLabelText("Restore Montreal Winter Weekend")).toBeTruthy();
     expect(row.queryByLabelText(/Delete/)).toBeNull();
-    expect(row.getByText("DEC 2025")).toBeTruthy();
-    expect(phone(container).querySelector("[data-cover]")?.className).toMatch(/rounded-full/);
+    expect(row.getByText("Dec 2025")).toBeTruthy();
+    expect(phone(container).querySelector("[data-cover]")?.className).toMatch(/rounded-\[10px\]/);
   });
 });

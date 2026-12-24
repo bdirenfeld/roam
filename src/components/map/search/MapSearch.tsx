@@ -516,9 +516,32 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     return () => document.removeEventListener("pointerdown", out);
   }, [typing]);
 
-  // The handle, as every other sheet here: drag up for more list, down for more map; a tap switches.
-  const dragY = useRef<number | null>(null);
+  // Swipe down puts it away (23 Dec 2026: "Need a way to close this by downswiping it"): a place's details go back to the
+  // list, a raised list to half, the list to the map. From the handle, or from the list itself when it is at its top. Up raises it.
+  const pull = useRef<{ y: number; top: boolean; dy: number } | null>(null);
   const touchedAt = useRef(0);
+  const slide = (to: string, ms: number) => { const el = panel.current; if (el) { el.style.transition = ms ? `transform ${ms}ms ease-out` : "none"; el.style.transform = to; } };
+  const pullStart = (e: React.TouchEvent) => {
+    const t = e.target as HTMLElement;
+    const scroll = t.closest<HTMLElement>("[data-pull-scroll]");
+    // The photos swipe sideways; only a clearly downward pull is ours.
+    pull.current = { y: e.touches[0].clientY, top: !scroll || scroll.scrollTop <= 0, dy: 0 };
+  };
+  const pullMove = (e: React.TouchEvent) => {
+    const p = pull.current;
+    if (!p) return;
+    p.dy = e.touches[0].clientY - p.y;
+    if (p.top && p.dy > 6) slide(`translateY(${p.dy}px)`, 0);
+  };
+  const pullEnd = () => {
+    const p = pull.current; pull.current = null;
+    touchedAt.current = Date.now();
+    if (!p) return;
+    if (p.top && p.dy > 70) {
+      if (openId) { slide("", 0); closePlace(); } else if (tall) { slide("", 200); setTall(false); } else { slide("translateY(100%)", 180); window.setTimeout(() => { slide("", 0); end(); }, 170); }
+    } else slide("", 180);
+  };
+  const swipe = shape === "sheet" ? { onTouchStart: pullStart, onTouchMove: pullMove, onTouchEnd: pullEnd, onTouchCancel: () => { pull.current = null; slide("", 180); } } : {};
 
   const row = (r: Row) => {
     const h = r.hit as Shown, picked = h.placeId === pickId, card = cardOf(h), date = card ? dayOf(card) : null, on = !!card || busy.has(h.placeId), name = h.title ?? h.name, link = picked ? linkFor(h, dates[0] ?? null) : null;
@@ -630,7 +653,8 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
             value={q}
             enterKeyHint="search"
             autoComplete="off"
-            onFocus={start}
+            // All of the last search is picked, so typing replaces it.
+            onFocus={(e) => { start(); if (run) e.currentTarget.select(); }}
             onClick={start}
             onChange={(e) => { setQ(e.target.value); start(); }}
             onPaste={(e) => { if (goShare(e.clipboardData.getData("text"))) e.preventDefault(); }}
@@ -641,8 +665,8 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
           {!locating && (q || run) && (
             <button type="button" aria-label="Clear search" className="relative flex-shrink-0 w-9 self-stretch grid place-items-center text-gray-400 hover:text-gray-600"
               onMouseDown={(e) => e.preventDefault()}
-              // On a computer the ✕ is the way out; on a phone it clears for another go, and a tap on the map closes.
-              onClick={() => { if (phone || typing) { wipe(); start(); input.current?.focus(); } else end(); }}>
+              // While typing it clears for another go; over results it is the way out.
+              onClick={() => { if (typing) { wipe(); start(); input.current?.focus(); } else end(); }}>
               <span aria-hidden="true" className="absolute -inset-y-1 inset-x-0" />
               <Glyph d={CROSS} size={13} w={2.5} />
             </button>
@@ -658,18 +682,11 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
         </button>
       )}
       {run && (
-        <div ref={panel} role="dialog" aria-label="Search results" style={place}
+        <div ref={panel} role="dialog" aria-label="Search results" style={place} {...swipe}
           className={`absolute z-[62] bg-white flex flex-col overflow-hidden ${shape === "sheet" ? "rounded-t-2xl" : "rounded-2xl"}`}>
           {shape === "sheet" && !opened && (
             <button type="button" aria-label={tall ? "Show more map" : "Show more results"} className="flex-shrink-0 flex justify-center pt-3 pb-2.5" style={{ touchAction: "none" }}
-              onTouchStart={(e) => { dragY.current = e.touches[0].clientY; }}
-              onTouchEnd={(e) => {
-                const y = dragY.current; dragY.current = null;
-                if (y == null) return;
-                const dy = e.changedTouches[0].clientY - y;
-                touchedAt.current = Date.now();
-                if (dy < -40) setTall(true); else if (dy > 40) setTall(false); else if (Math.abs(dy) < 12) setTall((t) => !t);
-              }}
+              onTouchEnd={() => { const d = pull.current?.dy ?? 0; if (d < -40) setTall(true); else if (Math.abs(d) < 12) setTall((t) => !t); }}
               onClick={() => { if (Date.now() - touchedAt.current > 700) setTall((t) => !t); }}>
               <span className="w-10 h-1 rounded-full bg-gray-300" />
             </button>
@@ -679,7 +696,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
               label={shownDay ? `On ${dayChip(shownDay, months)}` : null} saved={!!shown || saving} short={shape === "side"}
               busy={saving || (!!shown && mine[opened.hit.placeId] !== shown.id)} onSave={() => void toggle(opened.hit)} onBack={closePlace} />
           ) : (
-            <div ref={scroller} data-testid="search-scroll" className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${shape === "sheet" ? "" : "pt-2.5"}`}>
+            <div ref={scroller} data-pull-scroll data-testid="search-scroll" className={`flex-1 min-h-0 overflow-y-auto overscroll-contain ${shape === "sheet" ? "" : "pt-2.5"}`}>
               <div className="px-2.5 pb-4" aria-live="polite">
                 {head && <p className="px-1 pb-2.5 text-[14px] font-medium text-[#1A1A2E]">{head}</p>}
                 {answer?.failed ? (answer.failed === FAILED

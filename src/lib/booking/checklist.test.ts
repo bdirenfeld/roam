@@ -58,7 +58,7 @@ describe("Tuscany (seven people, villa booked, no flights yet)", () => {
   it("a manual choice wins: Not needed on the car, Booked on flights", () => {
     const m = rowsOf({ ...t, trip: { ...t.trip, booking_checklist: { car: "skip", flights: "booked" } } });
     expect(m.car).toMatchObject({ state: "skip", line: "Not needed", manual: "skip", url: null });
-    expect(m.flights).toMatchObject({ state: "booked", line: "Marked booked", manual: "booked", url: null });
+    expect(m.flights).toMatchObject({ state: "booked", line: "Booked", manual: "booked", url: null });
   });
   it("a manual Not needed even overrides an automatic Booked", () => {
     expect(rowsOf({ ...t, trip: { ...t.trip, booking_checklist: { stays: "skip" } } }).stays.state).toBe("skip");

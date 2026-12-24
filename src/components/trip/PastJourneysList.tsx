@@ -16,6 +16,7 @@ import JourneyMenu from "@/components/ui/JourneyMenu";
 import CopyJourneySheet from "@/components/trip/CopyJourneySheet";
 import type { Trip } from "@/types/database";
 import ConfirmDelete from "@/components/ui/ConfirmDelete";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 
 interface Props {
   trips: Trip[];
@@ -43,10 +44,12 @@ function dateLine(trip: Trip): string {
     : base;
 }
 
-// The phone row's date (7 Oct 2026, delight audit): a memory is "MAR 2026",
-// not "MAR 4–12". A shelved trip that hasn't happened yet still says so.
+// The phone row's date (7 Oct 2026, delight audit): a memory is "Mar 2026",
+// not "Mar 4–12". A shelved trip that hasn't happened yet still says so.
 function phoneDateLine(trip: Trip): string {
-  const base = monthYear(trip.start_date);
+  // "Jul 2026": in capitals it was the only shouting line in the box.
+  const m = monthYear(trip.start_date);
+  const base = m.charAt(0) + m.slice(1).toLowerCase();
   return trip.archived === true && !isPastJourney(trip)
     ? `${base} · still upcoming`
     : base;
@@ -202,10 +205,12 @@ export default function PastJourneysList({ trips, hrefByTrip, userId = null }: P
         {groups.map((group, gi) => (
           <div key={group.year}>
             {showYears && <YearDivider year={group.year} first={gi === 0} />}
+            {/* One rounded box a year (23 Dec 2026, mock approved). Not overflow-hidden: a row's ⋯ menu opens over its edge. */}
+            <div className={`${BOXED_ROWS} bg-white`} data-testid="past-box">
             {group.trips.map((trip) => (
           <div
             key={trip.id}
-            className="flex items-center gap-3 py-3 border-b border-black/5"
+            className="flex items-center gap-3 pl-3 pr-3 py-2.5"
           >
             <Link
               href={hrefFor(trip)}
@@ -213,28 +218,28 @@ export default function PastJourneysList({ trips, hrefByTrip, userId = null }: P
             >
               {/* 44px to the finger (7 Oct 2026, phone harness): 4px into the row's own padding. */}
               <span aria-hidden="true" className="absolute -inset-y-1 inset-x-0" />
-              {/* 36px round cover where the grey dot was (7 Oct 2026, delight
+              {/* The cover, square with soft corners since 23 Dec 2026 (7 Oct 2026, delight
                   audit) — TripCover, the same source and fallbacks as the
                   journey cards: the cover, else the destination's map, else
                   a soft neutral circle. */}
-              <span data-cover className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 block" style={{ background: "#E8E3DA" }}>
+              <span data-cover className="w-10 h-10 rounded-[10px] overflow-hidden flex-shrink-0 block" style={{ background: "#E8E3DA" }}>
                 <TripCover
                   destination={trip.destination}
                   coverImageUrl={trip.cover_image_url ?? null}
                   lat={trip.destination_lat}
                   lng={trip.destination_lng}
-                  className="w-9 h-9 rounded-full block"
+                  className="w-10 h-10 rounded-[10px] block"
                 />
               </span>
               <div className="flex-1 min-w-0">
                 <p
-                  className="font-display text-[15px] truncate"
+                  className="text-[14.5px] font-medium truncate"
                   style={{ color: "#1A1A2E" }}
                 >
                   {trip.title}
                 </p>
                 <p
-                  className="text-[10px] uppercase tracking-widest mt-0.5"
+                  className="text-[12px] mt-px"
                   style={{ color: "rgba(26,26,46,0.62)" }}
                 >
                   {phoneDateLine(trip)}
@@ -247,6 +252,7 @@ export default function PastJourneysList({ trips, hrefByTrip, userId = null }: P
             {actions(trip, "phone")}
           </div>
             ))}
+            </div>
           </div>
         ))}
       </div>

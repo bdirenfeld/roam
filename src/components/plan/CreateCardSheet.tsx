@@ -8,6 +8,7 @@ import { getAuthUser } from "@/lib/supabase/authUser";
 import { isPortName, isBarLike, isCampName } from "@/lib/places/inferType";
 import { queuedInsert, queuedDelete } from "@/lib/offline/queuedWrite";
 import { useToast } from "@/components/ui/Toast";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { scheduleCardOnDay } from "@/lib/scheduleCard";
 import { useSheetDrag } from "@/hooks/useSheetDrag";
 import type { PlaceResult } from "@/components/map/AddToTripSheet";
@@ -65,11 +66,12 @@ function PillIcon({ name }: { name: string | null }) {
   return <span aria-hidden="true" className="material-symbols-outlined" style={{ fontSize: 16, lineHeight: 1, fontVariationSettings: "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20" }}>{name}</span>;
 }
 
-/** The kinds "Add to this day" asks, above Travel: the week's hour menu, on the phone. */
-const KIND_ROWS: { kind: "activity" | "food" | "logistics"; label: string; glyph: string; sub: string }[] = [
-  { kind: "activity", label: "Activity", glyph: "directions_walk", sub: "A tour, museum, hike, beach or event" },
-  { kind: "food", label: "Food", glyph: "restaurant", sub: "A restaurant, coffee, bar or market" },
-  { kind: "logistics", label: "Logistics", glyph: "luggage", sub: "A hotel, car rental, grocery run or errand" },
+/** The kinds "Add to this day" asks, above Travel: the week's hour menu, on the phone. No examples under them
+ *  (23 Dec 2026, Brennan: "it might not include everything and people might not read it"); the card asks what kind. */
+const KIND_ROWS: { kind: "activity" | "food" | "logistics"; label: string; glyph: string }[] = [
+  { kind: "activity", label: "Activity", glyph: "directions_walk" },
+  { kind: "food", label: "Food", glyph: "restaurant" },
+  { kind: "logistics", label: "Logistics", glyph: "luggage" },
 ];
 
 const TYPE_OPTIONS: { value: CardType; label: string }[] = [
@@ -654,18 +656,17 @@ export default function CreateCardSheet({
         {/* Header */}
         <div className="flex items-center justify-between px-5 pt-3 pb-3 flex-shrink-0">
           <h2
-            className="font-display italic"
-            style={{ fontSize: "23px", fontWeight: 500, color: "#1A1A2E", letterSpacing: "-0.01em" }}
+            className="text-[18px] font-semibold text-[#1A1A2E]"
           >
             {dayId ? "Add to this day" : "Add to this list"}
           </h2>
           <button
             onClick={onClose}
-            className="relative w-9 h-9 rounded-full flex items-center justify-center transition-colors hover:bg-[rgba(26,26,46,0.06)]"
+            className="relative w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center transition-colors hover:bg-gray-200"
             aria-label="Close"
           >
-            {/* 44px to the finger, same 36px disc (7 Oct 2026, phone harness). */}
-            <span aria-hidden="true" data-testid="create-close-target" className="absolute -inset-1" />
+            {/* 44px to the finger round the 32px disc every sheet has. */}
+            <span aria-hidden="true" data-testid="create-close-target" className="absolute -inset-1.5" />
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
               stroke="#6B7280" strokeWidth="2.5" strokeLinecap="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -719,16 +720,18 @@ export default function CreateCardSheet({
                   of there being a place or not is kind of weird and presumptuous... it should
                   just be the type of thing you add." A tap makes a blank card of that kind and
                   the host opens the card he already has, asking what kind (askKind). */}
-              {dayId && !title.trim() && onKindCard && (
-                <div data-testid="add-kind-rows">
+              {/* One rounded box, as Settings and Bookings (23 Dec 2026, mock approved); its last row is Travel. */}
+              {dayId && !title.trim() && (
+              <div className={`${BOXED_ROWS} overflow-hidden mb-3 bg-white`} data-testid="add-box">
+              {onKindCard && (
+                <div data-testid="add-kind-rows" className="divide-y divide-[rgba(26,26,46,0.07)]">
                   {KIND_ROWS.map((r) => (
-                    <button key={r.kind} type="button" data-kind={r.kind} disabled={saving} onClick={() => void addKind(r.kind)} className="w-full flex items-center gap-3 px-1 py-2.5 text-left active:opacity-70 disabled:opacity-50" style={{ borderBottom: "1px solid rgba(26,26,46,0.08)" }}>
+                    <button key={r.kind} type="button" data-kind={r.kind} disabled={saving} onClick={() => void addKind(r.kind)} className="w-full flex items-center gap-3 px-3.5 py-2 min-h-[50px] text-left active:bg-gray-50 disabled:opacity-50">
                       <span className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "#F0EFEB", boxShadow: "inset 0 0 0 1px rgba(26,26,46,0.10)" }}>
                         <span className="material-symbols-outlined" style={{ fontSize: 16, color: "#1A1A2E" }} aria-hidden="true">{r.glyph}</span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[14px] font-medium text-[#1A1A2E]">{r.label}</span>
-                        <span className="block text-[11.5px] mt-0.5" style={{ color: "rgba(26,26,46,0.62)" }}>{r.sub}</span>
+                        <span className="block text-[15px] font-medium text-[#1A1A2E]">{r.label}</span>
                       </span>
                     </button>
                   ))}
@@ -736,22 +739,20 @@ export default function CreateCardSheet({
               )}
               {/* Travel (14 Nov 2026): a drive, train, bus or ferry between two
                   places. Its own sheet asks where to; the start is filled in. */}
-              {dayId && !title.trim() && (
                 <button
                   type="button"
                   onClick={() => setTravelOpen(true)}
                   data-testid="add-travel-row"
-                  className="w-full flex items-center gap-3 px-1 py-2.5 mb-3 text-left active:opacity-70"
-                  style={{ borderBottom: "1px solid rgba(26,26,46,0.08)" }}
+                  className="w-full flex items-center gap-3 px-3.5 py-2 min-h-[50px] text-left active:bg-gray-50"
                 >
                   <span className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "#F0EFEB", boxShadow: "inset 0 0 0 1px rgba(26,26,46,0.10)" }}>
                     <span className="material-symbols-outlined" style={{ fontSize: 16, color: "#1A1A2E" }} aria-hidden="true">directions_car</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[14px] font-medium text-[#1A1A2E]">Travel</span>
-                    <span className="block text-[11.5px] mt-0.5" style={{ color: "rgba(26,26,46,0.62)" }}>Drive, train, bus or ferry between two places</span>
+                    <span className="block text-[15px] font-medium text-[#1A1A2E]">Travel</span>
                   </span>
                 </button>
+              </div>
               )}
 
               {/* The group chips — only when there is a saved list to narrow. They sit right

@@ -289,7 +289,7 @@ export function checklistRows(input: CheckInput): CheckRow[] {
   const rows: CheckRow[] = [];
   // The mark says booked / to book / not needed, so the line never does: it
   // says where and how many (6 Oct 2026 redesign).
-  // handLine: what a row ticked by hand says when its cards are on the days ("24 Aug and 5 Sep"), not "Marked booked" (28 Nov 2026).
+  // handLine: what a row ticked by hand says when its cards are on the days ("24 Aug and 5 Sep"), not "Booked" (28 Nov 2026).
   // The one way a row's link is made: criteria in, the URL out of searchUrl, so the row's url and
   // its search (the connector's get_booking_links) are the same string by construction.
   const search = (criteria: SearchCriteria): Search => ({ url: searchUrl(criteria, base), site: base, criteria });
@@ -299,7 +299,7 @@ export function checklistRows(input: CheckInput): CheckRow[] {
     const open = { line: openIn.line, url: openIn.search.url };
     const base = { key, title: TITLES[key], dayId: at.dayId, name: at.name, items, auto: auto?.state ?? null, search: openIn.search };
     if (m === "open") return { ...base, line: open.line, state: "open", manual: m, url: open.url, cost: null };
-    if (m) return { ...base, line: m === "booked" ? (cost ? `Paid ${costLabel(cost)}` : handLine ?? "Marked booked") : "Not needed", state: m, manual: m, url: null, cost };
+    if (m) return { ...base, line: m === "booked" ? (cost ? `Paid ${costLabel(cost)}` : handLine ?? "Booked") : "Not needed", state: m, manual: m, url: null, cost };
     if (auto) return { ...base, line: auto.line, state: auto.state, manual: null, url: null, cost: null };
     return { ...base, line: open.line, state: "open", manual: null, url: open.url, cost: null };
   };
