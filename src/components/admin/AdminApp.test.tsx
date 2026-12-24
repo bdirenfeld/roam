@@ -63,6 +63,24 @@ describe("the admin", () => {
     expect((await pane().findByRole("alert")).textContent).toBe("Couldn't send that. Try again.");
     expect(pane().getByRole("button", { name: "Send in Roam" })).toBeTruthy();
   });
+  it("emails someone who never got in, and anyone else on request", async () => {
+    show();
+    fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".sk")).find((b) => b.textContent!.startsWith("Sign in"))!);
+    expect(pane().queryByRole("button", { name: /In Roam|Send in Roam|Preview|Copy/ })).toBeNull();
+    expect((pane().getByLabelText("Subject") as HTMLInputElement).value).toBe("Your Roam account");
+    fireEvent.click(pane().getByRole("button", { name: "Send email" }));
+    expect(await pane().findByText("✓ Sent 24 Dec")).toBeTruthy();
+    expect(sent[0]).toMatchObject({ url: "/api/admin/email", body: { step: "Sign in", subject: "Your Roam account", body: expect.stringContaining("Reply to this if it doesn't work.") } });
+    expect(document.querySelector(".pane .msg em")!.textContent).toBe("24 Dec · Email");
+    fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".rail button")).find((b) => b.textContent!.startsWith("First trip"))!);
+    fireEvent.click(pane().getByRole("button", { name: "Email" }));
+    fireEvent.change(pane().getByLabelText("Subject"), { target: { value: " " } });
+    expect((pane().getByRole("button", { name: "Send email" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(pane().getByRole("button", { name: "In Roam" }));
+    fireEvent.click(pane().getByRole("button", { name: "Send in Roam" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1].url).toBe("/api/admin/message");
+  });
   it("Approve all asks first, then sends one each", async () => {
     show(); openPlan();
     const n = Number(/^(\d+) messages ready$/.exec(document.querySelector(".bt span")!.textContent!)![1]);

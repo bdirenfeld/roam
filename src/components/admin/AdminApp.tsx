@@ -75,8 +75,9 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
   };
   const send: Send = async (list) => {
     const messages = list.map((x) => ({ id: crypto.randomUUID(), userId: x.p.id, tripId: x.step === OWN_WORDS ? null : x.p.main?.id ?? null, step: x.step, body: x.body }));
-    const err = await post("/api/admin/message", { messages });
-    if (!err) setSnap((s) => ({ ...s, messages: [...messages.map((x) => ({ id: x.id, user: x.userId, trip: x.tripId, step: x.step, channel: "app", body: forApp(x.body).body, status: "sent", on: today, read: false })), ...s.messages] }));
+    const subject = list[0]?.subject;
+    const err = subject != null ? await post("/api/admin/email", { ...messages[0], subject }) : await post("/api/admin/message", { messages });
+    if (!err) setSnap((s) => ({ ...s, messages: [...messages.map((x) => ({ id: x.id, user: x.userId, trip: x.tripId, step: x.step, channel: subject != null ? "email" : "app", body: subject != null ? x.body.trim() : forApp(x.body).body, status: "sent", on: today, read: false })), ...s.messages] }));
     return err;
   };
   const saveCost = async (month: string, what: string, amount: number) => {
