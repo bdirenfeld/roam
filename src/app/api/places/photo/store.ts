@@ -55,6 +55,26 @@ export async function rememberOnPlaces(gid: string, s: Stored): Promise<void> {
   if (error) console.error("[Roam] photo_cache sync failed:", error.message);
 }
 
+/** New places whose photos the whole app may buy in a day: at most three photos each, about C$23 (23 Dec 2026). */
+export const PLACES_A_DAY = 1000;
+let counted = { at: 0, n: 0 };
+
+/**
+ * Room left today, whoever is asking. Each person has an allowance, but a thousand people
+ * at theirs is a bill nobody agreed to. Over it, places show without a photo until
+ * tomorrow (UTC) and nothing is recorded, so they are asked for then. Read once a minute.
+ */
+export async function roomToday(admin: ReturnType<typeof createAdminClient>, now = Date.now()): Promise<boolean> {
+  if (now - counted.at > 60_000) {
+    const day = new Date(now).toISOString().slice(0, 10);
+    const { count, error } = await admin.from("google_place_photos").select("google_place_id", { count: "exact", head: true }).gte("updated_at", `${day}T00:00:00Z`);
+    if (error) { console.error("[Roam] photo ceiling check failed:", error.message); return true; }
+    counted = { at: now, n: count ?? 0 };
+    if (counted.n >= PLACES_A_DAY) console.error(`[Roam] photo ceiling reached: ${counted.n} places today`);
+  }
+  return counted.n < PLACES_A_DAY;
+}
+
 /** The real I/O. `allow` is the caller's daily allowance check (none for server-side callers). */
 export function serverIO(allow: () => Promise<boolean> = async () => true): PhotoIO {
   const admin = createAdminClient();
@@ -114,7 +134,7 @@ export function serverIO(allow: () => Promise<boolean> = async () => true): Phot
       const thumb = small ? await copyToBucket(`g/${gid}/${index}-thumb.jpg`, small) : null;
       return { url, thumb: thumb ?? url };
     },
-    allow,
+    allow: async () => (await roomToday(admin)) && (await allow()),
   };
 }
 

@@ -16,15 +16,15 @@ const MARKS_MAX_TRIPS = 6;
  * null: no answer.
  */
 export async function loadJourneys(db: SupabaseClient, userId: string, covers?: (trips: Trip[]) => Promise<Trip[]>): Promise<Omit<Journeys, "familyDates"> | null> {
-  const [{ data: profile }, trips, days] = await Promise.all([
+  // The days ride on their trips: asked for alone, the database read every day anyone had to find these (23 Dec 2026).
+  const [{ data: profile }, trips] = await Promise.all([
     db.from("users").select("avatar_url, has_paid, trip_credits, pass_until, home_lat, home_lng").eq("id", userId).maybeSingle(),
-    db.from("trips").select("*").order("start_date", { ascending: true }),
-    db.from("days").select("id, trip_id, date").order("day_number", { ascending: true }),
+    db.from("trips").select("*, days(id, trip_id, date)").order("start_date", { ascending: true }).order("day_number", { referencedTable: "days", ascending: true }),
   ]);
-  if (trips.error || days.error) return null;
-  let all = (trips.data ?? []) as Trip[];
+  if (trips.error) return null;
+  const dayRows: Journeys["days"] = [];
+  let all = ((trips.data ?? []) as (Trip & { days?: Journeys["days"] })[]).map(({ days, ...t }) => { dayRows.push(...(days ?? [])); return t as Trip; });
   if (covers) all = await covers(all);
-  const dayRows = (days.data ?? []) as Journeys["days"];
   // The booking marks on each upcoming photo: the owner's own journeys.
   const marked = all
     .filter((t) => !belongsInPastJourneys(t) && t.user_id === userId && t.title !== SAMPLE_TITLE && t.start_date && t.end_date)

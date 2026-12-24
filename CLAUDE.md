@@ -450,6 +450,7 @@ QUOTA.key)` (429). Counts live in `public.api_usage` per user/route/UTC day
 behind the SECURITY DEFINER `bump_api_usage` (authenticated only). A new
 spending route MUST use both; a new limit goes in `QUOTA`. The counter fails
 open on a DB error and logs. Five routes had no sign-in check before this.
+- **Ready for 1,000 people (23 Dec 2026):** never ask for `days` or `cards` without a trip: RLS then reads every row anyone has (Journeys embeds days on trips). In a policy, call `(select auth.uid())` and `(select admin_view_trip_id())`, never bare (migration 040). The whole app buys photos for at most PLACES_A_DAY new places a day (places/photo/store `roomToday`).
 - `/privacy` and `/terms` are public (middleware publicPaths) and must stay
   so: Google's OAuth review links to them. Delete account = Profile → two
   taps → `POST /api/account/delete` → `delete_my_account()` (definer, deletes
