@@ -26,6 +26,8 @@ export interface Ask {
   events: boolean;
   /** "Things to do", with no place, night or rain to it: what travellers recommend answers better than a text search. */
   ideas: boolean;
+  /** "Day trips", with no place named: somewhere worth the drive (lib/search/where). */
+  dayTrip: boolean;
 }
 
 const FACT_WORDS: [Fact, RegExp][] = [
@@ -158,7 +160,7 @@ export function readAsk(q: string, ctx: { dates: string[]; today: string; spots:
   text = text.replace(/\s+/g, " ").replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s+(near|on|in|at|for|and|with|open)$/i, "").trim();
   text = text || q.trim();
   if (HUNGRY.test(text)) text = text.replace(HUNGRY, "restaurant").replace(/\s+/g, " ").trim();
-  else if (THIRSTY.test(text)) text = text.replace(THIRSTY, "bar").replace(/\s+/g, " ").trim();
+  else if (THIRSTY.test(text)) text = text.replace(THIRSTY, "wine bar or cocktail bar").replace(/\s+/g, " ").trim();
   else if (ONLY_WHEN.test(q.trim())) text = "things to do";
   const stay = STAY.test(text) && !/\b(day ?trips?|things to do|from (the|our|my) (villa|hotel|house|apartment))\b/i.test(text) ? (FOR_TRIP.test(q) ? "trip" : "list") : null;
   if (!stay && kept.some((f) => EATING.includes(f)) && !EATERY.test(text)) text = `restaurant ${text}`;
@@ -167,5 +169,7 @@ export function readAsk(q: string, ctx: { dates: string[]; today: string; spots:
     text = [RAIN.test(q) ? `indoor activities and museums${facts.includes("goodForChildren") ? " for kids" : ""}` : facts.includes("goodForChildren") ? "things to do with kids" : hour !== null && hour >= 18 ? "things to do at night" : "things to do", /^in \S/.test(town) ? town : ""].filter(Boolean).join(" ");
   }
   const ideas = !stay && (text === "things to do" || text === "things to do with kids") && date === null && near === null && !nearMe;
-  return { text, facts: kept, date, hour, strict, near, nearMe, stay, events: !stay && EVENTS.test(q) && !/\bin [A-Z]/.test(q.trim()), ideas };
+  // "Day trip to Siena" is Siena.
+  const dayTrip = !stay && /\bday ?trips?\b/i.test(q) && !/\bday ?trips? (to|in|at) /i.test(q);
+  return { text, facts: kept, date, hour, strict, near, nearMe, stay, events: !stay && EVENTS.test(q) && !/\bin [A-Z]/.test(q.trim()), ideas, dayTrip };
 }

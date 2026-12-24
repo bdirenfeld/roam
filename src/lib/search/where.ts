@@ -1,11 +1,28 @@
 /** Where a search happens and is measured from: the bed that night, the middle of a day, and what people call it. */
 import type { Card, Day } from "@/types/database";
 import type { Spot } from "./ask";
+import type { Hit } from "./hits";
+import { km } from "@/lib/plan/dayGroups";
 
 /** What people call where they sleep: "the villa", not "Villa Zambaldi" on every row. A name that says neither is kept. */
 export function called(stay: string): string {
   const w = stay.match(/\b(villa|hotel|apartment|hostel|resort|cottage|cabin|chalet|farmhouse|agriturismo|ryokan|lodge|inn|house)\b/i)?.[1].toLowerCase();
   return w ? `the ${w === "inn" || w === "lodge" ? "hotel" : w}` : stay;
+}
+
+/**
+ * What to ask Google for a day trip (23 Dec 2026). Asked as typed it lists tour offices and wedding
+ * villas. A region's trip wants its famous sights (Tuscany: Siena, Pisa, Florence); a city's, what is outside it.
+ */
+export function dayTripText(destination: string | null | undefined, town: string | null | undefined): string {
+  const place = (destination ?? "").split(",")[0].trim() || (town ?? "").trim();
+  return town && place.toLowerCase() !== town.trim().toLowerCase() ? `famous tourist attractions in ${place}` : `best day trips outside ${place} sights`;
+}
+
+/** Somewhere to go, not someone to book with, and far enough to be a trip. What came back when too little is. */
+export function worthTheDrive(hits: Hit[], from: { lat: number; lng: number }): Hit[] {
+  const out = hits.filter((h) => km(from, h) >= 10 && !/agency|service|venue|operator|lodging|hotel/.test(h.primary ?? ""));
+  return out.length >= 3 ? out : hits;
 }
 
 const isStay = (c: Card) => c.place?.sub_type === "hotel" || c.place?.sub_type === "accommodation";

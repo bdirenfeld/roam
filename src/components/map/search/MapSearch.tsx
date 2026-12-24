@@ -41,7 +41,7 @@ import { predMain, predSecondary, type Prediction } from "@/lib/places/predictio
 import { readAsk, type Ask, type Spot } from "@/lib/search/ask";
 import { greyLine, judge, type Row } from "@/lib/search/judge";
 import { kindOf, type Hit } from "@/lib/search/hits";
-import { called, dayCentre, stayOn } from "@/lib/search/where";
+import { called, dayCentre, dayTripText, stayOn, worthTheDrive } from "@/lib/search/where";
 import { linkFor } from "@/lib/search/link";
 import type { Box } from "@/lib/search/request";
 import { RowPhoto } from "./PlacePhoto";
@@ -96,7 +96,7 @@ interface Answer { hits: Shown[]; key: string | null; done: boolean; reading?: b
 
 const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘]/g, "'").toLowerCase();
 const FAR_KM = 60;
-const NO_ASK: Ask = { text: "", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null, events: false, ideas: false };
+const NO_ASK: Ask = { text: "", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null, events: false, ideas: false, dayTrip: false };
 const RESTING = "Search is resting until tomorrow.";
 const FAILED = "Couldn’t search just now. Try again.";
 
@@ -294,7 +294,8 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     let from = me ?? ask.near ?? sleptAt(ask.date ?? when) ?? home() ?? at;
     // A day spent far from the bed is measured from that day's first stop.
     if (at.title && km(from, at) > 30) from = at;
-    go({ label: words, text: ask.text, ask, at, from, radius: namedPlace(ask.text) ? 50000 : 15000, box: null });
+    const text = ask.dayTrip ? dayTripText(trip.destination, base?.label) : ask.text;
+    go({ label: words, text, ask, at, from, radius: ask.dayTrip || namedPlace(ask.text) ? 50000 : 15000, box: null });
   };
 
   const answer = run ? answers[run.id] : undefined;
@@ -311,7 +312,7 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
     const round = run.at.title === run.from.title;
     const far = (h: Hit) => (run.box || elsewhere ? 0 : km(run.at, h) * (round ? 1 : 0.5));
     if (run.text === null) return { head: null, rows: answer.hits.map((h) => ({ hit: h, why: h.why ?? "", miss: "", sub: greyLine(h, away(h)) })) };
-    return judge(answer.hits, run.ask, { kids: kids && !run.ask.stay, day: dates.includes(today) ? today : trip.start_date, away, far, q: `${run.label} ${run.text}` });
+    return judge(run.ask.dayTrip ? worthTheDrive(answer.hits, run.from) : answer.hits, run.ask, { kids: kids && !run.ask.stay, day: dates.includes(today) ? today : trip.start_date, away, far, q: `${run.label} ${run.text}` });
   }, [run, answer, kids, dates, today, trip.start_date, pinned]);
   const cardOf = useCallback((h: Hit): Card | null => (mine[h.placeId] ? cards.find((c) => c.id === mine[h.placeId]) ?? null : null) ?? savedCardForPlace(cards, h.placeId), [cards, mine]);
   const opened = rows.find((r) => r.hit.placeId === openId) ?? null;

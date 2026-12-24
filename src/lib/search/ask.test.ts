@@ -73,11 +73,13 @@ describe("what a typed search means", () => {
   });
   it("hears hungry and thirsty", () => {
     for (const q of ["where should we eat tonight", "I'm hungry", "somewhere to eat", "date night"]) expect(ask(q, { today: "2027-08-27" }).text).toBe("restaurant");
-    expect(ask("somewhere for a drink")).toMatchObject({ text: "bar", ideas: false });
+    expect(ask("somewhere for a drink")).toMatchObject({ text: "wine bar or cocktail bar", ideas: false });
     expect(ask("somewhere to eat with a terrace").facts).toEqual(["outdoorSeating"]);
   });
   it("a day trip from the villa is not a villa, and must sees are ideas", () => {
     expect(ask("best day trip from the villa").stay).toBeNull();
+    for (const q of ["day trips", "best day trip from the villa", "daytrip with the kids"]) expect(ask(q).dayTrip).toBe(true);
+    for (const q of ["day trip to Siena", "pizza"]) expect(ask(q).dayTrip).toBe(false);
     expect(ask("villa with a pool").stay).toBe("list");
     for (const q of ["must see", "top sights", "what should we not miss"]) expect(ask(q).ideas).toBe(true);
     expect(ask("what's happening tonight").events).toBe(true);

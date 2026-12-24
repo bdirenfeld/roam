@@ -72,6 +72,14 @@ describe("the map's search", () => {
     await search("concerts");
     expect(calls.filter((c) => c.url === "/api/find").at(-1)!.body!.subType).toBe("event");
   });
+  it("a day trip looks for the region's sights, away from the villa", async () => {
+    hits = [hit("near", "Round The Corner"), hit("a", "Siena", { lat: 43.32 }), hit("b", "Pisa", { lat: 43.72 }), hit("c", "Volterra", { lat: 43.4 })];
+    render(<Host />);
+    await search("best day trip from the villa");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(rows().map((r) => r.textContent).join()).not.toContain("Round The Corner");
+    expect(calls.find((c) => c.url === "/api/search")!.body).toMatchObject({ radius: 50000, q: expect.stringMatching(/Lucca/) });
+  });
   it("says what they already have: the day it is on, or a tick", async () => {
     render(<Host />);
     await search("trattoria");

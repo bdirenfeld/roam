@@ -6,7 +6,7 @@ import type { Ask } from "./ask";
 const p = (day: number, a: number, b: number): Period => ({ open: { day, hour: a, minute: 0 }, close: { day: b > 24 ? (day + 1) % 7 : day, hour: b % 24, minute: b >= 24 ? 0 : 30 } });
 const evenings = [0, 1, 2, 3, 4, 5, 6].map((d) => p(d, 19, 22));
 const hit = (name: string, over: Partial<Hit> = {}): Hit => ({ placeId: name, name, kind: "Restaurant", primary: "restaurant", types: ["restaurant"], lat: 0, lng: 0, address: "", rating: 4.5, reviews: 200, blurb: null, hours: null, periods: evenings, website: null, maps: null, facts: {}, ...over });
-const ask = (over: Partial<Ask> = {}): Ask => ({ text: "x", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null, events: false, ideas: false, ...over });
+const ask = (over: Partial<Ask> = {}): Ask => ({ text: "x", facts: [], date: null, hour: null, strict: false, near: null, nearMe: false, stay: null, events: false, ideas: false, dayTrip: false, ...over });
 const opts = { kids: false, day: "2027-08-24", away: () => "2 km", q: "restaurant" };
 
 describe("open then?", () => {
