@@ -7,6 +7,7 @@ import { conversations, type Conversation, type HelpRow } from "@/lib/help/messa
 import { livesFrom, type Lives } from "./lives";
 import type { Snapshot } from "./model";
 import { addTracking, type Tracking } from "./results";
+import { openAlerts } from "./alerts";
 
 type Admin = ReturnType<typeof createAdminClient>;
 export interface AdminData {
@@ -49,18 +50,19 @@ async function tracking(db: Admin, missing: string[]): Promise<Tracking | null> 
 /** Null when the snapshot itself couldn't be read. */
 export async function loadAdmin(db: Admin): Promise<AdminData | null> {
   const missing: string[] = [];
-  const [{ data, error }, help, where, ships, after] = await Promise.all([
+  const [{ data, error }, help, where, ships, after, alerts] = await Promise.all([
     db.rpc("admin_snapshot"),
     db.from("help_messages").select("id, user_id, trip_id, from_admin, body, created_at").order("created_at", { ascending: false }).limit(1000),
     lives(db, missing),
     cruises(db, missing),
     tracking(db, missing),
+    openAlerts(db),
   ]);
   if (error || !data) return null;
   if (help.error) missing.push("who is waiting for an answer");
   // His day, not the server's: a payment at 9 pm in Toronto is today's.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
-  const snapshot = addTracking(data as Snapshot, after);
+  const snapshot = { ...addTracking(data as Snapshot, after), alerts };
   for (const p of snapshot.people) p.lives = where.get(p.id);
   for (const t of snapshot.trips) t.ship = ships.has(t.id);
   return { snapshot, today, waiting: conversations((help.data ?? []) as HelpRow[]).filter((c) => c.waiting), missing };

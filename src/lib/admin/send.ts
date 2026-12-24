@@ -11,12 +11,13 @@ import { OWN_WORDS, forApp, isStep } from "./note";
 import { adminMail, cleanSubject } from "./email";
 import { MOST } from "./shown";
 import { readWording, saveWithWording } from "./wording";
+import { giveBackAlert, takeAlert } from "./alerts";
 
 type Admin = ReturnType<typeof createAdminClient>;
 export type Sent = { sent: string[] } | { error: string; status: number };
-export interface Wanted { id?: unknown; userId?: unknown; tripId?: unknown; step?: unknown; subject?: unknown; body?: unknown; wording?: unknown }
+export interface Wanted { id?: unknown; userId?: unknown; tripId?: unknown; step?: unknown; subject?: unknown; body?: unknown; wording?: unknown; alertId?: unknown }
 const no = (error: string, status: number): Sent => ({ error, status });
-const FAILED = "Couldn't send that. Try again.", HAD = "Already sent, or they're blocked. Reload the page.";
+const FAILED = "Couldn't send that. Try again.", HAD = "Already sent, or they're blocked. Reload the page.", GONE = "Already sent, or it no longer applies. Reload the page.";
 const lately = () => new Date(Date.now() - SENT_DAYS * 86400000).toISOString();
 
 /** One or a whole list. They show the next time the person opens Roam, or (`ai`) go to the AI they connected the next time it uses Roam. */
@@ -27,7 +28,9 @@ export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Pr
     if (!text || !isUuid(m.id) || !isUuid(m.userId) || isAdmin(m.userId) || !isStep(m.step) || !(m.tripId == null || isUuid(m.tripId))) return no("Write a message first.", 400);
     rows.push({ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, wording: readWording(m.wording), channel: ai ? "ai" : "app", ...forApp(text), ...(ai ? { body: text, button: null } : {}), status: "sent", sent_at: new Date().toISOString() });
   }
-  if (!rows.length || rows.length > MOST) return no("Write a message first.", 400);
+  // A travel warning is approved one at a time, as his own words.
+  const alert = list.find((m) => m?.alertId != null)?.alertId;
+  if (!rows.length || rows.length > MOST || (alert != null && (!isUuid(alert) || rows.length > 1 || rows[0].step !== OWN_WORDS))) return no("Write a message first.", 400);
   const who = rows.map((r) => r.user_id);
   const [blocked, before, linked] = await Promise.all([
     db.from("admin_people").select("user_id").in("user_id", who).not("blocked_at", "is", null),
@@ -41,7 +44,11 @@ export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Pr
   const fresh = rows.filter((r) => !out.has(r.user_id) && (r.step === OWN_WORDS || !had.has(`${r.user_id} ${r.step}`)));
   // The screen was out of date: say so, never "sent".
   if (!fresh.length) return no(HAD, 409);
+  // Claimed first, so one warning can't go out twice.
+  const mine = isUuid(alert) ? await takeAlert(db, alert, fresh[0].user_id) : true;
+  if (mine !== true) return mine ? no(FAILED, 503) : no(GONE, 409);
   const { error } = await saveWithWording(fresh, (r) => db.from("admin_messages").upsert(r, { onConflict: "id", ignoreDuplicates: true }));
+  if (error && isUuid(alert)) await giveBackAlert(db, alert);
   return error ? no(FAILED, 503) : { sent: fresh.map((r) => r.id) };
 }
 
@@ -49,7 +56,7 @@ export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Pr
 export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promise<Sent> {
   const body = cleanBody(m?.body), subject = cleanSubject(m?.subject);
   // To himself is a test; to another admin is a mistake.
-  if (!m || !body || !subject || !isUuid(m.id) || !isUuid(m.userId) || (isAdmin(m.userId) && m.userId !== me) || !isStep(m.step) || !(m.tripId == null || isUuid(m.tripId))) return no("Write a subject and a message first.", 400);
+  if (!m || !body || !subject || !isUuid(m.id) || !isUuid(m.userId) || (isAdmin(m.userId) && m.userId !== me) || !isStep(m.step) || !(m.tripId == null || isUuid(m.tripId)) || (m.alertId != null && (!isUuid(m.alertId) || m.step !== OWN_WORDS))) return no("Write a subject and a message first.", 400);
   const key = process.env.RESEND_API_KEY;
   if (!key) return no("Email isn't set up.", 503);
   const [blocked, before, who] = await Promise.all([
@@ -61,12 +68,15 @@ export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promis
   const to = who.data.user?.email;
   if (!to) return no("They have no email address.", 409);
   if (blocked.data?.length || (m.step !== OWN_WORDS && before.data?.some((b) => b.step === m.step))) return no(HAD, 409);
+  const alert = isUuid(m.alertId) ? m.alertId : null, mine = alert ? await takeAlert(db, alert, m.userId) : true;
+  if (mine !== true) return mine ? no(FAILED, 503) : no(GONE, 409);
   // Saved first, so a message that went out is never missing from the history.
   const saved = await saveWithWording([{ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, wording: readWording(m.wording), channel: "email", subject, body, status: "sending" }], (r) => db.from("admin_messages").insert(r[0]));
-  if (saved.error) return no(FAILED, 503);
+  if (saved.error) { if (alert) await giveBackAlert(db, alert); return no(FAILED, 503); }
   const sent = await sendInviteMail(key, adminMail({ to, subject, body }));
   if (!sent.ok) {
     await db.from("admin_messages").delete().eq("id", m.id);
+    if (alert) await giveBackAlert(db, alert);
     return no(FAILED, 502);
   }
   await db.from("admin_messages").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", m.id);

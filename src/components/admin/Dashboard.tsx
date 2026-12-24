@@ -6,6 +6,7 @@ import { MONTHS, before, monthsIn, periodName, span, step } from "@/lib/admin/pe
 import { METRICS, metric, type Metric } from "@/lib/admin/shown";
 import { Change, MoneyBox, Split } from "./Money";
 import { Face, Over } from "./bits";
+import { WARNING } from "@/lib/admin/alerts";
 
 export default function Dashboard({ m, per, who, setPer, picks, openList, openPerson }: {
   m: Model; per: string; who: Who; setPer: (k: string) => void; picks: React.ReactNode; openList: (name: string, people: Person[]) => void; openPerson: (p: Person) => void;
@@ -35,8 +36,8 @@ export default function Dashboard({ m, per, who, setPer, picks, openList, openPe
         })}
       </section>
       <section id="need"><h2>Stuck at</h2>
-        {STOPS.map((t) => {
-          const every = m.people.filter((p) => p.why === t), some = every.filter((p) => matches(p, who, per));
+        {[...STOPS, ...(m.people.some((p) => p.alerts.length) ? [WARNING] : [])].map((t) => {
+          const every = m.people.filter((p) => (t === WARNING ? p.alerts.length > 0 : p.why === t)), some = every.filter((p) => matches(p, who, per));
           return <button key={t} type="button" className="sk" onClick={() => openList(some.length === every.length ? t : `${t}, ${who.toLowerCase()}`, some)}><span>{t}</span><b>{some.length.toLocaleString("en-CA")}</b><i aria-hidden="true">›</i></button>;
         })}
       </section>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { nextStep, stateOf, type Model, type Person, type Trip } from "@/lib/admin/model";
+import { nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectFor } from "@/lib/admin/email";
@@ -12,10 +12,11 @@ import { sourceName } from "@/lib/signin/source";
 import NoteCard from "@/components/notes/NoteCard";
 import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, Face, Row } from "./bits";
+import AlertBox from "./Alerts";
 
 export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock", value?: string) => Promise<string | null>;
 const BY: { by: By; label: string; send: string }[] = [{ by: "app", label: "In Roam", send: "Send in Roam" }, { by: "email", label: "Email", send: "Send email" }, { by: "ai", label: "AI", send: "Send to their AI" }];
-export interface Outgoing { p: Person; step: string; body: string; by: By; subject?: string; wording?: string }
+export interface Outgoing { p: Person; step: string; body: string; by: By; subject?: string; wording?: string; alert?: PersonAlert }
 export type Send = (list: Outgoing[]) => Promise<string | null>;
 const dayOf = (at: string) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
@@ -69,7 +70,7 @@ export function AfterMessage({ m, step }: { m: Model; step: string }) {
 }
 
 /** One person: who they are, where they are stuck, what to say, and what Brennan has decided. */
-export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person; act: Act; send: Send; openTrip: (t: Trip) => void }) {
+export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model; p: Person; act: Act; send: Send; skipAlert: (a: PersonAlert) => Promise<string | null>; openTrip: (t: Trip) => void }) {
   const step = nextStep(p, m.today), [look, setLook] = useState(false), [writing, setWriting] = useState(false);
   const [text, setText] = useState(step?.message ?? ""), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   // Someone who never got in can't see a message inside Roam: theirs is an email.
@@ -95,6 +96,7 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
             : <><button type="button" className="go" onClick={() => setSure(true)}>Block</button><button type="button" className="sec" disabled={busy} onClick={() => run("clear")}>Not suspicious</button></>}
         </div>
       )}
+      {p.alerts.map((a) => <AlertBox key={a.id} p={p} a={a} ways={ways} send={send} skip={skipAlert} />)}
       {step && (
         <div className="bx actn"><h4>Stuck at: {p.why}</h4><p>{step.because}</p>
           {p.skip ? <button type="button" className="sec" disabled={busy} onClick={() => run("unskip")}>Bring this back</button> : p.messaged ? <p className="up">✓ Sent {dm(p.messaged.on)}</p> : <>

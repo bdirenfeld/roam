@@ -34,7 +34,8 @@ export function noteToShow(n: NoteRow, trips: NoteTrip[], plannedSince: boolean,
   const to = /^\/trips\/([0-9a-f-]{36})/.exec(n.link ?? "");
   if (to && !trips.some((t) => t.id === to[1])) return null;
   if (daysBetween(sent, today) > (n.step === "Next trip" ? 14 : 30)) return null;
-  if (n.step === OWN_WORDS) return out;
+  // His own words reach someone who is away, but one about a trip stops when the trip does.
+  if (n.step === OWN_WORDS) { const about = trips.find((t) => t.id === n.trip_id); return about?.end_date && about.end_date < today ? null : out; }
   const phase = (t: NoteTrip) => phaseOf({ start: t.start_date, end: t.end_date }, today);
   if (trips.some((t) => phase(t) === "Away now")) return null;
   if (plannedSince || trips.some((t) => Date.parse(t.created_at) > Date.parse(n.created_at))) return null;

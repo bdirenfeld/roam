@@ -5,6 +5,8 @@
 import { SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
 import type { Lives } from "./lives";
 import { wordingFor, type Wording } from "./wording";
+import { countryName } from "@/lib/alerts/countries";
+import { WARNING, type SnapAlert } from "./alerts";
 import { daysBetween, dm, monthsIn, shareOf, span, within } from "./period";
 
 export interface SnapPerson {
@@ -29,6 +31,7 @@ export interface Snapshot {
   messages: SnapMessage[]; replies: { user: string; trip: string | null; body: string; at: string }[];
   /** Migration 042 is in, so what happened after a message is known. */
   tracked?: boolean;
+  /** Travel warnings waiting for a yes. */ alerts?: SnapAlert[];
 }
 
 /** One each, in the order people use Roam. */
@@ -39,7 +42,9 @@ export const STEPS = ["Signed up", "Sign in", "First trip", "Plan", "Travel", "N
 export type Phase = "Away now" | "Upcoming" | "Past" | "No dates";
 
 export interface Trip extends SnapTrip { name: string; country: string; who: Person; phase: Phase; empty: number; last: string }
+export interface PersonAlert extends SnapAlert { /** The trip's. */ name: string }
 export interface Person extends SnapPerson {
+  alerts: PersonAlert[];
   label: string; trips: Trip[]; last: string | null; sample: boolean; guestOn: string | null; paid: boolean;
   why: Why; main: Trip | null; reached: number; worked: string[]; suspicion: string | null; skip: boolean; messages: SnapMessage[]; messaged: SnapMessage | null;
   /** The trip they are on today, their own or one they are a guest on. */
@@ -121,7 +126,7 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     const label = p.name || p.email || "Someone";
     const suspicion = p.blocked ? "Blocked" : p.flag === "cleared" ? null : p.flag === "flagged" ? "Flagged by you"
       : RUDE.test(label) || RUDE.test(p.email ?? "") ? "Offensive name" : THROWAWAY.test(p.email ?? "") ? "Throwaway email address" : null;
-    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false, messages: [], messaged: null, now: null });
+    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false, messages: [], messaged: null, now: null, alerts: [] });
   }
   const trips: Trip[] = [];
   for (const t of s.trips) {
@@ -133,6 +138,10 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     who.trips.push(trip); trips.push(trip);
   }
   for (const x of s.messages) byId.get(x.user)?.messages.push(x);
+  for (const a of s.alerts ?? []) {
+    const p = byId.get(a.user), t = p?.trips.find((x) => x.id === a.trip);
+    if (p && t && !p.suspicion && !t.archived && (t.phase === "Upcoming" || t.phase === "Away now")) p.alerts.push({ ...a, name: t.name });
+  }
   const awayOn = (t: SnapTrip | undefined) => (t && !t.archived && t.title !== SAMPLE_TITLE && phaseOf(t, today) === "Away now" ? t : null);
   for (const g of s.guests) { const p = byId.get(g.user); if (p) p.now = awayOn(titles.get(g.trip)) ?? p.now; }
   const people = Array.from(byId.values());
@@ -213,12 +222,13 @@ export function stateOf(p: Person): { text: string; act: boolean } {
     case "Plan": return { text: `${p.trips.length > 1 ? `${t!.name}: ` : ""}${t!.empty} of ${plural(t!.days, "day")} empty`, act: true };
     case "Next trip": return { text: "Trip over", act: true };
     case "Guests": return { text: `Guest on ${p.guestOn}`, act: false };
-    default: return { text: p.now ? "On the trip" : t?.phase === "Past" ? "Just back" : "Doing well", act: false };
+    default: if (p.alerts.length) return { text: `${WARNING}: ${countryName(p.alerts[0].country)}`, act: true };
+      return { text: p.now ? "On the trip" : t?.phase === "Past" ? "Just back" : "Doing well", act: false };
   }
 }
 
 const SITE = "https://planwithroam.com";
-const firstName = (p: Person) => (/^[A-Z][a-z]+( |$)/.test(p.label) ? p.label.split(" ")[0] : "there");
+export const firstName = (p: Person) => (/^[A-Z][a-z]+( |$)/.test(p.label) ? p.label.split(" ")[0] : "there");
 const toGo = (t: Trip, today: string) => (t.start ? awayIn(t, today).replace(/^in /, "").replace("tomorrow", "1 day") + " to " : "");
 /** Why they are stuck and what to say to them, in the wording this person gets (A or B). Null when there is nothing to say. */
 export function nextStep(p: Person, today: string, wording: Wording = wordingFor(p.id, p.why)): { because: string; message: string; do: string; wording: Wording } | null {
@@ -251,7 +261,7 @@ export const ready = (p: Person, today: string): boolean => p.in && !p.skip && !
 
 /** The lists on People. */
 export const inList = (p: Person, list: string, today: string): boolean =>
-  list === "Everyone" || (list === "New sign-ups" ? daysBetween(p.joined, today) <= 30 : list === "Paying" ? p.paid : p.why === list);
+  list === "Everyone" || (list === WARNING ? p.alerts.length > 0 : list === "New sign-ups" ? daysBetween(p.joined, today) <= 30 : list === "Paying" ? p.paid : p.why === list);
 
 /** The lists on Trips. */
 export const TRIP_LISTS = ["Needs help", "Away now", "Upcoming", "No dates", "Past", "Archived", "All"] as const;

@@ -69,7 +69,8 @@ export async function updateSession(request: NextRequest) {
   // The Roam connector (lib/mcp, 28 Nov 2026) signs callers in itself: /api/mcp takes a bearer token,
   // /oauth/authorize sends a signed-out visitor to sign in and back, and the OAuth metadata,
   // registration and token endpoints are called by Claude with no Roam session at all.
-  const publicPaths = ['/api/mcp', '/api/oauth/', '/.well-known/oauth-', '/oauth/authorize', '/login', '/auth', '/api/stripe/webhook', '/journey/', '/guide.html', '/sw.js', '/offline.html', '/privacy', '/terms']
+  // Vercel's cron has no Roam session either; the route checks its secret.
+  const publicPaths = ['/api/cron/', '/api/mcp', '/api/oauth/', '/.well-known/oauth-', '/oauth/authorize', '/login', '/auth', '/api/stripe/webhook', '/journey/', '/guide.html', '/sw.js', '/offline.html', '/privacy', '/terms']
   // `/` is the logged-out marketing front door — exempt by EXACT match only.
   // (Adding '/' to publicPaths would make every path startsWith('/') public.)
   // The page itself redirects authenticated visitors on to /trips.
