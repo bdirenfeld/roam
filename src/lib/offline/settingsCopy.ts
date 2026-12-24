@@ -30,7 +30,8 @@ export async function askSettings(tripId: string): Promise<SettingsState | null>
   return state;
 }
 
-async function askShare(tripId: string): Promise<ShareState | null> {
+/** Who a trip is shared with. Null for a guest: only the owner and co-hosts may see it. */
+export async function askShare(tripId: string): Promise<ShareState | null> {
   const demo = landingDemoShare(tripId);
   if (demo) return demo;
   const res = await fetch(`/api/trips/${tripId}/share-state`);

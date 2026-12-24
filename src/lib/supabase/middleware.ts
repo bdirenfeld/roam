@@ -1,6 +1,8 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { getAuthUser } from '@/lib/supabase/authUser'
+import { isPhone } from '@/lib/device'
+import { tripAtRoot, tripDoor } from '@/lib/trips/door'
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -85,6 +87,18 @@ export async function updateSession(request: NextRequest) {
       res.cookies.set('auth_redirect_next', pathname, { path: '/', maxAge: 60 * 60, httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' })
     }
     return res
+  }
+
+  // A trip's own address, opened by a browser: straight to its screen, before anything is drawn
+  // (lib/trips/door). A tap inside the app asks for data, not a document, and the page answers it.
+  const tripId = user && request.headers.get('sec-fetch-dest') === 'document' ? tripAtRoot(pathname) : null
+  if (tripId) {
+    const to = await tripDoor(supabase, tripId, isPhone(request.headers.get('user-agent'), request.headers.get('sec-ch-ua-mobile'))).catch(() => null)
+    if (to) {
+      const res = NextResponse.redirect(new URL(to, request.nextUrl.origin))
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c))
+      return res
+    }
   }
 
   return supabaseResponse

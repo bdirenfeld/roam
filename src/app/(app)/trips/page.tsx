@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import JourneysHost from "@/components/trips/JourneysHost";
+import NotShared from "@/components/trips/NotShared";
 import type { Trip } from "@/types/database";
 import { fetchAndStoreCover } from "@/lib/unsplash";
 import { headers } from "next/headers";
@@ -42,5 +43,5 @@ export default async function TripsPage() {
     // His family's birthdays: this account only, and never in the app's own code (lib/household).
     familyDates: isHouseholdOwner(user?.id) ? FAMILY_DATES : null,
   };
-  return <JourneysHost data={data} arranged={arrange(data, phone)} phone={phone} servedAt={got ? servedAt : 0} />;
+  return <><NotShared /><JourneysHost data={data} arranged={arrange(data, phone)} phone={phone} servedAt={got ? servedAt : 0} /></>;
 }

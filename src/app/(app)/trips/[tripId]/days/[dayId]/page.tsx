@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { NOT_SHARED } from "@/lib/trips/door";
 import { redirect } from "next/navigation";
 import DayHost from "@/components/day/DayHost";
 import { getTripAccess, canEditPlan } from "@/lib/trip-access";
@@ -87,7 +88,7 @@ export default async function DayPage({ params, searchParams }: Props) {
       .in("place.sub_type", ["flight_arrival", "flight_departure"]),
   ]);
 
-  if (!trip) redirect("/trips");
+  if (!trip) redirect(NOT_SHARED);
 
   const currentDay = (days ?? []).find((d: Day) => d.id === dayId);
   if (!currentDay) redirect(`/trips/${tripId}`);

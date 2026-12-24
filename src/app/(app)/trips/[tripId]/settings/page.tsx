@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { NOT_SHARED } from "@/lib/trips/door";
 import { redirect } from "next/navigation";
 import TripSettingsClient from "@/components/trip/TripSettingsClient";
 import { getTripAccess } from "@/lib/trip-access";
@@ -41,7 +42,7 @@ export default async function TripSettingsPage({ params }: Props) {
       .order("position", { ascending: true }),
   ]);
 
-  if (!trip) redirect("/trips");
+  if (!trip) redirect(NOT_SHARED);
 
   // Owner confirmed (guest redirected above; none → trip is null → redirected).
   // The share token lives on the trip; guests' user rows are cross-user and

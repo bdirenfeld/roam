@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { NOT_SHARED } from "@/lib/trips/door";
 import { redirect } from "next/navigation";
 import PlanHost from "@/components/plan/PlanHost";
 import { getTripAccess, canEditPlan } from "@/lib/trip-access";
@@ -60,7 +61,7 @@ export default async function PlanPage({ params }: Props) {
         .not("archived", "is", true),
     ]);
 
-  if (!trip) redirect("/trips");
+  if (!trip) redirect(NOT_SHARED);
 
   // The Plan board is days and weeks. Lists (trip_lists) were a second structure
   // beside the days; their few cards were copied into journey notes on 6 Sep 2026

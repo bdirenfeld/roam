@@ -6,11 +6,11 @@
 // small circles says who can see this journey without asking, and the "+"
 // opens the share sheet — one click instead of five.
 //
-// Owner-only: the guest list is read through a server action that asserts
+// Owner-only: the guest list is read through a route that checks
 // ownership, so a guest viewing a shared journey simply renders nothing.
 
 import { useEffect, useState } from "react";
-import { loadShareState } from "@/lib/share-actions";
+import { askShare } from "@/lib/offline/settingsCopy";
 import type { ShareState } from "@/lib/share-actions";
 
 const INK = "#1A1A2E";
@@ -33,10 +33,9 @@ export default function SharedWithFaces({
 
   useEffect(() => {
     let cancelled = false;
-    loadShareState(tripId)
+    askShare(tripId)
       .then((s) => { if (!cancelled) setState(s); })
-      // A guest hits the ownership assertion and throws — that's the signal to
-      // render nothing, not an error worth showing anyone.
+      // No answer, like a guest's null, draws nothing. Not the server action: its refusal was logged as an error.
       .catch(() => { if (!cancelled) setState(null); });
     return () => { cancelled = true; };
   }, [tripId]);

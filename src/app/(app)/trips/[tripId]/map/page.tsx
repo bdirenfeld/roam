@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { NOT_SHARED } from "@/lib/trips/door";
 import { redirect } from "next/navigation";
 import MapHost from "@/components/map/MapHost";
 import { withAttachmentCount } from "@/lib/attachmentCount";
@@ -45,7 +46,7 @@ export default async function TripMapPage({ params }: Props) {
       : Promise.resolve({ data: null, error: null }),
   ]);
 
-  if (!trip) redirect("/trips");
+  if (!trip) redirect(NOT_SHARED);
 
   return (
     <MapHost

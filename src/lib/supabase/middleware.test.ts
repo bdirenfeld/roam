@@ -33,3 +33,24 @@ describe("signed-out visits to the app", () => {
     expect(res.cookies.get("auth_redirect_next")).toBeUndefined();
   });
 });
+
+// A redirect from the page itself came after its loading screen, and React logged error 419 for five people (24 Dec 2026).
+describe("a trip's own address in a browser", () => {
+  const ID = "e5ecd66f-2fdf-4d29-8956-f97b25a7c963", url = `https://roam.test/trips/${ID}`;
+  const open = async (door: () => Promise<string | null>, dest = "document", path = url) => {
+    vi.doMock("@/lib/trips/door", async (real) => ({ ...(await real<object>()), tripDoor: door }));
+    who.user = { id: "u1" };
+    const res = await (await load())(new NextRequest(path, { headers: { "sec-fetch-dest": dest } }));
+    vi.doUnmock("@/lib/trips/door");
+    return res.headers.get("location");
+  };
+  it("goes straight to its screen, or to Trips with the reason", async () => {
+    expect(await open(async () => `/trips/${ID}/plan`)).toBe(`${url}/plan`);
+    expect(await open(async () => "/trips?unshared=1")).toBe("https://roam.test/trips?unshared=1");
+  });
+  it("is left to the page for taps inside the app, other screens, and a database that didn't answer", async () => {
+    expect(await open(async () => "/x", "empty")).toBeNull();
+    expect(await open(async () => "/x", "document", `${url}/map`)).toBeNull();
+    expect(await open(async () => { throw new Error("down"); })).toBeNull();
+  });
+});
