@@ -14,7 +14,7 @@
 
 import { stayRuns } from "@/lib/stays/stayRuns";
 import { townFromAddress, countryFromAddress } from "@/lib/stays/brief";
-import { isRentalCar, range } from "@/lib/bookings/summary";
+import { range, rentalCars } from "@/lib/bookings/summary";
 import { cardTimes } from "@/lib/cardTime";
 import { isToBook } from "@/lib/trips/copyJourney";
 import { flightsInAir } from "@/lib/week/flightTime";
@@ -416,7 +416,7 @@ export function checklistRows(input: CheckInput): CheckRow[] {
   // ── Car ──────────────────────────────────────────────────────────────────
   {
     const carItems = (list: typeof mine) => list.map((c) => ({ label: `${str(c.place?.title) ?? str(c.details?.title) ?? "Rental car"} · ${range(dateOf.get(c.day_id!)!, str(c.details?.drop_off) ?? trip.end_date)}`, dayId: c.day_id ?? null, cardId: c.id }));
-    const cars = mine.filter(isRentalCar).sort((a, b) => dateOf.get(a.day_id!)!.localeCompare(dateOf.get(b.day_id!)!));
+    const cars = rentalCars(mine).sort((a, b) => dateOf.get(a.day_id!)!.localeCompare(dateOf.get(b.day_id!)!));
     const car = cars[0];
     const carName = car ? str(car.place?.title) ?? str(car.details?.title) : null;
     const lastCar = cars[cars.length - 1];

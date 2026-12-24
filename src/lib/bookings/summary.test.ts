@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bookingCounts, bookingLines, isRentalCar, range, type BookingCard } from "./summary";
+import { bookingCounts, bookingLines, isRentalCar, range, rentalCars, type BookingCard } from "./summary";
 
 // Days and cards shaped as the database holds them (1 Oct 2026).
 const daysFrom = (start: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `d${i}`, date: new Date(Date.parse(start + "T12:00:00Z") + i * 86_400_000).toISOString().slice(0, 10) }));
@@ -71,5 +71,16 @@ describe("isRentalCar (shared with the To book checklist)", () => {
     expect(isRentalCar({ details: { title: "Pick up rental car · Hertz" } })).toBe(true);
     expect(isRentalCar({ details: { title: "Return the rental car" } })).toBe(false);
     expect(isRentalCar({ details: null })).toBe(false);
+  });
+});
+
+describe("rentalCars", () => {
+  const card = (title: string) => ({ details: { title, drop_off: "2027-09-05" } });
+  it("counts Tuscany's van once: handing it back is not a second car", () => {
+    expect(rentalCars([card("Pick up rental van"), card("Return the rental van")])).toEqual([card("Pick up rental van")]);
+  });
+  it("still counts two cars, and a return card with no pick-up", () => {
+    expect(rentalCars([card("Pick up rental car · Hertz"), card("Pick up rental car · Avis")])).toHaveLength(2);
+    expect(rentalCars([card("Return the rental van")])).toHaveLength(1);
   });
 });

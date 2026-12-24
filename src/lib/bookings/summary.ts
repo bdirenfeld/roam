@@ -53,6 +53,13 @@ export function isRentalCar(c: { details?: Record<string, unknown> | null }): bo
   return !!str(c.details?.drop_off) || /^pick up rental car/i.test(str(c.details?.title) ?? "");
 }
 
+/** The cars themselves: the card for handing one back is not a second car (23 Dec 2026, Tuscany's van read "2 cars"). */
+export function rentalCars<T extends { details?: Record<string, unknown> | null }>(cards: T[]): T[] {
+  const all = cards.filter(isRentalCar);
+  const pickUps = all.filter((c) => !/^(return|drop[ -]?off)\b/i.test(str(c.details?.title) ?? ""));
+  return pickUps.length ? pickUps : all;
+}
+
 /**
  * The Settings row (9 Dec 2026): one line of counts, "4 flights · 1 hotel". The names
  * and dates live in Bookings a tap away; a long hotel name wrapped the row on a phone.
@@ -88,7 +95,7 @@ export function bookingLines(days: { id: string; date: string }[], cards: Bookin
   }
 
   // A rental car: its pick-up card carries the drop-off day (lib/confirmations/toCards).
-  const cars = mine.filter(isRentalCar);
+  const cars = rentalCars(mine);
   if (cars.length) {
     const c = cars[0], from = dateOf.get(c.day_id!)!, to = str(c.details?.drop_off);
     const name = (str(c.details?.title) ?? c.place?.title ?? "Rental car").replace(/^pick up rental car\s*·\s*/i, "");
