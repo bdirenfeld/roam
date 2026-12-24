@@ -1,0 +1,73 @@
+/**
+ * Sending what Brennan approved (24 Dec 2026): inside Roam, to the AI they connected, or by email. The admin's
+ * routes and his connector tools both send here, so the rules are the same. Call it only after checking isAdmin.
+ */
+import type { createAdminClient } from "@/lib/supabase/admin";
+import { isAdmin } from "@/lib/adminView";
+import { cleanBody, isUuid } from "@/lib/help/message";
+import { sendInviteMail } from "@/lib/invites/send";
+import { SENT_DAYS } from "./model";
+import { OWN_WORDS, forApp, isStep } from "./note";
+import { adminMail, cleanSubject } from "./email";
+import { MOST } from "./shown";
+
+type Admin = ReturnType<typeof createAdminClient>;
+export type Sent = { sent: string[] } | { error: string; status: number };
+export interface Wanted { id?: unknown; userId?: unknown; tripId?: unknown; step?: unknown; subject?: unknown; body?: unknown }
+const no = (error: string, status: number): Sent => ({ error, status });
+const FAILED = "Couldn't send that. Try again.", HAD = "Already sent, or they're blocked. Reload the page.";
+const lately = () => new Date(Date.now() - SENT_DAYS * 86400000).toISOString();
+
+/** One or a whole list. They show the next time the person opens Roam, or (`ai`) go to the AI they connected the next time it uses Roam. */
+export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Promise<Sent> {
+  const ai = by === "ai", rows = [];
+  for (const m of list) {
+    const text = cleanBody(m?.body);
+    if (!text || !isUuid(m.id) || !isUuid(m.userId) || isAdmin(m.userId) || !isStep(m.step) || !(m.tripId == null || isUuid(m.tripId))) return no("Write a message first.", 400);
+    rows.push({ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, channel: ai ? "ai" : "app", ...forApp(text), ...(ai ? { body: text, button: null } : {}), status: "sent", sent_at: new Date().toISOString() });
+  }
+  if (!rows.length || rows.length > MOST) return no("Write a message first.", 400);
+  const who = rows.map((r) => r.user_id);
+  const [blocked, before, linked] = await Promise.all([
+    db.from("admin_people").select("user_id").in("user_id", who).not("blocked_at", "is", null),
+    db.from("admin_messages").select("user_id, step").in("user_id", who).gte("created_at", lately()),
+    ai ? db.from("mcp_tokens").select("user_id").in("user_id", who).limit(1000) : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (blocked.error || before.error || linked.error) return no(FAILED, 503);
+  if (ai && who.some((id) => !(linked.data ?? []).some((x) => x.user_id === id))) return no("They haven't connected an AI.", 409);
+  // Two tabs, or two taps: nobody gets the same nudge twice.
+  const out = new Set((blocked.data ?? []).map((b) => b.user_id)), had = new Set((before.data ?? []).map((b) => `${b.user_id} ${b.step}`));
+  const fresh = rows.filter((r) => !out.has(r.user_id) && (r.step === OWN_WORDS || !had.has(`${r.user_id} ${r.step}`)));
+  // The screen was out of date: say so, never "sent".
+  if (!fresh.length) return no(HAD, 409);
+  const { error } = await db.from("admin_messages").upsert(fresh, { onConflict: "id", ignoreDuplicates: true });
+  return error ? no(FAILED, 503) : { sent: fresh.map((r) => r.id) };
+}
+
+/** One message, to the address the person signed up with. The address comes from their account, never the request. */
+export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promise<Sent> {
+  const body = cleanBody(m?.body), subject = cleanSubject(m?.subject);
+  // To himself is a test; to another admin is a mistake.
+  if (!m || !body || !subject || !isUuid(m.id) || !isUuid(m.userId) || (isAdmin(m.userId) && m.userId !== me) || !isStep(m.step) || !(m.tripId == null || isUuid(m.tripId))) return no("Write a subject and a message first.", 400);
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return no("Email isn't set up.", 503);
+  const [blocked, before, who] = await Promise.all([
+    db.from("admin_people").select("user_id").in("user_id", [m.userId]).not("blocked_at", "is", null),
+    db.from("admin_messages").select("user_id, step").in("user_id", [m.userId]).gte("created_at", lately()),
+    db.auth.admin.getUserById(m.userId),
+  ]);
+  if (blocked.error || before.error || who.error) return no(FAILED, 503);
+  const to = who.data.user?.email;
+  if (!to) return no("They have no email address.", 409);
+  if (blocked.data?.length || (m.step !== OWN_WORDS && before.data?.some((b) => b.step === m.step))) return no(HAD, 409);
+  // Saved first, so a message that went out is never missing from the history.
+  const saved = await db.from("admin_messages").insert({ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, channel: "email", subject, body, status: "sending" });
+  if (saved.error) return no(FAILED, 503);
+  const sent = await sendInviteMail(key, adminMail({ to, subject, body }));
+  if (!sent.ok) {
+    await db.from("admin_messages").delete().eq("id", m.id);
+    return no(FAILED, 502);
+  }
+  await db.from("admin_messages").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", m.id);
+  return { sent: [m.id] };
+}

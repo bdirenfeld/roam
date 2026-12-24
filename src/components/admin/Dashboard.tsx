@@ -2,22 +2,10 @@
 
 import { useState } from "react";
 import { STEPS, STOPS, matches, numbers, type Model, type Person, type Who } from "@/lib/admin/model";
-import { MONTHS, before, dm, monthsIn, periodName, span, step } from "@/lib/admin/period";
+import { MONTHS, before, monthsIn, periodName, span, step } from "@/lib/admin/period";
+import { METRICS, metric, type Metric } from "@/lib/admin/shown";
 import { Change, MoneyBox, Split } from "./Money";
-import { Face, Over, exact } from "./bits";
-
-export type Metric = "New people" | "Used Roam" | "Came back" | "New customers";
-const METRICS: Metric[] = ["New people", "Used Roam", "Came back", "New customers"];
-
-/** One number for a period, and the people behind it. */
-export function metric(m: Model, k: Metric, per: string, who: Who, viewed: string): { v: number; text: string; people: [Person, string][] } {
-  const n = numbers(m, per, who, viewed), on = (p: Person) => (p.last ? `Last on ${p.last === m.today ? "today" : dm(p.last)}` : "Never got in");
-  if (k === "New people") return { v: n.joined.length, text: n.joined.length.toLocaleString("en-CA"), people: n.joined.map((p) => [p, `Joined ${dm(p.joined)}`]) };
-  if (k === "Used Roam") return { v: n.used.length, text: n.used.length.toLocaleString("en-CA"), people: n.used.map((p) => [p, on(p)]) };
-  if (k === "New customers") return { v: n.customers.length, text: n.customers.length.toLocaleString("en-CA"), people: n.customers.map((p) => [p, exact(n.sales.filter((s) => s.user === p.id).reduce((a, s) => a + s.amount, 0))]) };
-  const v = n.placed.length ? Math.round((n.back.length / n.placed.length) * 100) : 0, came = new Set(n.back);
-  return { v, text: `${v}%`, people: n.placed.slice().sort((a, b) => +came.has(b) - +came.has(a)).map((p) => [p, came.has(p) ? `Planned on ${p.worked.length} days` : "Planned on one day"]) };
-}
+import { Face, Over } from "./bits";
 
 export default function Dashboard({ m, per, who, setPer, picks, openList, openPerson }: {
   m: Model; per: string; who: Who; setPer: (k: string) => void; picks: React.ReactNode; openList: (name: string, people: Person[]) => void; openPerson: (p: Person) => void;

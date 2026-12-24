@@ -1,0 +1,36 @@
+/** What the admin's screens and the owner's connector tools both say (24 Dec 2026): one wording, one order, one count. */
+import { STOPS, nextStep, numbers, ready, type Model, type Person, type Who } from "./model";
+import { dm } from "./period";
+
+export const dollars = (cents: number) => `${cents < 0 ? "-" : ""}$${Math.abs(Math.round(cents / 100)).toLocaleString("en-CA")}`;
+export const exact = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export const onText = (p: Person, today: string) => (!p.last ? "Never" : p.last === today ? "Today" : dm(p.last));
+export const nextText = (p: Person, today: string) => (p.skip ? "Not now" : p.messaged ? "✓ Sent" : p.why === "Suspicious" ? (p.blocked ? "–" : "Decide") : nextStep(p, today)?.do ?? "–");
+
+export type Metric = "New people" | "Used Roam" | "Came back" | "New customers";
+export const METRICS: Metric[] = ["New people", "Used Roam", "Came back", "New customers"];
+/** One number for a period, and the people behind it. */
+export function metric(m: Model, k: Metric, per: string, who: Who, viewed: string): { v: number; text: string; people: [Person, string][] } {
+  const n = numbers(m, per, who, viewed), on = (p: Person) => (p.last ? `Last on ${p.last === m.today ? "today" : dm(p.last)}` : "Never got in");
+  if (k === "New people") return { v: n.joined.length, text: n.joined.length.toLocaleString("en-CA"), people: n.joined.map((p) => [p, `Joined ${dm(p.joined)}`]) };
+  if (k === "Used Roam") return { v: n.used.length, text: n.used.length.toLocaleString("en-CA"), people: n.used.map((p) => [p, on(p)]) };
+  if (k === "New customers") return { v: n.customers.length, text: n.customers.length.toLocaleString("en-CA"), people: n.customers.map((p) => [p, exact(n.sales.filter((s) => s.user === p.id).reduce((a, s) => a + s.amount, 0))]) };
+  const v = n.placed.length ? Math.round((n.back.length / n.placed.length) * 100) : 0, came = new Set(n.back);
+  return { v, text: `${v}%`, people: n.placed.slice().sort((a, b) => +came.has(b) - +came.has(a)).map((p) => [p, came.has(p) ? `Planned on ${p.worked.length} days` : "Planned on one day"]) };
+}
+
+/** The order of a list on People: Plan by who leaves first, Everyone by newest, the rest by who was on last. */
+export const peopleOrder = (list: string) => (a: Person, b: Person): number =>
+  (list === "Plan" ? (a.main?.start ?? "9999").localeCompare(b.main?.start ?? "9999") : list === "Everyone" ? b.joined.localeCompare(a.joined) : (b.last ?? "").localeCompare(a.last ?? "")) || a.label.localeCompare(b.label);
+
+/** The most messages one yes can send. */
+export const MOST = 200;
+/** Who "Approve all" sends to on this list. */
+export const approvable = (rows: Person[], list: string, today: string): Person[] => ((STOPS as readonly string[]).includes(list) ? rows.filter((p) => ready(p, today)).slice(0, MOST) : []);
+
+export type By = "app" | "email" | "ai";
+/** How a message can reach them. Someone who never got in can't see one inside Roam: theirs is an email. */
+export const waysTo = (p: Person): By[] => (["app", "email", "ai"] as const).filter((by) => (by === "email" ? !!p.email || !p.in : p.in && (by === "app" || p.ai)));
+
+export const planText = (plan: string) => (plan === "year" ? "Year pass" : "One trip");

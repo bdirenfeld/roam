@@ -4,7 +4,7 @@ import { tokenOwner } from "@/lib/mcp/store";
 import { originOf } from "@/lib/mcp/oauth";
 import { toolList, callTool } from "@/lib/mcp/tools";
 import { connectorGuidePage, connectorGuideText } from "@/lib/mcp/setupGuide";
-import { SERVER_INSTRUCTIONS } from "@/lib/mcp/instructions";
+import { instructionsFor } from "@/lib/mcp/instructions";
 import { takeAiNote } from "@/lib/admin/pending";
 
 // The Roam connector (28 Nov 2026): a Model Context Protocol server over Streamable HTTP, stateless,
@@ -64,10 +64,10 @@ export async function POST(req: NextRequest) {
           protocolVersion: typeof m.params?.protocolVersion === "string" ? m.params.protocolVersion : PROTOCOL,
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "roam", title: "Roam", version: "1.0.0" },
-          instructions: SERVER_INSTRUCTIONS,
+          instructions: instructionsFor(userId),
         });
       case "ping": return reply({});
-      case "tools/list": return reply({ tools: toolList() });
+      case "tools/list": return reply({ tools: toolList(userId) });
       case "tools/call": {
         const name = typeof m.params?.name === "string" ? m.params.name : "";
         const out = await callTool(ctx, name, (m.params?.arguments ?? {}) as Record<string, unknown>);

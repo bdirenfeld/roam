@@ -1,21 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { STOPS, nextStep, ready, stateOf, type Model, type Person, type Trip } from "@/lib/admin/model";
+import { nextStep, stateOf, type Model, type Person, type Trip } from "@/lib/admin/model";
 import { addressOf } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectFor } from "@/lib/admin/email";
+import { approvable, nextText, onText, waysTo, type By } from "@/lib/admin/shown";
 import NoteCard from "@/components/notes/NoteCard";
 import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, Face, Row } from "./bits";
 
 export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock", value?: string) => Promise<string | null>;
-export type By = "app" | "email" | "ai";
 const BY: { by: By; label: string; send: string }[] = [{ by: "app", label: "In Roam", send: "Send in Roam" }, { by: "email", label: "Email", send: "Send email" }, { by: "ai", label: "AI", send: "Send to their AI" }];
 export interface Outgoing { p: Person; step: string; body: string; by: By; subject?: string }
 export type Send = (list: Outgoing[]) => Promise<string | null>;
-export const onText = (p: Person, today: string) => (!p.last ? "Never" : p.last === today ? "Today" : dm(p.last));
-const nextText = (p: Person, today: string) => (p.skip ? "Not now" : p.messaged ? "✓ Sent" : p.why === "Suspicious" ? (p.blocked ? "–" : "Decide") : nextStep(p, today)?.do ?? "–");
 
 export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void }) {
   const [n, setN] = useState(60);
@@ -39,7 +37,7 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
 /** Every message on this list, approved together. Asks once more before it sends. */
 export function ApproveAll({ rows, list, today, send }: { rows: Person[]; list: string; today: string; send: Send }) {
   const [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  const go = (STOPS as readonly string[]).includes(list) ? rows.filter((p) => ready(p, today)).slice(0, 200) : [];
+  const go = approvable(rows, list, today);
   if (go.length < 2 && !err) return null;
   return (
     <div className="bt"><span>{err ? <b className="dn" role="alert">{err}</b> : sure ? `Send ${go.length} now?` : `${go.length} messages ready`}</span>
@@ -58,7 +56,7 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
   const step = nextStep(p, m.today), [look, setLook] = useState(false), [writing, setWriting] = useState(false);
   const [text, setText] = useState(step?.message ?? ""), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   // Someone who never got in can't see a message inside Roam: theirs is an email.
-  const ways = BY.filter((w) => (w.by === "email" ? !!p.email || !p.in : p.in && (w.by === "app" || p.ai)));
+  const ways = BY.filter((w) => waysTo(p).includes(w.by));
   const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectFor(step ? p.why : OWN_WORDS, p.main?.name));
   const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note);
   const run = (a: Parameters<Act>[1], v?: string) => { setBusy(true); setErr(""); void act(p, a, v).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); }); };

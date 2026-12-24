@@ -57,9 +57,11 @@ import { pastTripsNear, visitedBefore, visitLine, visitsOf, type HistCard, type 
 import { eventDates, eventInfo, EventInputError, readEvent, TICKETS, TICKET_LABEL } from "./event";
 import { lookupAirports } from "@/lib/booking/airportLookup";
 import { partyOf } from "@/lib/booking/checklist";
+import { ToolError } from "./toolError";
+import { adminTools } from "./adminTools";
 import { followStayNights, stayNightsOf, staySpans } from "@/lib/budget/stayNights";
 
-export class ToolError extends Error {}
+export { ToolError };
 type Db = SupabaseClient;
 type Args = Record<string, unknown>;
 interface Ctx { db: Db; userId: string; key: string | null; origin?: string; clientIp?: string | null }
@@ -1631,12 +1633,15 @@ export function checkArgs(schema: Schema, args: Record<string, unknown>, at: str
   }
 }
 
-export function toolList() {
-  return TOOLS.filter((t) => !t.on || t.on()).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
+/** What this person can see: the trip tools, plus the admin's for Roam's owner alone (lib/mcp/adminTools). */
+export function toolList(userId?: string | null) {
+  return [...TOOLS.filter((t) => !t.on || t.on()).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+    ...adminTools(userId).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations }))];
 }
 
 export async function callTool(c: Ctx, name: string, args: Args): Promise<{ text: string; isError: boolean }> {
-  const tool = TOOLS.find((t) => t.name === name && (!t.on || t.on()));
+  // For anyone but the owner an admin tool is a name that doesn't exist: refused before anything is read.
+  const tool = TOOLS.find((t) => t.name === name && (!t.on || t.on())) ?? adminTools(c.userId).find((t) => t.name === name);
   if (!tool) return { text: `Unknown tool ${name}`, isError: true };
   try {
     checkArgs(tool.inputSchema as Schema, args ?? {}, "");

@@ -6,6 +6,7 @@ import { STOPS, TRIP_LISTS, WHO, buildModel, inList, tripInList, type Person, ty
 import { choicesFor, pickedOn, tripShows, type TripPicks } from "@/lib/admin/tripFilter";
 import { ATTRS, attrChoices, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
+import { peopleOrder } from "@/lib/admin/shown";
 import { periodName, presets, span } from "@/lib/admin/period";
 import { Over, Shut, useWide } from "./bits";
 import Dashboard from "./Dashboard";
@@ -56,7 +57,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
   // Only what someone has filled in can be picked.
   const attrs = useMemo(() => ATTRS.map((a) => ({ a, of: attrChoices(m.people.map((p) => p.lives), a) })).filter((x) => x.of.length), [m]), anyAway = useMemo(() => m.people.some((p) => p.now), [m]);
   const inPeople = useCallback((p: Person, l: string) => (l === "Reached" ? !!some?.ids.has(p.id) : inList(p, l, today)), [some, today]);
-  const peopleRows = useMemo(() => people.filter((p) => inPeople(p, list)).sort((a, b) => (list === "Plan" ? (a.main?.start ?? "9999").localeCompare(b.main?.start ?? "9999") : list === "Everyone" ? b.joined.localeCompare(a.joined) : (b.last ?? "").localeCompare(a.last ?? "")) || a.label.localeCompare(b.label)), [people, inPeople, list]);
+  const peopleRows = useMemo(() => people.filter((p) => inPeople(p, list)).sort(peopleOrder(list)), [people, inPeople, list]);
   const peopleLists = [...STOPS.filter((k) => k === list || m.people.some((p) => p.why === k)), ...(list === "Suspicious" || m.people.some((p) => p.why === "Suspicious") ? ["Suspicious"] : []), ...(some ? ["Reached"] : []), "Everyone"];
 
   const base = useMemo(() => m.trips.filter((t) => (!lower || `${t.name} ${t.who.label} ${t.place ?? ""}`.toLowerCase().includes(lower))), [m, lower]);

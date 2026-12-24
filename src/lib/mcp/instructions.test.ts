@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { SERVER_INSTRUCTIONS } from "./instructions";
+import { ADMIN_USER_IDS } from "@/lib/adminView";
+import { SERVER_INSTRUCTIONS, instructionsFor } from "./instructions";
 import { toolList } from "./tools";
 
 describe("the connector's instructions (9 Dec 2026)", () => {
@@ -21,5 +22,13 @@ describe("the connector's instructions (9 Dec 2026)", () => {
   });
   it("activity prices go on their cards so Excursions adds up", () => {
     expect(SERVER_INSTRUCTIONS).toMatch(/Every activity's ticket price goes on its card with cost/);
+  });
+});
+
+describe("the admin's part of the instructions (24 Dec 2026)", () => {
+  it("only Roam's owner is told there is one", () => {
+    expect(instructionsFor(ADMIN_USER_IDS[0])).toMatch(/admin_send and admin_block do nothing until/);
+    for (const id of [null, undefined, "", "11111111-1111-4111-8111-111111111111"]) expect(instructionsFor(id)).toBe(SERVER_INSTRUCTIONS);
+    expect(SERVER_INSTRUCTIONS).not.toMatch(/admin_/);
   });
 });

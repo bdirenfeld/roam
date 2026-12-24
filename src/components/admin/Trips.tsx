@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { awayIn, type Model, type Person, type Trip } from "@/lib/admin/model";
 import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, DayBar, Row } from "./bits";
-import { onText } from "./People";
+import { onText } from "@/lib/admin/shown";
 
 export const SORTS = { "Last planned": (a: Trip, b: Trip) => b.last.localeCompare(a.last), "Trip date": (a: Trip, b: Trip) => +(a.phase === "Past") - +(b.phase === "Past") || (a.phase === "Past" ? (b.start ?? "").localeCompare(a.start ?? "") : (a.start ?? "9999").localeCompare(b.start ?? "9999")), "Most planned": (a: Trip, b: Trip) => b.planned - a.planned };
 export type Sort = keyof typeof SORTS;

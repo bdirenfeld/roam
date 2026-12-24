@@ -67,5 +67,4 @@ export function Over({ label, onClose, children }: { label: string; onClose: () 
 }
 export const Shut = ({ onClick }: { onClick: () => void }) => <button type="button" className="xx" aria-label="Close" onClick={onClick}>✕</button>;
 
-export const dollars = (cents: number) => `${cents < 0 ? "-" : ""}$${Math.abs(Math.round(cents / 100)).toLocaleString("en-CA")}`;
-export const exact = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export { dollars, exact } from "@/lib/admin/shown";
