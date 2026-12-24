@@ -1,6 +1,7 @@
 // Tells Brennan someone wrote. Best effort: the message is saved either way,
-// and /admin/feedback lists it. Resend's shared sender only delivers to the
-// account's own address, which is the one place this goes.
+// and /admin/feedback lists it.
+import { FROM_DEFAULT } from "@/lib/invites/send";
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export interface Alert { urgent: boolean; who: string; body: string; screen: string | null; code: string; origin: string }
@@ -24,7 +25,7 @@ export async function alertBrennan(a: Alert): Promise<boolean> {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.SHARE_FROM_EMAIL ?? "Roam <onboarding@resend.dev>", to: [to], ...alertEmail(a) }),
+      body: JSON.stringify({ from: FROM_DEFAULT, to: [to], ...alertEmail(a) }),
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) console.error("[Roam] help alert refused:", res.status);

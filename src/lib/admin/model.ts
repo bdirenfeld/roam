@@ -13,7 +13,7 @@ export interface SnapPerson {
 }
 export interface SnapTrip {
   id: string; owner: string; title: string | null; place: string | null; start: string | null; end: string | null; made: string; cover: string | null; party: number | null;
-  archived: boolean; days: number; filled: number; planned: number; saved: number; worked: string[]; flight: boolean; stay: boolean;
+  archived: boolean; days: number; filled: number; planned: number; saved: number; worked: string[]; flight: boolean; stay: boolean; /** On a cruise the ship is the stay. */ ship?: boolean;
 }
 export interface Sale { user: string; plan: string; amount: number; currency: string | null; on: string }
 export interface Cost { month: string; what: string; amount: number; currency: string }

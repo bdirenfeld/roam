@@ -14,9 +14,7 @@ import { loadInviteSummary } from "@/lib/invites/summary";
  * caller falls back to composing locally rather than pretending an email
  * left the building.
  *
- * To turn real sending on: set RESEND_API_KEY (and optionally
- * SHARE_FROM_EMAIL, default onboarding@resend.dev which needs no domain
- * verification and is fine for a handful of invites).
+ * To turn real sending on: set RESEND_API_KEY. The sender is FROM_DEFAULT.
  */
 /**
  * Is sending actually configured in THIS deployment? Answers without sending
@@ -31,7 +29,7 @@ export async function GET() {
 
   return NextResponse.json({
     configured: !!process.env.RESEND_API_KEY,
-    from: process.env.SHARE_FROM_EMAIL ?? FROM_DEFAULT,
+    from: FROM_DEFAULT,
   });
 }
 
@@ -80,7 +78,7 @@ export async function POST(request: NextRequest) {
     "Someone";
   const mail = inviteMail({
     to: email, url, senderName, senderEmail: user.email, journey: trip.title ?? "a journey",
-    start: trip.start_date, end: trip.end_date, from: process.env.SHARE_FROM_EMAIL ?? FROM_DEFAULT,
+    start: trip.start_date, end: trip.end_date, from: FROM_DEFAULT,
     cover: trip.cover_image_url, summary: await loadInviteSummary(supabase, tripId, trip.destination),
   });
   const sent = await sendInviteMail(key, mail);

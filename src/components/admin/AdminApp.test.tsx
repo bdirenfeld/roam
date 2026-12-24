@@ -81,6 +81,28 @@ describe("the admin", () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[1].url).toBe("/api/admin/message");
   });
+  it("offers their AI only to someone who connected one, and keeps the words when switching", async () => {
+    const seen = new Set<string>();
+    show(); openPlan();
+    for (const row of Array.from(document.querySelectorAll<HTMLElement>("table.pt tbody tr")).slice(0, 60)) {
+      fireEvent.click(row);
+      const has = !!pane().queryByText("AI connected"), ai = pane().queryByRole("button", { name: "AI" });
+      expect(!!ai).toBe(has);
+      expect(pane().getByRole("button", { name: "In Roam" }).getAttribute("aria-pressed")).toBe("true");
+      seen.add(String(has));
+      if (!ai) continue;
+      fireEvent.change(pane().getByLabelText("Message"), { target: { value: "13 days to Rome: https://planwithroam.com/trips/new" } });
+      fireEvent.click(ai);
+      expect(pane().queryByLabelText("Subject")).toBeNull();
+      expect((pane().getByLabelText("Message") as HTMLTextAreaElement).value).toContain("13 days to Rome");
+      fireEvent.click(pane().getByRole("button", { name: "Send to their AI" }));
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]).toMatchObject({ url: "/api/admin/message", body: { by: "ai", messages: [{ step: "Plan" }] } });
+      expect(document.querySelector(".pane .msg")!.textContent).toBe("13 days to Rome: https://planwithroam.com/trips/new24 Dec · AI");
+      break;
+    }
+    expect(seen).toEqual(new Set(["true", "false"]));
+  });
   it("Approve all asks first, then sends one each", async () => {
     show(); openPlan();
     const n = Number(/^(\d+) messages ready$/.exec(document.querySelector(".bt span")!.textContent!)![1]);
@@ -130,6 +152,24 @@ describe("the admin", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(await screen.findByText("Hosting")).toBeTruthy();
     expect(sent[0].body).toEqual({ month: "2026-12", what: "Hosting", amount: 102850 });
+  });
+  it("filters trips with one menu each, and offers only what the list has", () => {
+    show(); fireEvent.click(screen.getByRole("button", { name: "Trips" }));
+    const go = () => document.querySelector<HTMLElement>(".over .go")!, n = () => Number(/[\d,]+/.exec(go().textContent!)![0].replace(",", ""));
+    const count = (l: string) => Number(Array.from(document.querySelectorAll(".rail button")).find((b) => b.textContent!.startsWith(l))!.querySelector("small")!.textContent!.replace(",", ""));
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const all = n();
+    fireEvent.change(screen.getByLabelText("Missing"), { target: { value: "Flights" } });
+    const some = n();
+    expect(some).toBeGreaterThan(0); expect(some).toBeLessThan(all);
+    fireEvent.change(screen.getByLabelText("Sort by"), { target: { value: "Trip date" } });
+    fireEvent.click(go());
+    expect(count("Upcoming")).toBe(some);
+    fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".rail button")).find((b) => b.textContent!.startsWith("Past"))!);
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    expect(screen.queryByLabelText("Missing")).toBeNull();
+    expect(screen.queryByLabelText("Leaves")).toBeNull();
+    expect(n()).toBe(count("Past"));
   });
   it("comes back to the same list after opening a trip", () => {
     show(); fireEvent.click(screen.getByRole("button", { name: "Trips" }));

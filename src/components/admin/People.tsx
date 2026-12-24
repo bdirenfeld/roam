@@ -10,7 +10,9 @@ import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, Face, Row } from "./bits";
 
 export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock", value?: string) => Promise<string | null>;
-export interface Outgoing { p: Person; step: string; body: string; /** Set: by email. Not set: in Roam. */ subject?: string }
+export type By = "app" | "email" | "ai";
+const BY: { by: By; label: string; send: string }[] = [{ by: "app", label: "In Roam", send: "Send in Roam" }, { by: "email", label: "Email", send: "Send email" }, { by: "ai", label: "AI", send: "Send to their AI" }];
+export interface Outgoing { p: Person; step: string; body: string; by: By; subject?: string }
 export type Send = (list: Outgoing[]) => Promise<string | null>;
 export const onText = (p: Person, today: string) => (!p.last ? "Never" : p.last === today ? "Today" : dm(p.last));
 const nextText = (p: Person, today: string) => (p.skip ? "Not now" : p.messaged ? "✓ Sent" : p.why === "Suspicious" ? (p.blocked ? "–" : "Decide") : nextStep(p, today)?.do ?? "–");
@@ -45,7 +47,7 @@ export function ApproveAll({ rows, list, today, send }: { rows: Person[]; list: 
       <button type="button" className="go" disabled={busy || !go.length} onClick={() => {
         if (!sure) { setErr(""); setSure(true); return; }
         setBusy(true);
-        void send(go.map((p) => ({ p, step: p.why, body: nextStep(p, today)!.message }))).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); });
+        void send(go.map((p) => ({ p, step: p.why, body: nextStep(p, today)!.message, by: "app" as const }))).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); });
       }}>{sure ? "Yes, send" : "Approve all"}</button>
     </div>
   );
@@ -56,14 +58,15 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
   const step = nextStep(p, m.today), [look, setLook] = useState(false), [writing, setWriting] = useState(false);
   const [text, setText] = useState(step?.message ?? ""), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   // Someone who never got in can't see a message inside Roam: theirs is an email.
-  const [mail, setMail] = useState(!p.in), [subject, setSubject] = useState(() => subjectFor(step ? p.why : OWN_WORDS, p.main?.name));
+  const ways = BY.filter((w) => (w.by === "email" ? !!p.email || !p.in : p.in && (w.by === "app" || p.ai)));
+  const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectFor(step ? p.why : OWN_WORDS, p.main?.name));
   const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note);
   const run = (a: Parameters<Act>[1], v?: string) => { setBusy(true); setErr(""); void act(p, a, v).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); }); };
-  const deliver = (kind: string) => { setBusy(true); setErr(""); void send([{ p, step: kind, body: text, ...(mail ? { subject } : {}) }]).then((e) => { setBusy(false); setErr(e ?? ""); if (!e) { setLook(false); setWriting(false); if (kind === OWN_WORDS) setText(""); } }); };
-  const box = look && !mail ? <div className="look"><NoteCard note={forApp(text)} onClose={() => setLook(false)} /></div> : <>{mail && <input aria-label="Subject" value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />}<textarea rows={6} aria-label="Message" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} /></>;
-  const go = (kind: string) => <button type="button" className="go" disabled={busy || !text.trim() || (mail && (!subject.trim() || !p.email))} onClick={() => deliver(kind)}>{mail ? "Send email" : "Send in Roam"}</button>;
-  const how = p.in && p.email && <button type="button" disabled={busy} onClick={() => { setLook(false); setMail(!mail); }}>{mail ? "In Roam" : "Email"}</button>;
-  const see = !mail && <button type="button" disabled={!text.trim()} onClick={() => setLook(!look)}>{look ? "Edit" : "Preview"}</button>;
+  const deliver = (kind: string) => { setBusy(true); setErr(""); void send([{ p, step: kind, body: text, by, ...(mail ? { subject } : {}) }]).then((e) => { setBusy(false); setErr(e ?? ""); if (!e) { setLook(false); setWriting(false); if (kind === OWN_WORDS) setText(""); } }); };
+  const how = ways.length > 1 && <div className="way" role="group" aria-label="Send by">{ways.map((w) => <button key={w.by} type="button" aria-pressed={by === w.by} disabled={busy} onClick={() => { setLook(false); setBy(w.by); }}>{w.label}</button>)}</div>;
+  const box = <>{how}{look && by === "app" ? <div className="look"><NoteCard note={forApp(text)} onClose={() => setLook(false)} /></div> : <>{mail && <input aria-label="Subject" value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} />}<textarea rows={6} aria-label="Message" value={text} maxLength={2000} onChange={(e) => setText(e.target.value)} /></>}</>;
+  const go = (kind: string) => <button type="button" className="go" disabled={busy || !text.trim() || (mail && (!subject.trim() || !p.email))} onClick={() => deliver(kind)}>{BY.find((w) => w.by === by)!.send}</button>;
+  const see = by === "app" && <button type="button" disabled={!text.trim()} onClick={() => setLook(!look)}>{look ? "Edit" : "Preview"}</button>;
   return (
     <>
       <div className="hd"><Face name={p.label} big /><div><h2>{p.label}</h2><p>Joined {dm(p.joined)} · {p.last ? `last on ${onText(p, m.today).replace("Today", "today")}` : "never got in"}</p></div></div>
@@ -80,7 +83,7 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
           {p.skip ? <button type="button" className="sec" disabled={busy} onClick={() => run("unskip")}>Bring this back</button> : p.messaged ? <p className="up">✓ Sent {dm(p.messaged.on)}</p> : <>
             {box}
             {go(p.why)}
-            <div className="also">{how}{see}<button type="button" disabled={busy} onClick={() => run("skip", p.why)}>Not now</button></div>
+            <div className="also">{see}<button type="button" disabled={busy} onClick={() => run("skip", p.why)}>Not now</button></div>
           </>}
         </div>
       )}
@@ -96,9 +99,9 @@ export function PersonCard({ m, p, act, send, openTrip }: { m: Model; p: Person;
       {p.trips.length > 0 && <div className="bx">{p.trips.map((t) => (
         <button key={t.id} type="button" className="rw" onClick={() => openTrip(t)}><Cover src={t.cover} /><span>{t.name}<em>{t.start ? `${rangeLabel(t.start, t.end ?? t.start)} · ${t.filled} of ${t.days} days` : "No dates"}</em></span><i aria-hidden="true">›</i></button>
       ))}</div>}
-      {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.channel === "email" ? " · Email" : ""}{x.read ? " · Seen" : ""}</em></span></div>)}</div>}
+      {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.channel === "email" ? " · Email" : x.channel === "ai" ? " · AI" : ""}{x.read ? " · Seen" : ""}</em></span></div>)}</div>}
       {!step && p.in && p.why !== "Suspicious" && (writing
-        ? <div className="bx actn">{box}{go(OWN_WORDS)}<div className="also">{how}{see}<button type="button" onClick={() => { setWriting(false); setLook(false); }}>Cancel</button></div></div>
+        ? <div className="bx actn">{box}{go(OWN_WORDS)}<div className="also">{see}<button type="button" onClick={() => { setWriting(false); setLook(false); }}>Cancel</button></div></div>
         : <button type="button" className="sec" onClick={() => setWriting(true)}>Write a message</button>)}
       {noting ? <><textarea rows={3} placeholder="Note" aria-label="Note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />{note.trim() !== (p.note ?? "") && <button type="button" className="sec" disabled={busy} onClick={() => run("note", note)}>Save note</button>}</>
         : <button type="button" className="sec" onClick={() => setNoting(true)}>Add a note</button>}

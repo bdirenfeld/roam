@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
   // Saved first, so a message that went out is never missing from the history.
   const saved = await db.from("admin_messages").insert({ id: m.id, user_id: m.userId, trip_id: (m.tripId as string | null) ?? null, step: m.step, channel: "email", subject, body, status: "sending" });
   if (saved.error) return no(FAILED, 503);
-  const sent = await sendInviteMail(key, adminMail({ to, subject, body, from: process.env.SHARE_FROM_EMAIL }));
+  const sent = await sendInviteMail(key, adminMail({ to, subject, body }));
   if (!sent.ok) {
     await db.from("admin_messages").delete().eq("id", m.id);
     return no(FAILED, 502);

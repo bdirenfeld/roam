@@ -14,7 +14,7 @@ describe("the journey invite email (5 Dec 2026: one email for the app and the AI
   });
   it("comes from the sender by name, shows the trip photo and one Open the trip button", () => {
     const m = inviteMail({ to: "i@x.co", url: "https://r.app/journey/t", senderName: "Brennan Direnfeld", journey: "London Easter Weekend", start: "2027-03-26", end: "2027-03-28", cover: "https://images.example/c.jpg", summary: { plans: ["The Factory"] } });
-    expect(m.from).toBe("Brennan via Roam <onboarding@resend.dev>");
+    expect(m.from).toBe("Brennan via Roam <admin@planwithroam.com>");
     expect(m.html).toContain("https://images.example/c.jpg");
     expect(m.html).toContain(">Open the trip</a>");
     expect(m.html).toContain("Plans include The Factory.");

@@ -20,7 +20,7 @@ export function TripList({ m, rows, sel, wide, pick, sort, setSort }: { m: Model
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
     return <><div className="bx flat">{shown.map((t) => { const w = awayIn(t, m.today); return (
-      <button key={t.id} type="button" className="row" onClick={() => pick(t)}><Cover src={t.cover} /><div className="in"><div className="l"><strong>{t.name}</strong><span className={soon(w) ? "soon" : ""}>{w}</span></div><div className="l"><em>{t.who.label}{t.country && !t.name.includes(t.country) ? ` · ${t.country}` : ""}</em><em>{dates(t)}</em></div>{t.days > 0 && <div className="bar"><DayBar days={t.days} filled={t.filled} />{t.filled} of {t.days} days</div>}</div></button>
+      <button key={t.id} type="button" className="row" onClick={() => pick(t)}><Cover src={t.cover} /><div className="in"><div className="l"><strong>{t.name}</strong><span className={soon(w) ? "soon" : t.phase === "Past" ? "" : "ink"}>{dates(t).replace(/ 20\d\d/g, "") || "No dates"}</span></div><div className="l"><em>{t.who.label}{t.country && !t.name.includes(t.country) ? ` · ${t.country}` : ""}</em>{t.days > 0 && <em>{t.filled} of {t.days} days</em>}</div></div></button>
     ); })}</div>{more}</>;
   }
   const H = ({ k, label }: { k: Sort; label: string }) => <th aria-sort={sort === k ? "descending" : "none"}><button type="button" onClick={() => setSort(k)}>{label}{sort === k ? " ↓" : ""}</button></th>;
@@ -46,7 +46,7 @@ export function TripCard({ m, t, openPerson }: { m: Model; t: Trip; openPerson: 
     fetch(`/api/admin/trip/${t.id}`).then((r) => (r.ok ? r.json() : Promise.reject())).then((j: Plan) => { if (!off) setPlan(j); }).catch(() => { if (!off) setPlan("failed"); });
     return () => { off = true; };
   }, [t.id]);
-  const ship = !!plan && plan !== "failed" && !!plan.ship;
+  const ship = !!t.ship || !!plan && plan !== "failed" && !!plan.ship;
   // Empty days in a row read as one line.
   const groups: { from: string; to: string; items: Plan["days"][number]["items"] }[] = [];
   if (plan && plan !== "failed") for (const d of plan.days) { const g = groups[groups.length - 1]; if (!d.items.length && g && !g.items.length) g.to = d.date; else groups.push({ from: d.date, to: d.date, items: d.items }); }

@@ -794,7 +794,7 @@ export const TOOLS: Tool[] = [
       const sent: string[] = [], failed: { email: string; reason: string }[] = [], skipped: string[] = [];
       for (const to of emails) {
         if (own && to.toLowerCase() === own) { skipped.push(to); continue; }
-        const r = await sendInviteMail(key, inviteMail({ to, url: link, senderName: me.name || me.email || "Someone", senderEmail: me.email, journey: t.title || "a journey", start: t.start_date, end: t.end_date, from: process.env.SHARE_FROM_EMAIL ?? FROM_DEFAULT, cover: look.cover_image_url, summary }));
+        const r = await sendInviteMail(key, inviteMail({ to, url: link, senderName: me.name || me.email || "Someone", senderEmail: me.email, journey: t.title || "a journey", start: t.start_date, end: t.end_date, from: FROM_DEFAULT, cover: look.cover_image_url, summary }));
         if (r.ok) { sent.push(to); await recordInvite(c.db, t.id, to, c.userId); }
         else failed.push({ email: to, reason: r.detail });
       }

@@ -24,7 +24,7 @@ export function madeUp(n: number, today: string): Snapshot {
     for (let q = 0; q < many; q++) {
       const len = 2 + Math.floor(R() * 14), st = T0 + Math.floor(R() * 420) - 100, filled = Math.floor(R() * (len + 1)), [title, place] = pick(PLACES);
       const worked = filled ? active.slice(0, 1 + Math.floor(R() * R() * active.length)) : [];
-      s.trips.push(trip({ id: `t${i}-${q}`, owner: id, title, place, start: isoOf(st), end: isoOf(st + len - 1), made: active[0], days: len, filled, planned: filled * 2, saved: Math.floor(R() * 9), worked, flight: R() < 0.4, stay: R() < 0.5, archived: R() < 0.05 }));
+      s.trips.push(trip({ id: `t${i}-${q}`, owner: id, title, place, start: isoOf(st), end: isoOf(st + len - 1), made: active[0], days: len, filled, planned: filled * 2, saved: Math.floor(R() * 9), worked, flight: R() < 0.4, stay: R() < 0.5, ship: /cruise/i.test(title), archived: R() < 0.05 }));
     }
     if (R() < 0.12) s.sales.push({ user: id, plan: R() < 0.4 ? "year" : "trip", amount: 0, currency: "cad", on: isoOf(T0 - Math.floor(R() * (ago + 1))) });
   }

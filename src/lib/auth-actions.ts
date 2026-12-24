@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { siteUrl } from "@/lib/siteUrl";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendSignInLink } from "@/lib/signin/link";
 import { directGoogleHost, GOOGLE_COOKIE, startGoogle } from "@/lib/googleSignIn";
 
 // The live address, a branch's own test address, or localhost (lib/siteUrl).
@@ -66,9 +68,9 @@ export async function signInWithGoogle(next?: string) {
 }
 
 /**
- * Sign in by email: Supabase sends a one-tap link that lands on the same
- * /auth/callback as Google. For anyone without a Google account (scale
- * audit, Sept 2026). Returns a message for the form, never throws.
+ * Sign in by email, for anyone without a Google account (scale audit, Sept 2026): Roam sends the link
+ * through Resend (lib/signin/link, 24 Dec 2026) and it finishes on the same /auth/callback as Google.
+ * Supabase's own sender, 2 an hour for everyone, is only the fallback. Returns a message, never throws.
  */
 export async function signInWithEmail(email: string, next?: string): Promise<{ sent: boolean; message: string }> {
   const clean = email.trim().toLowerCase();
@@ -78,13 +80,21 @@ export async function signInWithEmail(email: string, next?: string): Promise<{ s
     (await cookies()).set("auth_redirect_next", next, { path: "/", maxAge: 60 * 60, httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
   }
   if (!/^\S+@\S+\.\S+$/.test(clean)) return { sent: false, message: "That doesn't look like an email address." };
+  const sent = { sent: true, message: `Check ${clean} for your sign-in link.` };
+  const key = process.env.RESEND_API_KEY;
+  if (key) {
+    const ip = ((await headers()).get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
+    const how = await sendSignInLink(createAdminClient(), { email: clean, ip, origin: (await returnTo()).replace(/\/auth\/callback$/, ""), key });
+    if (how === "sent") return sent;
+    if (how === "wait") return { sent: false, message: "Too many links asked for. Try again in an hour." };
+  }
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithOtp({
     email: clean,
     options: { emailRedirectTo: await returnTo() },
   });
   if (error) return { sent: false, message: "Couldn't send the link. Try again in a minute." };
-  return { sent: true, message: `Check ${clean} for your sign-in link.` };
+  return sent;
 }
 
 export async function signOut() {

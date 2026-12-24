@@ -3,6 +3,7 @@
 import "./admin.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STOPS, TRIP_LISTS, WHO, buildModel, inList, tripInList, type Person, type Snapshot, type Trip, type Who } from "@/lib/admin/model";
+import { choicesFor, pickedOn, tripShows, type TripPicks } from "@/lib/admin/tripFilter";
 import { ATTRS, attrChoices, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { periodName, presets, span } from "@/lib/admin/period";
@@ -30,7 +31,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
   const wide = useWide();
   const [tab, setTab] = useState<Tab>("Dashboard"), [per, setPerRaw] = useState(today.slice(0, 7)), [custom, setCustom] = useState(false), [who, setWho] = useState<Who>("Everyone"), [q, setQ] = useState("");
   const [list, setList] = useState("Everyone"), [some, setSome] = useState<{ name: string; ids: Set<string> } | null>(null), [pid, setPid] = useState<string | null>(null);
-  const [trips, setTrips] = useState("Upcoming"), [tid, setTid] = useState<string | null>(null), [sort, setSort] = useState<Sort>("Last planned"), [countries, setCountries] = useState<string[]>([]), [level, setLevel] = useState<string | null>(null), [filtering, setFiltering] = useState(false);
+  const [trips, setTrips] = useState("Upcoming"), [tid, setTid] = useState<string | null>(null), [sort, setSort] = useState<Sort>("Last planned"), [tripPicks, setTripPicks] = useState<TripPicks>({}), [filtering, setFiltering] = useState(false);
   const [picks4, setPicks4] = useState<Picks>({}), [away, setAway] = useState(false);
   const [shut, setShut] = useState(false), [over, setOver] = useState<{ p?: string; t?: string } | null>(null), top = useRef<HTMLDivElement>(null);
   const setPer = (k: string) => { setPerRaw(k); setCustom(false); };
@@ -58,8 +59,8 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
   const peopleRows = useMemo(() => people.filter((p) => inPeople(p, list)).sort((a, b) => (list === "Plan" ? (a.main?.start ?? "9999").localeCompare(b.main?.start ?? "9999") : list === "Everyone" ? b.joined.localeCompare(a.joined) : (b.last ?? "").localeCompare(a.last ?? "")) || a.label.localeCompare(b.label)), [people, inPeople, list]);
   const peopleLists = [...STOPS.filter((k) => k === list || m.people.some((p) => p.why === k)), ...(list === "Suspicious" || m.people.some((p) => p.why === "Suspicious") ? ["Suspicious"] : []), ...(some ? ["Reached"] : []), "Everyone"];
 
-  const base = useMemo(() => m.trips.filter((t) => (!lower || `${t.name} ${t.who.label} ${t.place ?? ""}`.toLowerCase().includes(lower)) && (!countries.length || countries.includes(t.country)) && (!level || level === (!t.filled ? "None" : t.empty ? "Some" : "All"))), [m, lower, countries, level]);
-  const tripRows = useMemo(() => base.filter((t) => tripInList(t, trips, today)).sort((a, b) => SORTS[sort](a, b) || a.id.localeCompare(b.id)), [base, trips, today, sort]);
+  const base = useMemo(() => m.trips.filter((t) => (!lower || `${t.name} ${t.who.label} ${t.place ?? ""}`.toLowerCase().includes(lower))), [m, lower]);
+  const tripRows = useMemo(() => base.filter((t) => tripShows(t, trips, tripPicks, today)).sort((a, b) => SORTS[sort](a, b) || a.id.localeCompare(b.id)), [base, trips, tripPicks, today, sort]);
   const tripLists = TRIP_LISTS.filter((k) => k === trips || k === "All" || base.some((t) => tripInList(t, k, today)));
 
   const person = tab === "People" ? peopleRows.find((p) => p.id === pid) ?? (wide ? peopleRows[0] : null) ?? null : null;
@@ -75,9 +76,9 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
   };
   const send: Send = async (list) => {
     const messages = list.map((x) => ({ id: crypto.randomUUID(), userId: x.p.id, tripId: x.step === OWN_WORDS ? null : x.p.main?.id ?? null, step: x.step, body: x.body }));
-    const subject = list[0]?.subject;
-    const err = subject != null ? await post("/api/admin/email", { ...messages[0], subject }) : await post("/api/admin/message", { messages });
-    if (!err) setSnap((s) => ({ ...s, messages: [...messages.map((x) => ({ id: x.id, user: x.userId, trip: x.tripId, step: x.step, channel: subject != null ? "email" : "app", body: subject != null ? x.body.trim() : forApp(x.body).body, status: "sent", on: today, read: false })), ...s.messages] }));
+    const by = list[0]?.by ?? "app";
+    const err = by === "email" ? await post("/api/admin/email", { ...messages[0], subject: list[0].subject }) : await post("/api/admin/message", { messages, by });
+    if (!err) setSnap((s) => ({ ...s, messages: [...messages.map((x) => ({ id: x.id, user: x.userId, trip: x.tripId, step: x.step, channel: by, body: by === "app" ? forApp(x.body).body : x.body.trim(), status: "sent", on: today, read: false })), ...s.messages] }));
     return err;
   };
   const saveCost = async (month: string, what: string, amount: number) => {
@@ -135,9 +136,9 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
 
   const lists = tab === "People"
     ? peopleLists.map((k) => ({ k, label: k === "Reached" ? some!.name : k, n: people.filter((p) => inPeople(p, k)).length, on: k === list, go: () => setPeopleList(k), stop: (STOPS as readonly string[]).includes(k) }))
-    : tripLists.map((k) => ({ k, label: k, n: base.filter((t) => tripInList(t, k, today)).length, on: k === trips, go: () => { setTrips(k); setTid(null); setShut(false); }, stop: false }));
+    : tripLists.map((k) => ({ k, label: k, n: base.filter((t) => tripShows(t, k, tripPicks, today)).length, on: k === trips, go: () => { setTrips(k); setTid(null); setShut(false); }, stop: false }));
   const button = (l: (typeof lists)[number]) => <button key={l.k} type="button" aria-pressed={l.on} onClick={l.go}>{l.label}<small>{l.n.toLocaleString("en-CA")}</small></button>;
-  const picked = tab === "People" ? Object.values(picks4).filter(Boolean).length + (away ? 1 : 0) : countries.length + (level ? 1 : 0), canFilter = tab === "Trips" || attrs.length > 0 || anyAway, allCountries = Array.from(new Set(m.trips.map((t) => t.country).filter(Boolean))).sort();
+  const picked = tab === "People" ? Object.values(picks4).filter(Boolean).length + (away ? 1 : 0) : pickedOn(trips, tripPicks), canFilter = tab === "Trips" || attrs.length > 0 || anyAway;
   const overP = over?.p ? m.byId.get(over.p) : null, overT = over?.t ? m.trips.find((t) => t.id === over.t) : null;
   const closeOver = useCallback(() => setOver(null), []);
 
@@ -169,11 +170,10 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
       </Over>}
       {filtering && tab === "Trips" && <Over label="Filter" onClose={() => setFiltering(false)}>
         <h2>Filter</h2>
-        <h3>Country</h3><div className="pills">{allCountries.map((c) => <button key={c} type="button" aria-pressed={countries.includes(c)} onClick={() => setCountries((x) => (x.includes(c) ? x.filter((y) => y !== c) : [...x, c]))}>{c}</button>)}</div>
-        <h3>Days planned</h3><div className="pills">{["None", "Some", "All"].map((l) => <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(level === l ? null : l)}>{l}</button>)}</div>
-        <h3>Sort by</h3><div className="pills">{(Object.keys(SORTS) as Sort[]).map((s) => <button key={s} type="button" aria-pressed={sort === s} onClick={() => setSort(s)}>{s}</button>)}</div>
-        <button type="button" className="go" onClick={() => setFiltering(false)}>Show {tripRows.length} {tripRows.length === 1 ? "trip" : "trips"}</button>
-        {picked > 0 && <button type="button" className="sec" onClick={() => { setCountries([]); setLevel(null); }}>Clear</button>}
+        {choicesFor(m.trips, trips, tripPicks, today).map(({ a, of }) => <label key={a} className="fl">{a}<select className="pick" value={tripPicks[a] ?? ""} onChange={(e) => setTripPicks((x) => ({ ...x, [a]: e.target.value }))}><option value="">Any</option>{of.map((v) => <option key={v}>{v}</option>)}</select></label>)}
+        <label className="fl">Sort by<select className="pick" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>{Object.keys(SORTS).map((k) => <option key={k}>{k}</option>)}</select></label>
+        <button type="button" className="go" onClick={() => setFiltering(false)}>Show {tripRows.length.toLocaleString("en-CA")} {tripRows.length === 1 ? "trip" : "trips"}</button>
+        {picked > 0 && <button type="button" className="sec" onClick={() => setTripPicks({})}>Clear</button>}
       </Over>}
       {overP && <Over label={overP.label} onClose={closeOver}><PersonCard key={overP.id + overP.why} m={m} p={overP} act={act} send={send} openTrip={openTrip} /></Over>}
       {overT && <Over label={overT.name} onClose={closeOver}><TripCard m={m} t={overT} openPerson={openPerson} /></Over>}

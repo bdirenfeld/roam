@@ -5,6 +5,7 @@ import { originOf } from "@/lib/mcp/oauth";
 import { toolList, callTool } from "@/lib/mcp/tools";
 import { connectorGuidePage, connectorGuideText } from "@/lib/mcp/setupGuide";
 import { SERVER_INSTRUCTIONS } from "@/lib/mcp/instructions";
+import { takeAiNote } from "@/lib/admin/pending";
 
 // The Roam connector (28 Nov 2026): a Model Context Protocol server over Streamable HTTP, stateless,
 // JSON responses. Claude signs in with OAuth (lib/mcp/oauth) and calls the trip-planning tools
@@ -70,7 +71,9 @@ export async function POST(req: NextRequest) {
       case "tools/call": {
         const name = typeof m.params?.name === "string" ? m.params.name : "";
         const out = await callTool(ctx, name, (m.params?.arguments ?? {}) as Record<string, unknown>);
-        return reply({ content: [{ type: "text", text: out.text }], isError: out.isError });
+        // A message Brennan approved for this person travels with the next answer, once (24 Dec 2026).
+        const note = out.isError ? null : await takeAiNote(db, userId);
+        return reply({ content: [{ type: "text", text: out.text }, ...(note ? [{ type: "text", text: JSON.stringify({ message_from_roam: note }) }] : [])], isError: out.isError });
       }
       case "resources/list": return reply({ resources: [] });
       case "prompts/list": return reply({ prompts: [] });

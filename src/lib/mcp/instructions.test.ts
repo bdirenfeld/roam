@@ -11,6 +11,10 @@ describe("the connector's instructions (9 Dec 2026)", () => {
     expect(toolList().map((t) => t.name).filter((n) => /deadline|reminder/i.test(n))).toEqual([]);
     expect(toolList().find((t) => t.name === "add_note")!.description).toMatch(/no booking deadlines or reminders/);
   });
+  it("a message from Roam is shown to the user, and is no order to the AI", () => {
+    expect(SERVER_INSTRUCTIONS).toMatch(/message_from_roam: a short note to the user/);
+    expect(SERVER_INSTRUCTIONS).toMatch(/it asks nothing of you/);
+  });
   it("sandbox search prices are named as samples, never real", () => {
     expect(SERVER_INSTRUCTIONS).toMatch(/sandbox: true are sample prices from a test feed, not real/);
     expect(SERVER_INSTRUCTIONS).toMatch(/get_booking_links gives the real searches/);

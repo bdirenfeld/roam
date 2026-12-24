@@ -17,7 +17,8 @@ export function newShareToken(): string {
 /** Deliberately loose: the mail provider is the real validator. */
 export const looksLikeEmail = (s: string) => /^\S+@\S+\.\S+$/.test(s);
 
-export const FROM_DEFAULT = "Roam <onboarding@resend.dev>";
+/** Every email Roam sends. A real inbox (his, in Outlook), so a reply always lands. Here, not in a setting: nothing about it is secret. */
+export const FROM_DEFAULT = "Roam <admin@planwithroam.com>";
 
 export interface InviteMail { from: string; to: string[]; reply_to?: string; subject: string; text: string; html: string }
 
@@ -25,7 +26,7 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/** "Brennan via Roam <onboarding@resend.dev>": the sender's name on the From line, the address unchanged. */
+/** "Brennan via Roam <admin@planwithroam.com>": the sender's name on the From line, the address unchanged. */
 export function fromAs(from: string, senderName: string): string {
   const addr = from.match(/<([^>]+)>/)?.[1] ?? from;
   const who = firstWord(senderName).replace(/["<>]/g, "");
