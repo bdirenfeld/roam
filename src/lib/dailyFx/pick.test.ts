@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { DAILY_FX_KINDS, holidayFor, isBirthday, weatherFx, pickDailyFx, localDateKey, WIND_KMH, readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS, type FxWeather } from "./pick";
+import { DAILY_FX_KINDS, holidayFor, isBirthday, weatherFx, pickDailyFx, localDateKey, WIND_KMH, readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS, replayKind, type FxWeather } from "./pick";
 
 /** A day that is `code` all day long unless hours are given. */
 function day(code: number, over: Partial<FxWeather> = {}): FxWeather {
@@ -135,5 +135,37 @@ describe("once per trip per day (6 Dec 2026)", () => {
   });
   it("waits a beat before starting", () => {
     expect(START_DELAY_MS).toBe(1000);
+  });
+});
+
+// The play button on the day map (25 Dec 2026, Brennan): only when something played today.
+describe("replayKind: what the play button brings back", () => {
+  const today = "2026-12-06";
+  const note = (date: string, ...done: string[]) => ({ date, done });
+  it("nothing played today: no button", () => {
+    expect(replayKind(note(today), "trip-a", true)).toBeNull();
+    expect(replayKind(readPlayed(null, today), "trip-a", true)).toBeNull();
+  });
+  it("the weather comes back on today only, and only on its own journey", () => {
+    const p = note(today, "trip-a:sun");
+    expect(replayKind(p, "trip-a", true)).toBe("sun");
+    expect(replayKind(p, "trip-a", false)).toBeNull();
+    expect(replayKind(p, "trip-b", true)).toBeNull();
+  });
+  it("sun, then the 3pm storm: the storm", () => {
+    expect(replayKind(note(today, "trip-a:sun", "trip-b:rain", "trip-a:storm"), "trip-a", true)).toBe("storm");
+  });
+  it("a holiday comes back on any day of any journey", () => {
+    const p = note("2026-12-25", "app");
+    expect(replayKind(p, "trip-a", false)).toBe("xmas");
+    expect(replayKind(p, "trip-b", true)).toBe("xmas");
+  });
+  it("a birthday comes back on any day of its journey", () => {
+    const p = note(today, "trip-a:birthday");
+    expect(replayKind(p, "trip-a", false)).toBe("birthday");
+    expect(replayKind(p, "trip-b", false)).toBeNull();
+  });
+  it("junk in the note is never played", () => {
+    expect(replayKind(note(today, "trip-a:heat", "trip-a"), "trip-a", true)).toBeNull();
   });
 });

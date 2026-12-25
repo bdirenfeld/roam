@@ -149,5 +149,24 @@ export function markScope(p: PlayedToday, scope: string): PlayedToday {
   return p.done.includes(scope) ? p : { date: p.date, done: [...p.done, scope] };
 }
 
+/**
+ * What the play button on the day's map brings back (25 Dec 2026, Brennan:
+ * "replay the video of the day if there is one"). Null = no button.
+ * A holiday that played comes back on any day of any journey, a birthday on
+ * any day of its journey; the weather is about today, so only on today's day.
+ * The last one this journey played wins (sun, then the 3pm storm: the storm).
+ */
+export function replayKind(p: PlayedToday, tripId: string, dayIsToday: boolean): DailyFxKind | null {
+  if (p.done.includes("app")) return holidayFor(p.date);
+  for (let i = p.done.length - 1; i >= 0; i--) {
+    const s = p.done[i];
+    if (!s.startsWith(`${tripId}:`)) continue;
+    const kind = s.slice(tripId.length + 1) as DailyFxKind;
+    if (!DAILY_FX_KINDS.includes(kind)) continue;
+    if (kind === "birthday" || dayIsToday) return kind;
+  }
+  return null;
+}
+
 /** How long the screen settles before the animation starts (ms). */
 export const START_DELAY_MS = 1000;

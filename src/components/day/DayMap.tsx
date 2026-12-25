@@ -38,6 +38,8 @@ interface Props {
    *  that used to be the ⤢. The bottom bar that used to be this door is gone
    *  (24 Sep 2026). */
   mapHref?: string;
+  /** Phone only: a second disc, top-left (the day animation's play button). */
+  corner?: ReactNode;
 }
 
 // The map must change hands before the browser paints; the server has nothing to lay out.
@@ -62,7 +64,7 @@ interface PinItem {
 // first layout.
 const PIN_FALLBACK_PX = 32;
 
-export default function DayMap({ cards, accommodationCard, centerLat, centerLng, startZoom = 13, onPinTap, pulsedCardId, expanded = false, onToggleExpand, dock, focus, mapHref }: Props) {
+export default function DayMap({ cards, accommodationCard, centerLat, centerLng, startZoom = 13, onPinTap, pulsedCardId, expanded = false, onToggleExpand, dock, focus, mapHref, corner }: Props) {
   const mapRef         = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<unknown>(null);
   const keptRef        = useRef<KeptMap | null>(null);
@@ -639,6 +641,7 @@ export default function DayMap({ cards, accommodationCard, centerLat, centerLng,
           <div ref={dockListRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4">{dock}</div>
         </div>
       )}
+      {!expanded && corner}
       {mapHref && !expanded && (
         // Phone only. One disc, top-right, the map glyph: it opens the journey
         // Map screen (Brennan, 24 Sep 2026: "take out the expand arrows and

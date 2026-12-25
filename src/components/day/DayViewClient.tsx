@@ -23,6 +23,7 @@ import { useTripFlights } from "@/components/cards/FlightPass";
 import { dayArea } from "@/lib/places/dayArea";
 import { useRouter } from "next/navigation";
 import { offerDailyFx } from "@/components/fx/DailyFx";
+import ReplayFxButton from "@/components/fx/ReplayFxButton";
 import { localDateKey } from "@/lib/dailyFx/pick";
 import Link from "next/link";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
@@ -1356,6 +1357,7 @@ export default function DayViewClient({ trip, days, dayWithCards, hotelCards: st
             startZoom={startZoomFor(trip.destination, 13)}
             onPinTap={handlePinTap}
             mapHref={`/trips/${trip.id}/map`}
+            corner={<ReplayFxButton tripId={trip.id} dayDate={dayWithCards.date} />}
           />
         </div>
 

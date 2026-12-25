@@ -30,12 +30,43 @@ import { createClient } from "@/lib/supabase/client";
 import { createFx } from "./engine";
 import {
   DAILY_FX_KINDS, holidayFor, isBirthday, localDateKey, pickDailyFx,
-  readPlayed, playScope, alreadyPlayed, markScope, START_DELAY_MS,
+  readPlayed, playScope, alreadyPlayed, markScope, replayKind, START_DELAY_MS,
   weatherFx, type DailyFxKind, type FxWeather,
 } from "@/lib/dailyFx/pick";
 
 const PLAYED_KEY = "roam:dailyFx:played";
 const OFFER_EVENT = "roam:dailyfx-offer";
+const PLAYED_EVENT = "roam:dailyfx-played";
+const REPLAY_EVENT = "roam:dailyfx-replay";
+
+// The play button on the day's map (25 Dec 2026): it asks for one more play of
+// what already played today. Nothing is marked; the note is as it was.
+let replayAsk: DailyFxKind | null = null;
+export function replayDailyFx(kind: DailyFxKind): void {
+  replayAsk = kind;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(REPLAY_EVENT));
+}
+
+/** What the play button would bring back on this day of this journey; null = no button. */
+export function useReplayKind(tripId: string, dayDate: string): DailyFxKind | null {
+  const [kind, setKind] = useState<DailyFxKind | null>(null);
+  useEffect(() => {
+    const read = () => {
+      try {
+        const today = localDateKey(new Date());
+        setKind(replayKind(readPlayed(window.localStorage.getItem(PLAYED_KEY), today), tripId, dayDate === today));
+      } catch { setKind(null); }
+    };
+    read();
+    window.addEventListener(PLAYED_EVENT, read);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      window.removeEventListener(PLAYED_EVENT, read);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [tripId, dayDate]);
+  return kind;
+}
 
 export interface DailyFxOffer {
   tripId: string;
@@ -142,8 +173,20 @@ export default function DailyFx() {
     };
   }, []);
 
+  // The play button: once more, whatever the device, and nothing is marked.
+  useEffect(() => {
+    const replay = () => {
+      if (busy.current || !replayAsk) return;
+      busy.current = true;
+      setKind(replayAsk);
+    };
+    window.addEventListener(REPLAY_EVENT, replay);
+    return () => window.removeEventListener(REPLAY_EVENT, replay);
+  }, []);
+
   if (!kind) return null;
-  return <FxCanvas kind={kind} onDone={() => { busy.current = false; setKind(null); }} />;
+  // The button appears once the animation has ended, not under it.
+  return <FxCanvas kind={kind} onDone={() => { busy.current = false; setKind(null); window.dispatchEvent(new Event(PLAYED_EVENT)); }} />;
 }
 
 /** The canvas itself: plays `kind` once (or holds one frame when `at` is given). */
