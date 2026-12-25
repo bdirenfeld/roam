@@ -40,6 +40,19 @@ export const untouchedPlan = (c: { details?: unknown; day_id?: string | null; st
   return !!m && m.day === c.day_id && (m.start ?? null) === (c.start_time ?? null);
 };
 
+/** One run's cards go in together; anything this much older came from an earlier run. */
+export const RUN_WINDOW_MS = 5 * 60 * 1000;
+/**
+ * What the LAST run of Plan my trip added and nobody has touched since: the only cards "Remove what Plan my trip
+ * added" may delete. On 24 Dec 2026 it took every untouched card from every run, and Brennan lost a stop that had
+ * been on his Tuscany trip since September while undoing three places added a minute earlier.
+ */
+export function lastPlanRun<T extends { details?: unknown; day_id?: string | null; start_time?: string | null; created_at?: string | null }>(cards: T[]): T[] {
+  const made = (c: T) => Date.parse(c.created_at ?? ""), list = cards.filter(untouchedPlan);
+  const newest = Math.max(...list.map(made).filter((t) => !Number.isNaN(t)));
+  return Number.isFinite(newest) ? list.filter((c) => !(made(c) < newest - RUN_WINDOW_MS)) : list;
+}
+
 /** Monday-first "1"/"0" from Google's weekday_text; null when unknown. */
 export function openFromHours(hours: unknown): string | null {
   const text = (hours as { weekday_text?: unknown } | null)?.weekday_text;

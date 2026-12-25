@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import fixture from "./fixtures/trips.json";
 import type { Card } from "@/types/database";
-import { buildDraft, previewDraft, draftDays, pinsToPlan, openFromHours, untouchedPlan, spreadGroups, planRoom, dayWords, hasChildren } from "./draftRows";
+import { buildDraft, previewDraft, draftDays, pinsToPlan, openFromHours, untouchedPlan, lastPlanRun, spreadGroups, planRoom, dayWords, hasChildren } from "./draftRows";
 import hanoi from "./fixtures/hanoi.json";
 import { groupPins, type Pin } from "./dayGroups";
 
@@ -282,5 +282,19 @@ describe("planRoom: one answer for the sheet and the planner", () => {
     expect(dayWords(3)).toBe("3 days");
     expect(dayWords(10.5)).toBe("10 and a half days");
     for (const n of [0, 0.5, 1, 1.5, 2, 2.5, 7, 10.5]) expect(dayWords(n)).not.toMatch(/d.d/);
+  });
+});
+
+describe("what Remove may delete", () => {
+  const put = (id: string, at: string | null, o: object = {}) => ({ id, day_id: "d1", start_time: "10:00:00", created_at: at, details: { plan: { day: "d1", start: "10:00:00" } }, ...o });
+  it("is only the last run: a stop an earlier run added stays (his Tuscany bakery, 24 Dec 2026)", () => {
+    const cards = [put("sept", "2026-09-30T14:35:44Z"), put("a", "2026-12-25T00:44:39Z"), put("b", "2026-12-25T00:44:39Z"), put("c", "2026-12-25T00:45:10Z"), put("moved", "2026-12-25T00:44:39Z", { day_id: "d2" }), { id: "own", day_id: "d1", start_time: null, created_at: "2026-12-25T00:44:39Z", details: {} }];
+    expect(lastPlanRun(cards).map((c) => c.id)).toEqual(["a", "b", "c"]);
+  });
+  it("with one run it is all of that run, and with none nothing", () => {
+    expect(lastPlanRun([put("a", "2026-09-30T14:35:44Z"), put("b", "2026-09-30T14:36:00Z")]).map((c) => c.id)).toEqual(["a", "b"]);
+    expect(lastPlanRun([{ id: "own", day_id: "d1", start_time: null, created_at: "2026-09-30T14:35:44Z", details: {} }])).toEqual([]);
+    // A card not yet saved has no time: it is part of the run being made now.
+    expect(lastPlanRun([put("old", "2026-09-30T14:35:44Z"), put("new", "2026-12-25T00:44:39Z"), put("unsaved", null)]).map((c) => c.id)).toEqual(["new", "unsaved"]);
   });
 });

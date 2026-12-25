@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { useRouter } from "next/navigation";
-import { previewDraft, planRoom, dayWords, planKids, untouchedPlan } from "@/lib/plan/draftRows";
+import { previewDraft, planRoom, dayWords, planKids, lastPlanRun } from "@/lib/plan/draftRows";
 import { slotWord, leftLine } from "@/lib/plan/mealsOnDays";
 import { shortDay } from "@/lib/confirmations/outsideDates";
 import { playPlanEnd } from "@/components/fx/PlanEndFx";
@@ -61,8 +61,8 @@ export default function PlanMyTripSheet({
   useEscapeKey(onClose);
   const { toast } = useToast();
   const router = useRouter();
-  // Cards Plan my trip added that are still where it put them.
-  const planMade = useMemo(() => cards.filter(untouchedPlan), [cards]);
+  // Cards the last run of Plan my trip added that are still where it put them. Never an earlier run's.
+  const planMade = useMemo(() => lastPlanRun(cards), [cards]);
   // The travellers' birthdates, for a journey with no ages saved (New York's are people rows).
   const [birthdates, setBirthdates] = useState<(string | null)[]>([]);
   // Create mode waits for them: the pace (and how many places to fetch) depends on who is going.
