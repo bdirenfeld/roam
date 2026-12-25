@@ -42,6 +42,15 @@ describe("where each person is", () => {
     expect([home("2026-11-25").why, stateOf(home("2026-11-25")).text]).toEqual(["Doing well", "Just back"]);
     expect(home("2026-11-24").why).toBe("Next trip");
   });
+  it("asking where next says the trip's dates, never that they went (24 Dec 2026)", () => {
+    const p = one(person(), [trip({ title: "Italy", start: "2026-10-01", end: "2026-10-09" })]);
+    for (const w of ["A", "B"] as const) {
+      const said = nextStep(p, T, w)!.message;
+      expect(said).toContain("your Italy trip in Roam was 1–9 Oct.");
+      expect(said).not.toMatch(/you were|ago|after Italy|back from/);
+    }
+    expect(nextStep(p, T, "A")!.message).toMatch(/Where to next\? https:\/\/planwithroam\.com\/trips\/new$/);
+  });
   it("the example trip isn't a trip they made, and an archived one is let go", () => {
     const p = one(person(), [trip({ title: SAMPLE_TITLE })]);
     expect([p.why, p.trips.length, stateOf(p).text]).toEqual(["First trip", 0, "Only the sample trip"]);

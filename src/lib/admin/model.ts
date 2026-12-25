@@ -7,7 +7,7 @@ import type { Lives } from "./lives";
 import { wordingFor, type Wording } from "./wording";
 import { countryName } from "@/lib/alerts/countries";
 import { WARNING, type SnapAlert } from "./alerts";
-import { daysBetween, dm, monthsIn, shareOf, span, within } from "./period";
+import { daysBetween, dm, monthsIn, shareOf, span, within, rangeLabel } from "./period";
 
 export interface SnapPerson {
   id: string; name: string | null; email: string | null; joined: string; in: boolean; active: string[]; home: string | null; ai: boolean; errors: number;
@@ -248,9 +248,9 @@ export function nextStep(p: Person, today: string, wording: Wording = wordingFor
           : `${hi}${t!.start ? `${toGo(t!, today)}${place}, and ` : ""}${t!.empty} of your ${plural(t!.days, "day")} ${t!.empty === 1 ? "is" : "are"} still open. Plan my trip can fill ${t!.empty === 1 ? "it" : "them"} in: ${SITE}/trips/${t!.id}/map?plan=1` };
     }
     case "Next trip": {
-      const months = Math.max(1, Math.floor(daysBetween(t!.end ?? t!.start!, today) / 30.4));
-      const ago = months === 1 ? "a month ago" : months < 12 ? `${months} months ago` : months < 24 ? "a year ago" : `${Math.floor(months / 12)} years ago`;
-      return { wording, do: "Ask where they're going next", because: `${t!.name} is over and there isn't another trip yet.`, message: b ? `${hi}what's next after ${place}? Start it here: ${SITE}/trips/new` : `${hi}${ago} you were ${place === "your trip" ? "on your trip" : `in ${place}`}. Where to next? ${SITE}/trips/new` };
+      // Roam knows the dates have passed, not that they went (Brennan, 24 Dec 2026): say only what the trip in Roam says.
+      const what = place === "your trip" ? "your trip" : `your ${place} trip`, when = t!.start ? `was ${rangeLabel(t!.start, t!.end ?? t!.start)}` : "has passed";
+      return { wording, do: "Ask where they're going next", because: `${t!.name} is over and there isn't another trip yet.`, message: b ? `${hi}${what} in Roam ${when}. Start the next one here: ${SITE}/trips/new` : `${hi}${what} in Roam ${when}. Where to next? ${SITE}/trips/new` };
     }
     default: return null;
   }
