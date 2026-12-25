@@ -1,0 +1,64 @@
+/**
+ * Who Autopilot writes to (25 Dec 2026). Everyone is one of three kinds, asked in this order: not a customer, leave
+ * alone, stuck. Only the stuck hear from Roam, once, the way most likely to reach them. No picking by hand.
+ */
+import { STOPS, nextStep, type Model, type Person } from "./model";
+import { daysBetween } from "./period";
+import { WITHIN_DAYS, cameBack } from "./results";
+import { waysTo, type By } from "./shown";
+
+export type Kind = "Not a customer" | "Leave alone" | "Stuck";
+export const KINDS: Kind[] = ["Stuck", "Leave alone", "Not a customer"];
+
+/** Nobody hears from Roam by itself until they have been away from it this long: someone who joined this morning isn't stuck. */
+export const WAIT_DAYS = 3;
+/** And never two messages close together, whatever they are about or whoever sent the first: one a month at most. */
+export const GAP_DAYS = 30;
+/** A message inside Roam is only seen by someone who opens Roam: after this long away, it is an email. */
+export const AWAY_DAYS = 14;
+/** Signed up and never got in, this long ago: not coming. */
+export const DEAD_DAYS = 30;
+/** Leaving this soon: they are packing, not planning. */
+export const SOON_DAYS = 3;
+const TEST = /\btest\b/i;
+
+/**
+ * The way most likely to reach them: their AI when they connected one; inside Roam when they were in it lately and
+ * haven't left a message there unread; otherwise an email. Null when nothing can reach them.
+ */
+export function bestWay(p: Person, today: string): By | null {
+  const ways = waysTo(p), unread = p.messages.some((x) => x.channel === "app" && !x.read);
+  if (ways.includes("ai")) return "ai";
+  if (ways.includes("app") && !unread && daysBetween(p.last ?? p.joined, today) < AWAY_DAYS) return "app";
+  return ways.includes("email") ? "email" : ways.includes("app") ? "app" : null;
+}
+
+/** One kind each. Not a real customer; real, but a message now would annoy or do nothing; or stuck. */
+export function kindOf(p: Person, today: string): Kind {
+  if (p.suspicion || TEST.test(p.label) || TEST.test(p.main?.name ?? "") || (!p.in && daysBetween(p.joined, today) > DEAD_DAYS)) return "Not a customer";
+  const leaving = !!p.main?.start && p.main.start >= today && daysBetween(today, p.main.start) < SOON_DAYS;
+  // Heard from Roam and hasn't been back since: nothing more until they come back by themselves.
+  const ignored = p.messages.some((x) => (p.last ?? "") <= x.on.slice(0, 10)), lately = p.messages.some((x) => daysBetween(x.on.slice(0, 10), today) < GAP_DAYS);
+  if (p.skip || p.wrote || p.messaged || p.now || leaving || ignored || lately || daysBetween(p.last ?? p.joined, today) < WAIT_DAYS || !nextStep(p, today) || !bestWay(p, today)) return "Leave alone";
+  return "Stuck";
+}
+export const autoReady = (p: Person, today: string): boolean => kindOf(p, today) === "Stuck";
+export function kinds(m: Model): Record<Kind, number> {
+  const out: Record<Kind, number> = { Stuck: 0, "Leave alone": 0, "Not a customer": 0 };
+  for (const p of m.people) out[kindOf(p, m.today)]++;
+  return out;
+}
+
+/** A message has to have gone to this many people, long enough ago to know, before it can be called a dud. */
+export const DUD_SENT = 20;
+/** Fewer than one in twenty came back. */
+export const DUD_BACK = 0.05;
+/** The steps whose message brings almost nobody back: Autopilot stops sending those. Unknown is not a dud. */
+export function duds(m: Model): string[] {
+  if (!m.tracked) return [];
+  return STOPS.filter((step) => {
+    let sent = 0, back = 0;
+    for (const p of m.people) for (const x of p.messages) if (x.step === step && x.status === "sent" && daysBetween(x.on.slice(0, 10), m.today) >= WITHIN_DAYS) { sent++; back += +cameBack(x); }
+    return sent >= DUD_SENT && back / sent < DUD_BACK;
+  });
+}

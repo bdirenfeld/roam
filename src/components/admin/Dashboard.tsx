@@ -1,17 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { STEPS, STOPS, matches, numbers, type Model, type Person, type Who } from "@/lib/admin/model";
 import { MONTHS, before, monthsIn, periodName, span, step } from "@/lib/admin/period";
 import { METRICS, axis, metric, type Metric } from "@/lib/admin/shown";
 import { Change, MoneyBox, Split } from "./Money";
 import { Face, Over } from "./bits";
 import { WARNING } from "@/lib/admin/alerts";
+import { KINDS, duds, kinds } from "@/lib/admin/kinds";
 
-export default function Dashboard({ m, per, who, setPer, picks, openList, openPerson }: {
-  m: Model; per: string; who: Who; setPer: (k: string) => void; picks: React.ReactNode; openList: (name: string, people: Person[]) => void; openPerson: (p: Person) => void;
+export default function Dashboard({ m, per, who, setPer, picks, openList, openPerson, autopilot, flip }: {
+  m: Model; per: string; who: Who; setPer: (k: string) => void; picks: React.ReactNode; openList: (name: string, people: Person[]) => void; openPerson: (p: Person) => void; autopilot: boolean; flip: () => void;
 }) {
   const [graph, setGraph] = useState<Metric | null>(null);
+  // Who Autopilot would write to, leave alone and never write to; and any step it has stopped sending.
+  const sort = useMemo(() => kinds(m), [m]), off = useMemo(() => duds(m), [m]);
   const prev = before(per, m.today, m.first), cur = m.today.slice(0, 7), last = [span(per)[1].slice(0, 7), cur].sort()[0];
   const joined = numbers(m, per, who).joined, eight = Array.from({ length: 8 }, (_, i) => step(last, i - 7));
   return (
@@ -35,11 +38,12 @@ export default function Dashboard({ m, per, who, setPer, picks, openList, openPe
           return <button key={t} type="button" className="st" onClick={() => openList(i ? `Got to ${t}` : t, got)}><span>{t}</span><div className="bg"><i style={{ width: `${(got.length / joined.length) * 100}%` }} /></div><b>{got.length.toLocaleString("en-CA")}</b><em>{i ? `${Math.round((got.length / joined.length) * 100)}%` : ""}</em></button>;
         })}
       </section>
-      <section id="need"><h2>Stuck at</h2>
+      <section id="need"><h2 className="ap">Stuck at<button type="button" role="switch" aria-checked={autopilot} onClick={flip}>Autopilot<i aria-hidden="true" /></button></h2>
         {[...STOPS, ...(m.people.some((p) => p.alerts.length) ? [WARNING] : [])].map((t) => {
           const every = m.people.filter((p) => (t === WARNING ? p.alerts.length > 0 : p.why === t)), some = every.filter((p) => matches(p, who, per));
-          return <button key={t} type="button" className="sk" onClick={() => openList(some.length === every.length ? t : `${t}, ${who.toLowerCase()}`, some)}><span>{t}</span><b>{some.length.toLocaleString("en-CA")}</b><i aria-hidden="true">›</i></button>;
+          return <button key={t} type="button" className="sk" onClick={() => openList(some.length === every.length ? t : `${t}, ${who.toLowerCase()}`, some)}><span>{t}{off.includes(t) && <em>Paused</em>}</span><b>{some.length.toLocaleString("en-CA")}</b><i aria-hidden="true">›</i></button>;
         })}
+        <p className="ak">{KINDS.map((k) => <span key={k}>{k === "Stuck" ? "Write to" : k} <b>{sort[k].toLocaleString("en-CA")}</b></span>)}</p>
       </section>
       <Split m={m} per={per} who={who} />
       {graph && <Graph m={m} k={graph} per={per} who={who} last={last} onClose={() => setGraph(null)} openPerson={openPerson} />}

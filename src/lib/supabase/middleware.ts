@@ -70,7 +70,7 @@ export async function updateSession(request: NextRequest) {
   // /oauth/authorize sends a signed-out visitor to sign in and back, and the OAuth metadata,
   // registration and token endpoints are called by Claude with no Roam session at all.
   // Vercel's cron has no Roam session either; the route checks its secret.
-  const publicPaths = ['/api/cron/', '/api/mcp', '/api/oauth/', '/.well-known/oauth-', '/oauth/authorize', '/login', '/auth', '/api/stripe/webhook', '/journey/', '/guide.html', '/sw.js', '/offline.html', '/privacy', '/terms']
+  const publicPaths = ['/api/cron/', '/api/mcp', '/api/oauth/', '/.well-known/oauth-', '/oauth/authorize', '/login', '/auth', '/api/stripe/webhook', '/journey/', '/guide.html', '/sw.js', '/offline.html', '/privacy', '/terms', '/stop', '/api/stop']
   // `/` is the logged-out marketing front door — exempt by EXACT match only.
   // (Adding '/' to publicPaths would make every path startsWith('/') public.)
   // The page itself redirects authenticated visitors on to /trips.

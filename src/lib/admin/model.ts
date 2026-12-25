@@ -15,6 +15,8 @@ export interface SnapPerson {
   lives?: Lives;
   /** Where they came from (lib/signin/source), for people who joined since it was kept. */
   source?: string;
+  /** They pressed "Stop emails from Roam" (lib/admin/stop). */
+  noEmail?: boolean;
 }
 export interface SnapTrip {
   id: string; owner: string; title: string | null; place: string | null; start: string | null; end: string | null; made: string; cover: string | null; party: number | null;
@@ -47,6 +49,7 @@ export interface Person extends SnapPerson {
   alerts: PersonAlert[];
   label: string; trips: Trip[]; last: string | null; sample: boolean; guestOn: string | null; paid: boolean;
   why: Why; main: Trip | null; reached: number; worked: string[]; suspicion: string | null; skip: boolean; messages: SnapMessage[]; messaged: SnapMessage | null;
+  /** Wrote in Help and Brennan hasn't marked it done: theirs is his to answer. */ wrote: boolean;
   /** The trip they are on today, their own or one they are a guest on. */
   now: SnapTrip | null;
 }
@@ -54,8 +57,17 @@ export interface Model { today: string; first: string; people: Person[]; trips: 
 
 /** Quiet for this long after one day of planning = stuck. */
 export const QUIET_DAYS = 14;
-/** Someone messaged about a step isn't asked again for this long. */
+/** What someone did after a message is counted for this long (lib/admin/results). */
 export const SENT_DAYS = 14;
+/** Planning and what comes after belong to one trip; signing in and starting belong to the person. */
+const PER_TRIP: readonly string[] = ["Plan", "Next trip"];
+/**
+ * Asked once (25 Dec 2026): the same step is never sent twice, and for Plan and Next trip that means the same trip
+ * (one sent about no trip in particular counts for all of them).
+ * It used to come round again every 14 days, for ever.
+ */
+export const askedBefore = (x: { step: string; trip?: string | null }, step: string, trip: string | null | undefined): boolean =>
+  x.step === step && (!PER_TRIP.includes(step) || x.trip == null || x.trip === (trip ?? null));
 /** Leaving within this many days with empty days = stuck. */
 export const SOON_DAYS = 42;
 /** Home for less than this: leave them alone. */
@@ -126,7 +138,7 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     const label = p.name || p.email || "Someone";
     const suspicion = p.blocked ? "Blocked" : p.flag === "cleared" ? null : p.flag === "flagged" ? "Flagged by you"
       : RUDE.test(label) || RUDE.test(p.email ?? "") ? "Offensive name" : THROWAWAY.test(p.email ?? "") ? "Throwaway email address" : null;
-    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false, messages: [], messaged: null, now: null, alerts: [] });
+    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false, wrote: false, messages: [], messaged: null, now: null, alerts: [] });
   }
   const trips: Trip[] = [];
   for (const t of s.trips) {
@@ -138,6 +150,7 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     who.trips.push(trip); trips.push(trip);
   }
   for (const x of s.messages) byId.get(x.user)?.messages.push(x);
+  for (const r of s.replies) { const p = byId.get(r.user); if (p && r.at > (p.repliesDone ?? "")) p.wrote = true; }
   for (const a of s.alerts ?? []) {
     const p = byId.get(a.user), t = p?.trips.find((x) => x.id === a.trip);
     if (p && t && !p.suspicion && !t.archived && (t.phase === "Upcoming" || t.phase === "Away now")) p.alerts.push({ ...a, name: t.name });
@@ -152,7 +165,7 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     p.reached = reachedOf(p, today);
     p.skip = !!p.skipped && p.skipped === p.why;
     p.messages.sort((a, b) => b.on.localeCompare(a.on));
-    p.messaged = p.messages.find((x) => x.step === p.why && daysBetween(x.on, today) < SENT_DAYS) ?? null;
+    p.messaged = p.messages.find((x) => askedBefore(x, p.why, p.main?.id)) ?? null;
   }
   const first = people.reduce((a, p) => (p.joined < a ? p.joined : a), today);
   return { today, first, people, trips, sales, costs: s.costs, byId, tracked: !!s.tracked };

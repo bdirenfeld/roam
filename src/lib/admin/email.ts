@@ -45,7 +45,7 @@ export function buttonFor(url: string): string {
 }
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Toronto" });
 
-export function adminMail(o: { to: string; subject: string; body: string; from?: string; joined?: string | null; trip?: { name: string; dates?: string | null; cover?: string | null } | null }): InviteMail {
+export function adminMail(o: { to: string; subject: string; body: string; from?: string; joined?: string | null; trip?: { name: string; dates?: string | null; cover?: string | null } | null; /** Their own link to stop these (lib/admin/stop). */ stop?: string | null }): InviteMail {
   // The first link of ours becomes the button; the words that led to it end as a sentence.
   const hit = o.body.match(OURS), url = hit ? tidy(hit[0]) : null;
   const words = url ? o.body.replace(new RegExp(`\\s*[:,]?\\s*${url.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), (m, at: number, all: string) => (/[.!?]\s*$/.test(all.slice(0, at)) || /^[.!?]/.test(all.slice(at + m.length)) ? "" : ".")).trim() : o.body;
@@ -53,12 +53,12 @@ export function adminMail(o: { to: string; subject: string; body: string; from?:
   const joined = o.joined && !Number.isNaN(Date.parse(o.joined)) ? `You signed up for Roam on ${day(o.joined)} as ${esc(o.to)}.<br>` : "";
   return {
     from: o.from ?? FROM_DEFAULT.replace(/^[^<]*</, `${FROM_NAME} <`), to: [o.to], reply_to: REPLY_TO, subject: o.subject,
-    text: `${o.body}\n\nBrennan, Roam\nReply to this email to reach me.\n\n${STOP}\n`,
+    text: `${o.body}\n\nBrennan, Roam\nReply to this email to reach me.\n\n${o.stop ? `Stop emails from Roam: ${o.stop}` : STOP}\n`,
     html: mailShell({
       preview: words.replace(/\s+/g, " "),
       inner: `<p style="margin:0;font-size:16px">${html}</p>` + (o.trip ? tripCard(o.trip) : "") + (url ? mailButton(buttonFor(url), url) : "") +
         `<p style="margin:18px 0 0;font-size:14.5px;color:#6B6B7B">Brennan, Roam<br>Reply to this email to reach me.</p>`,
-      foot: `${joined}${STOP} &middot; ${SITE}`,
+      foot: `${joined}${o.stop ? `<a href="${esc(o.stop)}" style="color:inherit">Stop emails from Roam</a>` : STOP} &middot; ${SITE}`,
     }),
   };
 }

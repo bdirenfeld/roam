@@ -1,6 +1,15 @@
 import { describe, it, expect } from "vitest";
 import { FROM_NAME, REPLY_TO, adminMail, buttonFor, cleanSubject, subjectFor } from "./email";
 
+it("carries their own link to stop, and says to reply when there isn't one", () => {
+  const link = "https://planwithroam.com/stop?u=1&k=2";
+  const m = adminMail({ to: "a@b.co", subject: "s", body: "Hi Ana.", stop: link });
+  expect(m.text).toContain(`Stop emails from Roam: ${link}`);
+  expect(m.html).toContain(`<a href="https://planwithroam.com/stop?u=1&amp;k=2" style="color:inherit">Stop emails from Roam</a>`);
+  expect(m.text).not.toContain("Reply stop");
+  expect(adminMail({ to: "a@b.co", subject: "s", body: "Hi Ana." }).text).toContain("Reply stop.");
+});
+
 describe("a message as an email", () => {
   const body = "Hi <b>Ana</b>, 3 of your 11 days are still open. Plan my trip can fill them in: https://planwithroam.com/trips/t1/map?plan=1\nOr https://planwithroam.com.evil.co/x";
   it("is in Roam's look: the link is one button, only Roam is linked, and it says who it's from and how to stop", () => {

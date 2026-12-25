@@ -3184,3 +3184,9 @@ The day screen draws every day from a copy of the whole trip on the phone; the s
 - **`/dev/admin?more=1`:** the made-up admin with sources, message results and two travel warnings, for pictures.
 
 - **Emails share one look (24 Dec 2026):** `src/lib/mail/shell.ts` (dark Roam bar, white box, one button). Admin emails (`lib/admin/email.ts`) turn the first planwithroam.com link into the button, add the trip card and "Brennan, Roam"; subjects are the standard list in `subjectFor` (no countdowns: "don't make them sound alarming"). Sign-in uses the same shell.
+
+## Admin: Autopilot, send once, stop emails (25 Dec 2026)
+
+- **Autopilot** is one switch on the Dashboard's "Stuck at" box (`admin_settings` key `autopilot`, migration 045). On, `/api/cron/autopilot` (daily, 14:00 UTC) sends what `autoList` (`src/lib/admin/autopilot.ts`) finds: people with a message ready who are "Stuck" under the three kinds in `src/lib/admin/kinds.ts` (not a customer, leave alone, stuck), by the way `bestWay` picks (their AI, inside Roam, or email; 50 emails a run). A step whose message brings almost nobody back (`duds`) is not sent. Off, nothing goes without his yes. 
+- **Each step is sent once** (`askedBefore` in `src/lib/admin/model.ts`): per person for Sign in and First trip, per trip for Plan and Next trip. It used to come round every 14 days.
+- **Stop emails**: every admin email carries a signed link to `/stop` (`src/lib/admin/stop.ts`); the button there sets `admin_people.no_email_at`, and `sendEmail` refuses them. Not built: bounces and email replies on the board.

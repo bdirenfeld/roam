@@ -6,7 +6,8 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { isAdmin } from "@/lib/adminView";
 import { cleanBody, isUuid } from "@/lib/help/message";
 import { sendInviteMail } from "@/lib/invites/send";
-import { SENT_DAYS } from "./model";
+import { askedBefore } from "./model";
+import { stopLink, stoppedEmails } from "./stop";
 import { OWN_WORDS, forApp, isStep } from "./note";
 import { adminMail, cleanSubject } from "./email";
 import { MOST } from "./shown";
@@ -19,7 +20,6 @@ export type Sent = { sent: string[] } | { error: string; status: number };
 export interface Wanted { id?: unknown; userId?: unknown; tripId?: unknown; step?: unknown; subject?: unknown; body?: unknown; wording?: unknown; alertId?: unknown }
 const no = (error: string, status: number): Sent => ({ error, status });
 const FAILED = "Couldn't send that. Try again.", HAD = "Already sent, or they're blocked. Reload the page.", GONE = "Already sent, or it no longer applies. Reload the page.";
-const lately = () => new Date(Date.now() - SENT_DAYS * 86400000).toISOString();
 
 /** One or a whole list. They show the next time the person opens Roam, or (`ai`) go to the AI they connected the next time it uses Roam. */
 export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Promise<Sent> {
@@ -35,14 +35,14 @@ export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Pr
   const who = rows.map((r) => r.user_id);
   const [blocked, before, linked] = await Promise.all([
     db.from("admin_people").select("user_id").in("user_id", who).not("blocked_at", "is", null),
-    db.from("admin_messages").select("user_id, step").in("user_id", who).gte("created_at", lately()),
+    db.from("admin_messages").select("user_id, step, trip_id").in("user_id", who).in("step", Array.from(new Set(rows.map((r) => r.step)))),
     ai ? db.from("mcp_tokens").select("user_id").in("user_id", who).limit(1000) : Promise.resolve({ data: [], error: null }),
   ]);
   if (blocked.error || before.error || linked.error) return no(FAILED, 503);
   if (ai && who.some((id) => !(linked.data ?? []).some((x) => x.user_id === id))) return no("They haven't connected an AI.", 409);
-  // Two tabs, or two taps: nobody gets the same nudge twice.
-  const out = new Set((blocked.data ?? []).map((b) => b.user_id)), had = new Set((before.data ?? []).map((b) => `${b.user_id} ${b.step}`));
-  const fresh = rows.filter((r) => !out.has(r.user_id) && (r.step === OWN_WORDS || !had.has(`${r.user_id} ${r.step}`)));
+  // Two tabs, two taps, or last month: nobody gets the same nudge twice (25 Dec 2026: it used to come round every 14 days).
+  const out = new Set((blocked.data ?? []).map((b) => b.user_id)), had = (r: { user_id: string; step: string; trip_id: string | null }) => (before.data ?? []).some((b) => b.user_id === r.user_id && askedBefore({ step: b.step, trip: b.trip_id }, r.step, r.trip_id));
+  const fresh = rows.filter((r) => !out.has(r.user_id) && (r.step === OWN_WORDS || !had(r)));
   // The screen was out of date: say so, never "sent".
   if (!fresh.length) return no(HAD, 409);
   // Claimed first, so one warning can't go out twice.
@@ -62,13 +62,17 @@ export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promis
   if (!key) return no("Email isn't set up.", 503);
   const [blocked, before, who] = await Promise.all([
     db.from("admin_people").select("user_id").in("user_id", [m.userId]).not("blocked_at", "is", null),
-    db.from("admin_messages").select("user_id, step").in("user_id", [m.userId]).gte("created_at", lately()),
+    db.from("admin_messages").select("user_id, step, trip_id").in("user_id", [m.userId]).in("step", [m.step]),
     db.auth.admin.getUserById(m.userId),
   ]);
   if (blocked.error || before.error || who.error) return no(FAILED, 503);
   const to = who.data.user?.email;
   if (!to) return no("They have no email address.", 409);
-  if (blocked.data?.length || (m.step !== OWN_WORDS && before.data?.some((b) => b.step === m.step))) return no(HAD, 409);
+  // They pressed "Stop emails from Roam". Unsure is not a reason to email them.
+  const stops = await stoppedEmails(db, [m.userId]);
+  if (!stops) return no(FAILED, 503);
+  if (stops.has(m.userId)) return no("They asked for no emails.", 409);
+  if (blocked.data?.length || (m.step !== OWN_WORDS && before.data?.some((b) => askedBefore({ step: b.step, trip: b.trip_id }, m.step as string, m.tripId as string | null)))) return no(HAD, 409);
   const alert = isUuid(m.alertId) ? m.alertId : null, mine = alert ? await takeAlert(db, alert, m.userId) : true;
   if (mine !== true) return mine ? no(FAILED, 503) : no(GONE, 409);
   // Saved first, so a message that went out is never missing from the history.
@@ -78,7 +82,7 @@ export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promis
   const about = isUuid(m.tripId) ? (await db.from("trips").select("title, destination, start_date, end_date, cover_image_url").eq("id", m.tripId).eq("user_id", m.userId).maybeSingle()).data : null;
   const name = (about?.title || about?.destination || "").trim();
   const trip = name ? { name, dates: about?.start_date ? `${rangeLabel(about.start_date, about.end_date ?? about.start_date)} ${(about.end_date ?? about.start_date).slice(0, 4)}` : null, cover: about?.cover_image_url ?? null } : null;
-  const sent = await sendInviteMail(key, adminMail({ to, subject, body, joined: who.data.user?.created_at ?? null, trip }));
+  const sent = await sendInviteMail(key, adminMail({ to, subject, body, joined: who.data.user?.created_at ?? null, trip, stop: stopLink(m.userId) }));
   if (!sent.ok) {
     await db.from("admin_messages").delete().eq("id", m.id);
     if (alert) await giveBackAlert(db, alert);

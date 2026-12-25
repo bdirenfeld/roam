@@ -29,7 +29,10 @@ async function post(url: string, body: unknown): Promise<string | null> {
 }
 
 /** Brennan's dashboard for Roam (24 Dec 2026): Dashboard, People, Trips, Money. Admin only; the page checks. */
-export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number }) {
+export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot = false }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean }) {
+  // One switch (25 Dec 2026). Shown as he set it at once, and put back if it couldn't be saved.
+  const [auto, setAuto] = useState(autopilot);
+  const flip = async () => { const on = !auto; setAuto(on); if (await post("/api/admin/autopilot", { on })) setAuto(!on); };
   const [snap, setSnap] = useState(snapshot), m = useMemo(() => buildModel(snap, today, leaveOut), [snap, today, leaveOut]);
   const wide = useWide();
   const [tab, setTab] = useState<Tab>("Dashboard"), [per, setPerRaw] = useState(today.slice(0, 7)), [custom, setCustom] = useState(false), [who, setWho] = useState<Who>("Everyone"), [q, setQ] = useState("");
@@ -154,7 +157,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting }: { snaps
   return (
     <div className="adm">
       <header><a href="/trips" className="lo">Roam</a><nav aria-label="Admin">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => go(t)}>{t}</button>)}</nav><a className={`fb${waiting ? " on" : ""}`} href="/admin/feedback">Feedback{waiting ? ` · ${waiting}` : ""}</a></header>
-      {tab === "Dashboard" ? <Dashboard m={m} per={per} who={who} setPer={setPer} picks={picks} openList={openList} openPerson={openPerson} />
+      {tab === "Dashboard" ? <Dashboard m={m} per={per} who={who} setPer={setPer} picks={picks} openList={openList} openPerson={openPerson} autopilot={auto} flip={flip} />
         : tab === "Money" ? <Money m={m} per={per} who={who} setPer={setPer} picks={picks} openPerson={openPerson} saveCost={saveCost} />
         : (
           <main className={shut || !(person || trip) ? "shut" : ""}>

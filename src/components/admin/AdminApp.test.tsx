@@ -32,6 +32,21 @@ describe("the admin", () => {
     expect(rows()).toBe(Math.min(n, 60));
     expect(screen.getByRole("link", { name: "Feedback · 2" }).getAttribute("href")).toBe("/admin/feedback");
   });
+  it("Autopilot is one switch on Stuck at: saved when flipped, and put back when the save fails", async () => {
+    show();
+    const sw = within(document.querySelector<HTMLElement>("#need")!).getByRole("switch", { name: "Autopilot" });
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(sw);
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(sent).toEqual([{ url: "/api/admin/autopilot", body: { on: true } }]));
+    reply = () => new Response(JSON.stringify({ error: "no" }), { status: 503 });
+    fireEvent.click(sw);
+    await waitFor(() => expect(sent.length).toBe(2));
+    await waitFor(() => expect(sw.getAttribute("aria-checked")).toBe("true"));
+    cleanup();
+    render(<AdminApp snapshot={snapshot} today={T} leaveOut={NONE} waiting={0} autopilot />);
+    expect(screen.getByRole("switch", { name: "Autopilot" }).getAttribute("aria-checked")).toBe("true");
+  });
   it("Not now is saved, and stays put when the save fails", async () => {
     show();
     fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".sk")).find((b) => b.textContent!.startsWith("Plan"))!);

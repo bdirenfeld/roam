@@ -37,7 +37,7 @@ export const MOST = 200;
 export const approvable = (rows: Person[], list: string, today: string): Person[] => ((STOPS as readonly string[]).includes(list) ? rows.filter((p) => ready(p, today)).slice(0, MOST) : []);
 
 export type By = "app" | "email" | "ai";
-/** How a message can reach them. Someone who never got in can't see one inside Roam: theirs is an email. */
-export const waysTo = (p: Person): By[] => (["app", "email", "ai"] as const).filter((by) => (by === "email" ? !!p.email || !p.in : p.in && (by === "app" || p.ai)));
+/** How a message can reach them. Someone who never got in can't see one inside Roam: theirs is an email, unless they asked for none. */
+export const waysTo = (p: Person): By[] => (["app", "email", "ai"] as const).filter((by) => (by === "email" ? !p.noEmail && (!!p.email || !p.in) : p.in && (by === "app" || p.ai)));
 
 export const planText = (plan: string) => (plan === "year" ? "Year pass" : "One trip");
