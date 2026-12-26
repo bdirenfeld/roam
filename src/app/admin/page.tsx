@@ -4,7 +4,7 @@ import { getAuthUser } from "@/lib/supabase/authUser";
 import { ADMIN_USER_IDS, isAdmin } from "@/lib/adminView";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadAdmin } from "@/lib/admin/load";
-import { autopilotOn } from "@/lib/admin/autopilot";
+import { autopilotOn, autopilotStopped } from "@/lib/admin/autopilot";
 import AdminApp from "@/components/admin/AdminApp";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,7 @@ export default async function AdminPage() {
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   if (!isAdmin(user?.id)) notFound();
-  const db = createAdminClient(), [all, auto] = await Promise.all([loadAdmin(db), autopilotOn(db)]);
+  const db = createAdminClient(), [all, auto, stopped] = await Promise.all([loadAdmin(db), autopilotOn(db), autopilotStopped(db)]);
   if (!all) return <main className="min-h-screen bg-white p-7 text-[14px]" style={{ color: "#B0541F" }}>Couldn&apos;t load the dashboard. Try again.</main>;
-  return <AdminApp snapshot={all.snapshot} today={all.today} leaveOut={ADMIN_USER_IDS} waiting={all.waiting.length} autopilot={auto} />;
+  return <AdminApp snapshot={all.snapshot} today={all.today} leaveOut={ADMIN_USER_IDS} waiting={all.waiting.length} autopilot={auto} stopped={stopped} />;
 }

@@ -17,6 +17,7 @@ export interface SnapPerson {
   source?: string;
   /** They pressed "Stop emails from Roam" (lib/admin/stop). */
   noEmail?: boolean;
+  /** When they pressed Stop emails, and when an email to them bounced (lib/admin/stop). */ stoppedOn?: string | null; bouncedOn?: string | null;
 }
 export interface SnapTrip {
   id: string; owner: string; title: string | null; place: string | null; start: string | null; end: string | null; made: string; cover: string | null; party: number | null;

@@ -65,7 +65,7 @@ export function inviteMail(o: { to: string; url: string; senderName: string; sen
   };
 }
 
-export type SendResult = { ok: true } | { ok: false; status: number; detail: string };
+export type SendResult = { ok: true; /** The mail service's id for it, to ask later whether it bounced. */ id?: string } | { ok: false; status: number; detail: string };
 
 /** Hand it to Resend. The provider's own words come back on a refusal, because only they say what's wrong. */
 export async function sendInviteMail(key: string, mail: InviteMail): Promise<SendResult> {
@@ -75,7 +75,10 @@ export async function sendInviteMail(key: string, mail: InviteMail): Promise<Sen
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify(mail),
     });
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      const id = await res.json().then((j: { id?: unknown } | null) => (typeof j?.id === "string" ? j.id : null)).catch(() => null);
+      return id ? { ok: true, id } : { ok: true };
+    }
     const raw = await res.text();
     console.error("[Roam] Invite send failed:", res.status, raw);
     let detail = `Resend refused it (${res.status}).`;

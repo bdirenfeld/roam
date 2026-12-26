@@ -20,6 +20,11 @@ export function metric(m: Model, k: Metric, per: string, who: Who, viewed: strin
   return { v, text: `${v}%`, people: n.placed.slice().sort((a, b) => +came.has(b) - +came.has(a)).map((p) => [p, came.has(p) ? `Planned on ${p.worked.length} days` : "Planned on one day"]) };
 }
 
+/** A finger moved this far: -1 back, 1 on, 0 when it was a scroll or a tap. Left goes on, as turning a page does. */
+export const swiped = (dx: number, dy: number): -1 | 0 | 1 => (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 2 ? 0 : dx < 0 ? 1 : -1);
+/** The tile after this one, or before it, going round. */
+export const nextMetric = (k: Metric, by: number): Metric => METRICS[(METRICS.indexOf(k) + by + METRICS.length) % METRICS.length];
+
 /** The lines behind a graph: 0 up to a round number at or above the tallest bar, in at most 5 even steps. `most` stops a percentage at 100. */
 export function axis(top: number, most = Infinity): number[] {
   const t = Math.max(1, Math.min(Math.ceil(top), most)), pow = Math.pow(10, Math.floor(Math.log10(t)));

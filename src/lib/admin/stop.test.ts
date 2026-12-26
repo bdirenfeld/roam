@@ -31,8 +31,8 @@ describe("who asked for no emails", () => {
     const s = fake();
     expect(await stopEmails(fakeDb(s), A)).toBe(true);
     expect(writes(s)[0]).toMatchObject(["upsert", "admin_people", { user_id: A }]);
-    expect(await stoppedEmails(fakeDb(s))).toEqual(new Set([A]));
-    expect(await stoppedEmails(fakeDb(s), [B])).toEqual(new Set());
+    expect(Array.from((await stoppedEmails(fakeDb(s)))!.keys())).toEqual([A]);
+    expect((await stoppedEmails(fakeDb(s), [B]))!.size).toBe(0);
   });
   it("says when it couldn't save, and is unsure when it can't read", async () => {
     const s = fake({ broken: ["admin_people"] });

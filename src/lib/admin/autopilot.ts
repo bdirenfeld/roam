@@ -8,6 +8,8 @@ import { ADMIN_USER_IDS } from "@/lib/adminView";
 import { loadAdmin } from "./load";
 import { STOPS, buildModel, nextStep, type Model } from "./model";
 import { autoReady, bestWay, duds } from "./kinds";
+import { brakeReason } from "./brake";
+import { checkBounces } from "./bounces";
 import { subjectOf } from "./email";
 import { sendEmail, sendNotes, type Wanted } from "./send";
 import { MOST, type By } from "./shown";
@@ -15,7 +17,7 @@ import { MOST, type By } from "./shown";
 export * from "./kinds";
 
 type Admin = ReturnType<typeof createAdminClient>;
-const KEY = "autopilot";
+const KEY = "autopilot", STOPPED = "autopilot_stopped";
 /** The most emails one run sends (the mail service allows 100 a day); the rest go the next day. */
 export const EMAILS_A_RUN = 50;
 export type Auto = Wanted & { by: By };
@@ -38,20 +40,36 @@ export async function autopilotOn(db: Admin): Promise<boolean> {
   const { data, error } = await db.from("admin_settings").select("value").eq("key", KEY).maybeSingle();
   return !error && data?.value === true;
 }
-export async function setAutopilot(db: Admin, on: boolean): Promise<boolean> {
-  const { error } = await db.from("admin_settings").upsert({ key: KEY, value: on, updated_at: new Date().toISOString() });
+/** Why it stopped itself and when, until it is switched on again. */
+export interface Stopped { reason: string; at: string }
+export async function autopilotStopped(db: Admin): Promise<Stopped | null> {
+  const { data, error } = await db.from("admin_settings").select("value").eq("key", STOPPED).maybeSingle();
+  const v = error ? null : (data?.value as Partial<Stopped> | null);
+  return v && typeof v.reason === "string" && typeof v.at === "string" ? { reason: v.reason, at: v.at } : null;
+}
+export async function setAutopilot(db: Admin, on: boolean, why: string | null = null): Promise<boolean> {
+  const now = new Date().toISOString();
+  // Switched on by hand: the old reason goes. Stopped by itself: the reason is kept.
+  const { error } = await db.from("admin_settings").upsert([{ key: KEY, value: on, updated_at: now }, ...(on || why ? [{ key: STOPPED, value: why ? { reason: why, at: now } : false, updated_at: now }] : [])]);
   if (error) console.error("[Roam] autopilot:", error.message);
   return !error;
 }
 
-export interface AutoRun { on: boolean; sent: Record<string, number>; failed: string[] }
+export interface AutoRun { on: boolean; sent: Record<string, number>; failed: string[]; /** It switched itself off, and why. */ stopped?: string }
 /** One run: nothing when it is off. The same rules as his own yes (lib/admin/send): never the blocked, never the same message twice. */
 export async function runAutopilot(db: Admin): Promise<AutoRun> {
   const run: AutoRun = { on: await autopilotOn(db), sent: {}, failed: [] };
   if (!run.on) return run;
+  // First what became of yesterday's emails, so a bounce counts before anything else goes.
+  await checkBounces(db, process.env.RESEND_API_KEY);
   const all = await loadAdmin(db);
   if (!all) throw new Error("couldn't load the people");
-  const lists = autoList(buildModel(all.snapshot, all.today, ADMIN_USER_IDS));
+  const m = buildModel(all.snapshot, all.today, ADMIN_USER_IDS), why = brakeReason(m);
+  if (why) {
+    if (!(await setAutopilot(db, false, why))) throw new Error("couldn't switch off");
+    return { ...run, on: false, stopped: why };
+  }
+  const lists = autoList(m);
   let emails = 0;
   for (const [step, list] of Object.entries(lists)) {
     let n = 0, bad = false;

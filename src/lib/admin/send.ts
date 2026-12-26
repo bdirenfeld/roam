@@ -89,5 +89,7 @@ export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promis
     return no(FAILED, 502);
   }
   await db.from("admin_messages").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", m.id);
+  // Kept apart: before migration 046 there is nowhere to put it, and the email has gone either way.
+  if (sent.id) await db.from("admin_messages").update({ mail_id: sent.id }).eq("id", m.id);
   return { sent: [m.id] };
 }

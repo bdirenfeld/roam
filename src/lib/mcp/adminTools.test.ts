@@ -11,7 +11,7 @@ import { adminTools } from "./adminTools";
 import { callTool, toolList } from "./tools";
 
 const ME = ADMIN_USER_IDS[0], T = "2026-12-24", uid = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
-const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note"];
+const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot"];
 const [ANA, BO, CY, DI, EVE] = [1, 2, 3, 4, 5].map(uid);
 const plan = (n: number, owner: string, start: string, o: object = {}) => trip({ id: `${n}2222222-2222-4222-8222-222222222222`, owner, title: `Trip ${n}`, start, end: start.slice(0, 8) + "28", days: 5, filled: 1, ...o });
 
@@ -39,11 +39,11 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("who has the admin tools", () => {
-  it("the owner has all eleven, and an app is told which ones change something", () => {
+  it("the owner has all twelve, and an app is told which ones change something", () => {
     const mine = toolList(ME).filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(mine.map((t) => t.name).sort()).toEqual([...NAMES].sort());
-    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_block", "admin_note", "admin_send"]);
-    expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_block", "admin_send"]);
+    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_note", "admin_send"]);
+    expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_send"]);
   });
   it("nobody else is shown one, and their list is the trip tools exactly", () => {
     for (const id of [ANA, "", null, undefined]) expect(adminTools(id)).toEqual([]);
@@ -183,6 +183,24 @@ describe("sending", () => {
     expect((await raw("admin_send", { people: ["Ana"], message: "Hi" })).text).toMatch(/2 match\. Ask which/);
     expect((await raw("admin_send", { people: [ANA], message: "x".repeat(2001) })).isError).toBe(true);
     expect((await raw("admin_send", { people: [ANA], step: "Plan" })).isError).toBe(true);
+  });
+});
+
+describe("the Autopilot switch", () => {
+  it("reads without changing anything, and switches only after the yes", async () => {
+    const read = await ask("admin_autopilot");
+    expect(read).toMatchObject({ changed: false, on: false, stopped_itself: null, paused_messages: [] });
+    const kinds = read.people as Record<string, number>;
+    expect(kinds.Stuck + kinds["Leave alone"] + kinds["Not a customer"]).toBeGreaterThan(0);
+    expect(read.confirm).toBeUndefined();
+    const p = await ask("admin_autopilot", { on: true });
+    expect(p).toMatchObject({ changed: false, would_switch: "on", confirm: expect.any(String) });
+    expect((await ask("admin_autopilot", { on: true, confirm: "nope" })).changed).toBe(false);
+    expect(writes(s)).toEqual([]);
+    expect(await ask("admin_autopilot", { on: true, confirm: p.confirm })).toMatchObject({ changed: true, on: true });
+    expect(writes(s)).toMatchObject([["upsert", "admin_settings", [{ key: "autopilot", value: true }, { key: "autopilot_stopped", value: false }]]]);
+    // Already on: nothing to do, and no code.
+    expect(await ask("admin_autopilot", { on: true })).toMatchObject({ changed: false, on: true });
   });
 });
 

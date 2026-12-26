@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fake, fakeDb, writes } from "@/components/admin/fakeDb";
 import { madeUp } from "@/components/admin/fixture";
 import { ADMIN_USER_IDS } from "@/lib/adminView";
-import { AWAY_DAYS, EMAILS_A_RUN, WAIT_DAYS, autoList, autoReady, autopilotOn, bestWay, runAutopilot, setAutopilot } from "./autopilot";
+import { AWAY_DAYS, EMAILS_A_RUN, WAIT_DAYS, autoList, autoReady, autopilotOn, autopilotStopped, bestWay, runAutopilot, setAutopilot } from "./autopilot";
 import { sendEmail } from "./send";
 
 // No email leaves a test: the one function that sends is stood in for.
@@ -25,7 +25,7 @@ function snap(): Snapshot {
 }
 let n = 0;
 const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`;
-beforeEach(() => { n = 0; vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(`${TODAY}T15:00:00Z`)); });
+beforeEach(() => { n = 0; vi.mocked(sendEmail).mockClear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(`${TODAY}T15:00:00Z`)); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("what autopilot would send", () => {
@@ -125,5 +125,31 @@ describe("a dud", () => {
     const lists = autoList(buildModel(s, TODAY, []), id);
     expect(lists.Plan).toBeUndefined();
     expect(Object.keys(lists).length).toBeGreaterThan(0);
+  });
+});
+
+describe("the brake", () => {
+  it("switches Autopilot off, keeps why, and sends nothing", async () => {
+    const snapshot = snap(), who = snapshot.people.filter((p) => p.in).slice(0, 40);
+    snapshot.messages = who.map((p, i) => ({ id: `b${i}`, user: p.id, trip: null, step: "Plan", channel: "email", body: "x", status: "sent", on: "2026-12-22T10:00:00Z", read: false }));
+    const s = fake({ snapshot, tables: { admin_settings: [{ key: "autopilot", value: true }], admin_people: who.slice(0, 5).map((p) => ({ user_id: p.id, no_email_at: "2026-12-23T10:00:00Z", bounced_at: "2026-12-23T10:00:00Z" })) } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const ran = await runAutopilot(fakeDb(s));
+    expect(ran).toMatchObject({ on: false, sent: {}, stopped: "5 of 40 emails bounced this week" });
+    expect(vi.mocked(sendEmail)).not.toHaveBeenCalled();
+    expect(writes(s).filter((l) => l[1] === "admin_messages")).toEqual([]);
+    const saved = writes(s).filter((l) => l[1] === "admin_settings").flatMap((l) => l[2] as { key: string; value: unknown }[]);
+    expect(saved).toMatchObject([{ key: "autopilot", value: false }, { key: "autopilot_stopped", value: { reason: "5 of 40 emails bounced this week" } }]);
+  });
+  it("says why it stopped until it is switched on again", async () => {
+    const s = fake();
+    expect(await autopilotStopped(fakeDb(s))).toBeNull();
+    await setAutopilot(fakeDb(s), false, "3 of 40 emails bounced this week");
+    s.tables.admin_settings = s.tables.admin_settings.filter((r) => r.key === "autopilot_stopped");
+    expect(await autopilotStopped(fakeDb(s))).toMatchObject({ reason: "3 of 40 emails bounced this week" });
+    s.tables.admin_settings = [];
+    await setAutopilot(fakeDb(s), true);
+    s.tables.admin_settings = s.tables.admin_settings.filter((r) => r.key === "autopilot_stopped");
+    expect(await autopilotStopped(fakeDb(s))).toBeNull();
   });
 });

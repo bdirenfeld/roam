@@ -17,7 +17,7 @@ beforeEach(() => { s.db = fakeDb(f); f.log = []; });
 describe("the connector, as the owner and as anyone else (24 Dec 2026)", () => {
   it("lists the admin tools, and says they exist, for the owner's token only", async () => {
     const tools = async () => ((await rpc("tools/list")).result.tools as { name: string }[]).filter((t) => t.name.startsWith("admin_")).length;
-    s.user = ADMIN_USER_IDS[0]; expect(await tools()).toBe(11);
+    s.user = ADMIN_USER_IDS[0]; expect(await tools()).toBe(12);
     expect((await rpc("initialize")).result.instructions).toContain("admin_today");
     s.user = THEM; expect(await tools()).toBe(0);
     expect((await rpc("initialize")).result.instructions).not.toContain("admin_");

@@ -31,18 +31,22 @@ export async function stopEmails(db: Admin, userId: string): Promise<boolean> {
   if (error) console.error("[Roam] stop emails:", error.message);
   return !error;
 }
-/** Who asked for no emails, among these people or everyone. Null when it can't be read: unsure is not a reason to email someone. */
-export async function stoppedEmails(db: Admin, ids?: string[]): Promise<Set<string> | null> {
-  const out = new Set<string>();
+export interface Stop { /** When they asked, or their email bounced. */ at: string; /** Set when it was a bounce or a spam complaint (migration 046). */ bounced: string | null }
+/** Who is not to be emailed, among these people or everyone. Null when it can't be read: unsure is not a reason to email someone. */
+export async function stoppedEmails(db: Admin, ids?: string[]): Promise<Map<string, Stop> | null> {
+  const out = new Map<string, Stop>(), COLS = "user_id, no_email_at, bounced_at";
+  const add = (rows: { user_id?: unknown; no_email_at?: unknown; bounced_at?: unknown }[] | null) => { for (const r of rows ?? []) out.set(r.user_id as string, { at: String(r.no_email_at), bounced: (r.bounced_at as string | null) ?? null }); };
   if (ids) {
     // A few people at most (one email, or one list of 200): one read.
-    const { data, error } = await db.from("admin_people").select("user_id, no_email_at").in("user_id", ids).not("no_email_at", "is", null);
-    return error ? null : new Set((data ?? []).map((r) => r.user_id as string));
+    const { data, error } = await db.from("admin_people").select(COLS).in("user_id", ids).not("no_email_at", "is", null);
+    if (error) return null;
+    add(data);
+    return out;
   }
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from("admin_people").select("user_id, no_email_at").not("no_email_at", "is", null).order("user_id").range(from, from + 999);
+    const { data, error } = await db.from("admin_people").select(COLS).not("no_email_at", "is", null).order("user_id").range(from, from + 999);
     if (error) return null;
-    for (const r of data ?? []) out.add(r.user_id as string);
+    add(data);
     if ((data ?? []).length < 1000) return out;
   }
 }

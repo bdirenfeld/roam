@@ -47,6 +47,37 @@ describe("the admin", () => {
     render(<AdminApp snapshot={snapshot} today={T} leaveOut={NONE} waiting={0} autopilot />);
     expect(screen.getByRole("switch", { name: "Autopilot" }).getAttribute("aria-checked")).toBe("true");
   });
+  it("says why Autopilot stopped itself, until it is switched on", () => {
+    render(<AdminApp snapshot={snapshot} today={T} leaveOut={NONE} waiting={0} stopped={{ reason: "3 of 40 emails bounced this week", at: "2026-12-23T14:00:00Z" }} />);
+    const box = within(document.querySelector<HTMLElement>("#need")!);
+    expect(box.getByText("Autopilot stopped itself 23 Dec: 3 of 40 emails bounced this week")).toBeTruthy();
+    fireEvent.click(box.getByRole("switch", { name: "Autopilot" }));
+    expect(box.queryByText(/stopped itself/)).toBeNull();
+  });
+  it("counts who Autopilot would write to, leave alone and never write to", () => {
+    show();
+    const line = document.querySelector<HTMLElement>("#need .ak")!.textContent!, n = line.match(/[\d,]+/g)!.map((x) => +x.replace(",", ""));
+    expect(line).toMatch(/^Write to [\d,]+Leave alone [\d,]+Not a customer [\d,]+$/);
+    expect(n.reduce((a, b) => a + b, 0)).toBe(snapshot.people.length);
+  });
+  it("a swipe or an arrow key turns a tile's view to the next tile, and the dots say which", () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: /^New people/ }));
+    const card = () => within(document.querySelector<HTMLElement>(".over")!), on = () => card().getAllByRole("button", { pressed: true }).map((b) => b.getAttribute("aria-label")).filter((x) => ["New people", "Used Roam", "Came back", "New customers"].includes(x ?? ""));
+    expect(on()).toEqual(["New people"]);
+    const sw = document.querySelector<HTMLElement>(".over .sw")!;
+    fireEvent.touchStart(sw, { touches: [{ clientX: 300, clientY: 200 }] });
+    fireEvent.touchEnd(sw, { changedTouches: [{ clientX: 120, clientY: 210 }] });
+    expect(on()).toEqual(["Used Roam"]);
+    // Scrolling the list is not a swipe.
+    fireEvent.touchStart(sw, { touches: [{ clientX: 300, clientY: 400 }] });
+    fireEvent.touchEnd(sw, { changedTouches: [{ clientX: 220, clientY: 100 }] });
+    expect(on()).toEqual(["Used Roam"]);
+    fireEvent.keyDown(document, { key: "ArrowLeft" });
+    expect(on()).toEqual(["New people"]);
+    fireEvent.click(card().getByRole("button", { name: "New customers" }));
+    expect(on()).toEqual(["New customers"]);
+  });
   it("Not now is saved, and stays put when the save fails", async () => {
     show();
     fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".sk")).find((b) => b.textContent!.startsWith("Plan"))!);

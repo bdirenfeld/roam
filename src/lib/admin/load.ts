@@ -67,7 +67,7 @@ export async function loadAdmin(db: Admin): Promise<AdminData | null> {
   const snapshot = { ...addTracking(data as Snapshot, after), alerts };
   if (!stops) missing.push("who asked for no emails");
   // Unsure counts as asked: the Email choice goes until it can be read again.
-  for (const p of snapshot.people) { p.lives = where.get(p.id); p.noEmail = !stops || stops.has(p.id); }
+  for (const p of snapshot.people) { p.lives = where.get(p.id); const stop = stops?.get(p.id); p.noEmail = !stops || !!stop; p.stoppedOn = stop?.at ?? null; p.bouncedOn = stop?.bounced ?? null; }
   for (const t of snapshot.trips) t.ship = ships.has(t.id);
   return { snapshot, today, waiting: conversations((help.data ?? []) as HelpRow[]).filter((c) => c.waiting), missing };
 }

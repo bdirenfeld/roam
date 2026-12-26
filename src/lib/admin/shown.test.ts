@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { person, snap, trip } from "@/components/admin/fixture";
 import { buildModel, type Snapshot } from "./model";
-import { approvable, dollars, exact, metric, nextText, onText, peopleOrder, planText, waysTo } from "./shown";
+import { approvable, dollars, exact, metric, nextMetric, nextText, onText, peopleOrder, planText, swiped, waysTo } from "./shown";
 
 const T = "2026-12-24", model = (s: Snapshot) => buildModel(s, T, []);
 const stuck = (id: string, name: string, start: string) => ({ p: person({ id, name }), t: trip({ id: `t${id}`, owner: id, start, end: start, days: 5, filled: 1 }) });
@@ -41,5 +41,21 @@ describe("the lines behind a graph", () => {
   it("a percentage never goes past 100", async () => {
     const { axis } = await import("./shown");
     for (let t = 0; t <= 100; t++) expect(axis(t, 100).pop()).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("turning to the next tile", () => {
+  it("a swipe left goes on, right goes back, and a scroll or a tap does nothing", () => {
+    expect(swiped(-80, 10)).toBe(1);
+    expect(swiped(80, -10)).toBe(-1);
+    expect(swiped(-40, 0)).toBe(0);
+    expect(swiped(-80, 60)).toBe(0);
+    expect(swiped(0, 200)).toBe(0);
+  });
+  it("goes round the four tiles", () => {
+    expect(nextMetric("New people", 1)).toBe("Used Roam");
+    expect(nextMetric("New people", -1)).toBe("New customers");
+    expect(nextMetric("New customers", 1)).toBe("New people");
+    expect(nextMetric("Used Roam", 2)).toBe("New customers");
   });
 });
