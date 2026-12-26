@@ -112,6 +112,11 @@ describe("the switch and the daily run", () => {
     const mailed = vi.mocked(sendEmail).mock.calls.map((c) => c[2]!);
     expect(mailed.length).toBe(EMAILS_A_RUN);
     expect(mailed.every((x) => mails.some((y) => y.userId === x.userId) && x.userId !== ADMIN_USER_IDS[0] && !!x.subject)).toBe(true);
+    // The day's 50 are whoever was in Roam most lately, whatever step they are at: nobody left for tomorrow was in more lately.
+    const m = buildModel(s.snapshot!, TODAY, ADMIN_USER_IDS), seen = (u: unknown) => { const p = m.byId.get(u as string)!; return p.last ?? p.joined; };
+    const got = new Set(mailed.map((x) => x.userId)), oldest = mailed.map((x) => seen(x.userId)).sort()[0];
+    expect(mails.filter((x) => !got.has(x.userId)).every((x) => seen(x.userId) <= oldest)).toBe(true);
+    expect(new Set(mailed.map((x) => x.step)).size).toBeGreaterThan(1);
   });
 });
 

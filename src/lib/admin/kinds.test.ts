@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { madeUp } from "@/components/admin/fixture";
-import { buildModel, type Person, type SnapMessage } from "./model";
+import { person, snap } from "@/components/admin/fixture";
+import { buildModel, firstName, type Person, type SnapMessage } from "./model";
 import { DEAD_DAYS, DUD_SENT, GAP_DAYS, KINDS, WAIT_DAYS, duds, kindOf, kinds } from "./kinds";
 
 const TODAY = "2026-12-24", ago = (n: number) => new Date(Date.parse(TODAY) - n * 86400000).toISOString().slice(0, 10);
@@ -62,4 +63,43 @@ describe("a message that brings nobody back", () => {
     const m = sent(DUD_SENT, 0);
     expect(duds({ ...m, tracked: false })).toEqual([]);
   });
+});
+
+describe("the owner's own and family accounts", () => {
+  const OWNER = person({ id: "me", name: "Brennan Direnfeld", email: "owner@example.com" });
+  const who = (name: string | null, email: string) => buildModel(snap([OWNER, person({ id: "x", name, email, joined: "2026-09-01", active: ["2026-09-02"] })]), TODAY, ["me"]).people[0];
+  it("anyone carrying the owner's family name, in their name or address, is not a customer", () => {
+    for (const [name, email] of [["Sai Direnfeld", "sai@example.com"], [null, "samdirenfeld@example.com"], [null, "brennan@direnfeld.com"], ["Test DIRENFELD", "t@example.com"]] as const) {
+      const p = who(name, email);
+      expect(p.own).toBe(true);
+      expect(kindOf(p, TODAY)).toBe("Not a customer");
+    }
+  });
+  it("and nobody else is, however short or common the owner's name", () => {
+    expect(who("Mike Scarland", "mike@example.com").own).toBe(false);
+    expect(kindOf(who("Mike Scarland", "mike@example.com"), TODAY)).toBe("Stuck");
+    const short = buildModel(snap([person({ id: "me", name: "Ann Chen" }), person({ id: "x", name: "Olivia Chen" })]), TODAY, ["me"]).people[0];
+    expect(short.own).toBe(false);
+    // With no owner left out, nobody is family.
+    expect(buildModel(snap([person({ id: "x", name: "Sai Direnfeld" })]), TODAY, []).people[0].own).toBe(false);
+  });
+});
+
+describe("the first name in a greeting", () => {
+  it("is a person's, never a business's, a household's or a login's", () => {
+    expect(firstName({ label: "Olivia Chen" })).toBe("Olivia");
+    expect(firstName({ label: "Fara" })).toBe("Fara");
+    for (const label of ["Willowridge Manor", "Smith Family", "Sunset Travel", "Acme Tours Ltd", "roam-roan", "ssabo-admin", "olivia@example.com", "349481315"]) expect(firstName({ label })).toBe("there");
+  });
+});
+
+describe("at 10,000 people", () => {
+  it("everyone still gets one kind, and nobody is on two lists", async () => {
+    const { autoList } = await import("./autopilot");
+    const m = buildModel(madeUp(10000, TODAY), TODAY, []), n = kinds(m), all = Object.values(autoList(m)).flat();
+    expect(m.people.length).toBe(10000);
+    expect(KINDS.reduce((a, k) => a + n[k], 0)).toBe(10000);
+    expect(new Set(all.map((x) => x.userId)).size).toBe(all.length);
+    expect(all.every((x) => kindOf(m.byId.get(x.userId as string)!, TODAY) === "Stuck")).toBe(true);
+  }, 60000);
 });

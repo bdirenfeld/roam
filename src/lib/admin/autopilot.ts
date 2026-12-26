@@ -22,6 +22,7 @@ const KEY = "autopilot", STOPPED = "autopilot_stopped";
 export const EMAILS_A_RUN = 50;
 export type Auto = Wanted & { by: By };
 
+const lastSeen = (p: { last: string | null; joined: string } | undefined): string => p?.last ?? p?.joined ?? "";
 /** What autopilot would send right now, step by step. 200 a step at most each run; the rest go the next day. */
 export function autoList(m: Model, newId: () => string = randomUUID): Record<string, Auto[]> {
   const out: Record<string, Auto[]> = {};
@@ -29,7 +30,8 @@ export function autoList(m: Model, newId: () => string = randomUUID): Record<str
   for (const step of STOPS) {
     // Its message brings almost nobody back: not sent until the words change.
     if (off.includes(step)) continue;
-    const rows = m.people.filter((p) => p.why === step && autoReady(p, m.today)).slice(0, MOST);
+    // Whoever was in Roam most lately first: they are the likeliest to come back.
+    const rows = m.people.filter((p) => p.why === step && autoReady(p, m.today)).sort((a, b) => lastSeen(b).localeCompare(lastSeen(a))).slice(0, MOST);
     if (rows.length) out[step] = rows.map((p) => { const s = nextStep(p, m.today)!; return { id: newId(), userId: p.id, tripId: p.main?.id ?? null, step, subject: subjectOf(p, step), body: s.message, wording: s.wording, by: bestWay(p, m.today)! }; });
   }
   return out;
@@ -70,7 +72,8 @@ export async function runAutopilot(db: Admin): Promise<AutoRun> {
     return { ...run, on: false, stopped: why };
   }
   const lists = autoList(m);
-  let emails = 0;
+  // The day's emails go to whoever was in Roam most lately, whatever step they are at; the rest go tomorrow.
+  const mailNow = new Set(Object.values(lists).flat().filter((x) => x.by === "email").sort((a, b) => lastSeen(m.byId.get(b.userId as string)).localeCompare(lastSeen(m.byId.get(a.userId as string)))).slice(0, EMAILS_A_RUN).map((x) => x.id));
   for (const [step, list] of Object.entries(lists)) {
     let n = 0, bad = false;
     for (const by of ["app", "ai"] as const) {
@@ -83,9 +86,7 @@ export async function runAutopilot(db: Admin): Promise<AutoRun> {
       // 409: somebody else sent them first. Anything else didn't go, and tomorrow tries again.
       else if (out.status !== 409) bad = true;
     }
-    for (const x of list.filter((r) => r.by === "email")) {
-      if (emails >= EMAILS_A_RUN) break;
-      emails++;
+    for (const x of list.filter((r) => r.by === "email" && mailNow.has(r.id))) {
       const out = await sendEmail(db, "", x);
       if ("sent" in out) n++;
       else if (out.status !== 409) bad = true;

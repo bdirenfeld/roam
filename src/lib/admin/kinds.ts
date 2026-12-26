@@ -33,9 +33,9 @@ export function bestWay(p: Person, today: string): By | null {
   return ways.includes("email") ? "email" : ways.includes("app") ? "app" : null;
 }
 
-/** One kind each. Not a real customer; real, but a message now would annoy or do nothing; or stuck. */
+/** One kind each. Not a real customer (the owner's own and family accounts included); real, but a message now would annoy or do nothing; or stuck. */
 export function kindOf(p: Person, today: string): Kind {
-  if (p.suspicion || TEST.test(p.label) || TEST.test(p.main?.name ?? "") || (!p.in && daysBetween(p.joined, today) > DEAD_DAYS)) return "Not a customer";
+  if (p.own || p.suspicion || TEST.test(p.label) || TEST.test(p.main?.name ?? "") || (!p.in && daysBetween(p.joined, today) > DEAD_DAYS)) return "Not a customer";
   const leaving = !!p.main?.start && p.main.start >= today && daysBetween(today, p.main.start) < SOON_DAYS;
   // Heard from Roam and hasn't been back since: nothing more until they come back by themselves.
   const ignored = p.messages.some((x) => (p.last ?? "") <= x.on.slice(0, 10)), lately = p.messages.some((x) => daysBetween(x.on.slice(0, 10), today) < GAP_DAYS);

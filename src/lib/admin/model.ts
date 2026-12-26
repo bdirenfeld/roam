@@ -51,6 +51,7 @@ export interface Person extends SnapPerson {
   label: string; trips: Trip[]; last: string | null; sample: boolean; guestOn: string | null; paid: boolean;
   why: Why; main: Trip | null; reached: number; worked: string[]; suspicion: string | null; skip: boolean; messages: SnapMessage[]; messaged: SnapMessage | null;
   /** Wrote in Help and Brennan hasn't marked it done: theirs is his to answer. */ wrote: boolean;
+  /** The owner's own second account or family: carries the owner's family name. Autopilot never writes to them. */ own: boolean;
   /** The trip they are on today, their own or one they are a guest on. */
   now: SnapTrip | null;
 }
@@ -130,16 +131,22 @@ function reachedOf(p: Person, today: string): number {
 const maxOf = (days: (string | null | undefined)[]) => days.reduce<string | null>((a, b) => (b && (!a || b > a) ? b : a), null);
 
 /** Brennan's own account is left out: these are the people using Roam. */
+/** The owners' family names, from their own accounts. Short ones are left out: too many strangers share them. */
+export const familyNames = (owners: { name: string | null }[]): string[] => owners.map((o) => (o.name ?? "").trim().split(/\s+/).pop()!.toLowerCase()).filter((w) => /^[a-z]{5,}$/.test(w));
+/** Carries an owner's family name, in their name or their email address. */
+export const isOwn = (p: { name: string | null; email: string | null }, family: readonly string[]): boolean =>
+  family.some((f) => (p.name ?? "").toLowerCase().split(/[^a-z]+/).includes(f) || (p.email ?? "").toLowerCase().includes(f));
 export function buildModel(s: Snapshot, today: string, leaveOut: readonly string[]): Model {
   const out = new Set(leaveOut), byId = new Map<string, Person>(), titles = new Map(s.trips.map((t) => [t.id, t]));
   const guest = new Map(s.guests.map((g) => [g.user, titles.get(g.trip)?.title ?? "a trip"]));
   const sales = s.sales.filter((x) => !out.has(x.user)), paid = new Set(sales.map((x) => x.user));
+  const family = familyNames(s.people.filter((p) => out.has(p.id)));
   for (const p of s.people) {
     if (out.has(p.id)) continue;
     const label = p.name || p.email || "Someone";
     const suspicion = p.blocked ? "Blocked" : p.flag === "cleared" ? null : p.flag === "flagged" ? "Flagged by you"
       : RUDE.test(label) || RUDE.test(p.email ?? "") ? "Offensive name" : THROWAWAY.test(p.email ?? "") ? "Throwaway email address" : null;
-    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false, wrote: false, messages: [], messaged: null, now: null, alerts: [] });
+    byId.set(p.id, { ...p, label, suspicion, trips: [], last: maxOf(p.active), sample: false, guestOn: guest.get(p.id) ?? null, paid: paid.has(p.id), why: "Doing well", main: null, reached: 0, worked: [], skip: false, wrote: false, own: isOwn(p, family), messages: [], messaged: null, now: null, alerts: [] });
   }
   const trips: Trip[] = [];
   for (const t of s.trips) {
@@ -242,7 +249,9 @@ export function stateOf(p: Person): { text: string; act: boolean } {
 }
 
 const SITE = "https://planwithroam.com";
-export const firstName = (p: Person) => (/^[A-Z][a-z]+( |$)/.test(p.label) ? p.label.split(" ")[0] : "there");
+/** A business, a household or a shared login: no first name to use. */
+const NOT_A_PERSON = /\b(manor|inc|ltd|llc|corp|company|travel|tours?|hotel|house|family|group|team|club|studio|agency|services?|admin|office|info)\b/i;
+export const firstName = (p: Pick<Person, "label">) => (/^[A-Z][a-z]+( |$)/.test(p.label) && !NOT_A_PERSON.test(p.label) ? p.label.split(" ")[0] : "there");
 const toGo = (t: Trip, today: string) => (t.start ? awayIn(t, today).replace(/^in /, "").replace("tomorrow", "1 day") + " to " : "");
 /** Why they are stuck and what to say to them, in the wording this person gets (A or B). Null when there is nothing to say. */
 export function nextStep(p: Person, today: string, wording: Wording = wordingFor(p.id, p.why)): { because: string; message: string; do: string; wording: Wording } | null {
