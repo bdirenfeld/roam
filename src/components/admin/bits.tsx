@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, useRef } from "react";
+import { swiped } from "@/lib/admin/shown";
 
 /** Wide enough for the list and the panel side by side. Null until the browser says. */
 export function useWide(): boolean | null {
@@ -53,7 +54,8 @@ export function DayBar({ days, filled }: { days: number; filled: number }) {
 }
 
 /** A box over the page: tap outside, ✕ or Escape closes it. */
-export function Over({ label, onClose, children }: { label: string; onClose: () => void; children: ReactNode }) {
+export function Over({ label, onClose, children, swipe }: { label: string; onClose: () => void; children: ReactNode; /** A swipe anywhere in the box: 1 on, -1 back (lib/admin/shown `swiped`). */ swipe?: (by: number) => void }) {
+  const from = useRef<[number, number] | null>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopImmediatePropagation(); onClose(); } };
     document.addEventListener("keydown", k, true);
@@ -67,7 +69,9 @@ export function Over({ label, onClose, children }: { label: string; onClose: () 
   }, []);
   return (
     <div className="over" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="card" role="dialog" aria-modal="true" aria-label={label}><Shut onClick={onClose} />{children}</div>
+      <div className={swipe ? "card sw" : "card"} role="dialog" aria-modal="true" aria-label={label}
+        onTouchStart={swipe && ((e) => { from.current = [e.touches[0].clientX, e.touches[0].clientY]; })}
+        onTouchEnd={swipe && ((e) => { const a = from.current, t = e.changedTouches[0]; from.current = null; const by = a ? swiped(t.clientX - a[0], t.clientY - a[1]) : 0; if (by) swipe(by); })}><Shut onClick={onClose} />{children}</div>
     </div>
   );
 }

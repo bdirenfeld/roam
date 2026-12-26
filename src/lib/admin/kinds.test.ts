@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { madeUp } from "@/components/admin/fixture";
 import { person, snap } from "@/components/admin/fixture";
 import { buildModel, firstName, type Person, type SnapMessage } from "./model";
-import { DEAD_DAYS, DUD_SENT, GAP_DAYS, KINDS, WAIT_DAYS, duds, kindOf, kinds } from "./kinds";
+import { DEAD_DAYS, DUD_SENT, EMAILS_A_RUN, GAP_DAYS, KINDS, WAIT_DAYS, bestWay, duds, kindOf, kinds, nextBatch, nextRun, runText } from "./kinds";
 
 const TODAY = "2026-12-24", ago = (n: number) => new Date(Date.parse(TODAY) - n * 86400000).toISOString().slice(0, 10);
 const model = () => buildModel(madeUp(300, TODAY), TODAY, []);
@@ -102,4 +102,23 @@ describe("at 10,000 people", () => {
     expect(new Set(all.map((x) => x.userId)).size).toBe(all.length);
     expect(all.every((x) => kindOf(m.byId.get(x.userId as string)!, TODAY) === "Stuck")).toBe(true);
   }, 60000);
+});
+
+describe("the line under the switch", () => {
+  it("the next run is today's if it hasn't started, else tomorrow's, and is said in Toronto time", () => {
+    expect(nextRun(new Date("2026-12-26T01:36:00Z")).toISOString()).toBe("2026-12-26T14:00:00.000Z");
+    expect(nextRun(new Date("2026-12-26T14:00:00Z")).toISOString()).toBe("2026-12-27T14:00:00.000Z");
+    expect(nextRun(new Date("2026-12-31T20:00:00Z")).toISOString()).toBe("2027-01-01T14:00:00.000Z");
+    expect(runText(new Date("2026-12-26T14:00:00Z"))).toBe("26 Dec, 9–10 am");
+    // In summer Toronto is an hour nearer.
+    expect(runText(new Date("2026-07-04T14:00:00Z"))).toBe("4 Jul, 10–11 am");
+    expect(runText(new Date("2026-07-04T15:00:00Z"))).toBe("4 Jul, 11 am–12 pm");
+  });
+  it("counts who the next run writes to: the stuck, with only so many emails", () => {
+    const m = model(), stuck = m.people.filter((p) => kindOf(p, TODAY) === "Stuck"), mail = stuck.filter((p) => bestWay(p, TODAY) === "email").length;
+    expect(mail).toBeGreaterThan(EMAILS_A_RUN);
+    expect(nextBatch(m)).toBe(stuck.length - mail + EMAILS_A_RUN);
+    const few = buildModel(madeUp(20, TODAY), TODAY, []);
+    expect(nextBatch(few)).toBe(few.people.filter((p) => kindOf(p, TODAY) === "Stuck").length);
+  });
 });

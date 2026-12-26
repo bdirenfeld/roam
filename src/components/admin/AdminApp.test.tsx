@@ -54,6 +54,19 @@ describe("the admin", () => {
     fireEvent.click(box.getByRole("switch", { name: "Autopilot" }));
     expect(box.queryByText(/stopped itself/)).toBeNull();
   });
+  it("on, says when the next run is, how many it writes to and what the last one did; off, says none of it", () => {
+    render(<AdminApp snapshot={snapshot} today={T} leaveOut={NONE} waiting={0} autopilot next="2026-12-26T14:00:00.000Z" last={{ at: "2026-12-25T14:03:00Z", sent: 12, failed: 1 }} />);
+    const line = () => document.querySelector<HTMLElement>("#need .ak.on")?.textContent ?? null;
+    expect(line()).toMatch(/^Next run 26 Dec, 9–10 am: [\d,]+ peopleLast run 25 Dec: 12 sent, 1 didn’t go$/);
+    fireEvent.click(screen.getByRole("switch", { name: "Autopilot" }));
+    expect(line()).toBeNull();
+  });
+  it("switched on, says straight away when it first runs", () => {
+    show();
+    expect(document.querySelector("#need .ak.on")).toBeNull();
+    fireEvent.click(screen.getByRole("switch", { name: "Autopilot" }));
+    expect(document.querySelector<HTMLElement>("#need .ak.on")!.textContent).toMatch(/^Next run \d+ \w+, \d+( am)?–\d+ [ap]m: [\d,]+ people$/);
+  });
   it("counts who Autopilot would write to, leave alone and never write to", () => {
     show();
     const line = document.querySelector<HTMLElement>("#need .ak")!.textContent!, n = line.match(/[\d,]+/g)!.map((x) => +x.replace(",", ""));
@@ -65,7 +78,7 @@ describe("the admin", () => {
     fireEvent.click(screen.getByRole("button", { name: /^New people/ }));
     const card = () => within(document.querySelector<HTMLElement>(".over")!), on = () => card().getAllByRole("button", { pressed: true }).map((b) => b.getAttribute("aria-label")).filter((x) => ["New people", "Used Roam", "Came back", "New customers"].includes(x ?? ""));
     expect(on()).toEqual(["New people"]);
-    const sw = document.querySelector<HTMLElement>(".over .sw")!;
+    const sw = document.querySelector<HTMLElement>(".over .card")!;
     fireEvent.touchStart(sw, { touches: [{ clientX: 300, clientY: 200 }] });
     fireEvent.touchEnd(sw, { changedTouches: [{ clientX: 120, clientY: 210 }] });
     expect(on()).toEqual(["Used Roam"]);

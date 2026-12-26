@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fake, fakeDb, writes } from "@/components/admin/fakeDb";
 import { madeUp } from "@/components/admin/fixture";
 import { ADMIN_USER_IDS } from "@/lib/adminView";
-import { AWAY_DAYS, EMAILS_A_RUN, WAIT_DAYS, autoList, autoReady, autopilotOn, autopilotStopped, bestWay, runAutopilot, setAutopilot } from "./autopilot";
+import { AWAY_DAYS, EMAILS_A_RUN, WAIT_DAYS, autoList, autoReady, autopilotLast, autopilotOn, autopilotStopped, bestWay, runAutopilot, setAutopilot } from "./autopilot";
 import { sendEmail } from "./send";
 
 // No email leaves a test: the one function that sends is stood in for.
@@ -117,6 +117,12 @@ describe("the switch and the daily run", () => {
     const got = new Set(mailed.map((x) => x.userId)), oldest = mailed.map((x) => seen(x.userId)).sort()[0];
     expect(mails.filter((x) => !got.has(x.userId)).every((x) => seen(x.userId) <= oldest)).toBe(true);
     expect(new Set(mailed.map((x) => x.step)).size).toBeGreaterThan(1);
+    // What it did is kept, for the line under the switch.
+    const kept = writes(s).filter((l) => l[1] === "admin_settings").flatMap((l) => l[2] as { key: string; value: unknown }[]).find((r) => r.key === "autopilot_last")!;
+    expect(kept.value).toMatchObject({ sent: notes.length + EMAILS_A_RUN, failed: 0 });
+    s.tables.admin_settings = [kept];
+    expect(await autopilotLast(fakeDb(s))).toMatchObject({ sent: notes.length + EMAILS_A_RUN, failed: 0 });
+    expect(await autopilotLast(fakeDb(fake()))).toBeNull();
   });
 });
 

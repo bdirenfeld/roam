@@ -7,7 +7,7 @@ import type { createAdminClient } from "@/lib/supabase/admin";
 import { ADMIN_USER_IDS } from "@/lib/adminView";
 import { loadAdmin } from "./load";
 import { STOPS, buildModel, nextStep, type Model } from "./model";
-import { autoReady, bestWay, duds } from "./kinds";
+import { EMAILS_A_RUN, autoReady, bestWay, duds, type LastRun } from "./kinds";
 import { brakeReason } from "./brake";
 import { checkBounces } from "./bounces";
 import { subjectOf } from "./email";
@@ -17,9 +17,7 @@ import { MOST, type By } from "./shown";
 export * from "./kinds";
 
 type Admin = ReturnType<typeof createAdminClient>;
-const KEY = "autopilot", STOPPED = "autopilot_stopped";
-/** The most emails one run sends (the mail service allows 100 a day); the rest go the next day. */
-export const EMAILS_A_RUN = 50;
+const KEY = "autopilot", STOPPED = "autopilot_stopped", LAST = "autopilot_last";
 export type Auto = Wanted & { by: By };
 
 const lastSeen = (p: { last: string | null; joined: string } | undefined): string => p?.last ?? p?.joined ?? "";
@@ -48,6 +46,12 @@ export async function autopilotStopped(db: Admin): Promise<Stopped | null> {
   const { data, error } = await db.from("admin_settings").select("value").eq("key", STOPPED).maybeSingle();
   const v = error ? null : (data?.value as Partial<Stopped> | null);
   return v && typeof v.reason === "string" && typeof v.at === "string" ? { reason: v.reason, at: v.at } : null;
+}
+/** What the last run did, for the line under the switch. */
+export async function autopilotLast(db: Admin): Promise<LastRun | null> {
+  const { data, error } = await db.from("admin_settings").select("value").eq("key", LAST).maybeSingle();
+  const v = error ? null : (data?.value as Partial<LastRun> | null);
+  return v && typeof v.at === "string" && typeof v.sent === "number" ? { at: v.at, sent: v.sent, failed: typeof v.failed === "number" ? v.failed : 0 } : null;
 }
 export async function setAutopilot(db: Admin, on: boolean, why: string | null = null): Promise<boolean> {
   const now = new Date().toISOString();
@@ -94,5 +98,8 @@ export async function runAutopilot(db: Admin): Promise<AutoRun> {
     if (n) run.sent[step] = n;
     if (bad) run.failed.push(step);
   }
+  const now = new Date().toISOString(), last: LastRun = { at: now, sent: Object.values(run.sent).reduce((a, b) => a + b, 0), failed: run.failed.length };
+  const { error } = await db.from("admin_settings").upsert([{ key: LAST, value: last, updated_at: now }]);
+  if (error) console.error("[Roam] autopilot last run:", error.message);
   return run;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import type { Stopped } from "@/lib/admin/autopilot";
+import type { LastRun } from "@/lib/admin/kinds";
 import "./admin.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { STOPS, TRIP_LISTS, WHO, buildModel, inList, tripInList, type Person, type PersonAlert, type Snapshot, type Trip, type Who } from "@/lib/admin/model";
@@ -30,7 +31,7 @@ async function post(url: string, body: unknown): Promise<string | null> {
 }
 
 /** Brennan's dashboard for Roam (24 Dec 2026): Dashboard, People, Trips, Money. Admin only; the page checks. */
-export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot = false, stopped = null }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean; stopped?: Stopped | null }) {
+export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot = false, stopped = null, last = null, next }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean; stopped?: Stopped | null; last?: LastRun | null; next?: string }) {
   // One switch (25 Dec 2026). Shown as he set it at once, and put back if it couldn't be saved.
   const [auto, setAuto] = useState(autopilot), [why, setWhy] = useState(stopped);
   const flip = async () => { const on = !auto; setAuto(on); setWhy(null); if (await post("/api/admin/autopilot", { on })) setAuto(!on); };
@@ -158,7 +159,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   return (
     <div className="adm">
       <header><a href="/trips" className="lo">Roam</a><nav aria-label="Admin">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => go(t)}>{t}</button>)}</nav><a className={`fb${waiting ? " on" : ""}`} href="/admin/feedback">Feedback{waiting ? ` · ${waiting}` : ""}</a></header>
-      {tab === "Dashboard" ? <Dashboard m={m} per={per} who={who} setPer={setPer} picks={picks} openList={openList} openPerson={openPerson} autopilot={auto} flip={flip} stopped={why} />
+      {tab === "Dashboard" ? <Dashboard m={m} per={per} who={who} setPer={setPer} picks={picks} openList={openList} openPerson={openPerson} autopilot={auto} flip={flip} stopped={why} ran={last} next={next} />
         : tab === "Money" ? <Money m={m} per={per} who={who} setPer={setPer} picks={picks} openPerson={openPerson} saveCost={saveCost} />
         : (
           <main className={shut || !(person || trip) ? "shut" : ""}>

@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { STEPS, STOPS, matches, numbers, type Model, type Person, type Who } from "@/lib/admin/model";
 import { MONTHS, before, monthsIn, periodName, span, step } from "@/lib/admin/period";
-import { METRICS, axis, metric, nextMetric, swiped, type Metric } from "@/lib/admin/shown";
+import { METRICS, axis, metric, nextMetric, type Metric } from "@/lib/admin/shown";
 import { dm } from "@/lib/admin/period";
 import type { Stopped } from "@/lib/admin/autopilot";
 import { Change, MoneyBox, Split } from "./Money";
 import { Face, Over } from "./bits";
 import { WARNING } from "@/lib/admin/alerts";
-import { KINDS, duds, kinds } from "@/lib/admin/kinds";
+import { KINDS, duds, kinds, nextBatch, nextRun, runText, type LastRun } from "@/lib/admin/kinds";
 
-export default function Dashboard({ m, per, who, setPer, picks, openList, openPerson, autopilot, flip, stopped = null }: {
-  m: Model; per: string; who: Who; setPer: (k: string) => void; picks: React.ReactNode; openList: (name: string, people: Person[]) => void; openPerson: (p: Person) => void; autopilot: boolean; flip: () => void; stopped?: Stopped | null;
+export default function Dashboard({ m, per, who, setPer, picks, openList, openPerson, autopilot, flip, stopped = null, ran = null, next }: {
+  m: Model; per: string; who: Who; setPer: (k: string) => void; picks: React.ReactNode; openList: (name: string, people: Person[]) => void; openPerson: (p: Person) => void; autopilot: boolean; flip: () => void; stopped?: Stopped | null; /** What the last run did, and when the next one starts. */ ran?: LastRun | null; next?: string;
 }) {
   const [graph, setGraph] = useState<Metric | null>(null);
   // Who Autopilot would write to, leave alone and never write to; and any step it has stopped sending.
-  const sort = useMemo(() => kinds(m), [m]), off = useMemo(() => duds(m), [m]);
+  const sort = useMemo(() => kinds(m), [m]), off = useMemo(() => duds(m), [m]), batch = useMemo(() => nextBatch(m), [m]);
   const prev = before(per, m.today, m.first), cur = m.today.slice(0, 7), last = [span(per)[1].slice(0, 7), cur].sort()[0];
   const joined = numbers(m, per, who).joined, eight = Array.from({ length: 8 }, (_, i) => step(last, i - 7));
   return (
@@ -45,6 +45,7 @@ export default function Dashboard({ m, per, who, setPer, picks, openList, openPe
           const every = m.people.filter((p) => (t === WARNING ? p.alerts.length > 0 : p.why === t)), some = every.filter((p) => matches(p, who, per));
           return <button key={t} type="button" className="sk" onClick={() => openList(some.length === every.length ? t : `${t}, ${who.toLowerCase()}`, some)}><span>{t}{off.includes(t) && <em>Paused</em>}</span><b>{some.length.toLocaleString("en-CA")}</b><i aria-hidden="true">›</i></button>;
         })}
+        {autopilot && <p className="ak on"><span>Next run {runText(next ? new Date(next) : nextRun(new Date()))}: <b>{batch.toLocaleString("en-CA")}</b> {batch === 1 ? "person" : "people"}</span>{ran && <span>Last run {dm(ran.at.slice(0, 10))}: <b>{ran.sent.toLocaleString("en-CA")}</b> sent{ran.failed ? <>, <b>{ran.failed}</b> didn&rsquo;t go</> : null}</span>}</p>}
         {!autopilot && stopped && <p className="ak no">Autopilot stopped itself {dm(stopped.at.slice(0, 10))}: {stopped.reason}</p>}
         <p className="ak">{KINDS.map((k) => <span key={k}>{k === "Stuck" ? "Write to" : k} <b>{sort[k].toLocaleString("en-CA")}</b></span>)}</p>
       </section>
@@ -60,29 +61,26 @@ function Graph({ m, k, per, who, last, onClose, openPerson, go }: { m: Model; k:
   const cur = m.today.slice(0, 7), end = at > step(cur, -12) ? cur : step(at, 6), months = Array.from({ length: 12 }, (_, i) => step(end, i - 11));
   const vals = months.map((x) => metric(m, k, x, who, per)), pct = k === "Came back", ticks = axis(Math.max(1, ...vals.map((x) => x.v)), pct ? 100 : undefined), top = ticks[ticks.length - 1], shown = metric(m, k, over ?? at, who, per), list = metric(m, k, at, who, per).people;
   // A swipe, or the arrow keys, turns to the next tile's view.
-  const from = useRef<[number, number] | null>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === "ArrowRight") go(1); else if (e.key === "ArrowLeft") go(-1); };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
   }, [go]);
   return (
-    <Over label={k} onClose={onClose}>
-      <div className="sw" onTouchStart={(e) => { from.current = [e.touches[0].clientX, e.touches[0].clientY]; }} onTouchEnd={(e) => { const a = from.current, t = e.changedTouches[0]; from.current = null; const by = a ? swiped(t.clientX - a[0], t.clientY - a[1]) : 0; if (by) go(by); }}>
+    <Over label={k} onClose={onClose} swipe={go}>
       <div className="gh"><span>{k}, {periodName(over ?? at)}</span><b>{shown.text}</b></div>
       <p className="dots">{METRICS.map((x) => <button key={x} type="button" aria-label={x} aria-pressed={x === k} onClick={() => go(METRICS.indexOf(x) - METRICS.indexOf(k))} />)}</p>
       <div className="ch gc">
         <div className="ax" aria-hidden="true">{ticks.map((t) => <p key={t} style={{ bottom: `${(t / top) * 100}%` }}><u>{pct ? `${t}%` : t.toLocaleString("en-CA")}</u></p>)}</div>
         {months.map((x, i) => (
           <button key={x} type="button" className={x === at ? "cur" : ""} aria-label={`${periodName(x)}: ${vals[i].text}`} onMouseEnter={() => setOver(x)} onMouseLeave={() => setOver(null)} onClick={() => { setAt(x); setOver(null); }}>
-            <div><i style={{ height: `${Math.max((vals[i].v / top) * 100, vals[i].v ? 3 : 0)}%` }} />{vals[i].v > 0 && <b style={{ bottom: `${(vals[i].v / top) * 100}%` }}>{vals[i].text}</b>}</div>
+            <div><i style={{ height: `${Math.max((vals[i].v / top) * 100, vals[i].v ? 3 : 0)}%` }} />{vals[i].v > 0 && <b style={{ bottom: `${(vals[i].v / top) * 100}%` }}>{pct ? vals[i].text.replace("%", "") : vals[i].text}</b>}</div>
             <span>{MONTHS[+x.slice(5) - 1]}</span>
           </button>
         ))}
       </div>
       {list.length > 0 && <div className="bx">{list.slice(0, 40).map(([p, x]) => <button key={p.id} type="button" className="rw" onClick={() => openPerson(p)}><Face name={p.label} /><span>{p.label}</span><small>{x}</small><i aria-hidden="true">›</i></button>)}</div>}
       {list.length > 40 && <p className="ok">and {list.length - 40} more</p>}
-      </div>
     </Over>
   );
 }

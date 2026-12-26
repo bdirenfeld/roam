@@ -6,7 +6,7 @@
  * record is answered as not_recorded, never worked out from something else. Sending and blocking show who and what
  * first, and happen only on a second call carrying that preview's code (lib/mcp/confirm).
  */
-import { EMAILS_A_RUN, autoList, autopilotOn, autopilotStopped, duds, kinds, setAutopilot } from "@/lib/admin/autopilot";
+import { EMAILS_A_RUN, autoList, autopilotLast, autopilotOn, autopilotStopped, duds, kinds, nextRun, runText, setAutopilot } from "@/lib/admin/autopilot";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADMIN_USER_IDS, isAdmin } from "@/lib/adminView";
 import { cleanBody, type Conversation } from "@/lib/help/message";
@@ -359,9 +359,9 @@ const TOOLS: AdminTool[] = [
     name: "admin_autopilot", description: "Roam's owner only. Autopilot is one switch: on, Roam writes by itself once a day to everyone who is stuck, the way most likely to reach them, once each. With no settings this only reads: whether it is on, why it last stopped itself, who it would write to, leave alone and never write to, and any message it has paused. To switch it, the first call changes nothing and returns a confirm code; show the owner what would go out and get a yes first.",
     annotations: { readOnlyHint: false, destructiveHint: true }, inputSchema: S({ on: { type: "boolean", description: "true switches it on, false off. Leave out to only read." }, confirm: { type: "string", description: "The code from the preview, only after the owner said yes to it" } }),
     run: async (c, a) => {
-      const { all, m } = await open(c), [on, stopped] = await Promise.all([autopilotOn(c.db), autopilotStopped(c.db)]), lists = autoList(m);
+      const { all, m } = await open(c), [on, stopped, last] = await Promise.all([autopilotOn(c.db), autopilotStopped(c.db), autopilotLast(c.db)]), lists = autoList(m);
       const would = Object.entries(lists).map(([step, rows]) => ({ step, people: rows.length, by_email: rows.filter((r) => r.by === "email").length, in_roam: rows.filter((r) => r.by === "app").length, through_their_ai: rows.filter((r) => r.by === "ai").length }));
-      const state = { on, stopped_itself: stopped, people: kinds(m), would_write_next_run: would, emails_a_run_at_most: EMAILS_A_RUN, paused_messages: duds(m), ...foot(all) };
+      const state = { on, stopped_itself: stopped, next_run_toronto_time: runText(nextRun(new Date())), last_run: last, people: kinds(m), would_write_next_run: would, emails_a_run_at_most: EMAILS_A_RUN, paused_messages: duds(m), ...foot(all) };
       if (typeof a.on !== "boolean" || a.on === on) return { changed: false, ...state };
       const code = text(a, "confirm"), what = ["autopilot", c.userId, a.on, would];
       if (!code || !confirms(code, what)) return { changed: false, ...(code ? { fresh_preview: "Nothing was changed. That code is for something else, or too old. This is the new preview." } : {}), would_switch: a.on ? "on" : "off", what_happens: a.on ? "From the next daily run Roam sends these by itself, with no yes from you for each one. It stops itself if emails bounce or people stop them." : "Nothing more goes out without your yes.", ...state, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: AGAIN };

@@ -5,7 +5,7 @@
 import { STOPS, nextStep, type Model, type Person } from "./model";
 import { daysBetween } from "./period";
 import { WITHIN_DAYS, cameBack } from "./results";
-import { waysTo, type By } from "./shown";
+import { MOST, waysTo, type By } from "./shown";
 
 export type Kind = "Not a customer" | "Leave alone" | "Stuck";
 export const KINDS: Kind[] = ["Stuck", "Leave alone", "Not a customer"];
@@ -62,3 +62,33 @@ export function duds(m: Model): string[] {
     return sent >= DUD_SENT && back / sent < DUD_BACK;
   });
 }
+
+/** The most emails one run sends (the mail service allows 100 a day); the rest go the next day. */
+export const EMAILS_A_RUN = 50;
+/** How many people the next run writes to: the stuck, less any paused message, so many a step and so many emails a run. */
+export function nextBatch(m: Model): number {
+  const off = duds(m);
+  let notes = 0, emails = 0;
+  for (const step of STOPS) {
+    if (off.includes(step)) continue;
+    for (const p of m.people.filter((x) => x.why === step && autoReady(x, m.today)).slice(0, MOST)) if (bestWay(p, m.today) === "email") emails++; else notes++;
+  }
+  return notes + Math.min(emails, EMAILS_A_RUN);
+}
+
+/** The daily run starts at this hour UTC (vercel.json), and Vercel may start it any time in the hour after. */
+export const RUN_HOUR_UTC = 14;
+/** When the next run starts. */
+export function nextRun(now: Date): Date {
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), RUN_HOUR_UTC));
+  if (d <= now) d.setUTCDate(d.getUTCDate() + 1);
+  return d;
+}
+/** "26 Dec, 9–10 am", in Toronto time: the hour it may start in. */
+export function runText(at: Date): string {
+  const part = (d: Date) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Toronto", day: "numeric", month: "short", hour: "numeric", hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
+  const a = part(at), b = part(new Date(at.getTime() + 3600000)), ap = (x: Record<string, string>) => x.dayPeriod.toLowerCase().replace(/\./g, "");
+  return `${a.day} ${a.month}, ${a.hour}${ap(a) === ap(b) ? "" : " " + ap(a)}–${b.hour} ${ap(b)}`;
+}
+/** What the last run did (kept by lib/admin/autopilot). */
+export interface LastRun { at: string; sent: number; failed: number }
