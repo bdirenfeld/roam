@@ -117,6 +117,11 @@ describe("the switch and the daily run", () => {
     const got = new Set(mailed.map((x) => x.userId)), oldest = mailed.map((x) => seen(x.userId)).sort()[0];
     expect(mails.filter((x) => !got.has(x.userId)).every((x) => seen(x.userId) <= oldest)).toBe(true);
     expect(new Set(mailed.map((x) => x.step)).size).toBeGreaterThan(1);
+    // The list he can open before a run is exactly what the run sends.
+    const { nextList } = await import("./kinds");
+    const told = nextList(m);
+    expect(told.filter((x) => x.by === "email").map((x) => x.person.id).sort()).toEqual(mailed.map((x) => x.userId as string).sort());
+    expect(told.filter((x) => x.by !== "email").map((x) => x.person.id).sort()).toEqual(rows.map((r) => r.user_id).sort());
     // What it did is kept, for the line under the switch.
     const kept = writes(s).filter((l) => l[1] === "admin_settings").flatMap((l) => l[2] as { key: string; value: unknown }[]).find((r) => r.key === "autopilot_last")!;
     expect(kept.value).toMatchObject({ sent: notes.length + EMAILS_A_RUN, failed: 0 });

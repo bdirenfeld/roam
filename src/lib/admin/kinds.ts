@@ -65,16 +65,24 @@ export function duds(m: Model): string[] {
 
 /** The most emails one run sends (the mail service allows 100 a day); the rest go the next day. */
 export const EMAILS_A_RUN = 50;
-/** How many people the next run writes to: the stuck, less any paused message, so many a step and so many emails a run. */
-export function nextBatch(m: Model): number {
-  const off = duds(m);
-  let notes = 0, emails = 0;
+/** One message of the next run: who, how it goes and what it says. */
+export interface Next { person: Person; step: string; by: By; message: string }
+const lastSeen = (p: Person): string => p.last ?? p.joined;
+/**
+ * Everything the next run sends, as the run itself picks it (lib/admin/autopilot): the stuck, less any paused message,
+ * whoever was in Roam most lately first, so many a step and so many emails a run.
+ */
+export function nextList(m: Model): Next[] {
+  const off = duds(m), all: Next[] = [];
   for (const step of STOPS) {
     if (off.includes(step)) continue;
-    for (const p of m.people.filter((x) => x.why === step && autoReady(x, m.today)).slice(0, MOST)) if (bestWay(p, m.today) === "email") emails++; else notes++;
+    for (const p of m.people.filter((x) => x.why === step && autoReady(x, m.today)).sort((x, y) => lastSeen(y).localeCompare(lastSeen(x))).slice(0, MOST)) all.push({ person: p, step, by: bestWay(p, m.today)!, message: nextStep(p, m.today)!.message });
   }
-  return notes + Math.min(emails, EMAILS_A_RUN);
+  const mail = new Set(all.filter((x) => x.by === "email").sort((x, y) => lastSeen(y.person).localeCompare(lastSeen(x.person))).slice(0, EMAILS_A_RUN).map((x) => x.person.id));
+  return all.filter((x) => x.by !== "email" || mail.has(x.person.id));
 }
+/** How many people the next run writes to. */
+export const nextBatch = (m: Model): number => nextList(m).length;
 
 /** The daily run starts at this hour UTC (vercel.json), and Vercel may start it any time in the hour after. */
 export const RUN_HOUR_UTC = 14;

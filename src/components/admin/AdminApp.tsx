@@ -57,7 +57,15 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   }, []);
   useEffect(() => { try { sessionStorage.setItem(KEEP, JSON.stringify({ tab, list, trips, pid, tid })); } catch { /* private window */ } }, [tab, list, trips, pid, tid]);
 
-  const go = (t: Tab) => { setTab(t); setQ(""); setShut(false); setSome(null); if (list === "Reached") setList("Everyone"); setOver(null); };
+  // Came to a list from the Dashboard: Back (the button, or the phone's own) returns there.
+  const [back, setBack] = useState(false);
+  useEffect(() => {
+    if (!back) return;
+    const pop = () => { setBack(false); setTab("Dashboard"); setOver(null); window.scrollTo(0, 0); };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, [back]);
+  const go = (t: Tab) => { setBack(false); setTab(t); setQ(""); setShut(false); setSome(null); if (list === "Reached") setList("Everyone"); setOver(null); };
   const lower = q.trim().toLowerCase();
 
   const people = useMemo(() => m.people.filter((p) => (!away || p.now) && (!from || p.source === from) && attrsMatch(p.lives, picks4) && (!lower || `${p.label} ${p.email ?? ""} ${p.lives?.address ?? ""} ${livesLine(p.lives)} ${p.trips.map((t) => t.name).join(" ")}`.toLowerCase().includes(lower))), [m, lower, away, from, picks4]);
@@ -106,6 +114,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const openTrip = (t: Trip) => setOver({ t: t.id });
   const openList = (name: string, ps: Person[]) => {
     setQ(""); setPid(null); setShut(false); setPicks4({}); setAway(false); setFrom(""); setTab("People");
+    if (!back) { try { window.history.pushState({ roamAdmin: "list" }, ""); } catch { /* no history: the button still works */ } setBack(true); }
     if ((STOPS as readonly string[]).includes(name)) { setSome(null); setList(name); } else { setSome({ name, ids: new Set(ps.map((p) => p.id)) }); setList("Reached"); }
     window.scrollTo(0, 0);
   };
@@ -165,7 +174,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
           <main className={shut || !(person || trip) ? "shut" : ""}>
             <nav className="rail" aria-label={tab}>{lists.some((l) => l.stop) && <h3>Stuck at</h3>}{lists.filter((l) => l.stop).map(button)}{lists.some((l) => l.stop) && <h3 />}{lists.filter((l) => !l.stop).map(button)}</nav>
             <div className="mid">
-              <div className="top"><label><input type="search" value={q} onChange={(e) => search(e.target.value)} placeholder={tab === "People" ? "Search people" : "Search people or trips"} aria-label={tab === "People" ? "Search people" : "Search people or trips"} /></label>{canFilter && <button type="button" className={`fbtn${picked ? " on" : ""}`} onClick={() => setFiltering(true)}>Filter{picked ? ` · ${picked}` : ""}</button>}</div>
+              <div className="top">{back && tab === "People" && <button type="button" className="bk" aria-label="Back to Dashboard" onClick={() => window.history.back()}>‹</button>}<label><input type="search" value={q} onChange={(e) => search(e.target.value)} placeholder={tab === "People" ? "Search people" : "Search people or trips"} aria-label={tab === "People" ? "Search people" : "Search people or trips"} /></label>{canFilter && <button type="button" className={`fbtn${picked ? " on" : ""}`} onClick={() => setFiltering(true)}>Filter{picked ? ` · ${picked}` : ""}</button>}</div>
               <div className="tabs" ref={top}>{lists.map(button)}</div>
               {tab === "People" && <ApproveAll key={`approve ${list}`} rows={peopleRows} list={list} today={today} send={send} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />}
               {tab === "People" && <AfterMessage key={`after ${list}`} m={m} step={list} />}

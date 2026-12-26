@@ -54,18 +54,58 @@ describe("the admin", () => {
     fireEvent.click(box.getByRole("switch", { name: "Autopilot" }));
     expect(box.queryByText(/stopped itself/)).toBeNull();
   });
-  it("on, says when the next run is, how many it writes to and what the last one did; off, says none of it", () => {
+  it("on, one row says when the next run is and how many it writes to, and opens every message of it; off, there is no row", () => {
     render(<AdminApp snapshot={snapshot} today={T} leaveOut={NONE} waiting={0} autopilot next="2026-12-26T14:00:00.000Z" last={{ at: "2026-12-25T14:03:00Z", sent: 12, failed: 1 }} />);
-    const line = () => document.querySelector<HTMLElement>("#need .ak.on")?.textContent ?? null;
-    expect(line()).toMatch(/^Next run 26 Dec, 9–10 am: [\d,]+ peopleLast run 25 Dec: 12 sent, 1 didn’t go$/);
+    const box = within(document.querySelector<HTMLElement>("#need")!), row = box.getByRole("button", { name: /^Next run 26 Dec, 9–10 am/ });
+    const n = +row.querySelector("b")!.textContent!.replace(",", "");
+    expect(n).toBeGreaterThan(0);
+    expect(document.querySelector<HTMLElement>("#need .ak.on")!.textContent).toBe("Last run 25 Dec: 12 sent, 1 didn’t go");
+    fireEvent.click(row);
+    const list = within(screen.getByRole("dialog", { name: "Next run 26 Dec, 9–10 am" })), rows = Array.from(document.querySelectorAll<HTMLElement>(".over button.rw.msg"));
+    // One row a step, however many people: how many, how they go, and the words once.
+    expect(rows.length).toBeGreaterThan(1);
+    expect(rows.length).toBeLessThanOrEqual(4);
+    const count = (r: HTMLElement) => +r.querySelector("span")!.textContent!.match(/· ([\d,]+) (person|people)/)![1].replace(",", "");
+    expect(rows.reduce((a, r) => a + count(r), 0)).toBe(n);
+    for (const r of rows) {
+      const [how, words] = Array.from(r.querySelectorAll("em")).map((e) => e.textContent!);
+      expect(how).toMatch(/^[\d,]+ (by email|in Roam|through their AI)( · [\d,]+ (by email|in Roam|through their AI))*$/);
+      expect((how.match(/[\d,]+/g) ?? []).reduce((a, x) => a + +x.replace(",", ""), 0)).toBe(count(r));
+      expect(words).toMatch(/^Hi /);
+    }
+    // No names until a row is opened; then that row's, forty at most and how many more.
+    expect(document.querySelectorAll(".over .rw.nm").length).toBe(0);
+    const big = [...rows].sort((a, b) => count(b) - count(a))[0];
+    fireEvent.click(big);
+    expect(big.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelectorAll(".over .rw.nm").length).toBe(Math.min(count(big), 40));
+    if (count(big) > 40) expect(list.getByText(`and ${count(big) - 40} more`)).toBeTruthy();
+    fireEvent.click(big);
+    expect(document.querySelectorAll(".over .rw.nm").length).toBe(0);
+    fireEvent.click(list.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("switch", { name: "Autopilot" }));
-    expect(line()).toBeNull();
+    expect(box.queryByRole("button", { name: /^Next run/ })).toBeNull();
   });
   it("switched on, says straight away when it first runs", () => {
     show();
-    expect(document.querySelector("#need .ak.on")).toBeNull();
+    const box = within(document.querySelector<HTMLElement>("#need")!);
+    expect(box.queryByRole("button", { name: /^Next run/ })).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Autopilot" }));
-    expect(document.querySelector<HTMLElement>("#need .ak.on")!.textContent).toMatch(/^Next run \d+ \w+, \d+( am)?–\d+ [ap]m: [\d,]+ people$/);
+    expect(box.getByRole("button", { name: /^Next run \d+ \w+, \d+( am)?–\d+ [ap]m/ })).toBeTruthy();
+  });
+  it("a list opened from the Dashboard has a way back to it: a button, and the phone's own Back", () => {
+    show();
+    const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent).filter((t) => ["Dashboard", "People"].includes(t ?? ""));
+    expect(screen.queryByRole("button", { name: "Back to Dashboard" })).toBeNull();
+    fireEvent.click(within(document.querySelector<HTMLElement>("#need")!).getByRole("button", { name: /^Plan/ }));
+    expect(pressed()).toEqual(["People"]);
+    expect(screen.getByRole("button", { name: "Back to Dashboard" })).toBeTruthy();
+    // The phone's Back button, or the one on the page (which presses it).
+    fireEvent.popState(window);
+    expect(pressed()).toEqual(["Dashboard"]);
+    // Going to People by the tab is not coming from the Dashboard: no Back.
+    fireEvent.click(screen.getByRole("button", { name: "People" }));
+    expect(screen.queryByRole("button", { name: "Back to Dashboard" })).toBeNull();
   });
   it("counts who Autopilot would write to, leave alone and never write to", () => {
     show();

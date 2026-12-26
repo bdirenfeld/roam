@@ -9,14 +9,42 @@ import type { Stopped } from "@/lib/admin/autopilot";
 import { Change, MoneyBox, Split } from "./Money";
 import { Face, Over } from "./bits";
 import { WARNING } from "@/lib/admin/alerts";
-import { KINDS, duds, kinds, nextBatch, nextRun, runText, type LastRun } from "@/lib/admin/kinds";
+import { KINDS, duds, kinds, nextList, nextRun, runText, type LastRun, type Next } from "@/lib/admin/kinds";
 
+/** How a message goes, as the owner reads it. */
+const WAY = { email: "Email", app: "In Roam", ai: "Their AI" } as const, WAYS = ["email", "app", "ai"] as const, HOW = { email: "by email", app: "in Roam", ai: "through their AI" } as const;
+/**
+ * What the next run sends, one row a step however many people it is (25 Dec 2026: a hundred messages one under
+ * another can't be read). Each row: how many, how they go, and the words as the first of them gets them. The names
+ * are behind the row.
+ */
+function NextRun({ going, when, onClose }: { going: Next[]; when: string; onClose: () => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <Over label={`Next run ${when}`} onClose={onClose}>
+      <h2>Next run {when}</h2>
+      <div className="bx">{STOPS.map((step) => {
+        const rows = going.filter((x) => x.step === step);
+        if (!rows.length) return null;
+        return [
+          <button key={step} type="button" className="rw msg" aria-expanded={open === step} onClick={() => setOpen(open === step ? null : step)}>
+            <span>{step} · {rows.length.toLocaleString("en-CA")} {rows.length === 1 ? "person" : "people"}
+              <em>{WAYS.map((w) => [rows.filter((x) => x.by === w).length, w] as const).filter(([n]) => n).map(([n, w]) => `${n.toLocaleString("en-CA")} ${HOW[w]}`).join(" · ")}</em>
+              <em>{rows[0].message}</em></span><i aria-hidden="true">{open === step ? "⌄" : "›"}</i>
+          </button>,
+          ...(open === step ? [...rows.slice(0, 40).map((x) => <div key={x.person.id} className="rw nm"><Face name={x.person.label} /><span>{x.person.label}</span><small>{WAY[x.by]}</small></div>), ...(rows.length > 40 ? [<p key="more" className="ok rw">and {(rows.length - 40).toLocaleString("en-CA")} more</p>] : [])] : []),
+        ];
+      })}</div>
+    </Over>
+  );
+}
 export default function Dashboard({ m, per, who, setPer, picks, openList, openPerson, autopilot, flip, stopped = null, ran = null, next }: {
   m: Model; per: string; who: Who; setPer: (k: string) => void; picks: React.ReactNode; openList: (name: string, people: Person[]) => void; openPerson: (p: Person) => void; autopilot: boolean; flip: () => void; stopped?: Stopped | null; /** What the last run did, and when the next one starts. */ ran?: LastRun | null; next?: string;
 }) {
   const [graph, setGraph] = useState<Metric | null>(null);
   // Who Autopilot would write to, leave alone and never write to; and any step it has stopped sending.
-  const sort = useMemo(() => kinds(m), [m]), off = useMemo(() => duds(m), [m]), batch = useMemo(() => nextBatch(m), [m]);
+  const sort = useMemo(() => kinds(m), [m]), off = useMemo(() => duds(m), [m]), going = useMemo(() => nextList(m), [m]), when = runText(next ? new Date(next) : nextRun(new Date()));
+  const [see, setSee] = useState(false);
   const prev = before(per, m.today, m.first), cur = m.today.slice(0, 7), last = [span(per)[1].slice(0, 7), cur].sort()[0];
   const joined = numbers(m, per, who).joined, eight = Array.from({ length: 8 }, (_, i) => step(last, i - 7));
   return (
@@ -45,10 +73,12 @@ export default function Dashboard({ m, per, who, setPer, picks, openList, openPe
           const every = m.people.filter((p) => (t === WARNING ? p.alerts.length > 0 : p.why === t)), some = every.filter((p) => matches(p, who, per));
           return <button key={t} type="button" className="sk" onClick={() => openList(some.length === every.length ? t : `${t}, ${who.toLowerCase()}`, some)}><span>{t}{off.includes(t) && <em>Paused</em>}</span><b>{some.length.toLocaleString("en-CA")}</b><i aria-hidden="true">›</i></button>;
         })}
-        {autopilot && <p className="ak on"><span>Next run {runText(next ? new Date(next) : nextRun(new Date()))}: <b>{batch.toLocaleString("en-CA")}</b> {batch === 1 ? "person" : "people"}</span>{ran && <span>Last run {dm(ran.at.slice(0, 10))}: <b>{ran.sent.toLocaleString("en-CA")}</b> sent{ran.failed ? <>, <b>{ran.failed}</b> didn&rsquo;t go</> : null}</span>}</p>}
+        {autopilot && <button type="button" className="sk" onClick={() => setSee(true)} disabled={!going.length}><span>Next run {when}</span><b>{going.length.toLocaleString("en-CA")}</b><i aria-hidden="true">›</i></button>}
+        {autopilot && ran && <p className="ak on">{ran && <span>Last run {dm(ran.at.slice(0, 10))}: <b>{ran.sent.toLocaleString("en-CA")}</b> sent{ran.failed ? <>, <b>{ran.failed}</b> didn&rsquo;t go</> : null}</span>}</p>}
         {!autopilot && stopped && <p className="ak no">Autopilot stopped itself {dm(stopped.at.slice(0, 10))}: {stopped.reason}</p>}
         <p className="ak">{KINDS.map((k) => <span key={k}>{k === "Stuck" ? "Write to" : k} <b>{sort[k].toLocaleString("en-CA")}</b></span>)}</p>
       </section>
+      {see && <NextRun going={going} when={when} onClose={() => setSee(false)} />}
       <Split m={m} per={per} who={who} />
       {graph && <Graph m={m} k={graph} per={per} who={who} last={last} onClose={() => setGraph(null)} openPerson={openPerson} go={(by) => setGraph(nextMetric(graph, by))} />}
     </div>
