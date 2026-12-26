@@ -18,7 +18,7 @@ const WAY = { email: "Email", app: "In Roam", ai: "Their AI" } as const, WAYS = 
  * under another can't be read). Each row: how many, how they go, and the words with a blank where they change from
  * person to person. The names are behind the row.
  */
-function NextRun({ going, when, onClose }: { going: Next[]; when: string; onClose: () => void }) {
+function NextRun({ going, when, onClose, openPerson }: { going: Next[]; when: string; onClose: () => void; openPerson: (p: Person) => void }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <Over label={`Next run ${when}`} onClose={onClose}>
@@ -31,7 +31,7 @@ function NextRun({ going, when, onClose }: { going: Next[]; when: string; onClos
               <em>{WAYS.map((w) => [rows.filter((x) => x.by === w).length, w] as const).filter(([n]) => n).map(([n, w]) => `${n.toLocaleString("en-CA")} ${HOW[w]}`).join(" · ")}</em>
               <em>{words}</em></span><i aria-hidden="true">{open === key ? "⌄" : "›"}</i>
           </button>,
-          ...(open === key ? [...rows.slice(0, 40).map((x) => <div key={x.person.id} className="rw nm"><Face name={x.person.label} /><span>{x.person.label}</span><small>{WAY[x.by]}</small></div>), ...(rows.length > 40 ? [<p key="more" className="ok rw">and {(rows.length - 40).toLocaleString("en-CA")} more</p>] : [])] : []),
+          ...(open === key ? [...rows.slice(0, 40).map((x) => <button key={x.person.id} type="button" className="rw nm" onClick={() => openPerson(x.person)}><Face name={x.person.label} /><span>{x.person.label}</span><small>{WAY[x.by]}</small><i aria-hidden="true">›</i></button>), ...(rows.length > 40 ? [<p key="more" className="ok rw">and {(rows.length - 40).toLocaleString("en-CA")} more</p>] : [])] : []),
         ];
       })}</div>
     </Over>
@@ -77,7 +77,7 @@ export default function Dashboard({ m, per, who, setPer, picks, openList, openPe
         {!autopilot && stopped && <p className="ak no">Autopilot stopped itself {dm(stopped.at.slice(0, 10))}: {stopped.reason}</p>}
         <p className="ak">{KINDS.map((k) => <span key={k}>{k === "Stuck" ? "Write to" : k} <b>{sort[k].toLocaleString("en-CA")}</b></span>)}</p>
       </section>
-      {see && <NextRun going={going} when={when} onClose={() => setSee(false)} />}
+      {see && <NextRun going={going} when={when} onClose={() => setSee(false)} openPerson={openPerson} />}
       <Split m={m} per={per} who={who} />
       {graph && <Graph m={m} k={graph} per={per} who={who} last={last} onClose={() => setGraph(null)} openPerson={openPerson} go={(by) => setGraph(nextMetric(graph, by))} />}
     </div>

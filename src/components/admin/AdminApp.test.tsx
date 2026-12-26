@@ -82,6 +82,14 @@ describe("the admin", () => {
     expect(big.getAttribute("aria-expanded")).toBe("true");
     expect(document.querySelectorAll(".over .rw.nm").length).toBe(Math.min(count(big), 40));
     if (count(big) > 40) expect(list.getByText(`and ${count(big) - 40} more`)).toBeTruthy();
+    // A name opens that person's box over the list; closing it leaves the list as it was.
+    const one = document.querySelector<HTMLElement>(".over button.rw.nm")!, who = one.querySelector("span:not(.av)")!.textContent!;
+    fireEvent.click(one);
+    const card = screen.getByRole("dialog", { name: who });
+    expect(within(card).getAllByText(who).length).toBeGreaterThan(0);
+    fireEvent.click(within(card).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: who })).toBeNull();
+    expect(big.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(big);
     expect(document.querySelectorAll(".over .rw.nm").length).toBe(0);
     fireEvent.click(list.getByRole("button", { name: "Close" }));
