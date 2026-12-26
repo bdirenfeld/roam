@@ -9,30 +9,29 @@ import type { Stopped } from "@/lib/admin/autopilot";
 import { Change, MoneyBox, Split } from "./Money";
 import { Face, Over } from "./bits";
 import { WARNING } from "@/lib/admin/alerts";
-import { KINDS, duds, kinds, nextList, nextRun, runText, type LastRun, type Next } from "@/lib/admin/kinds";
+import { KINDS, duds, kinds, nextGroups, nextList, nextRun, runText, type LastRun, type Next } from "@/lib/admin/kinds";
 
 /** How a message goes, as the owner reads it. */
 const WAY = { email: "Email", app: "In Roam", ai: "Their AI" } as const, WAYS = ["email", "app", "ai"] as const, HOW = { email: "by email", app: "in Roam", ai: "through their AI" } as const;
 /**
- * What the next run sends, one row a step however many people it is (25 Dec 2026: a hundred messages one under
- * another can't be read). Each row: how many, how they go, and the words as the first of them gets them. The names
- * are behind the row.
+ * What the next run sends, one row for each message however many people get it (25 Dec 2026: a hundred messages one
+ * under another can't be read). Each row: how many, how they go, and the words with a blank where they change from
+ * person to person. The names are behind the row.
  */
 function NextRun({ going, when, onClose }: { going: Next[]; when: string; onClose: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <Over label={`Next run ${when}`} onClose={onClose}>
       <h2>Next run {when}</h2>
-      <div className="bx">{STOPS.map((step) => {
-        const rows = going.filter((x) => x.step === step);
-        if (!rows.length) return null;
+      <div className="bx">{nextGroups(going).map(({ step, words, rows }) => {
+        const key = `${step}|${words}`;
         return [
-          <button key={step} type="button" className="rw msg" aria-expanded={open === step} onClick={() => setOpen(open === step ? null : step)}>
+          <button key={key} type="button" className="rw msg" aria-expanded={open === key} onClick={() => setOpen(open === key ? null : key)}>
             <span>{step} · {rows.length.toLocaleString("en-CA")} {rows.length === 1 ? "person" : "people"}
               <em>{WAYS.map((w) => [rows.filter((x) => x.by === w).length, w] as const).filter(([n]) => n).map(([n, w]) => `${n.toLocaleString("en-CA")} ${HOW[w]}`).join(" · ")}</em>
-              <em>{rows[0].message}</em></span><i aria-hidden="true">{open === step ? "⌄" : "›"}</i>
+              <em>{words}</em></span><i aria-hidden="true">{open === key ? "⌄" : "›"}</i>
           </button>,
-          ...(open === step ? [...rows.slice(0, 40).map((x) => <div key={x.person.id} className="rw nm"><Face name={x.person.label} /><span>{x.person.label}</span><small>{WAY[x.by]}</small></div>), ...(rows.length > 40 ? [<p key="more" className="ok rw">and {(rows.length - 40).toLocaleString("en-CA")} more</p>] : [])] : []),
+          ...(open === key ? [...rows.slice(0, 40).map((x) => <div key={x.person.id} className="rw nm"><Face name={x.person.label} /><span>{x.person.label}</span><small>{WAY[x.by]}</small></div>), ...(rows.length > 40 ? [<p key="more" className="ok rw">and {(rows.length - 40).toLocaleString("en-CA")} more</p>] : [])] : []),
         ];
       })}</div>
     </Over>

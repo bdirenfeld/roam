@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { madeUp } from "@/components/admin/fixture";
 import { person, snap } from "@/components/admin/fixture";
 import { buildModel, firstName, type Person, type SnapMessage } from "./model";
-import { DEAD_DAYS, DUD_SENT, EMAILS_A_RUN, GAP_DAYS, KINDS, WAIT_DAYS, bestWay, duds, kindOf, kinds, nextBatch, nextRun, runText } from "./kinds";
+import { DEAD_DAYS, DUD_SENT, EMAILS_A_RUN, GAP_DAYS, KINDS, WAIT_DAYS, bestWay, blank, duds, kindOf, kinds, nextBatch, nextGroups, nextList, nextRun, runText } from "./kinds";
 
 const TODAY = "2026-12-24", ago = (n: number) => new Date(Date.parse(TODAY) - n * 86400000).toISOString().slice(0, 10);
 const model = () => buildModel(madeUp(300, TODAY), TODAY, []);
@@ -120,5 +120,27 @@ describe("the line under the switch", () => {
     expect(nextBatch(m)).toBe(stuck.length - mail + EMAILS_A_RUN);
     const few = buildModel(madeUp(20, TODAY), TODAY, []);
     expect(nextBatch(few)).toBe(few.people.filter((p) => kindOf(p, TODAY) === "Stuck").length);
+  });
+});
+
+describe("the next run, read as a few messages", () => {
+  it("blanks whatever changes from person to person, so nobody's name, trip, count, date or link is in the words", () => {
+    const list = nextList(buildModel(madeUp(1000, TODAY), TODAY, []));
+    expect(list.length).toBeGreaterThan(100);
+    for (const x of list) {
+      const w = blank(x);
+      expect(w).toMatch(/^Hi \[first name\], /);
+      expect(w).not.toMatch(/\d|https?:|\n/);
+      if (x.person.main) expect(w).not.toContain(x.person.main.name);
+    }
+    const one = list.find((x) => x.step === "Plan" && x.person.main?.start && x.person.main.empty > 1)!;
+    expect(blank(one)).toBe("Hi [first name], [time] to [trip], and [N] of your [N] days are still open. Plan my trip can fill them in: [link]");
+  });
+  it("puts the same words together: a handful of rows for hundreds of people, everyone in exactly one", () => {
+    const list = nextList(buildModel(madeUp(1000, TODAY), TODAY, [])), g = nextGroups(list);
+    expect(g.length).toBeLessThanOrEqual(5);
+    expect(g.reduce((a, x) => a + x.rows.length, 0)).toBe(list.length);
+    expect(new Set(g.map((x) => x.step + "|" + x.words)).size).toBe(g.length);
+    expect(g.every((x) => x.rows.every((r) => r.step === x.step && blank(r) === x.words))).toBe(true);
   });
 });

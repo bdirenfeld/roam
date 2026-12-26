@@ -62,16 +62,18 @@ describe("the admin", () => {
     expect(document.querySelector<HTMLElement>("#need .ak.on")!.textContent).toBe("Last run 25 Dec: 12 sent, 1 didn’t go");
     fireEvent.click(row);
     const list = within(screen.getByRole("dialog", { name: "Next run 26 Dec, 9–10 am" })), rows = Array.from(document.querySelectorAll<HTMLElement>(".over button.rw.msg"));
-    // One row a step, however many people: how many, how they go, and the words once.
+    // One row for each message, however many people: how many, how they go, and the words once.
     expect(rows.length).toBeGreaterThan(1);
-    expect(rows.length).toBeLessThanOrEqual(4);
+    expect(rows.length).toBeLessThanOrEqual(8);
     const count = (r: HTMLElement) => +r.querySelector("span")!.textContent!.match(/· ([\d,]+) (person|people)/)![1].replace(",", "");
     expect(rows.reduce((a, r) => a + count(r), 0)).toBe(n);
     for (const r of rows) {
       const [how, words] = Array.from(r.querySelectorAll("em")).map((e) => e.textContent!);
       expect(how).toMatch(/^[\d,]+ (by email|in Roam|through their AI)( · [\d,]+ (by email|in Roam|through their AI))*$/);
       expect((how.match(/[\d,]+/g) ?? []).reduce((a, x) => a + +x.replace(",", ""), 0)).toBe(count(r));
-      expect(words).toMatch(/^Hi /);
+      // Nobody's name, trip, numbers or link in the words: a blank where they change.
+      expect(words).toMatch(/^Hi \[first name\], /);
+      expect(words).not.toMatch(/\d|https?:/);
     }
     // No names until a row is opened; then that row's, forty at most and how many more.
     expect(document.querySelectorAll(".over .rw.nm").length).toBe(0);

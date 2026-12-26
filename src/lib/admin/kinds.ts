@@ -81,6 +81,29 @@ export function nextList(m: Model): Next[] {
   const mail = new Set(all.filter((x) => x.by === "email").sort((x, y) => lastSeen(y.person).localeCompare(lastSeen(x.person))).slice(0, EMAILS_A_RUN).map((x) => x.person.id));
   return all.filter((x) => x.by !== "email" || mail.has(x.person.id));
 }
+/**
+ * The message with a blank wherever it changes from person to person: the name, the trip, the counts, the dates and
+ * the link. So a hundred people's messages read as one, and nobody's name is on it.
+ */
+export function blank(x: Next): string {
+  const t = x.person.main;
+  let s = x.message.replace(/^Hi [^,]+,/, "Hi [first name],").replace(/https?:\/\/\S+/g, "[link]");
+  if (t?.name) s = s.split(t.name).join("[trip]");
+  return s
+    .replace(/\b(in )?\d+ (day|week|month|year)s? to /g, "[time] to ").replace(/\b(tomorrow|today) to /g, "[time] to ")
+    .replace(/\b\d+ of your \d+ days? (is|are) /g, "[N] of your [N] days are ").replace(/\bnone of your \d+ days are /g, "none of your [N] days are ")
+    .replace(/ to your trip, and /g, " to [trip], and ").replace(/\byour trip in Roam /g, "your [trip] trip in Roam ")
+    .replace(/fill it in\b/g, "fill them in").replace(/ in Roam was [^.]+\./g, " in Roam was [dates].").replace(/\s*\n\s*/g, " ");
+}
+/** The next run as he reads it: the same words together, most people first within a step. */
+export function nextGroups(list: Next[]): { step: string; words: string; rows: Next[] }[] {
+  const out: { step: string; words: string; rows: Next[] }[] = [];
+  for (const x of list) {
+    const words = blank(x), g = out.find((o) => o.step === x.step && o.words === words);
+    if (g) g.rows.push(x); else out.push({ step: x.step, words, rows: [x] });
+  }
+  return out.sort((a, b) => STOPS.indexOf(a.step as (typeof STOPS)[number]) - STOPS.indexOf(b.step as (typeof STOPS)[number]) || b.rows.length - a.rows.length);
+}
 /** How many people the next run writes to. */
 export const nextBatch = (m: Model): number => nextList(m).length;
 
