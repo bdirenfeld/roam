@@ -12,6 +12,7 @@ import FileViewer, { type ViewableFile } from "@/components/ui/FileViewer";
 import { cardLabel, documentLabel, rowForCard, rowForDocument, type BookingFile } from "@/lib/booking/files";
 import ToBookSection, { ReadingLine } from "./ToBookSection";
 import GuidesSheet, { type GuideRow } from "./GuidesSheet";
+import { SHEET_WRAP_DESK, SHEET_PANEL_DESK, SHEET_HANDLE_DESK } from "@/components/ui/centredSheet";
 import { guideCountLabel } from "@/lib/guides/guide";
 import { listedOnce } from "@/lib/booking/attachFile";
 
@@ -202,7 +203,8 @@ export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onI
   return (
     <div
       {...NESTED_SHEET_ATTR}
-      className="fixed inset-0 z-[70] flex items-end"
+      data-testid="bookings-sheet"
+      className={`fixed inset-0 z-[70] flex items-end ${SHEET_WRAP_DESK}`}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
@@ -213,17 +215,19 @@ export default function DocumentsSheet({ tripId, onClose, onLeave = onClose, onI
         onTouchMove={drag.onTouchMove}
         onTouchEnd={drag.onTouchEnd}
         onTouchCancel={drag.onTouchCancel}
-        className="relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet max-h-[90dvh] flex flex-col animate-in slide-in-from-bottom duration-300"
+        data-testid="bookings-panel"
+        // On a computer Guides opens in this window's place, so this one steps out of sight behind it.
+        className={`relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet max-h-[90dvh] flex flex-col animate-in slide-in-from-bottom duration-300 ${SHEET_PANEL_DESK}${showGuides ? " md:invisible" : ""}`}
         style={{ willChange: "transform" }}
       >
         {/* Drag handle. The sheet may take 90% of the screen (2 Dec 2026, Brennan: with the Tours row
             it was "too tall… hard to see everything" at 75%); it is only as tall as what it holds. */}
-        <div className="flex justify-center pt-2.5 flex-shrink-0">
+        <div data-testid="bookings-handle" className={`flex justify-center pt-2.5 flex-shrink-0 ${SHEET_HANDLE_DESK}`}>
           <div className="w-9 h-[3px] rounded-full bg-gray-200" />
         </div>
 
         {/* The title, and a close for the computer. */}
-        <div className="flex items-center justify-between px-5 pt-3 pb-2 flex-shrink-0">
+        <div className="flex items-center justify-between px-5 pt-3 md:pt-4 pb-2 flex-shrink-0">
           <h3 className="text-[17px] font-semibold" style={{ color: INK }}>Bookings</h3>
           <button
             onClick={onClose}

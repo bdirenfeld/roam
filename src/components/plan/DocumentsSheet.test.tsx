@@ -105,3 +105,32 @@ describe("the Bookings sheet, a guest", () => {
     expect(onImport).toHaveBeenCalledTimes(1);
   });
 });
+
+// 27 Dec 2026: on a computer Bookings and Guides open as centred windows (Budget's width),
+// not sheets stuck to the bottom edge. jsdom has no widths, so the test is the classes.
+describe("Bookings and Guides on a computer", () => {
+  it("Bookings is a centred window: Budget's width, round on every corner, no drag handle", async () => {
+
+    render(<DocumentsSheet tripId="t1" onClose={() => {}} onImport={() => {}} />);
+    const wrap = await screen.findByTestId("bookings-sheet");
+    expect(wrap.className).toContain("items-end");
+    expect(wrap.className).toContain("md:items-center");
+    expect(wrap.className).toContain("md:justify-center");
+    const panel = screen.getByTestId("bookings-panel");
+    expect(panel.className).toContain("rounded-t-2xl");
+    expect(panel.className).toContain("md:max-w-[620px]");
+    expect(panel.className).toContain("md:rounded-2xl");
+    expect(panel.className).not.toContain("md:invisible");
+    expect(screen.getByTestId("bookings-handle").className).toContain("md:hidden");
+  });
+
+  it("Guides uses the same window, and Bookings steps out of sight behind it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const guides = readFileSync("src/components/plan/GuidesSheet.tsx", "utf8");
+    expect(guides).toContain("flex items-end ${SHEET_WRAP_DESK}");
+    expect(guides).toMatch(/data-testid="guides-panel"[^\n]*md:h-auto[^\n]*\$\{SHEET_PANEL_DESK\}/);
+    expect(guides).toContain("flex-shrink-0 ${SHEET_HANDLE_DESK}");
+    const bookings = readFileSync("src/components/plan/DocumentsSheet.tsx", "utf8");
+    expect(bookings).toContain('showGuides ? " md:invisible" : ""');
+  });
+});

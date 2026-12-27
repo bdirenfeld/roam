@@ -13,6 +13,7 @@
 // Guests the trip is shared with read it; only the owner adds.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SHEET_WRAP_DESK, SHEET_PANEL_DESK, SHEET_HANDLE_DESK } from "@/components/ui/centredSheet";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
@@ -136,11 +137,12 @@ export default function GuidesSheet({ tripId, owner, guides, onGuides, onClose }
   };
 
   return (
-    <div className="fixed inset-0 z-[75] flex items-end" onClick={(e) => e.target === e.currentTarget && onClose()} data-testid="guides-sheet">
+    <div className={`fixed inset-0 z-[75] flex items-end ${SHEET_WRAP_DESK}`} onClick={(e) => e.target === e.currentTarget && onClose()} data-testid="guides-sheet">
       <div className="absolute inset-0 bg-black/40 animate-in fade-in duration-200" />
-      <div className="relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet h-[90dvh] flex flex-col animate-in slide-in-from-bottom duration-300">
-        <div className="flex justify-center pt-2.5 flex-shrink-0"><div className="w-9 h-[3px] rounded-full bg-gray-200" /></div>
-        <div className="flex items-start justify-between gap-3 px-5 pt-2 pb-1 flex-shrink-0">
+      {/* On a computer: Bookings' window, no shorter than Bookings so the two feel like one (27 Dec 2026). */}
+      <div data-testid="guides-panel" className={`relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet h-[90dvh] md:h-auto md:min-h-[366px] flex flex-col animate-in slide-in-from-bottom duration-300 ${SHEET_PANEL_DESK}`}>
+        <div className={`flex justify-center pt-2.5 flex-shrink-0 ${SHEET_HANDLE_DESK}`}><div className="w-9 h-[3px] rounded-full bg-gray-200" /></div>
+        <div className="flex items-start justify-between gap-3 px-5 pt-2 md:pt-3 pb-1 flex-shrink-0">
           <div className="min-w-0">
             <button type="button" onClick={view.at === "list" ? onClose : back} className="text-[13px] py-1" style={{ color: CAPTION }}>
               ‹ {view.at === "list" ? "Bookings" : view.at === "guide" && multi && view.place !== null ? guide?.title : "Guides"}
