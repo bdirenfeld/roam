@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { shortRange } from "@/lib/trips/shortRange";
 import TripCalendar from "@/components/ui/TripCalendar";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -49,15 +50,8 @@ let USER_CACHE: UserSummary | null = null;
 // for the same trip. Matches the weather supplemental-data pattern in CLAUDE.md.
 const TRIP_CACHE = new Map<string, TripContext>();
 
-function formatDateRange(start: string, end: string): string {
-  const fmt = (s: string) => {
-    const [y, m, d] = s.split("-").map(Number);
-    return new Date(y, m - 1, d)
-      .toLocaleDateString("en-US", { month: "short", day: "numeric" })
-      .toUpperCase();
-  };
-  return `${fmt(start)} – ${fmt(end)}`;
-}
+// Plain words since 27 Dec 2026 ("Aug 24 – Sep 5"): the small capitals were the last of the old look here.
+const formatDateRange = shortRange;
 
 /**
  * Desktop-only masthead. Renders at ≥768px above the (app) content area.
@@ -250,10 +244,9 @@ export default function DesktopMasthead({ previewPath }: { previewPath?: string 
                   aria-expanded={calOpen}
                   title="Jump to a day"
                   style={{
-                    fontSize: 10,
+                    fontSize: 13,
                     fontWeight: 500,
                     color: ON_BAR_CAP,
-                    letterSpacing: "0.14em",
                     whiteSpace: "nowrap",
                     background: "none",
                     border: 0,
@@ -627,7 +620,7 @@ function TripSwitcher({ currentTripId, title }: { currentTripId: string; title: 
       >
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 14, fontWeight: on ? 600 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{t.title}</span>
-          <span style={{ display: "block", fontSize: 10, letterSpacing: "0.12em", color: CAPTION, marginTop: 1 }}>{formatDateRange(t.start_date, t.end_date)}</span>
+          <span style={{ display: "block", fontSize: 13, color: CAPTION, marginTop: 1 }}>{formatDateRange(t.start_date, t.end_date)}</span>
         </span>
         {on && (
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12l5 5 9-10" /></svg>
@@ -636,7 +629,7 @@ function TripSwitcher({ currentTripId, title }: { currentTripId: string; title: 
     );
   };
   const heading = (label: string) => (
-    <div style={{ padding: "10px 12px 4px", fontSize: 10, fontWeight: 600, letterSpacing: "0.12em", color: CAPTION }}>{label}</div>
+    <div style={{ padding: "10px 12px 4px", fontSize: 13, fontWeight: 600, color: CAPTION }}>{label}</div>
   );
 
   return (
@@ -677,9 +670,9 @@ function TripSwitcher({ currentTripId, title }: { currentTripId: string; title: 
           style={{ left: -8, top: 34, width: 300, maxHeight: "70vh", overflowY: "auto", border: `1px solid ${RULE}`, boxShadow: "0 16px 34px rgba(26,26,46,0.17)", fontStyle: "normal" }}
         >
           {!groups && <div style={{ padding: 12, fontSize: 13, color: CAPTION }}>Loading…</div>}
-          {groups && groups.upcoming.length > 0 && heading("UPCOMING")}
+          {groups && groups.upcoming.length > 0 && heading("Upcoming")}
           {groups?.upcoming.map(row)}
-          {groups && groups.past.length > 0 && heading("PAST")}
+          {groups && groups.past.length > 0 && heading("Past")}
           {groups?.past.map(row)}
           <div style={{ height: 1, background: RULE, margin: "6px 4px" }} />
           <Link href="/trips" onClick={() => setOpen(false)} role="menuitem" className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-[#F3EFE4]" style={{ textDecoration: "none", color: INK, fontSize: 14, fontWeight: 500 }}>
