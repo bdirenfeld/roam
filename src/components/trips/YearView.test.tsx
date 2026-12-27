@@ -53,6 +53,15 @@ describe("When to go", () => {
     expect(db.reads.sort()).toEqual(["travel_windows", "users", "wishlist_destinations"]);
   });
 
+  it("on a computer it sits in the white box, under the phone's heading", async () => {
+    await open();
+    const title = screen.getByTestId("year-desk-title");
+    expect(title.textContent).toBe("When to go");
+    expect(title.className).toMatch(/text-\[17px\]/);
+    expect(title.className).not.toMatch(/uppercase/);
+    expect(title.closest("section")?.className).toMatch(/md:bg-white/);
+  });
+
   it("a new person: asked their city, and no one's birthdays, PA days or school breaks", async () => {
     await open();
     expect(phone().getByText("Home city")).toBeTruthy();

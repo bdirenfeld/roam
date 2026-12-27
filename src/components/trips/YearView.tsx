@@ -1059,21 +1059,14 @@ export default function YearView({ trips, familyDates: household, userId }: Prop
       {isOpen && (
     <section
       ref={rootRef}
-      className="mx-4 mt-7 mb-3 md:mx-0 md:mt-4 md:mb-0 md:rounded-[14px] md:border md:border-[rgba(26,26,46,0.08)] md:bg-[#FCFAF7]"
+      className="mx-4 mt-7 mb-3 md:mx-0 md:mt-4 md:mb-0 md:rounded-2xl md:border md:border-[rgba(26,26,46,0.11)] md:bg-white"
     >
       {phoneYear}
       {/* The panel names and closes itself, now that the trigger outside is
           gone. */}
       <div className="hidden md:flex items-center justify-between px-5 pt-3">
-        <span
-          className="font-sans uppercase"
-          style={{
-            fontSize: 10,
-            fontWeight: 600,
-            letterSpacing: "0.14em",
-            color: "rgba(26,26,46,0.62)",
-          }}
-        >
+        {/* The phone's heading, in the white box Past journeys sits in (27 Dec 2026, mock approved). */}
+        <span data-testid="year-desk-title" className="text-[17px] font-semibold" style={{ color: "#1A1A2E" }}>
           When to go
         </span>
         <button

@@ -65,3 +65,39 @@ describe("Past journeys, phone rows", () => {
     expect(phone(container).querySelector("[data-cover]")?.className).toMatch(/rounded-\[10px\]/);
   });
 });
+
+function desk(container: HTMLElement) {
+  return container.querySelector('[class~="md:block"]') as HTMLElement;
+}
+
+/** The computer's rows sit in the phone's white box, with the year above it (27 Dec 2026, mock approved). */
+describe("Past journeys, computer rows", () => {
+  it("one year: a white box with the year above it, and the phone still has no year line", () => {
+    const { container } = render(<PastJourneysList trips={[past]} hrefByTrip={{ cr: "/trips/cr/plan" }} />);
+    const d = within(desk(container));
+    expect(d.getAllByTestId("past-year-desk").map((y) => y.textContent)).toEqual(["2026"]);
+    const box = d.getByTestId("past-box-desk");
+    expect(box.className).toMatch(/rounded-2xl/);
+    expect(box.className).toMatch(/bg-white/);
+    expect(box.className).not.toMatch(/overflow-hidden/); // the row's menu opens over the edge
+    expect(within(box).getByText("Costa Rica").closest("a")?.getAttribute("href")).toBe("/trips/cr/plan");
+    expect(within(phone(container)).queryByText("2026")).toBeNull();
+  });
+
+  it("two years: a box each, in the order they came", () => {
+    const { container } = render(<PastJourneysList trips={[past, archived]} hrefByTrip={{}} />);
+    const d = within(desk(container));
+    expect(d.getAllByTestId("past-year-desk").map((y) => y.textContent)).toEqual(["2026", "2025"]);
+    const boxes = d.getAllByTestId("past-box-desk");
+    expect(boxes).toHaveLength(2);
+    expect(within(boxes[0]).getByText("Costa Rica")).toBeTruthy();
+    expect(within(boxes[1]).getByText("Montreal Winter Weekend")).toBeTruthy();
+  });
+
+  it("the dates are in plain words, not capitals", () => {
+    const { container } = render(<PastJourneysList trips={[past]} hrefByTrip={{}} />);
+    const date = within(desk(container)).getByText(/^Mar 4/);
+    expect(date.style.textTransform).toBe("");
+    expect(date.style.letterSpacing).toBe("");
+  });
+});

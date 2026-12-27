@@ -29,8 +29,8 @@ interface Props {
 function formatDateShort(start: string, end: string): string {
   const s = new Date(start + "T00:00:00");
   const e = new Date(end + "T00:00:00");
-  const sM = s.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
-  const eM = e.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
+  const sM = s.toLocaleDateString("en-US", { month: "short" });
+  const eM = e.toLocaleDateString("en-US", { month: "short" });
   if (sM === eM) return `${sM} ${s.getDate()}–${e.getDate()}`;
   return `${sM} ${s.getDate()} – ${eM} ${e.getDate()}`;
 }
@@ -62,9 +62,9 @@ function phoneDateLine(trip: Trip): string {
  * arrived in — the list is already date-sorted upstream, and re-sorting here
  * would quietly disagree with it.
  *
- * A single year gets no divider. Labelling one group "2026" tells you nothing
- * you can't see from the dates on every row; the divider only earns its space
- * once there is a boundary to mark.
+ * On the phone a single year gets no divider: every row already says "Mar 2026".
+ * On a computer the rows say "Mar 4–12", so the year always stands above its box
+ * (27 Dec 2026, mock approved).
  */
 function groupByYear(trips: Trip[]): { year: string; trips: Trip[] }[] {
   const groups: { year: string; trips: Trip[] }[] = [];
@@ -77,7 +77,15 @@ function groupByYear(trips: Trip[]): { year: string; trips: Trip[] }[] {
   return groups;
 }
 
-function YearDivider({ year, first }: { year: string; first: boolean }) {
+function YearDivider({ year, first, desk = false }: { year: string; first: boolean; desk?: boolean }) {
+  // The computer's is readable: at 9px in pale grey nobody could tell 2027 from 2028.
+  if (desk) {
+    return (
+      <p data-testid="past-year-desk" className={`text-[13px] font-semibold ${first ? "" : "mt-5"} mb-2`} style={{ color: "rgba(26,26,46,0.62)" }}>
+        {year}
+      </p>
+    );
+  }
   return (
     <p
       className={`text-[9px] uppercase tracking-widest ${first ? "" : "mt-5"} mb-1.5`}
@@ -257,15 +265,17 @@ export default function PastJourneysList({ trips, hrefByTrip, userId = null }: P
         ))}
       </div>
 
-      {/* Desktop — editorial rows with circular cover */}
+      {/* Desktop — the phone's box (27 Dec 2026, mock approved): one white box a year, a line between rows,
+          the year above it. Not overflow-hidden: a row's ⋯ menu opens over its edge. */}
       <div className="hidden md:block">
         {groups.map((group, gi) => (
           <div key={group.year}>
-            {showYears && <YearDivider year={group.year} first={gi === 0} />}
+            <YearDivider year={group.year} first={gi === 0} desk />
+            <div className={`${BOXED_ROWS} bg-white`} data-testid="past-box-desk">
             {group.trips.map((trip) => (
           <div
             key={trip.id}
-            className="flex items-center gap-[18px] py-[14px] px-1"
+            className="flex items-center gap-[18px] py-3 px-4"
           >
             <Link
               href={hrefFor(trip)}
@@ -295,16 +305,7 @@ export default function PastJourneysList({ trips, hrefByTrip, userId = null }: P
                 >
                   {trip.title}
                 </div>
-                <div
-                  className="mt-1"
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 500,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.14em",
-                    color: "rgba(26,26,46,0.62)",
-                  }}
-                >
+                <div className="mt-0.5 text-[13px]" style={{ color: "rgba(26,26,46,0.62)" }}>
                   {dateLine(trip)}
                 </div>
               </div>
@@ -312,6 +313,7 @@ export default function PastJourneysList({ trips, hrefByTrip, userId = null }: P
             {actions(trip, "desk")}
           </div>
             ))}
+            </div>
           </div>
         ))}
       </div>
