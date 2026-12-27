@@ -22,7 +22,8 @@ export default function JourneysView({ data, arranged, phone }: { data: Journeys
   const hasDatedTrips = trips.some((t) => t.start_date && t.end_date);
 
   return (
-    <div>
+    // White on a computer too (27 Dec 2026): the phone, Plan, Settings and Budget are white; grey was only here and on /profile.
+    <div data-testid="journeys-root" className="md:bg-white md:min-h-[calc(100dvh-64px)]">
       <AppHeader avatarUrl={profile?.avatar_url} showNewTrip showWorld />
 
       {/* Desktop bounded column; mobile passes through */}
