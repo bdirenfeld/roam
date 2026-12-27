@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import HomeCitySheet from "@/components/profile/HomeCitySheet";
 import { homeCityLabel, type HomeCity } from "@/lib/homeCity";
+import { BOXED_ROWS } from "@/components/ui/boxedRows";
 
 interface Props {
   userId: string;
@@ -123,10 +124,11 @@ export default function ProfileClient({
         <div>
           {/* One fact a row, label left and value right, and a tap anywhere on them edits
               (the phone, 26 Nov 2026). The computer's window uses the same rows since
-              26 Nov 2026: its "Travel profile" heading, Edit link and three-column box are gone. */}
-          <button type="button" onClick={enterEdit} data-testid="profile-rows" aria-label="Edit your travel profile" className="w-full text-left active:opacity-70 md:hover:opacity-80 transition-opacity">
+              26 Nov 2026: its "Travel profile" heading, Edit link and three-column box are gone.
+              In the box Settings' rows sit in since 27 Dec 2026 (mock approved). */}
+          <button type="button" onClick={enterEdit} data-testid="profile-rows" aria-label="Edit your travel profile" className={`block w-full text-left ${BOXED_ROWS} bg-white active:opacity-70 md:hover:opacity-80 transition-opacity`}>
             {([["Home airport", homeAirport], ["Home city", homeCity ? homeCityLabel(homeCity) : ""], ["Home country", homeCountry], ["Passport", passportCountry], ["Home address", homeAddress]] as const).map(([label, value]) => (
-              <span key={label} className="flex items-baseline justify-between gap-4 py-3 border-b border-[rgba(26,26,46,0.08)]">
+              <span key={label} className="flex items-baseline justify-between gap-4 py-3 px-4">
                 <span className="text-[14px] text-[rgba(26,26,46,0.62)] flex-shrink-0">{label}</span>
                 <span className={`text-[15px] text-right min-w-0 truncate ${value ? "text-[#1A1A2E]" : "text-[rgba(26,26,46,0.35)]"}`}>{value || "Add"}</span>
               </span>

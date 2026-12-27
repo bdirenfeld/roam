@@ -52,6 +52,19 @@ describe("Profile on the phone", () => {
     expect(Array.from(screen.getByTestId("profile-list").querySelectorAll("button")).filter((b) => !b.classList.contains("hidden")).map((b) => b.textContent)).not.toContain("Help");
   });
 
+  it("the five rows sit in the box Settings' rows sit in, with no line of their own", () => {
+    show();
+    const rows = screen.getByTestId("profile-rows");
+    expect(rows.className).toMatch(/rounded-2xl/);
+    expect(rows.className).toMatch(/divide-y/);
+    expect(rows.className).toMatch(/bg-white/);
+    expect(rows.children).toHaveLength(5);
+    for (const row of Array.from(rows.children)) {
+      expect(row.className).toMatch(/px-4/);
+      expect(row.className).not.toMatch(/border-b/);
+    }
+  });
+
   it("How Roam works is not on Profile", () => {
     show();
     expect(screen.queryByText("How Roam works")).toBeNull();
