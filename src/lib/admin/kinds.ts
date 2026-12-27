@@ -115,9 +115,9 @@ export function nextRun(now: Date): Date {
   if (d <= now) d.setUTCDate(d.getUTCDate() + 1);
   return d;
 }
-/** "26 Dec, 9–10 am", in Toronto time: the hour it may start in. */
+/** "26 Dec, 9–10 am", in Toronto time: the hour it may start in. hourCycle, not hour12: with en-GB, hour12 gives an 11-hour clock on some Node versions and noon came out as "0 pm" (GitHub's checks, 26 Dec 2026). */
 export function runText(at: Date): string {
-  const part = (d: Date) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Toronto", day: "numeric", month: "short", hour: "numeric", hour12: true }).formatToParts(d).map((x) => [x.type, x.value]));
+  const part = (d: Date) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Toronto", day: "numeric", month: "short", hour: "numeric", hourCycle: "h12" }).formatToParts(d).map((x) => [x.type, x.value]));
   const a = part(at), b = part(new Date(at.getTime() + 3600000)), ap = (x: Record<string, string>) => x.dayPeriod.toLowerCase().replace(/\./g, "");
   return `${a.day} ${a.month}, ${a.hour}${ap(a) === ap(b) ? "" : " " + ap(a)}–${b.hour} ${ap(b)}`;
 }
