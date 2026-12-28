@@ -108,8 +108,11 @@ function Graph({ m, k, per, who, last, onClose, openPerson, go }: { m: Model; k:
           </button>
         ))}
       </div>
+      {/* The title and graph stay put; the names scroll under them (28 Dec 2026). */}
+      <div className="sc">
       {list.length > 0 && <div className="bx">{list.slice(0, 40).map(([p, x]) => <button key={p.id} type="button" className="rw" onClick={() => openPerson(p)}><Face name={p.label} /><span>{p.label}</span><small>{x}</small><i aria-hidden="true">›</i></button>)}</div>}
       {list.length > 40 && <p className="ok">and {list.length - 40} more</p>}
+      </div>
     </Over>
   );
 }

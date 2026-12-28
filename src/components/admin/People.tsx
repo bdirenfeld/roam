@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { STOPS, neverIn, nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
-import { addressOf } from "@/lib/admin/lives";
+import { addressOf, livesLine } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectOf } from "@/lib/admin/email";
 import { approvable, nextText, onText, waysTo, type By } from "@/lib/admin/shown";
@@ -28,7 +28,7 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
     return <><div className="bx flat">{shown.map((p) => { const s = stateOf(p); return (
-      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `On ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div><div className="l"><em className={p.messaged ? "up" : s.act ? "warn" : ""}>{p.messaged ? "✓ Sent" : s.text}</em></div></div></button>
+      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `On ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div><div className="l"><em className={p.messaged ? "up" : s.act ? "warn" : ""}>{p.messaged ? "✓ Sent" : s.text}</em></div>{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
     ); })}</div>{more}</>;
   }
   return <><table className="pt"><thead><tr><th>Person</th><th>Where they are</th><th>City</th><th>Province</th><th>Country</th><th>Next step</th><th>Last on</th></tr></thead><tbody>
