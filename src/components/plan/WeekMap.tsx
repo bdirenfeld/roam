@@ -14,7 +14,8 @@
  * Mock: https://claude.ai/artifact/Wtio2jYAqHFkA5Kmcq9CDq
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { onePin } from "@/lib/map/onePin";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
@@ -397,13 +398,15 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
     return () => { cancelled = true; if (mapRef.current) { clearMapProjector(mapRef.current); mapRef.current.remove(); mapRef.current = null; } };
   }, [trip.destination_lat, trip.destination_lng, anchorFor]);
 
+  // One pin per place: a saved place that is on a day shows the day's pin only (lib/map/onePin).
+  const one = useMemo(() => onePin(cards), [cards]);
   // ── pins follow the cards ───────────────────────────────────
   useEffect(() => {
     const map = mapRef.current, mb = mbRef.current;
     if (!ready || !map || !mb) return;
     const seen = new Set<string>();
     for (const c of cards) {
-      if (!placed(c)) continue;
+      if (!placed(c) || one.hidden.has(c.id)) continue;
       seen.add(c.id);
       const existing = markers.current.get(c.id);
       const status = c.day_id ? "in_itinerary" : "interested";
@@ -414,7 +417,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
           existing.marker.remove(); markers.current.delete(c.id);
         } else continue;
       }
-      const hasRec = !!(c.details as Record<string, unknown> | null)?.recommended_by;
+      const hasRec = !!(c.details as Record<string, unknown> | null)?.recommended_by || one.thumbs.has(c.id);
       const { wrapper, inner } = makeMaterialPinElement(c.place!.type, iconSubType(c), status, hasRec);
       wrapper.dataset.status = status;
       inner.title = c.place!.title;
@@ -452,14 +455,14 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
     });
     // A rebuilt or returning pin lands on top; put them all back in one order (lib/map/pinStack).
     restack(stackOrder(Array.from(markers.current.values()).map((m) => ({ status: m.wrapper.dataset.status, el: m.wrapper }))).map((m) => m.el));
-  }, [cards, ready, anchorFor]);
+  }, [cards, ready, anchorFor, one]);
 
   // ── hover lift and day fade, on the inner disc (Mapbox owns the wrapper's opacity) ──
   useEffect(() => {
     markers.current.forEach((m, id) => {
       const c = m.cardRef.current;
       const dim = activeDayId !== null && c.day_id !== activeDayId;
-      const shown = types.has(c.place!.type) && statuses.has(c.day_id ? "in_itinerary" : "interested") && (!recommendedOnly || isRecommended(c.details)) && !(c.place!.sub_type && offSubs.has(c.place!.sub_type));
+      const shown = types.has(c.place!.type) && statuses.has(c.day_id ? "in_itinerary" : "interested") && (!recommendedOnly || isRecommended(c.details) || one.thumbs.has(c.id)) && !(c.place!.sub_type && offSubs.has(c.place!.sub_type));
       m.wrapper.style.display = shown ? "" : "none";
       const isSel = picked.has(id);
       const fade = picked.size > 0 && !isSel;

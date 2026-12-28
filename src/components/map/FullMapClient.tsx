@@ -50,6 +50,7 @@ import { tapFilter } from "@/lib/map/tapFilter";
 import { boxCentre, stayGlide } from "@/lib/map/glide";
 import { framePins } from "@/lib/map/framePins";
 import { isRealPlace } from "@/lib/map/journeyFrame";
+import { onePin } from "@/lib/map/onePin";
 import { putBackWarm, takeWarm, type WarmMap } from "@/lib/map/warmJourney";
 import dynamic from "next/dynamic";
 import { reloadOnStale } from "@/lib/chunkReload";
@@ -142,6 +143,10 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   const [anchorPos, setAnchorPos] = useState<{ x: number; y: number } | null>(null);
 
   const [localCards, setLocalCards]     = useState<Card[]>(cards);
+  // One pin per place (lib/map/onePin): read through a ref by the callbacks that make and show pins.
+  const one = useMemo(() => onePin(localCards), [localCards]);
+  const oneRef = useRef(one);
+  oneRef.current = one;
   // "Journey planned · Undo" (19 Dec 2026): the plan's cards leave this screen at once.
   // router.refresh alone left them showing until a reload (Brennan, Phoenix on his phone).
   useEffect(() => {
@@ -407,10 +412,12 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
   const cardShown = (card: Card): boolean => {
     const place = card.place;
     if (!place) return false;
+    // One pin per place: a saved place that is on a day shows the day's pin only (lib/map/onePin).
+    if (oneRef.current.hidden.has(card.id)) return false;
     const sub = place.sub_type;
     const subTypeOk = !sub || !CONTROLLED_SUB_TYPES.has(sub) || activeSubTypesRef.current.has(sub);
     const statusOk = activeStatusesRef.current.has(card.status ?? "");
-    const recOk  = !recommendedOnlyRef.current || isRecommended(card.details);
+    const recOk  = !recommendedOnlyRef.current || isRecommended(card.details) || oneRef.current.thumbs.has(card.id);
     return activeTypesRef.current.has(place.type) && subTypeOk && statusOk && recOk;
   };
 
@@ -458,6 +465,9 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     restackAll();
     pileDay();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A place put on a day, or taken off one: its saved pin goes, or comes back.
+  useEffect(() => { if (mapReady) syncVisibility(); }, [one, mapReady, syncVisibility]);
 
   function handleSubTypesChange(next: Set<string>) {
     activeSubTypesRef.current = next;
@@ -543,7 +553,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
 
     const cardRef: { current: Card } = { current: card };
     const cardDetails = card.details as Record<string, unknown> | null;
-    const hasRec = !!(cardDetails?.recommended_by);
+    const hasRec = !!(cardDetails?.recommended_by) || oneRef.current.thumbs.has(card.id);
     const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, hasRec);
     inner.title = place.title;
 
@@ -964,7 +974,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
         const place = card.place!;
         const cardRef: { current: Card } = { current: card };
         const initDetails = card.details as Record<string, unknown> | null;
-        const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, !!(initDetails?.recommended_by));
+        const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, !!(initDetails?.recommended_by) || oneRef.current.thumbs.has(card.id));
         inner.title = place.title;
 
         const mbMarker = new mb.Marker({ element: wrapper, anchor: "center" })
