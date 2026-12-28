@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readRecommendedBy, isRecommended, recommendedByLine, recommendedLink, sameSite } from "./recommendedBy";
+import { readRecommendedBy, isRecommended, recommendedByLine, recommendedLink, sameSite, withRecommendedBy, syncRecommendedBy } from "./recommendedBy";
 
 describe("recommendedBy", () => {
   it("reads a trimmed name", () => {
@@ -51,5 +51,54 @@ describe("sameSite — the saved page and the website are one site (16 Nov 2026)
   it("missing or broken links are not the same site", () => {
     expect(sameSite(null, "https://a.com")).toBe(false);
     expect(sameSite("nope", "https://a.com")).toBe(false);
+  });
+});
+
+describe("changing the name changes it on the place's other cards (28 Dec 2026)", () => {
+  // A stand-in for the database: the cards table, and what was written to it.
+  const fake = (rows: { id: string; trip_id: string; place_id: string; details: unknown }[]) => {
+    const wrote: Record<string, unknown> = {};
+    const db = {
+      from: () => ({
+        select: () => {
+          const f: Record<string, string> = {};
+          const q = { eq: (k: string, v: string) => { f[k] = v; return q; }, neq: (_k: string, v: string) => Promise.resolve({ data: rows.filter((r) => r.trip_id === f.trip_id && r.place_id === f.place_id && r.id !== v), error: null }) };
+          return q;
+        },
+        update: (row: { details: Record<string, unknown> }) => ({ eq: (_k: string, id: string) => { wrote[id] = row.details; return Promise.resolve({ error: null }); } }),
+      }),
+    };
+    return { db, wrote };
+  };
+  const rows = [
+    { id: "saved", trip_id: "t", place_id: "ostuni", details: { recommended_by: "Visit", notes: "white town" } },
+    { id: "day", trip_id: "t", place_id: "ostuni", details: { recommended_by: "Visit", plan: { day: "d1", start: null } } },
+    { id: "other", trip_id: "t", place_id: "lecce", details: { recommended_by: "Visit" } },
+    { id: "else", trip_id: "t2", place_id: "ostuni", details: { recommended_by: "Visit" } },
+  ];
+
+  it("sets and clears the name, and keeps everything else on the card", () => {
+    expect(withRecommendedBy({ notes: "x" }, " Gorav ")).toEqual({ notes: "x", recommended_by: "Gorav" });
+    expect(withRecommendedBy({ notes: "x", recommended_by: "Gorav" }, "  ")).toEqual({ notes: "x" });
+    expect(withRecommendedBy(null, "Gorav")).toEqual({ recommended_by: "Gorav" });
+  });
+
+  it("cleared on the day's card: the saved card of the same place loses it too, and no other card is touched", async () => {
+    const { db, wrote } = fake(rows);
+    expect(await syncRecommendedBy(db, { id: "day", trip_id: "t", place_id: "ostuni" }, "")).toBe(1);
+    expect(wrote).toEqual({ saved: { notes: "white town" } });
+  });
+
+  it("changed on the saved card: the day's card gets the new name and keeps its plan mark", async () => {
+    const { db, wrote } = fake(rows);
+    await syncRecommendedBy(db, { id: "saved", trip_id: "t", place_id: "ostuni" }, "Gorav");
+    expect(wrote).toEqual({ day: { recommended_by: "Gorav", plan: { day: "d1", start: null } } });
+  });
+
+  it("writes nothing when the other card already says the same, or the card has no place", async () => {
+    const a = fake(rows);
+    expect(await syncRecommendedBy(a.db, { id: "day", trip_id: "t", place_id: "ostuni" }, "Visit")).toBe(0);
+    expect(await syncRecommendedBy(a.db, { id: "x", trip_id: "t", place_id: null }, "Gorav")).toBe(0);
+    expect(a.wrote).toEqual({});
   });
 });

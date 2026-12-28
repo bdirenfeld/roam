@@ -153,3 +153,13 @@ describe("the lists", () => {
     expect(awayIn({ start: "2026-12-25", end: null, phase: "Upcoming" }, T)).toBe("tomorrow");
   });
 });
+
+describe("why someone has never been in (28 Dec 2026)", () => {
+  it("made an account and hasn't clicked the email's link: Email not confirmed", () => {
+    expect(stateOf(one(person({ in: false, confirmed: false }), [])).text).toBe("Email not confirmed");
+  });
+  it("confirmed, or not known: Never got in", () => {
+    expect(stateOf(one(person({ in: false, confirmed: true }), [])).text).toBe("Never got in");
+    expect(stateOf(one(person({ in: false }), [])).text).toBe("Never got in");
+  });
+});

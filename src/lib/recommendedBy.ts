@@ -49,3 +49,39 @@ export function sameSite(a: string | null | undefined, b: string | null | undefi
 export function recommendedByLine(name: string): string {
   return `via ${name}`;
 }
+
+/** A card's details with the recommender set, or taken off when the name is blank. The key is deleted, never null. */
+export function withRecommendedBy(details: unknown, value: string | null | undefined): Record<string, unknown> {
+  const next = { ...((typeof details === "object" && details !== null ? details : {}) as Record<string, unknown>) };
+  const name = (value ?? "").trim();
+  if (name) next.recommended_by = name; else delete next.recommended_by;
+  return next;
+}
+
+interface TwinDb {
+  from(table: "cards"): {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    select(cols: string): any;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    update(row: { details: Record<string, unknown> }): any;
+  };
+}
+
+/**
+ * The same name on the place's other cards on this journey (28 Dec 2026). A place on a day is two cards, the
+ * saved one and the day's; changing or clearing the name on one left the other holding the old one, and a
+ * replan put it back. Best effort: the card being edited is already saved, so a failure here is only logged.
+ */
+export async function syncRecommendedBy(db: TwinDb, card: { id: string; trip_id?: string | null; place_id?: string | null }, value: string | null | undefined): Promise<number> {
+  if (!card.trip_id || !card.place_id) return 0;
+  const { data, error } = await db.from("cards").select("id, details").eq("trip_id", card.trip_id).eq("place_id", card.place_id).neq("id", card.id);
+  if (error || !Array.isArray(data)) { if (error) console.error("[Roam] recommended by, other cards:", error.message); return 0; }
+  const want = (value ?? "").trim() || null;
+  let n = 0;
+  for (const t of data as { id: string; details: unknown }[]) {
+    if (readRecommendedBy(t.details) === want) continue;
+    const { error: e } = await db.from("cards").update({ details: withRecommendedBy(t.details, want) }).eq("id", t.id);
+    if (e) console.error("[Roam] recommended by, other cards:", e.message); else n++;
+  }
+  return n;
+}

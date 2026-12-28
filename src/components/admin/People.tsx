@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { STOPS, nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
+import { STOPS, neverIn, nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectOf } from "@/lib/admin/email";
@@ -89,7 +89,7 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model;
   const see = by === "app" && <button type="button" disabled={!text.trim()} onClick={() => setLook(!look)}>{look ? "Edit" : "Preview"}</button>;
   return (
     <>
-      <div className="hd"><Face name={p.label} big /><div><h2>{p.label}</h2><p>Joined {dm(p.joined)} · {p.last ? `last on ${onText(p, m.today).replace("Today", "today")}` : "never got in"}</p></div></div>
+      <div className="hd"><Face name={p.label} big /><div><h2>{p.label}</h2><p>Joined {dm(p.joined)} · {p.last ? `last on ${onText(p, m.today).replace("Today", "today")}` : neverIn(p).toLowerCase()}</p></div></div>
       {err && <p className="dn" role="alert">{err}</p>}
       {p.why === "Suspicious" && (
         <div className="bx actn"><h4>Suspicious</h4><p>{p.suspicion}</p>

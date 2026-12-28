@@ -10,13 +10,12 @@ describe("one pin per place", () => {
   it("a saved place that is on a day keeps the day's pin only", () => {
     const r = onePin([saved("s1", "ostuni"), onDay("p1", "ostuni"), saved("s2", "lecce")]);
     expect(Array.from(r.hidden)).toEqual(["s1"]);
-    expect(r.thumbs.size).toBe(0);
   });
 
-  it("the day's pin carries the saved one's thumbs-up", () => {
+  it("a place on two days still hides the one saved pin, recommended or not", () => {
     const r = onePin([saved("s1", "gallipoli", true), onDay("p1", "gallipoli"), onDay("p2", "gallipoli")]);
     expect(Array.from(r.hidden)).toEqual(["s1"]);
-    expect(Array.from(r.thumbs).sort()).toEqual(["p1", "p2"]);
+    expect(Object.keys(r)).toEqual(["hidden"]);
   });
 
   it("a place only saved, saved twice, or with no place keeps its pins", () => {

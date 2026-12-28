@@ -59,3 +59,17 @@ describe("turning to the next tile", () => {
     expect(nextMetric("Used Roam", 2)).toBe("New customers");
   });
 });
+
+describe("the lists behind the tiles read newest first (28 Dec 2026)", () => {
+  const m = model(snap([
+    person({ id: "a", name: "Ana", joined: "2026-12-03", active: ["2026-12-05"] }),
+    person({ id: "b", name: "Bo", joined: "2026-12-20", active: ["2026-12-21"] }),
+    person({ id: "c", name: "Cy", joined: "2026-12-11", active: ["2026-12-24"] }),
+  ]));
+  it("New people: who joined last is first", () => {
+    expect(metric(m, "New people", "2026-12", "Everyone", "2026-12").people.map(([p]) => p.label)).toEqual(["Bo", "Cy", "Ana"]);
+  });
+  it("Used Roam: who was in last is first", () => {
+    expect(metric(m, "Used Roam", "2026-12", "Everyone", "2026-12").people.map(([p]) => p.label)).toEqual(["Cy", "Bo", "Ana"]);
+  });
+});

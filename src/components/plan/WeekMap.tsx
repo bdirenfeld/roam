@@ -417,7 +417,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
           existing.marker.remove(); markers.current.delete(c.id);
         } else continue;
       }
-      const hasRec = !!(c.details as Record<string, unknown> | null)?.recommended_by || one.thumbs.has(c.id);
+      const hasRec = !!(c.details as Record<string, unknown> | null)?.recommended_by;
       const { wrapper, inner } = makeMaterialPinElement(c.place!.type, iconSubType(c), status, hasRec);
       wrapper.dataset.status = status;
       inner.title = c.place!.title;
@@ -462,7 +462,7 @@ export default function WeekMap({ trip, days, cards, hoveredId, activeDayId, onH
     markers.current.forEach((m, id) => {
       const c = m.cardRef.current;
       const dim = activeDayId !== null && c.day_id !== activeDayId;
-      const shown = types.has(c.place!.type) && statuses.has(c.day_id ? "in_itinerary" : "interested") && (!recommendedOnly || isRecommended(c.details) || one.thumbs.has(c.id)) && !(c.place!.sub_type && offSubs.has(c.place!.sub_type));
+      const shown = types.has(c.place!.type) && statuses.has(c.day_id ? "in_itinerary" : "interested") && (!recommendedOnly || isRecommended(c.details)) && !(c.place!.sub_type && offSubs.has(c.place!.sub_type));
       m.wrapper.style.display = shown ? "" : "none";
       const isSel = picked.has(id);
       const fade = picked.size > 0 && !isSel;

@@ -417,7 +417,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     const sub = place.sub_type;
     const subTypeOk = !sub || !CONTROLLED_SUB_TYPES.has(sub) || activeSubTypesRef.current.has(sub);
     const statusOk = activeStatusesRef.current.has(card.status ?? "");
-    const recOk  = !recommendedOnlyRef.current || isRecommended(card.details) || oneRef.current.thumbs.has(card.id);
+    const recOk  = !recommendedOnlyRef.current || isRecommended(card.details);
     return activeTypesRef.current.has(place.type) && subTypeOk && statusOk && recOk;
   };
 
@@ -553,7 +553,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
 
     const cardRef: { current: Card } = { current: card };
     const cardDetails = card.details as Record<string, unknown> | null;
-    const hasRec = !!(cardDetails?.recommended_by) || oneRef.current.thumbs.has(card.id);
+    const hasRec = !!(cardDetails?.recommended_by);
     const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, hasRec);
     inner.title = place.title;
 
@@ -974,7 +974,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
         const place = card.place!;
         const cardRef: { current: Card } = { current: card };
         const initDetails = card.details as Record<string, unknown> | null;
-        const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, !!(initDetails?.recommended_by) || oneRef.current.thumbs.has(card.id));
+        const { wrapper, inner } = makeMaterialPinElement(place.type, iconSubType(card), card.status, !!(initDetails?.recommended_by));
         inner.title = place.title;
 
         const mbMarker = new mb.Marker({ element: wrapper, anchor: "center" })

@@ -10,7 +10,7 @@ import { WARNING, type SnapAlert } from "./alerts";
 import { daysBetween, dm, monthsIn, shareOf, span, within, rangeLabel } from "./period";
 
 export interface SnapPerson {
-  id: string; name: string | null; email: string | null; joined: string; in: boolean; active: string[]; home: string | null; ai: boolean; errors: number;
+  id: string; name: string | null; email: string | null; joined: string; in: boolean; /** Clicked the link in the sign-up email (migration 047); Google sign-ins always have. */ confirmed?: boolean; active: string[]; home: string | null; ai: boolean; errors: number;
   flag: "flagged" | "cleared" | null; blocked: string | null; skipped: string | null; skippedAt: string | null; repliesDone: string | null; note: string | null;
   lives?: Lives;
   /** Where they came from (lib/signin/source), for people who joined since it was kept. */
@@ -233,12 +233,17 @@ export function awayIn(t: Pick<Trip, "start" | "end" | "phase">, today: string):
   const n = daysBetween(today, t.start!);
   return n === 1 ? "tomorrow" : n < 60 ? `in ${n} days` : `in ${Math.round(n / 30.4)} months`;
 }
+/**
+ * Why someone has never been in (28 Dec 2026): most made an account with an email and password and have not
+ * clicked the link in the email yet. "Never got in" read as if something broke.
+ */
+export const neverIn = (p: { confirmed?: boolean }): string => (p.confirmed === false ? "Email not confirmed" : "Never got in");
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function stateOf(p: Person): { text: string; act: boolean } {
   const t = p.main;
   switch (p.why) {
     case "Suspicious": return { text: p.suspicion!, act: !p.blocked };
-    case "Sign in": return { text: "Never got in", act: true };
+    case "Sign in": return { text: neverIn(p), act: true };
     case "First trip": return { text: t ? "Nothing in it yet" : p.sample ? "Only the sample trip" : "No trip yet", act: true };
     case "Plan": return { text: `${p.trips.length > 1 ? `${t!.name}: ` : ""}${t!.empty} of ${plural(t!.days, "day")} empty`, act: true };
     case "Next trip": return { text: "Trip over", act: true };

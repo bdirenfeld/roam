@@ -15,7 +15,7 @@ import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { scheduleCardOnDay, unscheduleCard } from "@/lib/scheduleCard";
 import { dayForCard, onlyOnLine } from "@/lib/plan/eventDays";
 import { PIN_COLORS, getMaterialIconHTML } from "@/lib/mapPins";
-import { readRecommendedBy, recommendedLink } from "@/lib/recommendedBy";
+import { readRecommendedBy, recommendedLink, syncRecommendedBy } from "@/lib/recommendedBy";
 import PlacePhotoGallery from "@/components/cards/PlacePhotoGallery";
 import { renderEmphasis } from "@/components/cards/detail/FieldRow";
 import { noteLead } from "@/lib/noteLead";
@@ -227,6 +227,8 @@ function DetailsField({
       setFailed(true);
       return;
     }
+    // The place's other card on this journey holds the same name (lib/recommendedBy).
+    if (fieldKey === "recommended_by") void syncRecommendedBy(supabase, card, trimmed);
     onSaved?.({ ...card, details: next });
     setEditing(false);
   }, [saving, draft, fieldKey, card, supabase, onSaved]);

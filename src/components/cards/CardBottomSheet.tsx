@@ -16,7 +16,7 @@ import { formatTimeValue } from "@/lib/formatTime";
 import { dayChip, spansMonths } from "@/lib/dayChip";
 import { scheduleCardOnDay, unscheduleCard } from "@/lib/scheduleCard";
 import LovedHeart from "@/components/ui/LovedHeart";
-import { readRecommendedBy, recommendedLink, sameSite } from "@/lib/recommendedBy";
+import { readRecommendedBy, recommendedLink, sameSite, syncRecommendedBy } from "@/lib/recommendedBy";
 import { streetAndTown } from "@/lib/week/cardText";
 import FieldRow, { SectionLabel, NoteDisplay } from "./detail/FieldRow";
 import { CostContext } from "./detail/CostPerPersonRow";
@@ -1006,6 +1006,8 @@ export default function CardBottomSheet({ card, onClose, onCardUpdate, onCardDel
         .update({ details: newDetails })
         .eq("id", localCard.id);
 
+      // The place's other card on this journey holds the same name (lib/recommendedBy).
+      if (!error) void syncRecommendedBy(supabase, localCard, trimmed);
       if (error) {
         console.error("Failed to save recommended_by", error.message);
         toast({ message: "Couldn't save that. Try again." });
