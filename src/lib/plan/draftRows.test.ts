@@ -60,6 +60,15 @@ describe("Plan my trip, end to end on Japan", () => {
     expect(rows.some((r) => r.day_id === "d3")).toBe(false);
   });
 
+  it("a planned place keeps the saved card's Recommended by", () => {
+    // 27 Dec 2026: a tester's seven recommended places lost the field on their day cards.
+    const one = buildDraft("t1", saved, days, { kids: true, regions: preview.suggested }).rows[0].place_id;
+    const withRec = saved.map((c) => (c.place_id === one ? { ...c, details: { ...(c.details as object), recommended_by: "Gorav" } } as Card : c));
+    const { rows } = buildDraft("t1", withRec, days, { kids: true, regions: preview.suggested });
+    expect(rows.find((r) => r.place_id === one)?.details.recommended_by).toBe("Gorav");
+    expect(rows.filter((r) => r.place_id !== one).every((r) => !("recommended_by" in r.details))).toBe(true);
+  });
+
   it("a place already on a day is not planned again", () => {
     const kiyo = saved.find((c) => c.place!.title === "Kiyomizu-dera")!;
     const onDay = { ...kiyo, id: "k2", status: "in_itinerary", day_id: "d9" } as Card;

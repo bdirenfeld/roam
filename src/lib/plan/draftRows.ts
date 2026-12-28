@@ -19,6 +19,7 @@ import { groupPins, km, type Grouping, type Pin } from "./dayGroups";
 import { placeGroups, regionLabel, freeDays, type DraftDay } from "./draftTrip";
 import { planBatch, stayAnchor, type DayEdge } from "@/lib/week/dayPlan";
 import { cardTimes } from "@/lib/cardTime";
+import { readRecommendedBy } from "@/lib/recommendedBy";
 import { toMin, toTime } from "@/lib/week/layout";
 import { dayShare, isMuseum, MUSEUM_MIN } from "./dayGroups";
 import { hoursWindow, assumedWindow, retimeDay, sightMinutes, type RetimeItem } from "./retime";
@@ -139,7 +140,7 @@ export function pinsToPlan(cards: Card[], days?: Pick<Day, "id" | "date">[]): Pi
 export interface DraftRow {
   day_id: string; trip_id: string; place_id: string; status: "in_itinerary"; position: number;
   start_time: string | null; end_time: string | null; source_url: null;
-  details: { plan: PlanMark }; ai_generated: true; confirmed: false;
+  details: { plan: PlanMark; recommended_by?: string }; ai_generated: true; confirmed: false;
 }
 
 export interface RegionChoice { id: number; label: string; days: number; places: number }
@@ -378,6 +379,11 @@ export function buildDraft(
     });
   }
   const leftOut = unplaced.reduce((s, g) => s + g.items.length, 0) + grouping.left.length + toursLeft + airportLeft;
+  // A planned place keeps who recommended it (27 Dec 2026): the day card is a second card, and
+  // putting one on a day by hand already copies the saved card's details.
+  const recOf = new Map<string, string>();
+  for (const c of cards) { const by = c.status === "interested" && c.place_id ? readRecommendedBy(c.details) : null; if (by && !recOf.has(c.place_id as string)) recOf.set(c.place_id as string, by); }
+  for (const r of rows) { const by = recOf.get(r.place_id); if (by) r.details = { ...r.details, recommended_by: by }; }
   return { rows, dayIds: Array.from(new Set(rows.map((r) => r.day_id))), leftOut, meals };
 }
 
