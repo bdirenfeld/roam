@@ -24,7 +24,8 @@ const dayOf = (at: string) => new Date(at).toLocaleDateString("en-CA", { timeZon
 
 const PEOPLE_COLS = ["Person", "Email", "Stage", "Needs attention", "Last active", "City", "Province", "Country"];
 
-export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void }) {
+/** hideStage: a stage's own list, where every row would say the same word. */
+export function PeopleList({ m, rows, sel, wide, pick, hideStage }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void; hideStage?: boolean }) {
   const [n, setN] = useState(60);
   const c = useCols("people");
   if (!rows.length) return <p className="none">Nobody here.</p>;
@@ -33,7 +34,7 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
     return <><div className="bx flat">{shown.map((p) => { const need = needsAttention(p, m.today); return (
-      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{p.email && <div className="l"><span>{p.email}</span></div>}<div className="l"><span>{stageOf(p)}</span>{need && <em className="warn">Needs attention</em>}</div>{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
+      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{(p.email || (hideStage && need)) && <div className="l"><span>{p.email}</span>{hideStage && need && <em className="warn">Needs attention</em>}</div>}{!hideStage && <div className="l"><span>{stageOf(p)}</span>{need && <em className="warn">Needs attention</em>}</div>}{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
     ); })}</div>{more}</>;
   }
   return <><table className="pt"><thead><tr>{PEOPLE_COLS.map((h, i) => <th key={h} style={c.w(i)}>{h}{i < PEOPLE_COLS.length - 1 && c.grip(i)}</th>)}</tr></thead><tbody>

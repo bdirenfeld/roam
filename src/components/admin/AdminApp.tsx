@@ -4,7 +4,7 @@ import type { Stopped } from "@/lib/admin/autopilot";
 import type { LastRun } from "@/lib/admin/kinds";
 import "./admin.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { STOPS, TRIP_LISTS, WHO, buildModel, inList, tripInList, type Person, type PersonAlert, type Snapshot, type Trip, type Who } from "@/lib/admin/model";
+import { STAGES, STOPS, TRIP_LISTS, WHO, buildModel, inList, stageOf, tripInList, type Person, type PersonAlert, type Snapshot, type Trip, type Who } from "@/lib/admin/model";
 import { choicesFor, pickedOn, tripShows, type TripPicks } from "@/lib/admin/tripFilter";
 import { ATTRS, attrChoices, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
@@ -18,6 +18,7 @@ import { sourceName } from "@/lib/signin/source";
 import { AfterMessage, ApproveAll, PeopleList, PersonCard, type Act, type Send } from "./People";
 import { SORTS, TripCard, TripList, type Sort } from "./Trips";
 
+const isStage = (l: string) => (STAGES as readonly string[]).includes(l);
 const TABS = ["Dashboard", "People", "Trips", "Money"] as const;
 type Tab = (typeof TABS)[number];
 const KEEP = "roam-admin-place";
@@ -38,7 +39,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const [snap, setSnap] = useState(snapshot), m = useMemo(() => buildModel(snap, today, leaveOut), [snap, today, leaveOut]);
   const wide = useWide();
   const [tab, setTab] = useState<Tab>("Dashboard"), [per, setPerRaw] = useState(today.slice(0, 7)), [custom, setCustom] = useState(false), [who, setWho] = useState<Who>("Everyone"), [q, setQ] = useState("");
-  const [list, setList] = useState("Everyone"), [some, setSome] = useState<{ name: string; ids: Set<string> } | null>(null), [pid, setPid] = useState<string | null>(null);
+  const [list, setList] = useState("Everyone"), [some, setSome] = useState<{ name: string; ids: Set<string>; step?: string } | null>(null), [pid, setPid] = useState<string | null>(null);
   const [trips, setTrips] = useState("Upcoming"), [tid, setTid] = useState<string | null>(null), [sort, setSort] = useState<Sort>("Last planned"), [tripPicks, setTripPicks] = useState<TripPicks>({}), [filtering, setFiltering] = useState(false);
   const [picks4, setPicks4] = useState<Picks>({}), [away, setAway] = useState(false), [from, setFrom] = useState("");
   const [shut, setShut] = useState(false), [over, setOver] = useState<{ p?: string; t?: string } | null>(null), top = useRef<HTMLDivElement>(null);
@@ -72,9 +73,12 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   // Only what someone has filled in can be picked.
   const attrs = useMemo(() => ATTRS.map((a) => ({ a, of: attrChoices(m.people.map((p) => p.lives), a) })).filter((x) => x.of.length), [m]), anyAway = useMemo(() => m.people.some((p) => p.now), [m]);
   const sources = useMemo(() => Array.from(new Set(m.people.map((p) => p.source).filter((v): v is string => !!v))).sort((a, b) => sourceName(a).localeCompare(sourceName(b))), [m]);
-  const inPeople = useCallback((p: Person, l: string) => (l === "Reached" ? !!some?.ids.has(p.id) : inList(p, l, today)), [some, today]);
-  const peopleRows = useMemo(() => people.filter((p) => inPeople(p, list)).sort(peopleOrder(list)), [people, inPeople, list]);
-  const peopleLists = [...STOPS.filter((k) => k === list || m.people.some((p) => p.why === k || (m.tracked && p.messages.some((x) => x.step === k)))), ...(list === "Suspicious" || m.people.some((p) => p.why === "Suspicious") ? ["Suspicious"] : []), ...(list === WARNING || m.people.some((p) => p.alerts.length) ? [WARNING] : []), ...(some ? ["Reached"] : []), "Everyone"];
+  const inPeople = useCallback((p: Person, l: string) => (l === "Reached" ? !!some?.ids.has(p.id) : isStage(l) ? stageOf(p) === l : inList(p, l, today)), [some, today]);
+  /** The step a list is about: a Dashboard row's list is still that step's order, messages and results. */
+  const step = list === "Reached" ? some?.step ?? list : list;
+  const peopleRows = useMemo(() => people.filter((p) => inPeople(p, list)).sort(peopleOrder(step)), [people, inPeople, list, step]);
+  // The buttons are the stages, everyone counted once: the same word each person's row says (28 Dec 2026).
+  const peopleLists = [...STAGES.filter((k) => k === list || m.people.some((p) => stageOf(p) === k)), ...(list === "Suspicious" || m.people.some((p) => p.why === "Suspicious") ? ["Suspicious"] : []), ...(list === WARNING || m.people.some((p) => p.alerts.length) ? [WARNING] : []), ...(some ? ["Reached"] : []), "Everyone"];
 
   const base = useMemo(() => m.trips.filter((t) => (!lower || `${t.name} ${t.who.label} ${t.place ?? ""}`.toLowerCase().includes(lower))), [m, lower]);
   const tripRows = useMemo(() => base.filter((t) => tripShows(t, trips, tripPicks, today)).sort((a, b) => SORTS[sort](a, b) || a.id.localeCompare(b.id)), [base, trips, tripPicks, today, sort]);
@@ -115,7 +119,9 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const openList = (name: string, ps: Person[]) => {
     setQ(""); setPid(null); setShut(false); setPicks4({}); setAway(false); setFrom(""); setTab("People");
     if (!back) { try { window.history.pushState({ roamAdmin: "list" }, ""); } catch { /* no history: the button still works */ } setBack(true); }
-    if ((STOPS as readonly string[]).includes(name)) { setSome(null); setList(name); } else { setSome({ name, ids: new Set(ps.map((p) => p.id)) }); setList("Reached"); }
+    // A Dashboard row is the stuck people at a step, fewer than everyone at that stage: its own list, still that step's messages.
+    const stop = (STOPS as readonly string[]).includes(name);
+    setSome({ name: stop ? `Stuck at ${name}` : name, ids: new Set(ps.map((p) => p.id)), step: stop ? name : undefined }); setList("Reached");
     window.scrollTo(0, 0);
   };
   const setPeopleList = (k: string) => { setList(k); setPid(null); setShut(false); if (k !== "Reached") setSome(null); };
@@ -158,7 +164,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   );
 
   const lists = tab === "People"
-    ? peopleLists.map((k) => ({ k, label: k === "Reached" ? some!.name : k, n: people.filter((p) => inPeople(p, k)).length, on: k === list, go: () => setPeopleList(k), stop: (STOPS as readonly string[]).includes(k) }))
+    ? peopleLists.map((k) => ({ k, label: k === "Reached" ? some!.name : k, n: people.filter((p) => inPeople(p, k)).length, on: k === list, go: () => setPeopleList(k), stop: isStage(k) }))
     : tripLists.map((k) => ({ k, label: k, n: base.filter((t) => tripShows(t, k, tripPicks, today)).length, on: k === trips, go: () => { setTrips(k); setTid(null); setShut(false); }, stop: false }));
   const button = (l: (typeof lists)[number]) => <button key={l.k} type="button" aria-pressed={l.on} onClick={l.go}>{l.label}<small>{l.n.toLocaleString("en-CA")}</small></button>;
   const picked = tab === "People" ? Object.values(picks4).filter(Boolean).length + (away ? 1 : 0) + (from ? 1 : 0) : pickedOn(trips, tripPicks), canFilter = tab === "Trips" || attrs.length > 0 || anyAway || sources.length > 0;
@@ -172,14 +178,14 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
         : tab === "Money" ? <Money m={m} per={per} who={who} setPer={setPer} picks={picks} openPerson={openPerson} saveCost={saveCost} />
         : (
           <main className={shut || !(person || trip) ? "shut" : ""}>
-            <nav className="rail" aria-label={tab}>{lists.some((l) => l.stop) && <h3>Stuck at</h3>}{lists.filter((l) => l.stop).map(button)}{lists.some((l) => l.stop) && <h3 />}{lists.filter((l) => !l.stop).map(button)}</nav>
+            <nav className="rail" aria-label={tab}>{lists.some((l) => l.stop) && <h3>Stage</h3>}{lists.filter((l) => l.stop).map(button)}{lists.some((l) => l.stop) && <h3 />}{lists.filter((l) => !l.stop).map(button)}</nav>
             <div className="mid">
               <div className="top">{back && tab === "People" && <button type="button" className="bk" aria-label="Back to Dashboard" onClick={() => window.history.back()}>‹</button>}<label><input type="search" value={q} onChange={(e) => search(e.target.value)} placeholder={tab === "People" ? "Search people" : "Search people or trips"} aria-label={tab === "People" ? "Search people" : "Search people or trips"} /></label>{canFilter && <button type="button" className={`fbtn${picked ? " on" : ""}`} onClick={() => setFiltering(true)}>Filter{picked ? ` · ${picked}` : ""}</button>}</div>
               <div className="tabs" ref={top}>{lists.map(button)}</div>
-              {tab === "People" && <ApproveAll key={`approve ${list}`} rows={peopleRows} list={list} today={today} send={send} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />}
-              {tab === "People" && <AfterMessage key={`after ${list}`} m={m} step={list} />}
+              {tab === "People" && <ApproveAll key={`approve ${step}`} rows={peopleRows} list={step} today={today} send={send} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />}
+              {tab === "People" && <AfterMessage key={`after ${step}`} m={m} step={step} />}
               {wide !== null && (tab === "People"
-                ? <PeopleList key={list + lower} m={m} rows={peopleRows} sel={shut ? null : person} wide={wide} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />
+                ? <PeopleList key={list + lower} hideStage={isStage(list)} m={m} rows={peopleRows} sel={shut ? null : person} wide={wide} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />
                 : <TripList key={trips + lower} m={m} rows={tripRows} sel={shut ? null : trip} wide={wide} pick={(t) => { if (wide) { setTid(t.id); setShut(false); } else openTrip(t); }} sort={sort} setSort={setSort} />)}
             </div>
             {wide && !shut && (person || trip) && <aside className="pane" key={person?.id ?? trip?.id}><Shut onClick={() => setShut(true)} />{person ? <PersonCard key={person.why} m={m} p={person} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} /> : trip && <TripCard m={m} t={trip} openPerson={openPerson} />}</aside>}

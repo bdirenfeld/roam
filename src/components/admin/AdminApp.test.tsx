@@ -309,3 +309,35 @@ describe("the admin", () => {
     expect(screen.getByRole("button", { name: "Trips" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
+
+// The buttons on People are the stages, everyone counted once: the same word each row says (Brennan, 28 Dec 2026).
+describe("the People buttons are the stages", () => {
+  const open = () => { show(); fireEvent.click(screen.getByRole("button", { name: "People" })); };
+  const rail = () => Array.from(document.querySelectorAll<HTMLElement>(".rail button"));
+  const n = (b: HTMLElement) => Number(b.querySelector("small")!.textContent);
+  const STAGE = ["Sign in", "First trip", "Plan", "Travel", "Next trip"];
+  const stages = () => rail().filter((b) => STAGE.some((s) => b.textContent === `${s}${n(b)}`));
+
+  it("each button's number is everyone whose row says that word, and together they are everyone", () => {
+    open();
+    expect(document.querySelector(".rail h3")!.textContent).toBe("Stage");
+    expect(stages().reduce((sum, b) => sum + n(b), 0)).toBe(n(rail().find((b) => b.textContent!.startsWith("Everyone"))!));
+    expect(stages().map((b) => b.textContent!.replace(/\d+$/, ""))).toContain("Travel");
+    for (const label of stages().map((b) => b.textContent!.replace(/\d+$/, ""))) {
+      const b = rail().find((x) => x.textContent!.replace(/\d+$/, "") === label)!;
+      fireEvent.click(b);
+      const said = Array.from(document.querySelectorAll("table.pt tbody tr")).map((r) => r.children[2].textContent);
+      expect(said.length).toBe(Math.min(n(b), 60));
+      expect(new Set(said)).toEqual(new Set([label]));
+    }
+  });
+  it("a Dashboard row opens only its stuck people, under its own name, and can still be approved", () => {
+    show();
+    const plan = Array.from(document.querySelectorAll<HTMLElement>(".sk")).find((b) => b.textContent!.startsWith("Plan"))!, stuck = Number(plan.querySelector("b")!.textContent);
+    fireEvent.click(plan);
+    const mine = rail().find((b) => b.getAttribute("aria-pressed") === "true")!;
+    expect(mine.textContent).toBe(`Stuck at Plan${stuck}`);
+    expect(n(rail().find((b) => b.textContent!.startsWith("Plan"))!)).toBeGreaterThan(stuck);
+    expect(screen.getByRole("button", { name: "Approve all" })).toBeTruthy();
+  });
+});

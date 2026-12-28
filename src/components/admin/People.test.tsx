@@ -65,3 +65,23 @@ describe("the people list says each person's stage, and separately whether they 
     expect(line("Bo")).toBe("Travel");
   });
 });
+
+// A stage's own list: every row would say the same word, so it goes; Needs attention moves up beside the email
+// and never adds a line of its own (Brennan, 28 Dec 2026: "makes it look taller and not good").
+describe("on a stage's own list the repeated word is left out", () => {
+  const T = "2026-12-24";
+  const m = buildModel(snap([person({ id: "a", name: "Ana", active: ["2026-12-01"] }), person({ id: "b", name: "Bo", active: [T] })],
+    [trip({ id: "t1", owner: "a", worked: ["2026-11-01"] }), trip({ id: "t2", owner: "b", worked: ["2026-12-01", T] })]), T, []);
+  const lines = (name: string) => Array.from(screen.getByText(name).closest("button")!.querySelectorAll(".l")).map((l) => l.textContent);
+  it("a phone: no stage line, and the same number of lines whether or not they need attention", () => {
+    render(<PeopleList m={m} rows={m.people} sel={null} wide={false} pick={() => {}} hideStage />);
+    expect(lines("Ana")[1]).toBe(`${m.people.find((p) => p.label === "Ana")!.email}Needs attention`);
+    expect(lines("Bo")[1]).toBe(m.people.find((p) => p.label === "Bo")!.email);
+    expect(lines("Ana").length).toBe(lines("Bo").length);
+    expect(lines("Ana").join(" ")).not.toContain("Plan");
+  });
+  it("the mixed list still says it", () => {
+    render(<PeopleList m={m} rows={m.people} sel={null} wide={false} pick={() => {}} />);
+    expect(lines("Ana")[2]).toBe("PlanNeeds attention");
+  });
+});
