@@ -6,12 +6,13 @@
  * record is answered as not_recorded, never worked out from something else. Sending and blocking show who and what
  * first, and happen only on a second call carrying that preview's code (lib/mcp/confirm).
  */
+import { needsAttention } from "@/lib/admin/kinds";
 import { EMAILS_A_RUN, autoList, autopilotLast, autopilotOn, autopilotStopped, duds, kinds, nextRun, runText, setAutopilot } from "@/lib/admin/autopilot";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADMIN_USER_IDS, isAdmin } from "@/lib/adminView";
 import { cleanBody, type Conversation } from "@/lib/help/message";
 import { loadAdmin, type AdminData } from "@/lib/admin/load";
-import { STEPS, STOPS, WHO, awayIn, buildModel, change, inList, matches, neverIn, nextStep, numbers, ready, stateOf, stripeCut, type Model, type Person, type SnapMessage, type Trip, type Who } from "@/lib/admin/model";
+import { STEPS, STOPS, WHO, awayIn, buildModel, change, inList, matches, neverIn, nextStep, numbers, ready, stageOf, stateOf, stripeCut, type Model, type Person, type SnapMessage, type Trip, type Who } from "@/lib/admin/model";
 import { MOST, METRICS, approvable, exact, metric, nextText, onText, peopleOrder, planText, waysTo, type By, type Metric } from "@/lib/admin/shown";
 import { before, daysBetween, monthEnd, monthsIn, periodName, presets, span, within } from "@/lib/admin/period";
 import { addressOf, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
@@ -125,7 +126,7 @@ const talkOut = (m: Model, c: Conversation) => {
   return { ...(p ? brief(p) : { id: c.userId, name: null, email: null }), trip: tripName(m, c.tripId), urgent: c.urgent, waiting_since: c.last, they_wrote: c.rows.slice(at + 1).map((r) => ({ at: r.created_at, text: r.body })), answer_at: "https://planwithroam.com/admin/feedback" };
 };
 const row = (m: Model, p: Person) => ({
-  ...brief(p), where_they_are: stateOf(p).text, stuck_at: nextStep(p, m.today) ? p.why : null, because: nextStep(p, m.today)?.because ?? null, next_step: nextText(p, m.today),
+  ...brief(p), stage: stageOf(p), needs_attention: needsAttention(p, m.today), where_they_are: stateOf(p).text, stuck_at: nextStep(p, m.today) ? p.why : null, because: nextStep(p, m.today)?.because ?? null, next_step: nextText(p, m.today),
   trip: p.main?.name ?? null, leaves: p.main?.start ?? null, last_on: onText(p, m.today), joined: p.joined, came_from: p.source ? sourceName(p.source) : null, paid: p.paid, lives: livesLine(p.lives) || null,
 });
 const tripRow = (t: Trip, today: string) => ({ id: t.id, name: t.name, place: t.place, start: t.start, end: t.end, when: awayIn(t, today), days: t.days, days_planned: t.filled, archived: t.archived });

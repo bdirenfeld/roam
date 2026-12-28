@@ -34,4 +34,4 @@ export function readSaved(raw: string | null | undefined): Saved {
 }
 
 /** Where a table's widths are kept. A narrower window shows fewer columns, so it keeps its own. */
-export const colsKey = (table: string, all: boolean): string => `roam.admin.cols2.${table}.${all ? "all" : "few"}`;
+export const colsKey = (table: string, all: boolean): string => `roam.admin.cols3.${table}.${all ? "all" : "few"}`;

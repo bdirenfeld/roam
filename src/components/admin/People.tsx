@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { STOPS, neverIn, nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
+import { STOPS, neverIn, nextStep, stageOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf, livesLine } from "@/lib/admin/lives";
 import { useCols } from "./cols";
+import { needsAttention } from "@/lib/admin/kinds";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectOf } from "@/lib/admin/email";
-import { approvable, nextText, onText, waysTo, type By } from "@/lib/admin/shown";
+import { approvable, onText, waysTo, type By } from "@/lib/admin/shown";
 import { BY_NAME, DONE, UNKNOWN, WITHIN_DAYS, cameBack, didIt, resultsFor } from "@/lib/admin/results";
 import { OWN } from "@/lib/admin/wording";
 import { sourceName } from "@/lib/signin/source";
@@ -21,7 +22,7 @@ export interface Outgoing { p: Person; step: string; body: string; by: By; subje
 export type Send = (list: Outgoing[]) => Promise<string | null>;
 const dayOf = (at: string) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
-const PEOPLE_COLS = ["Person", "Email", "Status", "City", "Province", "Country", "Next step", "Last active"];
+const PEOPLE_COLS = ["Person", "Email", "Stage", "Needs attention", "Last active", "City", "Province", "Country"];
 
 export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void }) {
   const [n, setN] = useState(60);
@@ -31,14 +32,14 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
   if (sel && !shown.includes(sel) && rows.includes(sel)) shown.unshift(sel);
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
-    return <><div className="bx flat">{shown.map((p) => { const s = stateOf(p); return (
-      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{p.email && <div className="l"><span>{p.email}</span></div>}<div className="l"><em className={p.messaged ? "up" : s.act ? "warn" : ""}>{p.messaged ? "✓ Sent" : s.text}</em></div>{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
+    return <><div className="bx flat">{shown.map((p) => { const need = needsAttention(p, m.today); return (
+      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{p.email && <div className="l"><span>{p.email}</span></div>}<div className="l"><span>{stageOf(p)}</span>{need && <em className="warn">Needs attention</em>}</div>{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
     ); })}</div>{more}</>;
   }
   return <><table className="pt"><thead><tr>{PEOPLE_COLS.map((h, i) => <th key={h} style={c.w(i)}>{h}{i < PEOPLE_COLS.length - 1 && c.grip(i)}</th>)}</tr></thead><tbody>
-    {shown.map((p) => { const s = stateOf(p); return (
+    {shown.map((p) => { const need = needsAttention(p, m.today); return (
       <tr key={p.id} className={p === sel ? "sel" : ""} onClick={() => pick(p)}>
-        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className="em" title={p.email ?? undefined}>{p.email}</td><td className={s.act ? "warn" : ""}>{s.text}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td><td>{nextText(p, m.today)}</td><td className="s">{onText(p, m.today)}</td>
+        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className="em" title={p.email ?? undefined}>{p.email}</td><td>{stageOf(p)}</td><td className={need ? "warn" : "s"}>{need ? "Yes" : "No"}</td><td className="s">{onText(p, m.today)}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td>
       </tr>); })}
   </tbody></table>{more}</>;
 }

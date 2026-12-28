@@ -99,6 +99,22 @@ export function planStuck(t: Pick<SnapTrip, "start" | "end" | "days" | "filled" 
   return t.worked.length <= 1 && daysBetween(last, today) >= QUIET_DAYS;
 }
 
+/**
+ * Where a person is in the loop (28 Dec 2026, Brennan: one column, one question). Always exactly one of five, and it
+ * goes round: after a trip it is Next trip, then Plan again. Whether they need a nudge is a separate question
+ * (kinds.needsAttention), so a flag, a guest seat or a quiet fortnight never changes the stage.
+ */
+export const STAGES = ["Sign in", "First trip", "Plan", "Travel", "Next trip"] as const;
+export type Stage = (typeof STAGES)[number];
+export function stageOf(p: Person): Stage {
+  if (!p.in) return "Sign in";
+  const live = p.trips.filter((t) => !t.archived), ahead = live.filter((t) => t.phase !== "Past");
+  if (p.now) return "Travel";
+  if (!ahead.length) return live.some((t) => t.phase === "Past") ? "Next trip" : "First trip";
+  if (!p.trips.some((t) => t.planned + t.saved > 0)) return "First trip";
+  return ahead.some((t) => !t.start || t.empty > 0) ? "Plan" : "Travel";
+}
+
 function whyOf(p: Person, today: string): { why: Why; main: Trip | null } {
   const live = p.trips.filter((t) => !t.archived);
   const ahead = live.filter((t) => t.phase !== "Past").sort((a, b) => (a.start ?? "9999").localeCompare(b.start ?? "9999"));

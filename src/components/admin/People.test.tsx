@@ -27,9 +27,9 @@ describe("the people list shows each person's email", () => {
   const T = "2026-12-24";
   const m = buildModel(snap([person({ id: "a", name: "Ana", email: "ana@example.com", active: [T] }), person({ id: "b", name: "Bo", email: null })], [trip({ owner: "a" })]), T, []);
 
-  it("a computer: an Email column after Person, then Status, and Last active at the end", () => {
+  it("a computer: Person, Email, what they're doing, then where they live", () => {
     render(<PeopleList m={m} rows={m.people} sel={null} wide pick={() => {}} />);
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Person", "Email", "Status", "City", "Province", "Country", "Next step", "Last active"]);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Person", "Email", "Stage", "Needs attention", "Last active", "City", "Province", "Country"]);
     expect(screen.getByText("Ana").closest("tr")!.children[1].textContent).toBe("ana@example.com");
     expect(screen.getByText("Bo").closest("tr")!.children[1].textContent).toBe("");
   });
@@ -39,5 +39,29 @@ describe("the people list shows each person's email", () => {
     expect(lines("Ana")[1]).toBe("ana@example.com");
     expect(lines("Ana")[0]).toBe("AnaActive today");
     expect(lines("Bo").join(" ")).not.toContain("@");
+  });
+});
+
+// Stage and Needs attention: one question each (Brennan, 28 Dec 2026). The old column mixed counts, trip names and labels.
+describe("the people list says each person's stage, and separately whether they need attention", () => {
+  const T = "2026-12-24";
+  const m = buildModel(snap([
+    person({ id: "a", name: "Ana", active: ["2026-12-01"] }), person({ id: "b", name: "Bo", active: [T] }), person({ id: "c", name: "Cy", in: false, joined: "2026-12-10" }),
+  ], [trip({ id: "t1", owner: "a", title: "Italy", worked: ["2026-11-01"] }), trip({ id: "t2", owner: "a", title: "Japan", days: 3, filled: 3 }), trip({ id: "t3", owner: "b", days: 8, filled: 8 })]), T, []);
+  const STAGES = ["Sign in", "First trip", "Plan", "Travel", "Next trip"];
+
+  it("a computer: the stage is one of five words, never a trip's name or a count; attention is Yes or No", () => {
+    render(<PeopleList m={m} rows={m.people} sel={null} wide pick={() => {}} />);
+    const cells = (name: string) => Array.from(screen.getByText(name).closest("tr")!.children).map((c) => c.textContent);
+    expect([cells("Ana")[2], cells("Ana")[3]]).toEqual(["Plan", "Yes"]);
+    expect([cells("Bo")[2], cells("Bo")[3]]).toEqual(["Travel", "No"]);
+    expect([cells("Cy")[2], cells("Cy")[3]]).toEqual(["Sign in", "Yes"]);
+    for (const p of m.people) { expect(STAGES).toContain(cells(p.label)[2]); expect(["Yes", "No"]).toContain(cells(p.label)[3]); }
+  });
+  it("a phone: the stage under the email, and Needs attention beside it only for a yes", () => {
+    render(<PeopleList m={m} rows={m.people} sel={null} wide={false} pick={() => {}} />);
+    const line = (name: string) => screen.getByText(name).closest("button")!.querySelectorAll(".l")[2].textContent;
+    expect(line("Ana")).toBe("PlanNeeds attention");
+    expect(line("Bo")).toBe("Travel");
   });
 });

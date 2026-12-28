@@ -42,6 +42,8 @@ export function kindOf(p: Person, today: string): Kind {
   if (p.skip || p.wrote || p.messaged || p.now || leaving || ignored || lately || daysBetween(p.last ?? p.joined, today) < WAIT_DAYS || !nextStep(p, today) || !bestWay(p, today)) return "Leave alone";
   return "Stuck";
 }
+/** The People list's Needs attention: the same people Autopilot would write to. */
+export const needsAttention = (p: Person, today: string): boolean => kindOf(p, today) === "Stuck";
 export const autoReady = (p: Person, today: string): boolean => kindOf(p, today) === "Stuck";
 export function kinds(m: Model): Record<Kind, number> {
   const out: Record<Kind, number> = { Stuck: 0, "Leave alone": 0, "Not a customer": 0 };

@@ -26,12 +26,12 @@ export function TripList({ m, rows, sel, wide, pick, sort, setSort }: { m: Model
     ); })}</div>{more}</>;
   }
   const H = ({ k, label, i }: { k: Sort; label: string; i: number }) => <th style={c.w(i)} aria-sort={sort === k ? "descending" : "none"}><button type="button" onClick={() => setSort(k)}>{label}{sort === k ? " ↓" : ""}</button>{i < 5 && c.grip(i)}</th>;
-  return <><table className="tt"><thead><tr>{["Trip", "Country", "Travellers"].map((h, i) => <th key={h} style={c.w(i)}>{h}{c.grip(i)}</th>)}{H({ k: "Trip date", label: "When", i: 3 })}{H({ k: "Most planned", label: "Days planned", i: 4 })}{H({ k: "Last planned", label: "Last planned", i: 5 })}</tr></thead><tbody>
+  return <><table className="tt"><thead><tr><th style={c.w(0)}>Trip{c.grip(0)}</th>{H({ k: "Trip date", label: "When", i: 1 })}{["Country", "Travellers"].map((h, i) => <th key={h} style={c.w(i + 2)}>{h}{c.grip(i + 2)}</th>)}{H({ k: "Most planned", label: "Days planned", i: 4 })}{H({ k: "Last planned", label: "Last planned", i: 5 })}</tr></thead><tbody>
     {shown.map((t) => { const w = awayIn(t, m.today); return (
       <tr key={t.id} className={t === sel ? "sel" : ""} onClick={() => pick(t)}>
         <td><button type="button" className="t"><Cover src={t.cover} /><span>{t.name}<small>{t.who.label}</small></span></button></td>
-        <td>{t.country}</td><td>{t.party}</td>
         <td><span className={soon(w) ? "soon" : ""}>{w}</span><small>{dates(t)}</small></td>
+        <td>{t.country}</td><td>{t.party}</td>
         <td>{t.days > 0 && <div className="bar"><DayBar days={t.days} filled={t.filled} />{t.filled} of {t.days}</div>}</td><td className="s">{last(t, m.today)}</td>
       </tr>); })}
   </tbody></table>{more}</>;

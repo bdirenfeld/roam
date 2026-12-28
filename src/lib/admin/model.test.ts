@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildModel, change, inList, matches, nextStep, numbers, phaseOf, planStuck, stateOf, stripeCut, STOPS, tripInList, awayIn, countryOf } from "./model";
+import { buildModel, change, inList, matches, nextStep, numbers, phaseOf, planStuck, stageOf, stateOf, stripeCut, STOPS, tripInList, awayIn, countryOf } from "./model";
 import { madeUp, person, snap, trip } from "@/components/admin/fixture";
 import { SAMPLE_TITLE } from "@/lib/sampleTrip/itinerary";
 
@@ -165,5 +165,33 @@ describe("why someone has never been in (28 Dec 2026)", () => {
   it("confirmed, or not known: Never signed in", () => {
     expect(stateOf(one(person({ in: false, confirmed: true }), [])).text).toBe("Never signed in");
     expect(stateOf(one(person({ in: false }), [])).text).toBe("Never signed in");
+  });
+});
+
+// One column, one question (Brennan, 28 Dec 2026): the stage says where they are in the loop and nothing else.
+describe("a person's stage", () => {
+  const past = { start: "2026-06-01", end: "2026-06-08" };
+  it("always one of five, in the order they use Roam", () => {
+    expect(stageOf(one(person({ in: false }), []))).toBe("Sign in");
+    expect(stageOf(one(person(), []))).toBe("First trip");
+    expect(stageOf(one(person(), [trip({ planned: 0, saved: 0, filled: 0, worked: [] })]))).toBe("First trip");
+    expect(stageOf(one(person(), [trip({ days: 8, filled: 4 })]))).toBe("Plan");
+    expect(stageOf(one(person(), [trip({ days: 8, filled: 8 })]))).toBe("Travel");
+    expect(stageOf(one(person(), [trip({ start: "2026-12-20", end: "2026-12-28" })]))).toBe("Travel");
+    expect(stageOf(one(person(), [trip(past)]))).toBe("Next trip");
+  });
+  it("goes round: a new trip after one that ended is Plan again", () => {
+    expect(stageOf(one(person(), [trip({ id: "a", ...past }), trip({ id: "b", days: 5, filled: 1 })]))).toBe("Plan");
+  });
+  it("a trip with no dates yet is still being planned", () => {
+    expect(stageOf(one(person(), [trip({ start: null, end: null, days: 0, filled: 0 })]))).toBe("Plan");
+  });
+  it("being stuck or not doesn't change it: busy yesterday or quiet for weeks, a half-planned trip is Plan", () => {
+    expect(stageOf(one(person(), [trip({ worked: ["2026-11-01"] })]))).toBe("Plan");
+    expect(stageOf(one(person(), [trip({ worked: ["2026-11-01", "2026-12-23"] })]))).toBe("Plan");
+  });
+  it("neither does a flag, nor an archived trip", () => {
+    expect(stageOf(one(person({ flagged: true } as never), [trip({ days: 8, filled: 8 })]))).toBe("Travel");
+    expect(stageOf(one(person(), [trip({ archived: true })]))).toBe("First trip");
   });
 });

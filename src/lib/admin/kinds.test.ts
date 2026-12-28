@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { madeUp } from "@/components/admin/fixture";
 import { person, snap } from "@/components/admin/fixture";
 import { buildModel, firstName, type Person, type SnapMessage } from "./model";
-import { DEAD_DAYS, DUD_SENT, EMAILS_A_RUN, GAP_DAYS, KINDS, WAIT_DAYS, bestWay, blank, duds, kindOf, kinds, nextBatch, nextGroups, nextList, nextRun, runText } from "./kinds";
+import { DEAD_DAYS, DUD_SENT, EMAILS_A_RUN, GAP_DAYS, KINDS, WAIT_DAYS, bestWay, blank, duds, kindOf, kinds, needsAttention, nextBatch, nextGroups, nextList, nextRun, runText } from "./kinds";
 
 const TODAY = "2026-12-24", ago = (n: number) => new Date(Date.parse(TODAY) - n * 86400000).toISOString().slice(0, 10);
 const model = () => buildModel(madeUp(300, TODAY), TODAY, []);
@@ -142,5 +142,19 @@ describe("the next run, read as a few messages", () => {
     expect(g.reduce((a, x) => a + x.rows.length, 0)).toBe(list.length);
     expect(new Set(g.map((x) => x.step + "|" + x.words)).size).toBe(g.length);
     expect(g.every((x) => x.rows.every((r) => r.step === x.step && blank(r) === x.words))).toBe(true);
+  });
+});
+
+// The People list's Needs attention is the same yes or no Autopilot uses (28 Dec 2026).
+describe("needs attention", () => {
+  it("yes for the stuck, no for everyone else, with no third answer", () => {
+    const m = model();
+    for (const p of m.people) expect(needsAttention(p, TODAY)).toBe(kindOf(p, TODAY) === "Stuck");
+    expect(m.people.some((p) => needsAttention(p, TODAY))).toBe(true);
+    expect(m.people.some((p) => !needsAttention(p, TODAY))).toBe(true);
+  });
+  it("someone who was in yesterday doesn't, whatever their stage", () => {
+    const m = model(), p = m.people.find((x) => needsAttention(x, TODAY))!;
+    expect(needsAttention({ ...p, last: ago(WAIT_DAYS - 1) }, TODAY)).toBe(false);
   });
 });
