@@ -81,3 +81,6 @@
 @media(min-height:521px){.adm .card.sw{display:flex;flex-direction:column;overflow:hidden;position:relative}.adm .card.sw>*{flex:none}.adm .card.sw>.xx{position:absolute;top:12px;right:12px;margin:0}.adm .card.sw>.gh{padding-right:40px}.adm .card.sw>.sc{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:10px}.adm .card.sw>.sc>.bx:first-child{margin-top:0}}
 /* A dropdown just used on a phone kept a heavy box round it (28 Dec 2026). No keyboard there to need it; a computer keeps the outline. */
 @media(hover:none){.adm select.pick:focus,.adm select.pick:focus-visible{outline:none}}
+/* Column widths: the line between two headings drags (28 Dec 2026, components/admin/cols). The last heading shown has no line. */
+.adm th{position:relative}.adm .grip{position:absolute;top:0;right:-6px;width:12px;height:100%;cursor:col-resize;z-index:2;touch-action:none}.adm .grip::after{content:"";position:absolute;left:5px;top:10px;bottom:10px;width:2px;border-radius:2px;background:transparent}.adm .grip:hover::after,.adm .grip.on::after,.adm .grip:focus-visible::after{background:rgba(26,26,46,.4)}.adm .grip:focus-visible{outline:none}
+@media(max-width:1399px){.adm .pt th:nth-child(5) .grip{display:none}}

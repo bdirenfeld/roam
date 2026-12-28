@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { STOPS, neverIn, nextStep, stateOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf, livesLine } from "@/lib/admin/lives";
+import { useCols } from "./cols";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectOf } from "@/lib/admin/email";
 import { approvable, nextText, onText, waysTo, type By } from "@/lib/admin/shown";
@@ -20,8 +21,11 @@ export interface Outgoing { p: Person; step: string; body: string; by: By; subje
 export type Send = (list: Outgoing[]) => Promise<string | null>;
 const dayOf = (at: string) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
+const PEOPLE_COLS = ["Person", "Where they are", "City", "Province", "Country", "Next step", "Last on"];
+
 export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void }) {
   const [n, setN] = useState(60);
+  const c = useCols("people");
   if (!rows.length) return <p className="none">Nobody here.</p>;
   const shown = rows.slice(0, n);
   if (sel && !shown.includes(sel) && rows.includes(sel)) shown.unshift(sel);
@@ -31,7 +35,7 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
       <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `On ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div><div className="l"><em className={p.messaged ? "up" : s.act ? "warn" : ""}>{p.messaged ? "✓ Sent" : s.text}</em></div>{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
     ); })}</div>{more}</>;
   }
-  return <><table className="pt"><thead><tr><th>Person</th><th>Where they are</th><th>City</th><th>Province</th><th>Country</th><th>Next step</th><th>Last on</th></tr></thead><tbody>
+  return <><table className="pt"><thead><tr>{PEOPLE_COLS.map((h, i) => <th key={h} style={c.w(i)}>{h}{i < PEOPLE_COLS.length - 1 && c.grip(i)}</th>)}</tr></thead><tbody>
     {shown.map((p) => { const s = stateOf(p); return (
       <tr key={p.id} className={p === sel ? "sel" : ""} onClick={() => pick(p)}>
         <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className={s.act ? "warn" : ""}>{s.text}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td><td>{nextText(p, m.today)}</td><td className="s">{onText(p, m.today)}</td>
