@@ -21,7 +21,7 @@ export interface Outgoing { p: Person; step: string; body: string; by: By; subje
 export type Send = (list: Outgoing[]) => Promise<string | null>;
 const dayOf = (at: string) => new Date(at).toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
 
-const PEOPLE_COLS = ["Person", "Where they are", "City", "Province", "Country", "Next step", "Last on"];
+const PEOPLE_COLS = ["Person", "Email", "Status", "City", "Province", "Country", "Next step", "Last active"];
 
 export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void }) {
   const [n, setN] = useState(60);
@@ -32,13 +32,13 @@ export function PeopleList({ m, rows, sel, wide, pick }: { m: Model; rows: Perso
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
     return <><div className="bx flat">{shown.map((p) => { const s = stateOf(p); return (
-      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `On ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div><div className="l"><em className={p.messaged ? "up" : s.act ? "warn" : ""}>{p.messaged ? "✓ Sent" : s.text}</em></div>{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
+      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{p.email && <div className="l"><span>{p.email}</span></div>}<div className="l"><em className={p.messaged ? "up" : s.act ? "warn" : ""}>{p.messaged ? "✓ Sent" : s.text}</em></div>{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
     ); })}</div>{more}</>;
   }
   return <><table className="pt"><thead><tr>{PEOPLE_COLS.map((h, i) => <th key={h} style={c.w(i)}>{h}{i < PEOPLE_COLS.length - 1 && c.grip(i)}</th>)}</tr></thead><tbody>
     {shown.map((p) => { const s = stateOf(p); return (
       <tr key={p.id} className={p === sel ? "sel" : ""} onClick={() => pick(p)}>
-        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className={s.act ? "warn" : ""}>{s.text}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td><td>{nextText(p, m.today)}</td><td className="s">{onText(p, m.today)}</td>
+        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className="em" title={p.email ?? undefined}>{p.email}</td><td className={s.act ? "warn" : ""}>{s.text}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td><td>{nextText(p, m.today)}</td><td className="s">{onText(p, m.today)}</td>
       </tr>); })}
   </tbody></table>{more}</>;
 }
@@ -79,7 +79,7 @@ export function AfterMessage({ m, step }: { m: Model; step: string }) {
 export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model; p: Person; act: Act; send: Send; skipAlert: (a: PersonAlert) => Promise<string | null>; openTrip: (t: Trip) => void }) {
   const step = nextStep(p, m.today), [look, setLook] = useState(false), [writing, setWriting] = useState(false);
   const [text, setText] = useState(step?.message ?? ""), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
-  // Someone who never got in can't see a message inside Roam: theirs is an email.
+  // Someone who never signed in can't see a message inside Roam: theirs is an email.
   const ways = BY.filter((w) => waysTo(p).includes(w.by));
   const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectOf(p, step ? p.why : OWN_WORDS));
   const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note);
@@ -93,7 +93,7 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model;
   const see = by === "app" && <button type="button" disabled={!text.trim()} onClick={() => setLook(!look)}>{look ? "Edit" : "Preview"}</button>;
   return (
     <>
-      <div className="hd"><Face name={p.label} big /><div><h2>{p.label}</h2><p>Joined {dm(p.joined)} · {p.last ? `last on ${onText(p, m.today).replace("Today", "today")}` : neverIn(p).toLowerCase()}</p></div></div>
+      <div className="hd"><Face name={p.label} big /><div><h2>{p.label}</h2><p>Joined {dm(p.joined)} · {p.last ? `last active ${onText(p, m.today).replace("Today", "today")}` : neverIn(p).toLowerCase()}</p></div></div>
       {err && <p className="dn" role="alert">{err}</p>}
       {p.why === "Suspicious" && (
         <div className="bx actn"><h4>Suspicious</h4><p>{p.suspicion}</p>
@@ -117,7 +117,7 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model;
         {p.now && <Row icon="flight" label={`On ${p.now.title || p.now.place || "a trip"}`} value={p.now.end ? `until ${dm(p.now.end)}` : ""} />}
         {addressOf(p.lives) && <Row icon="home" label={addressOf(p.lives)} />}
         {p.lives?.passport && <Row icon="badge" label={p.lives.passport} value="Passport" />}
-        {p.source && <Row icon="pin" label={sourceName(p.source)} value="Came from" />}
+        {p.source && <Row icon="pin" label={sourceName(p.source)} value="Source" />}
         {p.ai && <Row icon="link" label="AI connected" />}
         {p.errors > 0 && <Row icon="alert" label={`${p.errors} ${p.errors === 1 ? "error" : "errors"} in 30 days`} rust />}
         {p.guestOn && <Row icon="people" label={`Guest on ${p.guestOn}`} />}

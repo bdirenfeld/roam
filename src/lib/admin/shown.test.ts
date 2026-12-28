@@ -19,7 +19,7 @@ describe("what the screens and the connector both say", () => {
     expect(approvable(m.people, "Everyone", T)).toEqual([]);
     expect(m.people.map((p) => nextText(p, T))).toEqual(["Help with 4 empty days", "Not now"]);
   });
-  it("someone who never got in is reached by email alone; AI only once connected", () => {
+  it("someone who never signed in is reached by email alone; AI only once connected", () => {
     const m = model(snap([person({ id: "a", in: false }), person({ id: "b" }), person({ id: "c", ai: true, email: null })]));
     expect(m.people.map(waysTo)).toEqual([["email"], ["app", "email"], ["app", "ai"]]);
     expect(onText(m.people[0], T)).toBe("Never");
@@ -27,7 +27,7 @@ describe("what the screens and the connector both say", () => {
   it("came back is a share of those who put something in a trip", () => {
     const m = model(snap([person({ id: "a" }), person({ id: "b" })], [trip({ id: "1", owner: "a", worked: ["2026-10-02", "2026-10-05"] }), trip({ id: "2", owner: "b", worked: ["2026-10-02"] })]));
     expect(metric(m, "Came back", "2026-10", "Everyone", "2026-10").text).toBe("50%");
-    expect(metric(m, "New people", "2026-10", "Everyone", "2026-10").people).toHaveLength(2);
+    expect(metric(m, "New sign-ups", "2026-10", "Everyone", "2026-10").people).toHaveLength(2);
   });
 });
 
@@ -53,10 +53,10 @@ describe("turning to the next tile", () => {
     expect(swiped(0, 200)).toBe(0);
   });
   it("goes round the four tiles", () => {
-    expect(nextMetric("New people", 1)).toBe("Used Roam");
-    expect(nextMetric("New people", -1)).toBe("New customers");
-    expect(nextMetric("New customers", 1)).toBe("New people");
-    expect(nextMetric("Used Roam", 2)).toBe("New customers");
+    expect(nextMetric("New sign-ups", 1)).toBe("Active users");
+    expect(nextMetric("New sign-ups", -1)).toBe("New customers");
+    expect(nextMetric("New customers", 1)).toBe("New sign-ups");
+    expect(nextMetric("Active users", 2)).toBe("New customers");
   });
 });
 
@@ -66,10 +66,10 @@ describe("the lists behind the tiles read newest first (28 Dec 2026)", () => {
     person({ id: "b", name: "Bo", joined: "2026-12-20", active: ["2026-12-21"] }),
     person({ id: "c", name: "Cy", joined: "2026-12-11", active: ["2026-12-24"] }),
   ]));
-  it("New people: who joined last is first", () => {
-    expect(metric(m, "New people", "2026-12", "Everyone", "2026-12").people.map(([p]) => p.label)).toEqual(["Bo", "Cy", "Ana"]);
+  it("New sign-ups: who joined last is first", () => {
+    expect(metric(m, "New sign-ups", "2026-12", "Everyone", "2026-12").people.map(([p]) => p.label)).toEqual(["Bo", "Cy", "Ana"]);
   });
-  it("Used Roam: who was in last is first", () => {
-    expect(metric(m, "Used Roam", "2026-12", "Everyone", "2026-12").people.map(([p]) => p.label)).toEqual(["Cy", "Bo", "Ana"]);
+  it("Active users: who was in last is first", () => {
+    expect(metric(m, "Active users", "2026-12", "Everyone", "2026-12").people.map(([p]) => p.label)).toEqual(["Cy", "Bo", "Ana"]);
   });
 });

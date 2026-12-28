@@ -81,7 +81,7 @@ describe("the message", () => {
   it("uses their name, trip and a link that opens the right screen", () => {
     const s = nextStep(one(person(), [trip({ worked: ["2026-11-01"] })]), T, "A")!;
     expect(s.message).toBe("Hi Olivia, 5 months to Italy, and 4 of your 8 days are still open. Plan my trip can fill them in: https://planwithroam.com/trips/t1/map?plan=1");
-    expect(s.because).toBe("Added 11 things to Italy, last on 1 Nov. They leave in 5 months.");
+    expect(s.because).toBe("Added 11 things to Italy, last active 1 Nov. They leave in 5 months.");
   });
   it("reads right for one empty day, no name and no dates", () => {
     const s = nextStep(one(person({ name: "roam-roan" }), [trip({ filled: 7, worked: ["2026-11-01"], start: null, end: null })]), T, "A")!;
@@ -120,7 +120,7 @@ describe("the numbers", () => {
       expect(pay.used.length + free.used.length).toBe(all.used.length);
       expect([pay.revenue, free.revenue]).toEqual([all.revenue, 0]);
       expect(all.back.length).toBeLessThanOrEqual(all.placed.length);
-      expect(numbers(m, per, "New people").used.every((p) => matches(p, "New people", per))).toBe(true);
+      expect(numbers(m, per, "New sign-ups").used.every((p) => matches(p, "New sign-ups", per))).toBe(true);
     }
   });
   it("came back means a second day of planning", () => {
@@ -160,10 +160,10 @@ describe("why someone has never been in (28 Dec 2026)", () => {
   });
   it("the reason under the name says the same, wherever it shows", () => {
     expect(nextStep(one(person({ in: false, confirmed: false }), []), T)!.because).toBe("Signed up, email not confirmed.");
-    expect(nextStep(one(person({ in: false, confirmed: true }), []), T)!.because).toBe("Signed up but never got in.");
+    expect(nextStep(one(person({ in: false, confirmed: true }), []), T)!.because).toBe("Signed up but never signed in.");
   });
-  it("confirmed, or not known: Never got in", () => {
-    expect(stateOf(one(person({ in: false, confirmed: true }), [])).text).toBe("Never got in");
-    expect(stateOf(one(person({ in: false }), [])).text).toBe("Never got in");
+  it("confirmed, or not known: Never signed in", () => {
+    expect(stateOf(one(person({ in: false, confirmed: true }), [])).text).toBe("Never signed in");
+    expect(stateOf(one(person({ in: false }), [])).text).toBe("Never signed in");
   });
 });

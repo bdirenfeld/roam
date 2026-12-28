@@ -26,7 +26,7 @@ export function TripList({ m, rows, sel, wide, pick, sort, setSort }: { m: Model
     ); })}</div>{more}</>;
   }
   const H = ({ k, label, i }: { k: Sort; label: string; i: number }) => <th style={c.w(i)} aria-sort={sort === k ? "descending" : "none"}><button type="button" onClick={() => setSort(k)}>{label}{sort === k ? " ↓" : ""}</button>{i < 5 && c.grip(i)}</th>;
-  return <><table className="tt"><thead><tr>{["Trip", "Country", "People"].map((h, i) => <th key={h} style={c.w(i)}>{h}{c.grip(i)}</th>)}{H({ k: "Trip date", label: "When", i: 3 })}{H({ k: "Most planned", label: "Days planned", i: 4 })}{H({ k: "Last planned", label: "Last planned", i: 5 })}</tr></thead><tbody>
+  return <><table className="tt"><thead><tr>{["Trip", "Country", "Travellers"].map((h, i) => <th key={h} style={c.w(i)}>{h}{c.grip(i)}</th>)}{H({ k: "Trip date", label: "When", i: 3 })}{H({ k: "Most planned", label: "Days planned", i: 4 })}{H({ k: "Last planned", label: "Last planned", i: 5 })}</tr></thead><tbody>
     {shown.map((t) => { const w = awayIn(t, m.today); return (
       <tr key={t.id} className={t === sel ? "sel" : ""} onClick={() => pick(t)}>
         <td><button type="button" className="t"><Cover src={t.cover} /><span>{t.name}<small>{t.who.label}</small></span></button></td>
@@ -57,7 +57,7 @@ export function TripCard({ m, t, openPerson }: { m: Model; t: Trip; openPerson: 
       <h2>{t.name}</h2><p className="sub">{t.start ? `${dates(t)} ${t.start.slice(0, 4)} · ${awayIn(t, m.today)}` : "No dates"}</p>
       <div className="bx">
         <Row icon="people" label={t.who.label} value={onText(t.who, m.today)} onClick={() => openPerson(t.who)} />
-        {t.country && <Row icon="pin" label={t.place ?? t.country} value={t.party ? `${t.party} ${t.party === 1 ? "person" : "people"}` : ""} />}
+        {t.country && <Row icon="pin" label={t.place ?? t.country} value={t.party ? `${t.party} ${t.party === 1 ? "traveller" : "travellers"}` : ""} />}
         <Row icon="flight" label={t.flight ? "Flights in" : "No flights"} rust={!t.flight && !over} />
         <Row icon="bag" label={t.stay ? "Stay in" : ship ? "On the ship" : "No place to stay"} rust={!t.stay && !ship && !over} />
         <Row icon="calendar" label={`${t.filled} of ${t.days} days planned`} rust={t.filled < t.days / 2 && !over} />

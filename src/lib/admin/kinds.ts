@@ -16,7 +16,7 @@ export const WAIT_DAYS = 3;
 export const GAP_DAYS = 30;
 /** A message inside Roam is only seen by someone who opens Roam: after this long away, it is an email. */
 export const AWAY_DAYS = 14;
-/** Signed up and never got in, this long ago: not coming. */
+/** Signed up and never signed in, this long ago: not coming. */
 export const DEAD_DAYS = 30;
 /** Leaving this soon: they are packing, not planning. */
 export const SOON_DAYS = 3;

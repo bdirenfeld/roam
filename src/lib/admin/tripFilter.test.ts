@@ -19,7 +19,7 @@ describe("the filters on Trips", () => {
     expect(ids("Upcoming", { Leaves: "Later" })).toEqual(["late"]);
     expect(ids("Upcoming", { Missing: "Flights" })).toEqual(["late", "ship"]);
     expect(ids("Upcoming", { "Days planned": "Some" })).toEqual(["ship"]);
-    expect(ids("Upcoming", { People: "4 or more" })).toEqual(["late"]);
+    expect(ids("Upcoming", { Travellers: "4 or more" })).toEqual(["late"]);
     expect(ids("All", { Country: "Italy" })).toEqual(["over", "rome"]);
     expect(ids("All", { Country: "Italy", "Days planned": "None" })).toEqual(["over"]);
   });
@@ -28,7 +28,7 @@ describe("the filters on Trips", () => {
     expect(ids("All", { Missing: "Flights" })).toEqual(["late", "ship"]);
   });
   it("one that means nothing on a list is not offered there, not counted, and hides nothing", () => {
-    expect(attrsFor("Past")).toEqual(["Country", "Days planned", "People"]);
+    expect(attrsFor("Past")).toEqual(["Country", "Days planned", "Travellers"]);
     const p = { Leaves: "Later", Missing: "Flights", Country: "Italy" };
     expect([pickedOn("Past", p), pickedOn("Upcoming", p)]).toEqual([1, 3]);
     expect(ids("Past", p)).toEqual(["over"]);
@@ -36,7 +36,7 @@ describe("the filters on Trips", () => {
   it("offers only what is on the list, and keeps a choice already made", () => {
     const of = (list: string, p: TripPicks = {}) => Object.fromEntries(choicesFor(all, list, p, TODAY).map((c) => [c.a, c.of]));
     expect(of("Past")).toEqual({ Country: ["Italy"], "Days planned": ["None"] });
-    expect(of("Upcoming").People).toEqual(["1", "2", "4 or more"]);
+    expect(of("Upcoming").Travellers).toEqual(["1", "2", "4 or more"]);
     expect(of("Past", { Country: "Norway" }).Country).toEqual(["Italy", "Norway"]);
   });
 });

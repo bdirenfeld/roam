@@ -53,7 +53,7 @@ describe("what autopilot would send", () => {
     // Left one unread inside Roam: the next one is an email.
     expect(at(5, { messages: [{ id: "m", user: p.id, trip: null, step: "Plan", channel: "app", body: "x", status: "sent", on: "2026-10-01", read: false }] })).toBe("email");
     expect(at(40, { ai: true })).toBe("ai");
-    // Asked for no emails: inside Roam is all there is. Never got in and no emails: nothing.
+    // Asked for no emails: inside Roam is all there is. Never signed in and no emails: nothing.
     expect(at(40, { noEmail: true })).toBe("app");
     expect(at(40, { noEmail: true, in: false })).toBe(null);
     expect(at(40, { in: false })).toBe("email");

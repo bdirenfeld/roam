@@ -125,19 +125,19 @@ describe("the admin", () => {
   });
   it("a swipe or an arrow key turns a tile's view to the next tile, and the dots say which", () => {
     show();
-    fireEvent.click(screen.getByRole("button", { name: /^New people/ }));
-    const card = () => within(document.querySelector<HTMLElement>(".over")!), on = () => card().getAllByRole("button", { pressed: true }).map((b) => b.getAttribute("aria-label")).filter((x) => ["New people", "Used Roam", "Came back", "New customers"].includes(x ?? ""));
-    expect(on()).toEqual(["New people"]);
+    fireEvent.click(screen.getByRole("button", { name: /^New sign-ups/ }));
+    const card = () => within(document.querySelector<HTMLElement>(".over")!), on = () => card().getAllByRole("button", { pressed: true }).map((b) => b.getAttribute("aria-label")).filter((x) => ["New sign-ups", "Active users", "Came back", "New customers"].includes(x ?? ""));
+    expect(on()).toEqual(["New sign-ups"]);
     const sw = document.querySelector<HTMLElement>(".over .card")!;
     fireEvent.touchStart(sw, { touches: [{ clientX: 300, clientY: 200 }] });
     fireEvent.touchEnd(sw, { changedTouches: [{ clientX: 120, clientY: 210 }] });
-    expect(on()).toEqual(["Used Roam"]);
+    expect(on()).toEqual(["Active users"]);
     // Scrolling the list is not a swipe.
     fireEvent.touchStart(sw, { touches: [{ clientX: 300, clientY: 400 }] });
     fireEvent.touchEnd(sw, { changedTouches: [{ clientX: 220, clientY: 100 }] });
-    expect(on()).toEqual(["Used Roam"]);
+    expect(on()).toEqual(["Active users"]);
     fireEvent.keyDown(document, { key: "ArrowLeft" });
-    expect(on()).toEqual(["New people"]);
+    expect(on()).toEqual(["New sign-ups"]);
     fireEvent.click(card().getByRole("button", { name: "New customers" }));
     expect(on()).toEqual(["New customers"]);
   });
@@ -172,7 +172,7 @@ describe("the admin", () => {
     expect((await pane().findByRole("alert")).textContent).toBe("Couldn't send that. Try again.");
     expect(pane().getByRole("button", { name: "Send in Roam" })).toBeTruthy();
   });
-  it("emails someone who never got in, and anyone else on request", async () => {
+  it("emails someone who never signed in, and anyone else on request", async () => {
     show();
     fireEvent.click(Array.from(document.querySelectorAll<HTMLElement>(".sk")).find((b) => b.textContent!.startsWith("Sign in"))!);
     expect(pane().queryByRole("button", { name: /In Roam|Send in Roam|Preview|Copy/ })).toBeNull();
@@ -247,7 +247,7 @@ describe("the admin", () => {
   it("filters people by where they came from, and says so on the card", () => {
     show(); fireEvent.click(screen.getByRole("button", { name: "People" }));
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-    fireEvent.change(screen.getByLabelText("Came from"), { target: { value: "instagram-dm" } });
+    fireEvent.change(screen.getByLabelText("Source"), { target: { value: "instagram-dm" } });
     fireEvent.click(screen.getByRole("button", { name: /^Show / }));
     expect(document.querySelector(".rail button:last-child small")!.textContent).toBe(String(snapshot.people.filter((p) => p.source === "instagram-dm").length));
     expect(pane().getByText("Instagram DM")).toBeTruthy();

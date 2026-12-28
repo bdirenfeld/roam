@@ -61,7 +61,7 @@ export default function Dashboard({ m, per, who, setPer, picks, openList, openPe
           );
         })}
       </div>
-      <section id="fun"><h2>How far new people got</h2>
+      <section id="fun"><h2>How far new sign-ups got</h2>
         {!joined.length ? <p className="ok">Nobody joined.</p> : STEPS.map((t, i) => {
           const got = joined.filter((p) => p.reached >= i);
           return <button key={t} type="button" className="st" onClick={() => openList(i ? `Got to ${t}` : t, got)}><span>{t}</span><div className="bg"><i style={{ width: `${(got.length / joined.length) * 100}%` }} /></div><b>{got.length.toLocaleString("en-CA")}</b><em>{i ? `${Math.round((got.length / joined.length) * 100)}%` : ""}</em></button>;

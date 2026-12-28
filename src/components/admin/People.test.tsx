@@ -18,6 +18,26 @@ describe("the phone's people list says where each person lives", () => {
   });
   it("no line for someone who hasn't said", () => {
     render(<PeopleList m={m} rows={m.people.filter((p) => p.id === "b")} sel={null} wide={false} pick={() => {}} />);
-    expect(screen.getByText("Bo").closest("button")!.querySelectorAll(".l")).toHaveLength(2);
+    expect(screen.getByText("Bo").closest("button")!.querySelectorAll(".l")).toHaveLength(3);
+  });
+});
+
+// Email on the list, and the plainer names (Brennan, 28 Dec 2026).
+describe("the people list shows each person's email", () => {
+  const T = "2026-12-24";
+  const m = buildModel(snap([person({ id: "a", name: "Ana", email: "ana@example.com", active: [T] }), person({ id: "b", name: "Bo", email: null })], [trip({ owner: "a" })]), T, []);
+
+  it("a computer: an Email column after Person, then Status, and Last active at the end", () => {
+    render(<PeopleList m={m} rows={m.people} sel={null} wide pick={() => {}} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Person", "Email", "Status", "City", "Province", "Country", "Next step", "Last active"]);
+    expect(screen.getByText("Ana").closest("tr")!.children[1].textContent).toBe("ana@example.com");
+    expect(screen.getByText("Bo").closest("tr")!.children[1].textContent).toBe("");
+  });
+  it("a phone: the email on its own line under the name, and none for someone without one", () => {
+    render(<PeopleList m={m} rows={m.people} sel={null} wide={false} pick={() => {}} />);
+    const lines = (name: string) => Array.from(screen.getByText(name).closest("button")!.querySelectorAll(".l")).map((l) => l.textContent);
+    expect(lines("Ana")[1]).toBe("ana@example.com");
+    expect(lines("Ana")[0]).toBe("AnaActive today");
+    expect(lines("Bo").join(" ")).not.toContain("@");
   });
 });

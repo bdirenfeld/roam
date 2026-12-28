@@ -27,7 +27,7 @@ beforeEach(() => {
   mail.sent = []; mail.ok = true;
   s = fake({
     emails: { [CY]: "cy@example.com" },
-    // Ana and Bo are stuck at Plan (Bo leaves first), Cy never got in, Di is away on a trip with another one stuck, Eve is doing well.
+    // Ana and Bo are stuck at Plan (Bo leaves first), Cy never signed in, Di is away on a trip with another one stuck, Eve is doing well.
     snapshot: snap([
       person({ id: ME, name: "Brennan" }), person({ id: ANA, name: "Ana Silva", email: "ana@example.com", active: ["2026-12-01", "2026-12-22"] }), person({ id: BO, name: "Bo Lund", email: "bo@example.com" }),
       person({ id: CY, name: "Cy Moss", email: "cy@example.com", in: false }), person({ id: DI, name: "Di Reyes", email: "di@example.com" }), person({ id: EVE, name: "Eve Stone", email: "eve@example.com", note: "Met at the fair" }),
@@ -161,7 +161,7 @@ describe("sending", () => {
     s.snapshot!.people.find((p) => p.id === EVE)!.blocked = "2026-12-01";
     s.snapshot!.messages = [{ id: uid(9), user: ANA, trip: null, step: "Plan", channel: "app", body: "x", status: "sent", on: "2026-12-20", read: false }];
     const got = await ask("admin_send", { people: [ANA, BO, CY, DI, EVE], message: "Hello" }) as unknown as { cannot: { why_not: string }[]; confirm?: string };
-    expect(got.cannot.map((x) => x.why_not)).toEqual(["Already sent one about Plan on 2026-12-20", "You said not now", "Never got in, so only an email can reach them", "On a trip now", "Blocked"]);
+    expect(got.cannot.map((x) => x.why_not)).toEqual(["Already sent one about Plan on 2026-12-20", "You said not now", "Never signed in, so only an email can reach them", "On a trip now", "Blocked"]);
     expect(got.confirm).toBeUndefined();
     expect((await ask("admin_draft", { people: [EVE], by: "ai" })).messages).toEqual([]);
   });

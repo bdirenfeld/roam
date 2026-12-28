@@ -180,9 +180,9 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
 }
 
 // ── The numbers ────────────────────────────────────────────────────────────
-export const WHO = ["Everyone", "New people", "Paying", "Free"] as const;
+export const WHO = ["Everyone", "New sign-ups", "Paying", "Free"] as const;
 export type Who = (typeof WHO)[number];
-export const matches = (p: Person, who: Who, per: string) => who === "Everyone" || (who === "New people" ? within(per, p.joined) : who === "Paying" ? p.paid : !p.paid);
+export const matches = (p: Person, who: Who, per: string) => who === "Everyone" || (who === "New sign-ups" ? within(per, p.joined) : who === "Paying" ? p.paid : !p.paid);
 
 /** Stripe keeps 2.9% + 30 cents of a Canadian card. Cents in, cents out. */
 export const stripeCut = (cents: number) => Math.round(cents * 0.029 + 30);
@@ -195,7 +195,7 @@ const done = new WeakMap<Model, Map<string, Numbers>>();
 export function numbers(m: Model, per: string, who: Who, viewed: string = per): Numbers {
   let kept = done.get(m);
   if (!kept) done.set(m, (kept = new Map()));
-  const key = `${per} ${who}${who === "New people" ? ` ${viewed}` : ""}`, had = kept.get(key);
+  const key = `${per} ${who}${who === "New sign-ups" ? ` ${viewed}` : ""}`, had = kept.get(key);
   if (had) return had;
   const n = workOut(m, per, who, viewed);
   kept.set(key, n);
@@ -204,7 +204,7 @@ export function numbers(m: Model, per: string, who: Who, viewed: string = per): 
 function workOut(m: Model, per: string, who: Who, viewed: string): Numbers {
   // The dates are worked out once, not once per person.
   const [a, b] = span(per), [va, vb] = span(viewed), during = (d: string) => d >= a && d <= b;
-  const ok = (p: Person | undefined) => !!p && (who === "New people" ? p.joined >= va && p.joined <= vb : matches(p, who, viewed));
+  const ok = (p: Person | undefined) => !!p && (who === "New sign-ups" ? p.joined >= va && p.joined <= vb : matches(p, who, viewed));
   const sales = m.sales.filter((s) => during(s.on) && ok(m.byId.get(s.user)));
   const joined = m.people.filter((p) => during(p.joined) && p.why !== "Suspicious" && ok(p));
   const placed = joined.filter((p) => p.trips.some((t) => t.planned + t.saved > 0));
@@ -235,9 +235,9 @@ export function awayIn(t: Pick<Trip, "start" | "end" | "phase">, today: string):
 }
 /**
  * Why someone has never been in (28 Dec 2026): most made an account with an email and password and have not
- * clicked the link in the email yet. "Never got in" read as if something broke.
+ * clicked the link in the email yet. "Never signed in" read as if something broke.
  */
-export const neverIn = (p: { confirmed?: boolean }): string => (p.confirmed === false ? "Email not confirmed" : "Never got in");
+export const neverIn = (p: { confirmed?: boolean }): string => (p.confirmed === false ? "Email not confirmed" : "Never signed in");
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function stateOf(p: Person): { text: string; act: boolean } {
   const t = p.main;
@@ -263,14 +263,14 @@ export function nextStep(p: Person, today: string, wording: Wording = wordingFor
   const t = p.main, hi = `Hi ${firstName(p)}, `, place = t && !/trip|weekend|holiday|vacation|birthday|honeymoon/i.test(t.name) ? t.name : "your trip";
   const b = wording === "B";
   switch (p.why) {
-    case "Sign in": return { wording, do: "Help them sign in", because: p.confirmed === false ? "Signed up, email not confirmed." : "Signed up but never got in.", message: b ? `${hi}your Roam account is ready and you haven't been in yet. Sign in here: ${SITE}\nIf something went wrong, reply and tell me.` : `${hi}it looks like you didn't get into Roam. You can try again here: ${SITE}\nReply to this if it doesn't work.` };
+    case "Sign in": return { wording, do: "Help them sign in", because: p.confirmed === false ? "Signed up, email not confirmed." : "Signed up but never signed in.", message: b ? `${hi}your Roam account is ready and you haven't been in yet. Sign in here: ${SITE}\nIf something went wrong, reply and tell me.` : `${hi}it looks like you didn't get into Roam. You can try again here: ${SITE}\nReply to this if it doesn't work.` };
     case "First trip":
       return t ? { wording, do: "Help them start planning", because: `Made ${t.name} but added nothing to it.`, message: b ? `${hi}${t.name} is still empty. Do you want a first draft? Plan my trip can fill in the days: ${SITE}/trips/${t.id}/map?plan=1` : `${hi}I saw you started ${t.name}. Plan my trip can fill in the days for you: ${SITE}/trips/${t.id}/map?plan=1` }
         : { wording, do: "Ask where they're going", because: `Got in${p.sample ? " and has the sample trip," : ""} but never started a trip.`, message: b ? `${hi}do you have a trip coming up? Put in the place and dates, and Plan my trip can fill in the days: ${SITE}/trips/new` : `${hi}where are you going next? Pick a place and dates, and Plan my trip can fill in the days: ${SITE}/trips/new` };
     case "Plan": {
       const n = t!.planned + t!.saved, { filled, days, empty } = t!;
       const so = !filled ? (days === 1 ? "your day isn't planned yet" : `none of your ${days} days are planned yet`) : `${filled} of your ${days} days ${filled === 1 ? "is" : "are"} planned`;
-      return { wording, do: `Help with ${plural(t!.empty, "empty day")}`, because: `Added ${plural(n, "thing")} to ${t!.name}, last on ${dm(t!.last)}. ${t!.start ? `They leave ${awayIn(t!, today)}.` : ""}`.trim(),
+      return { wording, do: `Help with ${plural(t!.empty, "empty day")}`, because: `Added ${plural(n, "thing")} to ${t!.name}, last active ${dm(t!.last)}. ${t!.start ? `They leave ${awayIn(t!, today)}.` : ""}`.trim(),
         // The countdown keeps the shape "11 days to Tuscany": note.ts counts it again on the day it is read.
         message: b ? `${hi}${so}${t!.start ? ` and it's ${toGo(t!, today)}${place}` : ""}. Plan my trip can fill in ${!filled ? (days === 1 ? "your day" : "the days") : empty === 1 ? "the last one" : "the rest"}: ${SITE}/trips/${t!.id}/map?plan=1`
           : `${hi}${t!.start ? `${toGo(t!, today)}${place}, and ` : ""}${t!.empty} of your ${plural(t!.days, "day")} ${t!.empty === 1 ? "is" : "are"} still open. Plan my trip can fill ${t!.empty === 1 ? "it" : "them"} in: ${SITE}/trips/${t!.id}/map?plan=1` };
@@ -284,7 +284,7 @@ export function nextStep(p: Person, today: string, wording: Wording = wordingFor
   }
 }
 
-/** Has a message waiting for Brennan's yes. Someone who never got in can't see one in Roam. */
+/** Has a message waiting for Brennan's yes. Someone who never signed in can't see one in Roam. */
 export const ready = (p: Person, today: string): boolean => p.in && !p.skip && !p.messaged && !!nextStep(p, today);
 
 /** The lists on People. */

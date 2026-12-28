@@ -11,7 +11,7 @@ describe("a box over the page", () => {
   it("holds the page behind still while it's open, and lets it go after", () => {
     const el = document.documentElement;
     el.style.overflow = "";
-    const { unmount } = render(<Over label="Used Roam" onClose={() => {}}>x</Over>);
+    const { unmount } = render(<Over label="Active users" onClose={() => {}}>x</Over>);
     expect(el.style.overflow).toBe("hidden");
     unmount();
     expect(el.style.overflow).toBe("");

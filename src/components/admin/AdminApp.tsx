@@ -188,7 +188,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
       {filtering && tab === "People" && <Over label="Filter" onClose={() => setFiltering(false)}>
         <h2>Filter</h2>
         {attrs.map(({ a, of }) => <label key={a} className="fl">{a}<select className="pick" value={picks4[a] ?? ""} onChange={(e) => setPicks4((x) => ({ ...x, [a]: e.target.value }))}><option value="">Any</option>{of.map((v) => <option key={v}>{v}</option>)}</select></label>)}
-        {sources.length > 0 && <label className="fl">Came from<select className="pick" value={from} onChange={(e) => setFrom(e.target.value)}><option value="">Any</option>{sources.map((v) => <option key={v} value={v}>{sourceName(v)}</option>)}</select></label>}
+        {sources.length > 0 && <label className="fl">Source<select className="pick" value={from} onChange={(e) => setFrom(e.target.value)}><option value="">Any</option>{sources.map((v) => <option key={v} value={v}>{sourceName(v)}</option>)}</select></label>}
         {anyAway && <div className="pills"><button type="button" aria-pressed={away} onClick={() => setAway(!away)}>On a trip now</button></div>}
         <button type="button" className="go" onClick={() => setFiltering(false)}>Show {peopleRows.length.toLocaleString("en-CA")} {peopleRows.length === 1 ? "person" : "people"}</button>
         {picked > 0 && <button type="button" className="sec" onClick={() => { setPicks4({}); setAway(false); setFrom(""); }}>Clear</button>}

@@ -2,7 +2,7 @@
 import { tripInList, type Trip } from "./model";
 import { daysBetween } from "./period";
 
-export const TRIP_ATTRS = ["Country", "Leaves", "Missing", "Days planned", "People"] as const;
+export const TRIP_ATTRS = ["Country", "Leaves", "Missing", "Days planned", "Travellers"] as const;
 export type TripAttr = (typeof TRIP_ATTRS)[number];
 export type TripPicks = Partial<Record<TripAttr, string>>;
 
@@ -22,7 +22,7 @@ function has(t: Trip, a: TripAttr, v: string, today: string): boolean {
     // On a cruise the ship is the stay. A trip that is over isn't missing anything.
     case "Missing": return t.phase !== "Past" && (v === "Flights" ? !t.flight : !t.stay && !t.ship);
     case "Days planned": return v === (!t.filled ? "None" : t.empty ? "Some" : "All");
-    case "People": return t.party != null && (v === "4 or more" ? t.party >= 4 : String(t.party) === v);
+    case "Travellers": return t.party != null && (v === "4 or more" ? t.party >= 4 : String(t.party) === v);
   }
 }
 

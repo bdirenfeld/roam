@@ -22,8 +22,8 @@ describe("the People table's columns can be resized", () => {
 
   it("a line to drag after every heading but the last", () => {
     show();
-    expect(heads()).toHaveLength(7);
-    expect(screen.getAllByRole("separator")).toHaveLength(6);
+    expect(heads()).toHaveLength(8);
+    expect(screen.getAllByRole("separator")).toHaveLength(7);
   });
 
   it("moving a line widens its column, narrows the next, and is remembered", () => {

@@ -53,7 +53,7 @@ const S = (properties: Record<string, unknown>, required: string[] = []) => ({ t
 const PERSON = { type: "string", description: "Their id, email or name" };
 const PEOPLE = { type: "array", items: { type: "string" }, description: "Ids, emails or names, one each" };
 const DATES = { type: "string", description: "'this month' (the default), 'last month', 'last 3 months', 'this year', 'all time', a month as 2026-12, a year as 2026, or two days as 2026-12-01..2026-12-24" };
-const WHOM = { type: "string", enum: [...WHO], description: "Everyone (the default), New people (joined in these dates), Paying or Free" };
+const WHOM = { type: "string", enum: [...WHO], description: "Everyone (the default), New sign-ups (joined in these dates), Paying or Free" };
 const LISTS = ["Everyone", "New sign-ups", "Paying", ...STOPS, "Suspicious", "Guests", "Doing well", "Replied", "On a trip now"] as const;
 const BYS: By[] = ["app", "email", "ai"];
 const BY_NAME: Record<By, string> = { app: "in Roam", email: "by email", ai: "through the AI they connected" };
@@ -210,7 +210,7 @@ const TOOLS: AdminTool[] = [
     },
   },
   {
-    name: "admin_numbers", description: "Roam's owner only. How Roam is doing over some dates against the same stretch before: revenue, costs, profit, new people, who used it, who came back (planned on a second day), new customers, how far new people got and where people are stuck. Use show to list the people behind one number.",
+    name: "admin_numbers", description: "Roam's owner only. How Roam is doing over some dates against the same stretch before: revenue, costs, profit, new sign-ups, who used it, who came back (planned on a second day), new customers, how far new sign-ups got and where people are stuck. Use show to list the people behind one number.",
     annotations: READ, inputSchema: S({ dates: DATES, people: WHOM, show: { type: "string", enum: METRICS, description: "List the people behind this number (100 at most)" } }),
     run: async (c, a) => {
       const { all, m } = await open(c), per = period(m, text(a, "dates")), who = whoOf(a), prev = before(per, m.today, m.first), show = text(a, "show") as Metric | null;

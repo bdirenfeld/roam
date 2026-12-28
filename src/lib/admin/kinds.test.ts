@@ -14,7 +14,7 @@ describe("the three kinds", () => {
     expect(KINDS.reduce((a, k) => a + n[k], 0)).toBe(m.people.length);
     for (const k of KINDS) expect(n[k]).toBeGreaterThan(0);
   });
-  it("not a customer: suspicious, a test, or signed up long ago and never got in", () => {
+  it("not a customer: suspicious, a test, or signed up long ago and never signed in", () => {
     const m = model(), p = m.people.find((x) => kindOf(x, TODAY) === "Stuck" && x.in)!;
     expect(kindOf({ ...p, suspicion: "Throwaway email address" }, TODAY)).toBe("Not a customer");
     expect(kindOf({ ...p, label: "Test Person" }, TODAY)).toBe("Not a customer");
