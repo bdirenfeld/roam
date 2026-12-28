@@ -75,6 +75,7 @@ import { bandSpots, LABEL_H, labelTop, type Rect } from "@/lib/week/labelSpot";
 import { dayChip, spansMonths } from "@/lib/dayChip";
 import { takenOffDayToast } from "@/lib/takenOff";
 import { givenTimesLine } from "@/lib/plan/givenTimes";
+import { shareRecommendedBy } from "@/lib/recommendedBy";
 
 interface Props {
   trip: Trip;
@@ -732,9 +733,15 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   }, [supabase, toast]);
 
   // ── sheet callbacks ────────────────────────────────────────────
+  // A change to "Recommended by" shows on the place's other cards too (lib/recommendedBy).
+  const shareName = useCallback((updated: Card) => {
+    setSaved((prev) => shareRecommendedBy(prev, updated));
+    setDays((prev) => { const next = prev.map((d) => { const cards = shareRecommendedBy(d.cards, updated); return cards === d.cards ? d : { ...d, cards }; }); return next.some((d, i) => d !== prev[i]) ? next : prev; });
+  }, []);
   const handleCardUpdate = useCallback((updated: Card) => {
     patchCard(updated.id, updated, updated.day_id);
-  }, [patchCard]);
+    shareName(updated);
+  }, [patchCard, shareName]);
   const handleCardDelete = useCallback((cardId: string) => {
     const gone = daysRef.current.flatMap((d) => d.cards).find((c) => c.id === cardId);
     setDays((prev) => prev.map((d) => ({ ...d, cards: d.cards.filter((c) => c.id !== cardId) })));
@@ -992,9 +999,10 @@ export default function WeekBoard({ trip, initialDays, initialSaved, readOnly = 
   // ── the map's callbacks ────────────────────────────────────────
   // A pin's card is either on a day (patch it there) or in the saved pile.
   const mapCardUpdate = useCallback((updated: Card) => {
-    if (updated.day_id) { patchCard(updated.id, updated, updated.day_id); return; }
-    setSaved((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-  }, [patchCard]);
+    if (updated.day_id) patchCard(updated.id, updated, updated.day_id);
+    else setSaved((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    shareName(updated);
+  }, [patchCard, shareName]);
   // "Put on a day" makes a new scheduled card; the saved one stays, as on the Map tab.
   const mapCardCreated = useCallback((created: Card) => {
     if (!created.day_id) { setSaved((prev) => [...prev, created]); return; }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { readRecommendedBy, isRecommended, recommendedByLine, recommendedLink, sameSite, withRecommendedBy, syncRecommendedBy } from "./recommendedBy";
+import { readRecommendedBy, isRecommended, recommendedByLine, recommendedLink, sameSite, withRecommendedBy, syncRecommendedBy, shareRecommendedBy } from "./recommendedBy";
 
 describe("recommendedBy", () => {
   it("reads a trimmed name", () => {
@@ -100,5 +100,24 @@ describe("changing the name changes it on the place's other cards (28 Dec 2026)"
     expect(await syncRecommendedBy(a.db, { id: "day", trip_id: "t", place_id: "ostuni" }, "Visit")).toBe(0);
     expect(await syncRecommendedBy(a.db, { id: "x", trip_id: "t", place_id: null }, "Gorav")).toBe(0);
     expect(a.wrote).toEqual({});
+  });
+});
+
+describe("the screen's copy follows the change (28 Dec 2026)", () => {
+  const list = [
+    { id: "saved", place_id: "ostuni", details: { recommended_by: "Visit", notes: "white town" } },
+    { id: "day", place_id: "ostuni", details: { recommended_by: "Visit" } },
+    { id: "other", place_id: "lecce", details: { recommended_by: "Visit" } },
+  ];
+  it("cleared on the day's card: the saved card of the same place loses it, others keep theirs", () => {
+    const next = shareRecommendedBy(list, { id: "day", place_id: "ostuni", details: {} });
+    expect(next.map((c) => c.details)).toEqual([{ notes: "white town" }, { recommended_by: "Visit" }, { recommended_by: "Visit" }]);
+  });
+  it("renamed: the other card takes the new name", () => {
+    expect(shareRecommendedBy(list, { id: "saved", place_id: "ostuni", details: { recommended_by: "Gorav" } })[1].details).toEqual({ recommended_by: "Gorav" });
+  });
+  it("the same list comes back when nothing changes, or the card has no place", () => {
+    expect(shareRecommendedBy(list, { id: "day", place_id: "ostuni", details: { recommended_by: "Visit" } })).toBe(list);
+    expect(shareRecommendedBy(list, { id: "x", place_id: null, details: {} })).toBe(list);
   });
 });

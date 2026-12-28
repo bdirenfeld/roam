@@ -85,3 +85,20 @@ export async function syncRecommendedBy(db: TwinDb, card: { id: string; trip_id?
   }
   return n;
 }
+
+/**
+ * The screen's copy of the same change (28 Dec 2026): the place's other cards in a list take the edited card's
+ * name, so a saved pin that comes back when its place leaves the day is not showing the old one. The same list
+ * comes back when nothing changed.
+ */
+export function shareRecommendedBy<T extends { id: string; place_id?: string | null; details?: unknown }>(cards: T[], edited: { id: string; place_id?: string | null; details?: unknown }): T[] {
+  if (!edited.place_id) return cards;
+  const want = readRecommendedBy(edited.details);
+  let changed = false;
+  const next = cards.map((c) => {
+    if (c.id === edited.id || c.place_id !== edited.place_id || readRecommendedBy(c.details) === want) return c;
+    changed = true;
+    return { ...c, details: withRecommendedBy(c.details, want) };
+  });
+  return changed ? next : cards;
+}

@@ -24,7 +24,7 @@ import { DayChip, MapDayCalendar } from "./MapDayPicker";
 import { dayPadding, dayView, pickableDays, type DayView } from "@/lib/map/dayPins";
 import { dressPin, FADED, pileUp } from "@/lib/map/dayLook";
 import { pileZoom } from "@/lib/map/stackGroups";
-import { isRecommended } from "@/lib/recommendedBy";
+import { isRecommended, shareRecommendedBy } from "@/lib/recommendedBy";
 import { useBookingUpload } from "@/components/trip/useBookingUpload";
 import DocumentsSheet from "@/components/plan/DocumentsSheet";
 import AppMenu from "@/components/ui/AppMenu";
@@ -875,7 +875,7 @@ export default function FullMapClient({ trip, days, cards, readOnly = false, cop
     const entry = MARKERS.get(updatedCard.id);
     if (entry) { entry.marker.remove(); MARKERS.delete(updatedCard.id); }
     // Update local state
-    setLocalCards((prev) => prev.map((c) => c.id === updatedCard.id ? updatedCard : c));
+    setLocalCards((prev) => shareRecommendedBy(prev.map((c) => c.id === updatedCard.id ? updatedCard : c), updatedCard));
     setSelectedCard(updatedCard);
     // Re-add pin with new type/icon
     addPinToMap(updatedCard);

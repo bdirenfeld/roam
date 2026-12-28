@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADMIN_USER_IDS, isAdmin } from "@/lib/adminView";
 import { cleanBody, type Conversation } from "@/lib/help/message";
 import { loadAdmin, type AdminData } from "@/lib/admin/load";
-import { STEPS, STOPS, WHO, awayIn, buildModel, change, inList, matches, nextStep, numbers, ready, stateOf, stripeCut, type Model, type Person, type SnapMessage, type Trip, type Who } from "@/lib/admin/model";
+import { STEPS, STOPS, WHO, awayIn, buildModel, change, inList, matches, neverIn, nextStep, numbers, ready, stateOf, stripeCut, type Model, type Person, type SnapMessage, type Trip, type Who } from "@/lib/admin/model";
 import { MOST, METRICS, approvable, exact, metric, nextText, onText, peopleOrder, planText, waysTo, type By, type Metric } from "@/lib/admin/shown";
 import { before, daysBetween, monthEnd, monthsIn, periodName, presets, span, within } from "@/lib/admin/period";
 import { addressOf, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
@@ -158,7 +158,7 @@ function offer(p: Person, by: By, today: string, own: { body: string | null; sub
   if (p.now) return "On a trip now";
   if (step && p.skip) return "You said not now";
   if (step && p.messaged) return `Already sent one about ${p.why} on ${p.messaged.on}`;
-  if (!waysTo(p).includes(by)) return !p.in ? "Never got in, so only an email can reach them" : by === "ai" ? "Hasn't connected an AI" : "No email address";
+  if (!waysTo(p).includes(by)) return !p.in ? `${neverIn(p)}, so only an email can reach them` : by === "ai" ? "Hasn't connected an AI" : "No email address";
   if (by === "email" && !p.email) return "No email address";
   const body = own.body ?? step?.message;
   if (!body) return "Not stuck, so there is no suggested message: write one";

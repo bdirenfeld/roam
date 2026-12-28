@@ -158,6 +158,10 @@ describe("why someone has never been in (28 Dec 2026)", () => {
   it("made an account and hasn't clicked the email's link: Email not confirmed", () => {
     expect(stateOf(one(person({ in: false, confirmed: false }), [])).text).toBe("Email not confirmed");
   });
+  it("the reason under the name says the same, wherever it shows", () => {
+    expect(nextStep(one(person({ in: false, confirmed: false }), []), T)!.because).toBe("Signed up, email not confirmed.");
+    expect(nextStep(one(person({ in: false, confirmed: true }), []), T)!.because).toBe("Signed up but never got in.");
+  });
   it("confirmed, or not known: Never got in", () => {
     expect(stateOf(one(person({ in: false, confirmed: true }), [])).text).toBe("Never got in");
     expect(stateOf(one(person({ in: false }), [])).text).toBe("Never got in");
