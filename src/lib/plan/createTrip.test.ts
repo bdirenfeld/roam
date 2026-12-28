@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { picksNeeded, pickPlaces, MAX_PICKS, MAX_TODO, widerLabels, draftCentre } from "./createTrip";
+import { picksNeeded, pickPlaces, MAX_PICKS, MAX_TODO, widerLabels, draftCentre, mealDays, MEAL_KM } from "./createTrip";
+import { buildDraft, previewDraft } from "./draftRows";
+import type { Card } from "@/types/database";
 
 const r = (placeId: string, rating: number | null, reviews: number | null) => ({ placeId, name: placeId, rating, reviews });
 
@@ -77,5 +79,73 @@ describe("too narrow or too wide a destination still gets a first draft (20 Dec 
 
   it("no results: the base", () => {
     expect(draftCentre([], { lat: 1, lng: 2 }, 5)).toEqual({ lat: 1, lng: 2 });
+  });
+});
+
+describe("a restaurant on every planned day (28 Dec 2026)", () => {
+  // One journey's shape: two beaches a day's drive from two towns, nothing to eat saved.
+  const place = (id: string, title: string, type: string, sub: string, lat: number, lng: number, address: string | null = null) =>
+    ({ id: `c-${id}`, trip_id: "t", day_id: null, list_id: null, status: "interested", position: 0, details: {}, start_time: null, end_time: null, place_id: id,
+      place: { id, google_place_id: `g-${id}`, title, type, sub_type: sub, lat, lng, address, details: { types: [] }, hours: null } }) as unknown as Card;
+  const saved = [
+    place("b1", "North beach", "activity", "beach", 40.29, 17.76, "Via Mare, 73010 Torre Lapillo LE, Italy"),
+    place("b2", "South beach", "activity", "beach", 40.30, 17.74),
+    place("t1", "Hill town", "activity", "self_directed", 40.73, 17.58),
+    place("t2", "White town", "activity", "self_directed", 40.65, 17.52),
+  ];
+  const days = Array.from({ length: 6 }, (_, i) => ({ id: `d${i + 1}`, day_number: i + 1, date: `2027-07-${25 + i}` }));
+  const ids = days.map((d) => d.id);
+  const plan = (cards: Card[]) => buildDraft("t", cards, days, { kids: true, regions: previewDraft(cards, days, true).suggested }).rows;
+  const first = plan(saved);
+  const want = mealDays(first, saved, ids);
+
+  it("asks for one on each planned day, at that day's first place", () => {
+    const planned = Array.from(new Set(first.map((r) => r.day_id)));
+    expect(planned.length).toBeGreaterThan(0);
+    expect(want.map((w) => w.dayId).sort()).toEqual(planned.sort());
+    const beachDay = first.find((r) => r.place_id === "b1")!.day_id;
+    const w = want.find((x) => x.dayId === beachDay)!;
+    expect(Math.abs(w.lat - 40.29) < 0.02 && Math.abs(w.lng - 17.75) < 0.02).toBe(true);
+  });
+
+  it("names the town from the address, else the place", () => {
+    const labels = want.map((w) => w.label);
+    expect(labels.some((l) => /Torre Lapillo|South beach/.test(l))).toBe(true);
+    expect(labels.every((l) => l.length > 0)).toBe(true);
+  });
+
+  it("skips a day that already has a restaurant, and a day with nothing on it", () => {
+    const day = first[0].day_id;
+    const eaten = { ...place("r0", "Trattoria", "food", "restaurant", 40.29, 17.76), status: "in_itinerary", day_id: day } as unknown as Card;
+    expect(mealDays(first, [...saved, eaten], ids).some((w) => w.dayId === day)).toBe(false);
+    expect(mealDays([], saved, ids)).toEqual([]);
+  });
+
+  it("a coffee on the day is not a meal: the day still gets a restaurant", () => {
+    const day = first[0].day_id;
+    const coffee = { ...place("k0", "Bar", "food", "coffee", 40.29, 17.76), status: "in_itinerary", day_id: day } as unknown as Card;
+    expect(mealDays(first, [...saved, coffee], ids).some((w) => w.dayId === day)).toBe(true);
+  });
+
+  it("the planner puts each restaurant on its day and moves the afternoon to make room", () => {
+    const meals = want.map((w, i) => place(`r${i}`, `Restaurant ${i}`, "food", "restaurant", w.lat + 0.003, w.lng));
+    const second = plan([...saved, ...meals]);
+    // Nothing the first plan placed changes day.
+    for (const r of first) expect(second.find((x) => x.place_id === r.place_id)?.day_id).toBe(r.day_id);
+    want.forEach((w, i) => {
+      const day = second.filter((r) => r.day_id === w.dayId).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? ""));
+      const meal = day.find((r) => r.place_id === `r${i}`);
+      expect(meal, `a restaurant on ${w.dayId}`).toBeTruthy();
+      // No two things on the day overlap.
+      for (let k = 1; k < day.length; k++) expect((day[k].start_time ?? "") >= (day[k - 1].end_time ?? "")).toBe(true);
+    });
+  });
+
+  it("only picks a restaurant close enough for the planner to use", () => {
+    const near = { placeId: "n", name: "n", rating: 4.6, reviews: 400, lat: 40.30, lng: 17.76 };
+    const far = { placeId: "f", name: "f", rating: 4.9, reviews: 4000, lat: 40.12, lng: 17.76 };
+    expect(MEAL_KM).toBeLessThan(30);
+    expect(pickPlaces([far, near], new Set(), 1, { lat: 40.29, lng: 17.76 }, MEAL_KM).map((x) => x.placeId)).toEqual(["n"]);
+    expect(pickPlaces([far, near], new Set(), 1, { lat: 40.29, lng: 17.76 }).map((x) => x.placeId)).toEqual(["f"]);
   });
 });

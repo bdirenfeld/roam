@@ -11,6 +11,9 @@
  * ordinary saved places, then runs the same planner as Plan my trip.
  * Mock: plan-my-trip-home.png, option B, approved 19 Dec 2026.
  */
+import type { Card } from "@/types/database";
+import { townFromAddress } from "@/lib/stays/brief";
+import { NEAR_KM } from "./mealsOnDays";
 
 /** Places a free day takes in a first draft: three with children or seniors (the gentle pace), four otherwise. */
 export const PER_DAY = { gentle: 3, normal: 4 } as const;
@@ -62,16 +65,44 @@ export interface GoogleResult {
  * by enough people, best first (rating, then how many reviewed it), each
  * place once; with `near`, only within MAX_KM of it.
  */
-export function pickPlaces<T extends GoogleResult>(results: T[], onTrip: Set<string>, n: number, near?: { lat: number; lng: number }): T[] {
+export function pickPlaces<T extends GoogleResult>(results: T[], onTrip: Set<string>, n: number, near?: { lat: number; lng: number }, maxKm: number = MAX_KM): T[] {
   if (n <= 0) return [];
   const seen = new Set<string>();
   return results
     .filter((r) => !!r.placeId && !r.placeId.startsWith("tm:") && !onTrip.has(r.placeId))
     .filter((r) => (r.rating ?? 0) >= MIN_RATING && (r.reviews ?? 0) >= MIN_REVIEWS)
-    .filter((r) => !near || (r.lat != null && r.lng != null && kmBetween(near, { lat: r.lat, lng: r.lng }) <= MAX_KM))
+    .filter((r) => !near || (r.lat != null && r.lng != null && kmBetween(near, { lat: r.lat, lng: r.lng }) <= maxKm))
     .filter((r) => (seen.has(r.placeId) ? false : (seen.add(r.placeId), true)))
     .sort((a, b) => score(b) - score(a))
     .slice(0, n);
+}
+
+/** A restaurant is picked this close to a day's places, so the planner can put it on that day (./mealsOnDays). */
+export const MEAL_KM = NEAR_KM;
+
+export interface MealDay { dayId: string; lat: number; lng: number; label: string }
+
+/**
+ * The planned days with no restaurant on them, and where each one is (28 Dec
+ * 2026, Brennan). Restaurants were fetched only for the days saved places left
+ * free, so a journey whose own places filled every day got none at all: 21
+ * beaches and towns on 12 days, not one meal. Now every planned day gets one,
+ * near its first place. `rows` is the draft; `cards` the journey with its places.
+ */
+export function mealDays(rows: { day_id: string; place_id: string }[], cards: Card[], dayIds: string[]): MealDay[] {
+  const placeOf = new Map(cards.filter((c) => c.place_id && c.place).map((c) => [c.place_id as string, c.place!]));
+  const out: MealDay[] = [];
+  for (const dayId of dayIds) {
+    const places = [
+      ...cards.filter((c) => c.status === "in_itinerary" && c.day_id === dayId).map((c) => c.place),
+      ...rows.filter((r) => r.day_id === dayId).map((r) => placeOf.get(r.place_id)),
+    ].filter((p): p is NonNullable<typeof p> => !!p);
+    if (places.some((p) => p.type === "food" && p.sub_type === "restaurant")) continue;
+    const sight = places.find((p) => p.type === "activity" && p.lat != null && p.lng != null);
+    if (!sight) continue;
+    out.push({ dayId, lat: sight.lat as number, lng: sight.lng as number, label: townFromAddress(sight.address ?? null) ?? sight.title });
+  }
+  return out.slice(0, MAX_PICKS);
 }
 
 function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {

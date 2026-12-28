@@ -15,7 +15,7 @@ import { planEndWords } from "@/lib/planEnd/words";
 import { findBases } from "@/lib/find/gaps";
 import { findRequest } from "@/lib/find/request";
 import type { FindResult } from "@/lib/find/merge";
-import { picksNeeded, pickPlaces, widerLabels, draftCentre, MORE_TODO_KINDS } from "@/lib/plan/createTrip";
+import { picksNeeded, pickPlaces, widerLabels, draftCentre, mealDays, MEAL_KM, MORE_TODO_KINDS } from "@/lib/plan/createTrip";
 import { dropPins, pauseBeforeEnd } from "@/lib/fx/pinDrop";
 import { walkSteps, saveWalk } from "@/lib/fx/dayWalk";
 import { tripCities, daysOfCity, nearestCity } from "@/lib/trip/cities";
@@ -146,6 +146,11 @@ export default function PlanMyTripSheet({
       groups.push({ kind: { type: "activity", sub_type: kind }, picks });
     }
     groups.push({ kind: { type: "food", sub_type: "restaurant" }, picks: pickPlaces(food, onTrip, need.food, centre) });
+    return savePicks(groups);
+  };
+
+  // Google's picks become ordinary saved places on the journey's map.
+  const savePicks = async (groups: { kind: { type: string; sub_type: string }; picks: FindResult[] }[]): Promise<Card[]> => {
     const out: Card[] = [];
     for (const { kind, picks } of groups) {
       if (!picks.length) continue;
@@ -168,6 +173,27 @@ export default function PlanMyTripSheet({
       out.push(...rows.map((x) => ({ ...x.card, created_at: new Date().toISOString(), place: x.place }) as unknown as Card));
     }
     return out;
+  };
+
+  // One restaurant for every planned day that has none, near that day's first
+  // place (lib/plan/createTrip mealDays, 28 Dec 2026). The planner then puts it
+  // on that day and times the day's places around it.
+  const fetchMeals = async (rows: { day_id: string; place_id: string }[], pool: Card[], dayIds: string[]): Promise<Card[]> => {
+    const want = mealDays(rows, pool, dayIds);
+    if (!want.length) return [];
+    const lists = await Promise.all(want.map(async (d) => {
+      const r = await fetch("/api/find", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(findRequest(trip.id, { label: d.label, lat: d.lat, lng: d.lng, days: 0, counts: {}, sights: [] }, "restaurant", "google")) }).catch(() => null);
+      if (!r || !r.ok) return [] as FindResult[];
+      const j = await r.json().catch(() => null) as { results?: FindResult[] } | null;
+      return j?.results ?? [];
+    }));
+    const taken = new Set(pool.map((c) => c.place?.google_place_id).filter((x): x is string => !!x));
+    const picks: FindResult[] = [];
+    want.forEach((d, i) => {
+      const [best] = pickPlaces(lists[i], taken, 1, { lat: d.lat, lng: d.lng }, MEAL_KM);
+      if (best) { picks.push(best); taken.add(best.placeId); }
+    });
+    return savePicks([{ kind: { type: "food", sub_type: "restaurant" }, picks }]);
   };
 
   // Replan (lib/plan/replan): Plan it for me's cards come off, and on Start from
@@ -237,9 +263,16 @@ export default function PlanMyTripSheet({
             const got = await fetchPicks(picksNeeded(open, before.days, kids), { lat: city.lat, lng: city.lng, label: city.name }, pool);
             added = [...added, ...got];
             pool.push(...got);
-            const cPool = [...cCards, ...got];
-            const draft = previewDraft(cPool, cDays, kids, openEnd);
-            rows.push(...planRoom(trip.id, cPool, cDays, { kids, regions: draft.suggested, openEnd }).rows);
+            let cPool = [...cCards, ...got];
+            let cRows = planRoom(trip.id, cPool, cDays, { kids, regions: previewDraft(cPool, cDays, kids, openEnd).suggested, openEnd }).rows;
+            const meals = await fetchMeals(cRows, cPool, cDays.map((d) => d.id));
+            if (meals.length) {
+              added = [...added, ...meals];
+              pool.push(...meals);
+              cPool = [...cPool, ...meals];
+              cRows = planRoom(trip.id, cPool, cDays, { kids, regions: previewDraft(cPool, cDays, kids, openEnd).suggested, openEnd }).rows;
+            }
+            rows.push(...cRows);
           }
           if (!rows.length) {
             if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
@@ -256,9 +289,16 @@ export default function PlanMyTripSheet({
         if (open === 0) { await giveBack(); toast({ message: "Every day is planned. Enjoy it." }); onClose(); return; }
         const before = planRoom(trip.id, cards, days, { kids, regions: previewDraft(cards, days, kids).suggested });
         added = await fetchPicks(picksNeeded(open, before.days, kids), undefined, cards);
-        const pool = [...cards, ...added];
-        const draft = previewDraft(pool, days, kids);
-        const room = planRoom(trip.id, pool, days, { kids, regions: draft.suggested });
+        let pool = [...cards, ...added];
+        let draft = previewDraft(pool, days, kids);
+        let room = planRoom(trip.id, pool, days, { kids, regions: draft.suggested });
+        const meals = await fetchMeals(room.rows, pool, days.map((d) => d.id));
+        if (meals.length) {
+          added = [...added, ...meals];
+          pool = [...pool, ...meals];
+          draft = previewDraft(pool, days, kids);
+          room = planRoom(trip.id, pool, days, { kids, regions: draft.suggested });
+        }
         if (room.rows.length === 0) {
           if (added.length) await createClient().from("cards").delete().in("id", added.map((c) => c.id));
           await giveBack();
