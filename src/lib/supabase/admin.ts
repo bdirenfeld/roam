@@ -32,6 +32,13 @@ export function createAdminClient(headers?: Record<string, string>) {
 
   return createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
-    ...(headers ? { global: { headers } } : {}),
+    global: { fetch: freshFetch, ...(headers ? { headers } : {}) },
   });
 }
+
+/**
+ * Every read is asked of the database now, never answered from Next's saved copy (28 Dec 2026). A GET-only
+ * route (the daily crons) keeps each fetch's answer for good, `force-dynamic` or not, so Autopilot's "have they
+ * had this message" read came back empty every morning: the same 12 people got the same message three days running.
+ */
+export const freshFetch: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });

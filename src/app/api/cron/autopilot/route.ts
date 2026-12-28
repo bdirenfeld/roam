@@ -5,6 +5,7 @@ import { runAutopilot } from "@/lib/admin/autopilot";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
 export const maxDuration = 300;
 
 /** Vercel sends the secret with its own cron calls. Not set means nobody gets in, not everybody. */

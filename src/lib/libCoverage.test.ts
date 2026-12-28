@@ -45,7 +45,6 @@ const GRANDFATHERED = new Set([
   "scheduleCard.ts",
   "share-actions.ts",
   "stripe/server.ts",
-  "supabase/admin.ts",
   "supabase/client.ts",
   "supabase/server.ts",
   "tripArchive.ts",

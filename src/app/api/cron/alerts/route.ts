@@ -5,6 +5,7 @@ import { checkAdvisories } from "@/lib/alerts/run";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const fetchCache = "force-no-store";
 export const maxDuration = 60;
 
 /** Vercel sends the secret with its own cron calls. Not set means nobody gets in, not everybody. */
