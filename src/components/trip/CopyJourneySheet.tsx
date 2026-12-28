@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { SHEET_WRAP_DESK, SHEET_PANEL_DESK_NARROW, SHEET_HANDLE_DESK } from "@/components/ui/centredSheet";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useToast } from "@/components/ui/Toast";
@@ -118,7 +119,7 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
 
 
   return (
-    <div {...NESTED_SHEET_ATTR} className="fixed inset-0 z-[90] flex items-end" onClick={(e) => e.target === e.currentTarget && onClose()} data-testid="copy-journey-sheet">
+    <div {...NESTED_SHEET_ATTR} className={`fixed inset-0 z-[90] flex items-end ${SHEET_WRAP_DESK}`} onClick={(e) => e.target === e.currentTarget && onClose()} data-testid="copy-journey-sheet">
       <div className="absolute inset-0 bg-black/40 pointer-events-none" />
       <div
         ref={drag.sheetRef}
@@ -128,13 +129,14 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
         onTouchCancel={drag.onTouchCancel}
         role="dialog"
         aria-label={`Copy ${trip.title}`}
-        className="relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet max-h-[90dvh] flex flex-col animate-in slide-in-from-bottom duration-300"
+        // A centred window on a computer, narrower than the Settings window it opens over (27 Dec 2026).
+        className={`relative w-full max-w-mobile mx-auto bg-white rounded-t-2xl shadow-sheet max-h-[90dvh] flex flex-col animate-in slide-in-from-bottom duration-300 ${SHEET_PANEL_DESK_NARROW}`}
         style={{ willChange: "transform" }}
       >
-        <div className="flex justify-center pt-2.5 flex-shrink-0">
+        <div data-testid="copy-journey-handle" className={`flex justify-center pt-2.5 flex-shrink-0 ${SHEET_HANDLE_DESK}`}>
           <div className="w-9 h-[3px] rounded-full bg-gray-200" />
         </div>
-        <div className="flex items-center gap-3 px-5 pt-3 pb-3 flex-shrink-0">
+        <div className="flex items-center gap-3 px-5 pt-3 md:pt-4 pb-3 flex-shrink-0">
           {/* One line, cut with … when the name is long (his ask on the mock). */}
           <h3 className="flex-1 min-w-0 truncate text-[17px] font-semibold" style={{ color: INK }}>Copy {trip.title}</h3>
           <button
@@ -235,7 +237,7 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
           </p>
         </div>
 
-        <div className="flex-shrink-0 px-5 pt-3 pb-8">
+        <div className="flex-shrink-0 px-5 pt-3 pb-8 md:pb-5">
           <button
             type="button"
             onClick={copy}

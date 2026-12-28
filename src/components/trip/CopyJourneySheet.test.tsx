@@ -151,3 +151,19 @@ describe("the To book mark", () => {
     expect(screen.getByLabelText("Booked")).toBeTruthy();
   });
 });
+
+// 27 Dec 2026: on a computer the copy window is centred over Settings, narrower than it,
+// not a sheet stuck to the bottom edge. jsdom has no widths, so the test is the classes.
+describe("the copy window on a computer", () => {
+  it("is a centred window, narrower than Settings, with no drag handle", () => {
+    render(<CopyJourneySheet trip={ny} onClose={vi.fn()} today="2026-10-07" />);
+    const wrap = screen.getByTestId("copy-journey-sheet");
+    expect(wrap.className).toContain("items-end");
+    expect(wrap.className).toContain("md:items-center");
+    const panel = screen.getByRole("dialog");
+    expect(panel.className).toContain("rounded-t-2xl");
+    expect(panel.className).toContain("md:max-w-[460px]");
+    expect(panel.className).toContain("md:rounded-2xl");
+    expect(screen.getByTestId("copy-journey-handle").className).toContain("md:hidden");
+  });
+});

@@ -9,3 +9,5 @@ export const SHEET_WRAP_DESK = "md:items-center md:justify-center md:p-6";
 export const SHEET_PANEL_DESK = "md:max-w-[620px] md:rounded-2xl md:max-h-[86vh] md:shadow-[0_12px_44px_rgba(26,26,46,0.20)]";
 /** On the drag handle: a mouse has nothing to drag. */
 export const SHEET_HANDLE_DESK = "md:hidden";
+/** The panel of a window that opens on top of another window (Copy over Settings): narrower, so it reads as a box on it. */
+export const SHEET_PANEL_DESK_NARROW = "md:max-w-[460px] md:rounded-2xl md:max-h-[86vh] md:shadow-[0_12px_44px_rgba(26,26,46,0.20)]";
