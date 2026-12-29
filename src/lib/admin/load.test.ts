@@ -20,6 +20,19 @@ describe("loading the admin", () => {
     const s = fake({ snapshot: snap([]), tables: { help_messages: [help("a", false, "2026-12-01"), help("b", false, "2026-12-01"), help("b", true, "2026-12-02")] } });
     expect((await loadAdmin(fakeDb(s)))!.waiting.map((c) => c.userId)).toEqual(["a"]);
   });
+  it("brings what the Messages page needs: both sides of the Help chat, trip invites, and when each message went", async () => {
+    const msg = { id: "m1", user: "p1", trip: null, step: "Plan", channel: "email", body: "Hi", status: "sent", on: "2026-12-20", read: false };
+    const s = fake({ snapshot: snap([person()], [], { messages: [msg] }), tables: {
+      help_messages: [{ ...help("p1", false, "2026-12-01"), read_at: null }, { ...help("p1", true, "2026-12-02"), read_at: "2026-12-03" }],
+      admin_messages: [{ id: "m1", subject: "Your trip", sent_at: "2026-12-20T15:00:00Z", mail_status: "bounced" }],
+      trip_invites: [{ id: "i1", trip_id: "t1", email: "friend@example.com", invited_by: "p1", created_at: "2026-12-05", accepted_at: null }],
+    } });
+    const all = (await loadAdmin(fakeDb(s)))!;
+    expect(all.snapshot.help).toEqual([{ id: "2026-12-01", user: "p1", trip: null, admin: false, body: "Hi", at: "2026-12-01", read: false }, { id: "2026-12-02", user: "p1", trip: null, admin: true, body: "Hi", at: "2026-12-02", read: true }]);
+    expect(all.snapshot.invites).toEqual([{ id: "i1", trip: "t1", email: "friend@example.com", by: "p1", at: "2026-12-05", joined: null }]);
+    expect(all.snapshot.messages[0]).toMatchObject({ subject: "Your trip", at: "2026-12-20T15:00:00Z", mail: "bounced" });
+    expect(all.missing).toEqual([]);
+  });
   it("says what it couldn't read, and is nothing without the snapshot", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const s = fake({ snapshot: snap([]), broken: ["help_messages", "users"] });

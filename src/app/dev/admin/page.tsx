@@ -5,7 +5,9 @@ import AdminApp from "@/components/admin/AdminApp";
 import NoteCard from "@/components/notes/NoteCard";
 import { NoteSpot } from "@/components/notes/NoteHost";
 import { forApp } from "@/lib/admin/note";
-import type { Snapshot } from "@/lib/admin/model";
+import { buildModel, firstName, nextStep, type Snapshot } from "@/lib/admin/model";
+import { subjectOf } from "@/lib/admin/email";
+import { isoOf, dayNo } from "@/lib/admin/period";
 
 /** The same made-up people with what migrations 042 and 044 add: sources, what happened after a message, and two travel warnings. */
 function withMore(s: Snapshot, today: string): Snapshot {
@@ -18,10 +20,36 @@ function withMore(s: Snapshot, today: string): Snapshot {
   return { ...s, tracked: true, alerts: soon.map((t, i) => ({ id: `a${i}`, user: t.owner, trip: t.id, kind: "advisory" as const, source: "ca" as const, country: i ? "TH" : "MX", before: "Take normal security precautions", after: "Exercise a high degree of caution", link: i ? "https://travel.gc.ca/destinations/thailand" : "https://travel.gc.ca/destinations/mexico" })) };
 }
 
+/** For the Messages page (29 Dec 2026): made-up messages in Roam's real wordings, over the last two months. */
+function withMessages(s: Snapshot, today: string): Snapshot {
+  const m = buildModel(s, today, []), T0 = dayNo(today), out: Snapshot["messages"] = [];
+  const own = ["Thanks for trying Roam. If anything was confusing while you planned, reply and tell me. I read every answer.", "I saw the map didn't load for you on Tuesday. That is fixed now.\n\nSorry about that."];
+  m.people.forEach((p, i) => {
+    const step = nextStep(p, today), ago = (i * 7) % 61, on = isoOf(T0 - ago), at = `${on}T15:00:00Z`, later = (d: number) => new Date(Date.parse(at) + d * 86400000).toISOString();
+    const channel = !p.in || i % 4 === 1 ? "email" : p.ai && i % 2 ? "ai" : "app";
+    if (step && i % 3) out.push({ id: `mk${i}`, user: p.id, trip: p.main?.id ?? null, step: p.why, channel, subject: channel === "email" ? subjectOf(p, p.why) : null, mail: channel === "email" ? (i % 16 === 1 ? "bounced" : "delivered") : null, body: step.message, status: "sent", on, read: channel !== "email" && i % 3 !== 0, wording: "A", from: at, back: ago > 3 && i % 3 && i % 16 !== 1 ? later(2) : null, did: ago > 3 && i % 4 === 1 && i % 16 !== 1 ? later(3) : null });
+    if (p.in && i % 5 === 2) out.push({ id: `mo${i}`, user: p.id, trip: null, step: "Note", channel: i % 2 ? "email" : "app", subject: i % 2 ? "A note from Roam" : null, body: `Hi ${firstName(p)},\n\n${own[i % 2]}\n\nBrennan`, status: "sent", on: isoOf(T0 - ((i * 3) % 40)), read: i % 2 === 0, wording: "Own", from: null, back: null, did: null });
+  });
+  const soon = s.trips.filter((t) => !t.archived && t.start && t.start > today && t.filled > 0).slice(0, 3);
+  soon.forEach((t, i) => out.push({ id: `mw${i}`, user: t.owner, trip: t.id, step: "Travel warning", channel: "app", subject: null, body: "Canada changed its travel advice for Mexico on 20 Dec, from \"Take normal security precautions\" to \"Exercise a high degree of caution\".\n\nhttps://travel.gc.ca/destinations/mexico", status: "sent", on: isoOf(T0 - 4 - i), read: i !== 1, wording: "Own", from: null, back: null, did: null }));
+  // The moment each one went, so today's show a time.
+  out.forEach((x, i) => { x.at = `${x.on}T${String(13 + (i % 9)).padStart(2, "0")}:${String((i * 7) % 60).padStart(2, "0")}:00Z`; });
+  const inn = m.people.filter((p) => p.in), day = (n: number, h: number) => `${isoOf(T0 - n)}T${String(h).padStart(2, "0")}:12:00Z`;
+  const wrote = ["The map won't load on my phone since this morning. Is it me?", "Can I share a trip with someone who doesn't have Roam?", "Thanks, that fixed it.", "I paid for one trip but it still says free. Can you check?", "How do I move a day's plans to another day?"];
+  const replies = wrote.map((body, i) => ({ user: inn[(i * 11 + 3) % inn.length].id, trip: null, body, at: day([0, 0, 1, 3, 9][i], 14 + i) }));
+  const people = s.people.map((p) => (replies.some((r, i) => r.user === p.id && i === 2) ? { ...p, repliesDone: day(0, 23) } : p));
+  const withDates = s.trips.filter((t) => !t.archived && t.start && t.title !== "Paris and Normandy").slice(0, 6);
+  const invites = withDates.map((t, i) => ({ id: `iv${i}`, trip: t.id, email: i % 2 ? `friend${i}@example.com` : inn[(i * 5 + 1) % inn.length].email!, by: t.owner, at: day(i * 2, 16), joined: i % 2 ? null : day(i * 2, 19), mail: i === 3 ? "bounced" : "delivered" }));
+  // The Help chat, both sides: the third was answered that evening.
+  const help = [...replies.map((r, i) => ({ id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, user: r.user, trip: r.trip, admin: false, body: r.body, at: r.at })), { id: "00000000-0000-4000-9000-000000000099", user: replies[2].user, trip: null, admin: true, body: "Glad to hear it.", at: day(1, 23), read: true }];
+  return { ...s, people, tracked: true, messages: out, replies, invites, help };
+}
+
 /** The admin over 1,000 made-up people, in `next dev` only: a 404 on the live site. */
-export default function DevAdmin({ searchParams }: { searchParams: { n?: string; note?: string; more?: string } }) {
+export default function DevAdmin({ searchParams }: { searchParams: { n?: string; note?: string; more?: string; msgs?: string } }) {
   if (!devPreviewAllowed()) notFound();
   if (searchParams.note) return <NoteSpot><NoteCard note={forApp(searchParams.note)} /></NoteSpot>;
   const made = madeUp(Number(searchParams.n ?? 1000), "2026-12-24");
+  if (searchParams.msgs) return <AdminApp snapshot={withMessages(made, "2026-12-24")} today="2026-12-24" leaveOut={[]} waiting={2} />;
   return <AdminApp snapshot={searchParams.more ? withMore(made, "2026-12-24") : made} today="2026-12-24" leaveOut={[]} waiting={2} />;
 }

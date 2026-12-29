@@ -90,3 +90,205 @@
 @media(min-width:1160px){.adm .pick,.adm .top label,.adm .fbtn,.adm .top .bk{height:36px}.adm .top .bk{width:36px;line-height:32px}.adm .pick{padding:0 12px;font-size:14px}.adm select.pick{padding-right:30px;background-position:right 11px center}.adm .fbtn{padding:0 14px}.adm .top label{padding:0 12px}.adm .top{padding:10px 0}.adm th{position:sticky;top:56px;background:#fff;z-index:1}.adm th:first-child{border-top-left-radius:11px}.adm th:last-child{border-top-right-radius:11px}.adm .fl .pick{height:51px;padding:0 22px 0 0;background-position:right 2px center}}
 /* One corner for every button (28 Dec 2026): the same 10px as the search box and Filter. Faces, the switch and the bars stay round. */
 .adm .go,.adm .sec,.adm .pills button,.adm .way button{border-radius:10px}.adm .way{border-radius:12px}
+/* Five tabs on a phone: closer together, and the row slides if a phone is narrower still. */
+@media(max-width:620px){.adm header{padding:0 8px;gap:4px}.adm header .lo{font-size:17px}.adm header nav{flex:1;overflow-x:auto;scrollbar-width:none}.adm header nav button{flex:none;padding:0 3px;font-size:12.5px}.adm header .fb{width:34px}}
+/* Messages, laid out like Outlook (29 Dec 2026): a button bar, folders, a list by date or in columns, the open message. Every class starts g-. */
+.adm header nav .g-ct{margin-left:6px;padding:1px 7px;border-radius:99px;background:#B0541F;color:#fff;font-size:11.5px;font-weight:600}
+.adm .g-app{--ink:#1A1A2E;--hot:#B0541F;--pick:#F0EFEB;--hov:#FAFAF8;--box:rgba(26,26,46,.16);--line:rgba(26,26,46,.1);position:relative;height:calc(100dvh - 52px);display:flex;flex-direction:column;overflow:hidden;font-size:14px}
+.adm .g-app i{font-style:normal}.adm .g-app svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.adm .g-app input,.adm .g-app textarea{font:inherit;color:inherit;margin:0;border-radius:0;background:none}.adm .g-app h3,.adm .g-app h5{font-weight:600}
+.adm .g-app .g-main{flex:1;min-height:0;display:grid}.adm .g-app.g-ph .g-main{display:flex;flex-direction:column}.adm .g-app.g-ph .g-mid{flex:1}
+.adm .g-app .g-rb{flex:none;display:flex;align-items:center;gap:4px;height:52px;padding:0 12px;border-bottom:1px solid var(--line)}
+.adm .g-app .g-rb button,.adm .g-app .g-bt button{display:flex;align-items:center;gap:7px;height:36px;padding:0 12px;border-radius:10px;font-weight:500;white-space:nowrap}
+.adm .g-app .g-rb button:hover:not(:disabled),.adm .g-app .g-bt button:hover{background:var(--pick)}
+.adm .g-app .g-rb .g-new,.adm .g-app .g-send{background:var(--ink)!important;color:#fff;font-weight:600;padding:0 16px!important}
+.adm .g-app .g-rb hr{width:1px;height:24px;border:0;background:var(--box);margin:0 6px}
+.adm .g-app.g-ph .g-rb{display:none}
+.adm .g-app .g-fp{padding:12px 8px;border-right:1px solid var(--line);overflow:auto}
+.adm .g-app.g-ph .g-fp{display:none}
+.adm .g-app .g-fp h3,.adm .g-app .g-fd h3{margin:4px 10px 8px;font-size:12.5px;font-weight:600;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.adm .g-app .g-fp button,.adm .g-app .g-fd button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;height:38px;padding:0 12px;border-radius:10px}
+.adm .g-app .g-fp button:hover,.adm .g-app .g-fd button:hover{background:var(--hov)}
+.adm .g-app .g-fp button[aria-pressed=true],.adm .g-app .g-fd button[aria-pressed=true]{background:var(--pick);font-weight:600}
+.adm .g-app button.g-sub{padding-left:30px!important;font-size:13.5px}
+.adm .g-app .g-fp small,.adm .g-app .g-fd small{font-size:12.5px;color:var(--soft)}
+.adm .g-app button.g-hot{font-weight:600}
+.adm .g-app button.g-hot small{color:var(--hot);font-weight:700}
+.adm .g-app .g-fd button{height:48px;font-size:16px}
+.adm .g-app .g-mid{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.adm .g-app .g-find{flex:none;margin:10px 12px 0;display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--box);color:var(--soft)}
+.adm .g-app .g-find:focus-within{box-shadow:inset 0 0 0 2px var(--ink)}
+.adm .g-app .g-find input{flex:1;border:0;outline:0;background:none;color:var(--ink)}
+.adm .g-app .g-mbar{flex:none;display:flex;justify-content:space-between;align-items:center;height:42px;padding:0 14px;border-bottom:1px solid var(--line)}
+.adm .g-app .g-tabs{display:flex;gap:18px;height:100%}
+.adm .g-app .g-tabs button{height:100%;font-weight:600;color:var(--soft);border-block:2px solid transparent}
+.adm .g-app .g-tabs button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--ink)}
+.adm .g-app .g-srt{display:flex;align-items:center;gap:6px;color:var(--soft);height:36px;font-weight:500}
+.adm .g-app .g-ml{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-bottom:20px}
+.adm .g-app .g-grp{display:flex;align-items:center;gap:6px;width:100%;height:32px;padding:0 12px;font-weight:600;font-size:12.5px;color:var(--soft);border-bottom:1px solid var(--line)}
+.adm .g-app .g-grp svg{width:12px;height:12px}
+.adm .g-app .g-grp.g-shut svg{transform:rotate(-90deg)}
+.adm .g-app .g-mi{position:relative;display:flex;gap:12px;align-items:flex-start;width:100%;padding:9px 14px 10px 16px;border-bottom:1px solid var(--line)}
+.adm .g-app .g-mi:hover{background:var(--hov)}
+.adm .g-app .g-mi.g-sel{background:var(--pick)}
+.adm .g-app .g-mi.g-un::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--hot)}
+.adm .g-app .g-mi .g-av{display:none}
+.adm .g-app .g-in{flex:1;display:grid;gap:1px}
+.adm .g-app .g-l{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.adm .g-app .g-l>:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm .g-app .g-l>:last-child:not(:first-child){flex:none;white-space:nowrap}
+.adm .g-app .g-nm{font-size:15px;font-weight:500}
+.adm .g-app .g-sb{font-size:13.5px}
+.adm .g-app .g-pv,.adm .g-app .g-l time{font-size:12.5px;color:var(--soft)}
+.adm .g-app .g-mi.g-un .g-nm{font-weight:700}
+.adm .g-app .g-mi.g-un .g-sb{color:var(--hot);font-weight:600}
+.adm .g-app .g-tag{font-size:11.5px;padding:1px 8px;border-radius:99px;background:#F0EFEB;color:var(--soft)}
+.adm .g-app .g-tag.g-bad{background:#FBEEE6;color:var(--hot)}
+.adm .g-app .g-st{font-size:12px;color:var(--soft)}
+.adm .g-app .g-ct{margin-left:6px;padding:1px 7px;border-radius:99px;background:#B0541F;color:#fff;font-size:11.5px;font-weight:600}
+.adm .g-app .g-hd5,.adm .g-app .g-row{display:grid!important;grid-template-columns:140px minmax(0,1fr) 84px 124px 92px;gap:10px;align-items:center}
+.adm .g-app .g-hd5{flex:none;padding:0 12px 0 16px;border-bottom:1px solid var(--line)}
+.adm .g-app .g-hd5 button{white-space:nowrap;height:32px;font-size:12.5px;font-weight:600;color:var(--soft)}
+.adm .g-app .g-hd5 button[aria-pressed=true]{color:var(--ink)}
+.adm .g-app .g-row{padding:9px 12px 9px 16px}
+.adm .g-app .g-row>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.adm .g-app .g-row .g-tag{justify-self:start}
+.adm .g-app .g-row .g-nm{font-size:14px}
+.adm .g-app .g-row time{font-size:12.5px;color:var(--soft)}
+.adm .g-app .g-row .g-pv{margin-left:6px}
+.adm .g-app .g-mid{position:relative}
+.adm .g-app .g-grip{position:absolute;right:-5px;top:0;bottom:0;width:10px;cursor:col-resize;z-index:5;touch-action:none}
+.adm .g-app .g-grip:hover,.adm .g-app .g-grip:active{background:linear-gradient(90deg,transparent 4px,var(--ink) 4px,var(--ink) 6px,transparent 6px)}
+.adm .g-app .g-flt{position:relative}
+.adm .g-app .g-flt>button{display:flex;align-items:center;gap:6px;height:36px;padding:0 4px;font-weight:500;color:var(--soft)}
+.adm .g-app .g-flt>button svg{width:12px;height:12px}
+.adm .g-app .g-mr{display:flex;align-items:center;gap:14px}
+.adm .g-app .g-pop{max-height:62vh;overflow:auto}
+.adm .g-app .g-pop hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.adm .g-app .g-mbar .g-pop{top:38px}
+.adm .g-app .g-mbar .g-pop button{height:38px;font-size:14px}
+.adm .g-app.g-ph .g-mi{border-bottom:0}
+.adm .g-app.g-ph .g-mi.g-un::before{display:none}
+.adm .g-app.g-ph .g-mi.g-un .g-sb{color:var(--ink);font-weight:700}
+.adm .g-app.g-ph .g-mi.g-un time{color:var(--hot);font-weight:600}
+.adm .g-app.g-ph .g-st{flex:none}
+.adm .g-app.g-ph .g-ml{padding-bottom:90px}
+.adm .g-app.g-ph .g-fab{width:54px;height:54px;padding:0;justify-content:center}
+.adm .g-app.g-ph .g-fab svg{width:24px;height:24px}
+.adm .g-app.g-ph .g-pb .g-flt>button{height:32px;padding:0 14px;border-radius:99px;background:#F0EFEB;color:var(--ink);font-weight:600;font-size:13.5px}
+.adm .g-app .g-chip{white-space:nowrap}
+.adm .g-app .g-cb .g-to{white-space:nowrap}
+.adm .g-app .g-qbar{flex:none;border-top:1px solid var(--line);padding:6px 12px 10px}
+.adm .g-app .g-q1{display:flex;align-items:center;gap:6px;color:var(--soft)}
+.adm .g-app .g-q1>svg{width:22px;height:22px}
+.adm .g-app .g-q1 span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.adm .g-app .g-ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;cursor:pointer;color:var(--ink);flex:none}
+.adm .g-app .g-ib svg{width:22px;height:22px}
+.adm .g-app .g-ib.g-go{background:var(--ink);color:#fff}
+.adm .g-app .g-ib:hover{background:var(--pick)}
+.adm .g-app .g-ib.g-go:hover{background:var(--ink)}
+.adm .g-app .g-qr textarea{display:block;width:100%;min-height:76px;border:0;outline:0;padding:6px 2px;font-size:16px;line-height:1.45;resize:none}
+.adm .g-app .g-q3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.adm .g-app .g-tools{display:flex;border-radius:99px;box-shadow:inset 0 0 0 1px var(--box);padding:0 4px}
+.adm .g-app .g-at{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.adm .g-app .g-cmp .g-at{margin:0 12px 10px}
+.adm .g-app .g-at .g-chip{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.adm .g-app .g-at .g-chip svg{width:14px;height:14px}
+.adm .g-app .g-cb .g-ib{width:36px;height:36px;border-radius:10px}
+.adm .g-app .g-cb .g-ib svg{width:18px;height:18px}
+.adm .g-app .g-sheet.g-big .g-rp{display:none}
+.adm .g-app .g-sheet.g-big .g-qbar{flex:1;display:flex;border-top:0}
+.adm .g-app .g-sheet.g-big .g-qr{flex:1;display:flex;flex-direction:column}
+.adm .g-app .g-sheet.g-big .g-qr textarea{flex:1}
+.adm .g-app .g-none{color:var(--soft);text-align:center;margin:44px 0}
+.adm .g-app .g-av{width:32px;height:32px;border-radius:99px;color:#fff;font-size:13px;font-weight:600;display:grid;place-items:center;flex:none}
+.adm .g-app .g-av.g-big{width:44px;height:44px;font-size:16px}
+.adm .g-app .g-rp{overflow:auto;padding:18px 26px 30px;background:#fff}
+.adm .g-app .g-rp>*{max-width:720px}
+.adm .g-app .g-rp h2{font-size:21px;font-weight:500;line-height:1.25;margin:0 0 14px;overflow-wrap:anywhere}
+.adm .g-app .g-mh{display:flex;gap:12px;align-items:flex-start}
+.adm .g-app .g-mh>div:first-of-type{flex:1}
+.adm .g-app .g-mh b{display:block;font-weight:600;font-size:15px}
+.adm .g-app .g-mh em{display:block;font-size:12.5px;color:var(--soft);overflow-wrap:anywhere}
+.adm .g-app .g-rt{display:grid;justify-items:end;gap:4px}
+.adm .g-app .g-rt small{font-size:12px;color:var(--soft);white-space:nowrap}
+.adm .g-app .g-bt{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.adm .g-app .g-bt button{box-shadow:inset 0 0 0 1px var(--box)}
+.adm .g-app .g-info{display:flex;gap:8px;align-items:center;margin:12px 0 0;padding:8px 12px;background:#F3F3F5;border-radius:8px;font-size:13px}
+.adm .g-app .g-info.g-bad{background:#FBEEE6;color:var(--hot)}
+.adm .g-app .g-info svg{color:var(--soft)}
+.adm .g-app .g-lk{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:10px 0 16px;font-size:13px}
+.adm .g-app .g-lk button{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.adm .g-app .g-mb{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font-size:15px;line-height:1.5}
+.adm .g-app .g-th{margin-top:24px;border-top:1px solid var(--line)}
+.adm .g-app .g-th h5{margin:12px 0 6px;font-size:12.5px;font-weight:600;color:var(--soft)}
+.adm .g-app .g-tr{display:flex;gap:10px;align-items:center;width:100%;padding:9px 6px;border-bottom:1px solid var(--line);border-radius:8px}
+.adm .g-app .g-tr:hover{background:var(--hov)}
+.adm .g-app .g-tr .g-av{width:26px;height:26px;font-size:11px}
+.adm .g-app .g-tr b{flex:none;font-weight:600}
+.adm .g-app .g-tr span:not(.g-av){flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+.adm .g-app .g-tr time{flex:none;font-size:12px;color:var(--soft)}
+.adm .g-app .g-tb{padding:12px 6px 16px 42px;border-bottom:1px solid var(--line)}
+.adm .g-app .g-cmp{border:1px solid var(--box);border-radius:12px;margin-bottom:20px;overflow:hidden}
+.adm .g-app .g-cb{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--line)}
+.adm .g-app .g-send{display:flex;align-items:center;gap:7px;height:36px;border-radius:10px}
+.adm .g-app .g-cb .g-to{flex:1;display:flex;align-items:center;gap:8px;color:var(--soft)}
+.adm .g-app .g-chip{padding:3px 12px;border-radius:99px;background:#F0EFEB;color:var(--ink);font-weight:500}
+.adm .g-app .g-cb select{height:36px;border:0;box-shadow:inset 0 0 0 1px var(--box);border-radius:10px;padding:0 8px;background:#fff}
+.adm .g-app .g-seg{display:flex;box-shadow:inset 0 0 0 1px var(--box);border-radius:10px;overflow:hidden}
+.adm .g-app .g-seg button{height:36px;padding:0 12px}
+.adm .g-app .g-seg button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+.adm .g-app .g-dis{color:var(--soft);height:36px;padding:0 10px;border-radius:10px}
+.adm .g-app .g-dis:hover{background:var(--pick)}
+.adm .g-app .g-cmp .g-sj{margin:0;padding:9px 12px;border-bottom:1px solid var(--line);color:var(--soft);font-size:13px}
+.adm .g-app .g-cmp .g-sj b{color:var(--ink);font-weight:400}
+.adm .g-app .g-cmp textarea{display:block;width:100%;min-height:130px;border:0;outline:0;padding:12px;font-size:16px;line-height:1.5;resize:vertical}
+.adm .g-app .g-pb{flex:none;padding:6px 14px 0;border-bottom:1px solid var(--line)}
+.adm .g-app .g-pb .g-r1{display:flex;align-items:center;gap:8px;height:44px}
+.adm .g-app .g-pb .g-fold{flex:1;height:44px;font-size:19px;font-weight:600;display:flex;align-items:center;gap:8px}
+.adm .g-app .g-pb .g-fold svg{width:14px;height:14px;stroke-width:2.2;color:var(--soft)}
+.adm .g-app .g-pb .g-ic{width:44px;height:44px;display:grid;place-items:center}
+.adm .g-app .g-pb .g-ic svg{width:22px;height:22px;stroke-width:1.8}
+.adm .g-app .g-pb .g-r2{display:flex;align-items:center;justify-content:space-between;height:44px}
+.adm .g-app .g-pill{display:flex;background:#F0EFEB;border-radius:99px;padding:3px}
+.adm .g-app .g-pill button{height:30px;padding:0 16px;font-size:13.5px;border-radius:99px;font-weight:600;color:var(--soft)}
+.adm .g-app .g-pill button[aria-pressed=true]{background:var(--ink);color:#fff}
+.adm .g-app .g-pb .g-flt{position:relative}
+.adm .g-app .g-pb .g-flt>button{display:flex;align-items:center;gap:6px;height:44px;padding:0 4px;font-weight:500;color:var(--soft)}
+.adm .g-app .g-pop{position:absolute;top:44px;right:0;z-index:8;width:230px;background:#fff;border-radius:12px;box-shadow:0 8px 28px rgba(26,26,46,.2),0 0 0 1px var(--box);padding:6px}
+.adm .g-app .g-pop button{display:flex;justify-content:space-between;align-items:center;width:100%;height:48px;padding:0 12px;font-size:16px;border-radius:8px}
+.adm .g-app .g-pop [aria-checked=true]{font-weight:600}
+.adm .g-app .g-pop i{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(26,26,46,.5)}
+.adm .g-app .g-pop [aria-checked=true] i{background:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink),inset 0 0 0 5px #fff}
+.adm .g-app .g-pb .g-find{margin:0;flex:1;height:44px}
+.adm .g-app .g-pb .g-find input{font-size:16px}
+.adm .g-app.g-ph .g-mi{padding:9px 14px 9px 16px;gap:10px}
+.adm .g-app.g-ph .g-mi .g-av{display:grid;width:36px;height:36px;font-size:13px;margin-top:2px}
+.adm .g-app.g-ph .g-nm{font-size:15px}
+.adm .g-app.g-ph .g-sb{font-size:14px}
+.adm .g-app.g-ph .g-pv{font-size:13px}
+.adm .g-app.g-ph .g-grp{height:30px;padding:0 16px;font-size:12.5px;border:0}
+.adm .g-app.g-ph .g-grp svg{display:none}
+.adm .g-app .g-fab{position:absolute;right:16px;bottom:20px;z-index:6;display:flex;align-items:center;gap:8px;height:46px;padding:0 18px;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;box-shadow:0 6px 18px rgba(26,26,46,.3)}
+.adm .g-app .g-fab svg{width:20px;height:20px}
+.adm .g-app .g-sheet{position:absolute;inset:52px 0 0;z-index:20;background:#fff;display:flex;flex-direction:column}
+.adm .g-app .g-sh{flex:none;display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 4px;border-bottom:1px solid var(--line)}
+.adm .g-app .g-sh button{min-width:48px;height:48px;display:grid;place-items:center}
+.adm .g-app .g-sh svg{width:22px;height:22px}
+.adm .g-app .g-sh div{display:flex}
+.adm .g-app .g-sheet .g-rp{flex:1;padding:14px 16px 24px}
+.adm .g-app.g-ph .g-mh{flex-wrap:wrap}
+.adm .g-app.g-ph .g-rt{flex-basis:100%;justify-items:start;padding-left:56px}
+.adm .g-app.g-ph .g-bt{display:none}
+.adm .g-app .g-rbar{flex:none;padding:8px 12px;border-top:1px solid var(--line)}
+.adm .g-app .g-rbar button{display:flex;align-items:center;gap:10px;width:100%;height:48px;padding:0 18px;border-radius:99px;background:#F0EFEB;color:var(--soft);font-size:15px;font-weight:500}
+.adm .g-app .g-rbar button.g-send{color:#fff;justify-content:center}
+.adm .g-app .g-fd{margin-top:6px}
+.adm .g-app .g-sheet{position:fixed}.adm .g-app .g-fab{position:fixed}
+.adm .g-app .g-more{width:100%;height:48px;text-align:center;font-weight:600}
+.adm .g-app .g-mf{display:block;width:100%;border:1px solid var(--box);border-radius:12px;background:#fff}.adm .g-app .g-look{max-width:520px}
+.adm .g-app .g-err{margin:8px 12px;font-size:13px;color:#B0541F}.adm .g-app .g-rp>.g-err{margin:10px 0 0}
+.adm .g-app .g-who{flex:1;height:36px;padding:0 10px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--box)}.adm .g-app .g-who:focus{outline:0;box-shadow:inset 0 0 0 2px var(--ink)}
+.adm .g-app .g-whos{border-bottom:1px solid var(--line);padding:4px}.adm .g-app .g-whos button{display:flex;justify-content:space-between;gap:10px;width:100%;height:40px;padding:0 10px;border-radius:8px;align-items:center}.adm .g-app .g-whos button:hover{background:var(--hov)}.adm .g-app .g-whos b{font-weight:500}
+.adm .g-app label.g-sj{display:flex;align-items:center;gap:10px}.adm .g-app .g-sj input{flex:1;border:0;outline:0;color:var(--ink);font-size:14px}
+.adm .g-app .g-lk>span{color:var(--soft)}

@@ -26,7 +26,7 @@ export interface SnapTrip {
 export interface Sale { user: string; plan: string; amount: number; currency: string | null; on: string }
 export interface Cost { month: string; what: string; amount: number; currency: string }
 /** Something Brennan sent someone. `read` = they closed it, answered it or used its button. */
-export interface SnapMessage { id: string; user: string; trip: string | null; step: string; channel: string; body: string; status: string; on: string; read: boolean;
+export interface SnapMessage { id: string; user: string; trip: string | null; step: string; channel: string; /** An email's. */ subject?: string | null; /** The moment it went. */ at?: string | null; /** What the mail service said of an email: delivered, bounced, complained. */ mail?: string | null; body: string; status: string; on: string; read: boolean;
   /** From admin_tracking (lib/admin/results): when it reached them, and the first time they opened Roam and did what it asked after that. */
   wording?: string | null; from?: string | null; back?: string | null; did?: string | null }
 export interface Snapshot {
@@ -35,6 +35,10 @@ export interface Snapshot {
   /** Migration 042 is in, so what happened after a message is known. */
   tracked?: boolean;
   /** Travel warnings waiting for a yes. */ alerts?: SnapAlert[];
+  /** The Help chat, both sides: what people wrote and what he answered (the Messages page). */
+  help?: { id: string; user: string; trip: string | null; admin: boolean; body: string; at: string; /** They opened his answer. */ read?: boolean }[];
+  /** The email Roam sends when a host invites someone to a trip. */
+  invites?: { id: string; trip: string; email: string; by: string; at: string; joined: string | null; mail?: string | null }[];
 }
 
 /** One each, in the order people use Roam. */

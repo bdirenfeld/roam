@@ -17,9 +17,11 @@ import Money from "./Money";
 import { sourceName } from "@/lib/signin/source";
 import { AfterMessage, ApproveAll, PeopleList, PersonCard, type Act, type Send } from "./People";
 import { SORTS, TripCard, TripList, type Sort } from "./Trips";
+import MessagesPage, { type Answer } from "./Messages";
+import { allMessages, countOf } from "@/lib/admin/messages";
 
 const isStage = (l: string) => (STAGES as readonly string[]).includes(l);
-const TABS = ["Dashboard", "People", "Trips", "Money"] as const;
+const TABS = ["Dashboard", "People", "Trips", "Messages", "Money"] as const;
 type Tab = (typeof TABS)[number];
 const KEEP = "roam-admin-place";
 
@@ -31,13 +33,15 @@ async function post(url: string, body: unknown): Promise<string | null> {
   } catch { return "Couldn't save that. Try again."; }
 }
 
-/** Brennan's dashboard for Roam (24 Dec 2026): Dashboard, People, Trips, Money. Admin only; the page checks. */
+/** Brennan's dashboard for Roam (24 Dec 2026): Dashboard, People, Trips, Messages, Money. Admin only; the page checks. */
 export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot = false, stopped = null, last = null, next }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean; stopped?: Stopped | null; last?: LastRun | null; next?: string }) {
   // One switch (25 Dec 2026). Shown as he set it at once, and put back if it couldn't be saved.
   const [auto, setAuto] = useState(autopilot), [why, setWhy] = useState(stopped);
   const flip = async () => { const on = !auto; setAuto(on); setWhy(null); if (await post("/api/admin/autopilot", { on })) setAuto(!on); };
   const [snap, setSnap] = useState(snapshot), m = useMemo(() => buildModel(snap, today, leaveOut), [snap, today, leaveOut]);
   const wide = useWide();
+  // Every message, for the Messages page and the number beside its tab: what waits for an answer.
+  const msgs = useMemo(() => allMessages(m, snap), [m, snap]), unread = countOf(msgs, "Inbox");
   const [tab, setTab] = useState<Tab>("Dashboard"), [per, setPerRaw] = useState(today.slice(0, 7)), [custom, setCustom] = useState(false), [who, setWho] = useState<Who>("Everyone"), [q, setQ] = useState("");
   const [list, setList] = useState("Everyone"), [some, setSome] = useState<{ name: string; ids: Set<string>; step?: string } | null>(null), [pid, setPid] = useState<string | null>(null);
   const [trips, setTrips] = useState("Upcoming"), [tid, setTid] = useState<string | null>(null), [sort, setSort] = useState<Sort>("Last planned"), [tripPicks, setTripPicks] = useState<TripPicks>({}), [filtering, setFiltering] = useState(false);
@@ -99,7 +103,12 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
     const messages = list.map((x) => ({ id: crypto.randomUUID(), userId: x.p.id, tripId: x.alert ? x.alert.trip : x.step === OWN_WORDS ? null : x.p.main?.id ?? null, step: x.step, body: x.body, wording: x.wording, ...(x.alert ? { alertId: x.alert.id } : {}) }));
     const by = list[0]?.by ?? "app";
     const err = by === "email" ? await post("/api/admin/email", { ...messages[0], subject: list[0].subject }) : await post("/api/admin/message", { messages, by });
-    if (!err) setSnap((s) => ({ ...s, alerts: s.alerts?.filter((a) => !list.some((x) => x.alert?.id === a.id)), messages: [...messages.map((x) => ({ id: x.id, user: x.userId, trip: x.tripId, step: x.step, channel: by, body: by === "app" ? forApp(x.body).body : x.body.trim(), status: "sent", on: today, read: false, wording: x.wording })), ...s.messages] }));
+    if (!err) setSnap((s) => ({ ...s, alerts: s.alerts?.filter((a) => !list.some((x) => x.alert?.id === a.id)), messages: [...messages.map((x) => ({ id: x.id, user: x.userId, trip: x.tripId, step: x.step, channel: by, subject: by === "email" ? list[0].subject ?? null : null, at: new Date().toISOString(), body: by === "app" ? forApp(x.body).body : x.body.trim(), status: "sent", on: today, read: false, wording: x.wording })), ...s.messages] }));
+    return err;
+  };
+  const answer: Answer = async (userId, tripId, body) => {
+    const id = crypto.randomUUID(), err = await post("/api/help/reply", { id, userId, tripId, body });
+    if (!err) setSnap((s) => ({ ...s, help: [...(s.help ?? []), { id, user: userId, trip: tripId, admin: true, body: body.trim(), at: new Date().toISOString(), read: false }] }));
     return err;
   };
   const skipAlert = async (a: PersonAlert) => {
@@ -173,8 +182,9 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
 
   return (
     <div className="adm">
-      <header><a href="/trips" className="lo">Roam</a><nav aria-label="Admin">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => go(t)}>{t}</button>)}</nav><a className={`fb${waiting ? " on" : ""}`} href="/admin/feedback">Feedback{waiting ? ` · ${waiting}` : ""}</a></header>
+      <header><a href="/trips" className="lo">Roam</a><nav aria-label="Admin">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => go(t)}>{t}{t === "Messages" && unread > 0 && <b className="g-ct">{unread}</b>}</button>)}</nav><a className={`fb${waiting ? " on" : ""}`} href="/admin/feedback">Feedback{waiting ? ` · ${waiting}` : ""}</a></header>
       {tab === "Dashboard" ? <Dashboard m={m} per={per} who={who} setPer={setPer} picks={picks} openList={openList} openPerson={openPerson} autopilot={auto} flip={flip} stopped={why} ran={last} next={next} />
+        : tab === "Messages" ? <MessagesPage m={m} all={msgs} busy={!!over} openPerson={openPerson} openTrip={openTrip} send={send} act={act} answer={answer} />
         : tab === "Money" ? <Money m={m} per={per} who={who} setPer={setPer} picks={picks} openPerson={openPerson} saveCost={saveCost} />
         : (
           <main className={shut || !(person || trip) ? "shut" : ""}>
