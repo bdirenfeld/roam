@@ -64,11 +64,11 @@ export function allMessages(m: Model, s: Pick<Snapshot, "help" | "invites" | "ma
     out.push({ ...rest, kind: "in", step: "Help", answered, unread: !answered });
   }
   for (const v of s.invites ?? []) { const t = trip.get(v.trip) ?? null, host = m.byId.get(v.by), guest = m.people.find((p) => p.email === v.email) ?? null; out.push({ ...base, id: v.id, kind: "invite", user: v.by, trip: v.trip, step: "Trip invite", channel: "email", subject: `${host ? firstName(host) : "Someone"} invited you to ${t?.name ?? "a trip"}`, body: `${host ? firstName(host) : "Someone"} invited you to see a trip they're planning.`, mail: v.mail ?? null, on: dayIn(v.at), at: v.at, who: guest, name: guest?.label ?? v.email, email: v.email, about: t, by: host?.label ?? "Someone", joined: v.joined }); }
-  // Email to admin@planwithroam.com. Answered by his first email to them after it; opening it in Outlook also clears it.
+  // Email to admin@planwithroam.com. Answered when the mailbox replied in its thread (from Roam or Outlook), or by his first Roam email to them after it; opening it in Outlook also clears it.
   const byMail = new Map(m.people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
   for (const e of s.mail ?? []) {
     const p = byMail.get(e.from) ?? null;
-    const answered = p?.messages.filter((y) => y.channel === "email" && !!y.at && y.at > e.at).map((y) => y.at!).sort()[0] ?? null;
+    const answered = e.answered ?? p?.messages.filter((y) => y.channel === "email" && !!y.at && y.at > e.at).map((y) => y.at!).sort()[0] ?? null;
     out.push({ ...base, id: e.id, kind: "in", user: p?.id ?? "", step: "Email", channel: "email", subject: e.subject, body: e.body, on: dayIn(e.at), at: e.at, who: p, name: p?.label ?? e.name, email: e.from, about: null, answered, unread: !answered && !e.read });
   }
   return [...out.sort(newest), ...waiting(m)];
@@ -80,8 +80,8 @@ export const reasonOf = (x: SnapMessage): string => (x.step === OWN_WORDS ? "Own
 export const subjectLine = (x: Msg): string => (x.kind === "in" && x.channel !== "email" ? "Help chat" : (x.subject ?? "").trim() || reasonOf(x));
 /** An email someone sent to admin@planwithroam.com. */
 export const isMailIn = (x: Msg): boolean => x.kind === "in" && x.channel === "email";
-/** He can answer it from here: the Help chat always; an email only from someone with an account who takes email. */
-export const canReply = (x: Msg, emailOk: (p: Person) => boolean): boolean => x.kind === "in" && (!isMailIn(x) || (!!x.who && emailOk(x.who)));
+/** He can answer it from here: the Help chat in the chat, an email from the mailbox itself, whoever wrote it. */
+export const canReply = (x: Msg): boolean => x.kind === "in";
 /** The words on one line. */
 export const preview = (x: Msg): string => x.body.replace(/\s+/g, " ").trim();
 /** Written in the Help chat, or his answer there: the list shows the words themselves, as a chat does. */
@@ -161,7 +161,7 @@ export function noteOf(x: Msg, tracked: boolean): { text: string; bad?: boolean 
   const day = (at: string) => dm(dayIn(at));
   if (x.kind === "waiting") return { text: `Not sent yet. It goes by ${sourceOf(x)}.` };
   if (bounced(x)) return { text: x.mail === "complained" ? "Marked as spam." : "This email did not arrive.", bad: true };
-  if (x.kind === "in") return { text: x.answered ? `You replied ${day(x.answered)}.` : isMailIn(x) && !x.who ? "Not someone with a Roam account. Reply from Outlook." : "You have not replied." };
+  if (x.kind === "in") return { text: x.answered ? `You replied ${day(x.answered)}.` : "You have not replied." };
   if (x.kind === "invite") return { text: x.joined ? `Joined ${day(x.joined)}.` : "Not joined yet." };
   const parts: string[] = [];
   if (seenOf(x)) parts.push(seenOf(x) === "Yes" ? "Read" : "Not read yet");

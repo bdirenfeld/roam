@@ -43,7 +43,7 @@ interface AdminTool {
 export const NOT_RECORDED = {
   source: "Where people who joined before 24 Dec 2026 came from.",
   worked: "Whether a message is what made someone come back or carry on: only that they did, within 14 days of it. Nothing for messages sent before 24 Dec 2026.",
-  email: "Whether an email was opened. Email people send to admin@planwithroam.com is read from that mailbox (its newest 100); Roam can't answer someone there who has no account, that is done from Outlook.",
+  email: "Whether an email was opened. Email people send to admin@planwithroam.com is read from that mailbox (its newest 100); a reply is sent from Roam's Messages page or Outlook, not from this connector.",
   opens: "Opening Roam before 24 Dec 2026. Earlier days come from sign-ins and planning, so a visit where nothing changed is missing.",
   cost: "What a bill was for beyond the name it was given (AI, maps and photos, hosting).",
   payout: "When a payment reaches the bank. Stripe's own payouts page has that.",

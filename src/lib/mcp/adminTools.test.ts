@@ -19,7 +19,7 @@ const plan = (n: number, owner: string, start: string, o: object = {}) => trip({
 
 let s: FakeDb;
 type Out = Record<string, unknown> & { confirm?: string };
-const raw = (name: string, args: object = {}, userId = ME) => callTool({ db: fakeDb(s), userId, key: null }, name, args as Record<string, unknown>);
+const raw = (name: string, args: object = {}, userId = ME) => callTool({ db: fakeDb(s), userId, key: null }, name, args as Record<string, unknown>, "admin");
 async function ask(name: string, args: object = {}): Promise<Out> { const r = await raw(name, args); if (r.isError) throw new Error(r.text); return JSON.parse(r.text); }
 const names = (v: unknown) => (v as { name: string }[]).map((x) => x.name);
 
@@ -42,7 +42,7 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("who has the admin tools", () => {
   it("the owner has all twelve, and an app is told which ones change something", () => {
-    const mine = toolList(ME).filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
+    const mine = toolList(ME, "admin").filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(mine.map((t) => t.name).sort()).toEqual([...NAMES].sort());
     expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_note", "admin_send"]);
     expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_send"]);
@@ -51,6 +51,9 @@ describe("who has the admin tools", () => {
     for (const id of [ANA, "", null, undefined]) expect(adminTools(id)).toEqual([]);
     expect(toolList(ANA)).toEqual(toolList());
     expect(toolList(ANA).some((t) => /admin/i.test(t.name + t.description))).toBe(false);
+    expect(toolList(ANA, "admin")).toEqual([]);
+    // The owner's own trip connector carries no admin tools either: those are at the admin address.
+    expect(toolList(ME)).toEqual(toolList());
   });
   it("a direct call from anyone else is a tool that doesn't exist, before anything is read", async () => {
     for (const name of NAMES) {
@@ -141,8 +144,8 @@ describe("sending", () => {
     expect(rows.map((r) => r.user_id).sort()).toEqual([ANA, BO].sort());
     for (const r of rows) expect(["A", "B"]).toContain(r.wording);
     const own = { people: [ANA], message: "Need a hand with the last days?" }, again = fake({ snapshot: s.snapshot! }), db = { db: fakeDb(again), userId: ME, key: null };
-    const first = JSON.parse((await callTool(db, "admin_send", own)).text) as { confirm: string };
-    await callTool(db, "admin_send", { ...own, confirm: first.confirm });
+    const first = JSON.parse((await callTool(db, "admin_send", own, "admin")).text) as { confirm: string };
+    await callTool(db, "admin_send", { ...own, confirm: first.confirm }, "admin");
     expect(again.tables.admin_messages).toMatchObject([{ user_id: ANA, step: "Plan", wording: "Own" }]);
   });
   it("a yes to one list or wording is no yes to another: nothing goes, and there is a new preview", async () => {

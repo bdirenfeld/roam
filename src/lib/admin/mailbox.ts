@@ -1,10 +1,11 @@
 /**
  * Email people send to admin@planwithroam.com (29 Dec 2026): replies to Roam's emails land in that Microsoft 365
- * mailbox, and the admin's Inbox shows them beside the Help chat. Read only (Mail.Read). In Microsoft the app is
- * limited to this one mailbox by an application access policy. Settings: MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET.
+ * mailbox, and the admin's Inbox shows them beside the Help chat. A reply goes out from the mailbox itself
+ * (Mail.Send), so it lands in the same email thread and in Sent Items. Settings: MS_TENANT_ID, MS_CLIENT_ID,
+ * MS_CLIENT_SECRET. Only ever this one mailbox, and only ever a reply to an email that is in it.
  */
 export const MAILBOX = "admin@planwithroam.com";
-export interface MailIn { id: string; from: string; name: string; subject: string; body: string; at: string; /** Opened in Outlook. */ read: boolean }
+export interface MailIn { id: string; from: string; name: string; subject: string; body: string; at: string; /** Opened in Outlook. */ read: boolean; /** When the mailbox answered in the same thread, from Roam or from Outlook. */ answered?: string | null }
 
 /** What they wrote, without the email they were answering quoted underneath. */
 export function ownWords(text: string): string {
@@ -14,16 +15,18 @@ export function ownWords(text: string): string {
   return kept || text.trim();
 }
 
-interface GraphMail { id?: string; subject?: string | null; receivedDateTime?: string; isRead?: boolean; from?: { emailAddress?: { address?: string; name?: string } } | null; body?: { content?: string } | null; bodyPreview?: string }
+interface GraphMail { conversationId?: string; sentDateTime?: string; id?: string; subject?: string | null; receivedDateTime?: string; isRead?: boolean; from?: { emailAddress?: { address?: string; name?: string } } | null; body?: { content?: string } | null; bodyPreview?: string }
 /** Microsoft's answer as the Inbox's rows. Mail with no sender address, or from the mailbox itself, is left out. */
-export function mailRows(json: unknown): MailIn[] {
+export function mailRows(json: unknown, sent?: unknown): MailIn[] {
+  const out0 = (sent as { value?: GraphMail[] } | null)?.value, went = Array.isArray(out0) ? out0 : [];
   const list = (json as { value?: GraphMail[] } | null)?.value;
   if (!Array.isArray(list)) return [];
   const out: MailIn[] = [];
   for (const x of list) {
     const from = x.from?.emailAddress?.address?.trim().toLowerCase();
     if (!x.id || !from || !x.receivedDateTime || from === MAILBOX) continue;
-    out.push({ id: `mail-${x.id}`, from, name: x.from?.emailAddress?.name?.trim() || from, subject: (x.subject ?? "").trim() || "(no subject)", body: ownWords(x.body?.content ?? x.bodyPreview ?? ""), at: x.receivedDateTime, read: !!x.isRead });
+    out.push({ id: `mail-${x.id}`, from, name: x.from?.emailAddress?.name?.trim() || from, subject: (x.subject ?? "").trim() || "(no subject)", body: ownWords(x.body?.content ?? x.bodyPreview ?? ""), at: x.receivedDateTime, read: !!x.isRead,
+      answered: (x.conversationId && went.filter((w) => w.conversationId === x.conversationId && !!w.sentDateTime && w.sentDateTime > x.receivedDateTime!).map((w) => w.sentDateTime!).sort()[0]) || null });
   }
   return out;
 }
@@ -40,17 +43,25 @@ export function rolesOf(token: string): string[] {
 export interface MailSettings { tenant?: string; client?: string; secret?: string }
 export const mailSettings = (): MailSettings => ({ tenant: process.env.MS_TENANT_ID, client: process.env.MS_CLIENT_ID, secret: process.env.MS_CLIENT_SECRET });
 
-/** The newest 100 in the mailbox's Inbox. [] when the settings aren't there; null when Microsoft couldn't be read. */
-export async function readMailbox(s: MailSettings = mailSettings(), get: typeof fetch = fetch): Promise<MailIn[] | null> {
-  if (!s.tenant || !s.client || !s.secret) return [];
-  try {
-    const signal = () => AbortSignal.timeout(8000);
+const signal = () => AbortSignal.timeout(8000);
+const BOX = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(MAILBOX)}`;
+/** Microsoft's sign-in for the app. Null when refused. */
+async function signIn(s: Required<{ [K in keyof MailSettings]: string }>, get: typeof fetch): Promise<string | null> {
     const tok = await get(`https://login.microsoftonline.com/${encodeURIComponent(s.tenant)}/oauth2/v2.0/token`, { method: "POST", cache: "no-store", signal: signal(),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "client_credentials", client_id: s.client, client_secret: s.secret, scope: "https://graph.microsoft.com/.default" }).toString() });
     const token = tok.ok ? ((await tok.json()) as { access_token?: string }).access_token : null;
-    if (!token) { console.error("[Roam] admin mailbox: sign-in refused", tok.status); return null; }
-    const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(MAILBOX)}/mailFolders/inbox/messages?$top=100&$orderby=${encodeURIComponent("receivedDateTime desc")}&$select=id,subject,from,receivedDateTime,isRead,body,bodyPreview`;
+    if (!token) console.error("[Roam] admin mailbox: sign-in refused", tok.status);
+    return token ?? null;
+}
+
+/** The newest 100 in the mailbox's Inbox. [] when the settings aren't there; null when Microsoft couldn't be read. */
+export async function readMailbox(s: MailSettings = mailSettings(), get: typeof fetch = fetch): Promise<MailIn[] | null> {
+  if (!s.tenant || !s.client || !s.secret) return [];
+  try {
+    const token = await signIn({ tenant: s.tenant, client: s.client, secret: s.secret }, get);
+    if (!token) return null;
+    const url = `${BOX}/mailFolders/inbox/messages?$top=100&$orderby=${encodeURIComponent("receivedDateTime desc")}&$select=id,conversationId,subject,from,receivedDateTime,isRead,body,bodyPreview`;
     const res = await get(url, { cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="text"' } });
     if (!res.ok) {
       // Microsoft's own reason (a code and a sentence, nothing secret), and what the sign-in was allowed to do.
@@ -58,9 +69,36 @@ export async function readMailbox(s: MailSettings = mailSettings(), get: typeof 
       console.error("[Roam] admin mailbox: read refused", res.status, why?.error?.code ?? "", (why?.error?.message ?? "").slice(0, 300), "allowed:", rolesOf(token).join(",") || "nothing");
       return null;
     }
-    return mailRows(await res.json());
+    // What the mailbox sent, to know which emails were answered. If it can't be read, nothing is marked answered.
+    const sent = await Promise.resolve().then(() => get(`${BOX}/mailFolders/sentitems/messages?$top=100&$orderby=${encodeURIComponent("sentDateTime desc")}&$select=conversationId,sentDateTime`, { cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}` } })).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    return mailRows(await res.json(), sent);
   } catch (e) {
     console.error("[Roam] admin mailbox:", e instanceof Error ? e.message : e);
     return null;
+  }
+}
+
+/** Roam's id for an email, back to Microsoft's. Null for anything else. */
+export const graphId = (id: unknown): string | null => (typeof id === "string" && /^mail-[A-Za-z0-9_\-=+/]{10,400}$/.test(id) ? id.slice(5) : null);
+
+/**
+ * Answers one email in the mailbox, from the mailbox: Microsoft addresses it to whoever wrote, in the same thread.
+ * Null when it went; otherwise what to tell him.
+ */
+export async function replyInMailbox(id: string, text: string, s: MailSettings = mailSettings(), get: typeof fetch = fetch): Promise<string | null> {
+  const gid = graphId(id), body = text.trim();
+  if (!gid || !body) return "Write a reply first.";
+  if (!s.tenant || !s.client || !s.secret) return "The mailbox isn't connected.";
+  try {
+    const token = await signIn({ tenant: s.tenant, client: s.client, secret: s.secret }, get);
+    if (!token) return "Microsoft refused the sign-in. Try again.";
+    const res = await get(`${BOX}/messages/${encodeURIComponent(gid)}/reply`, { method: "POST", cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ comment: body }) });
+    if (res.ok) return null;
+    const why = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+    console.error("[Roam] admin mailbox: reply refused", res.status, why?.error?.code ?? "", (why?.error?.message ?? "").slice(0, 300), "allowed:", rolesOf(token).join(",") || "nothing");
+    return res.status === 403 ? "Microsoft won't let Roam send from the mailbox yet. Reply from Outlook." : res.status === 404 ? "That email is no longer in the mailbox." : "Couldn't send that. Try again.";
+  } catch (e) {
+    console.error("[Roam] admin mailbox reply:", e instanceof Error ? e.message : e);
+    return "Couldn't send that. Try again.";
   }
 }

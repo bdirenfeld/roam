@@ -8,7 +8,7 @@ import { STAGES, STOPS, TRIP_LISTS, WHO, buildModel, inList, stageOf, tripInList
 import { choicesFor, pickedOn, tripShows, type TripPicks } from "@/lib/admin/tripFilter";
 import { ATTRS, attrChoices, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
-import { peopleOrder } from "@/lib/admin/shown";
+import { peopleOrder, swiped } from "@/lib/admin/shown";
 import { WARNING } from "@/lib/admin/alerts";
 import { periodName, presets, span } from "@/lib/admin/period";
 import { Over, Shut, useWide } from "./bits";
@@ -18,6 +18,7 @@ import { sourceName } from "@/lib/signin/source";
 import { AfterMessage, ApproveAll, PeopleList, PersonCard, type Act, type Send } from "./People";
 import { SORTS, TripCard, TripList, type Sort } from "./Trips";
 import { sharedWith } from "@/lib/admin/shared";
+import { ownsSwipe, swipeTo } from "@/lib/admin/swipeNav";
 import MessagesPage, { type Answer } from "./Messages";
 import { allMessages, countOf } from "@/lib/admin/messages";
 
@@ -47,7 +48,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const [list, setList] = useState("Everyone"), [some, setSome] = useState<{ name: string; ids: Set<string>; step?: string } | null>(null), [pid, setPid] = useState<string | null>(null);
   const [trips, setTrips] = useState("Upcoming"), [tid, setTid] = useState<string | null>(null), [sort, setSort] = useState<Sort>("Last planned"), [tripPicks, setTripPicks] = useState<TripPicks>({}), [filtering, setFiltering] = useState(false);
   const [picks4, setPicks4] = useState<Picks>({}), [away, setAway] = useState(false), [from, setFrom] = useState("");
-  const [shut, setShut] = useState(false), [over, setOver] = useState<{ p?: string; t?: string } | null>(null), top = useRef<HTMLDivElement>(null);
+  const [shut, setShut] = useState(false), [over, setOver] = useState<{ p?: string; t?: string } | null>(null), top = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), touch = useRef<[number, number] | null>(null);
   const setPer = (k: string) => { setPerRaw(k); setCustom(false); };
 
   // Opening a trip leaves this page; coming back lands on the same list.
@@ -110,6 +111,12 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const answer: Answer = async (userId, tripId, body) => {
     const id = crypto.randomUUID(), err = await post("/api/help/reply", { id, userId, tripId, body });
     if (!err) setSnap((s) => ({ ...s, help: [...(s.help ?? []), { id, user: userId, trip: tripId, admin: true, body: body.trim(), at: new Date().toISOString(), read: false }] }));
+    return err;
+  };
+  // A reply to an email in the admin@ mailbox goes out from the mailbox itself; here it just reads as answered.
+  const answerMail = async (id: string, body: string) => {
+    const err = await post("/api/admin/mail-reply", { id, body });
+    if (!err) setSnap((s) => ({ ...s, mail: s.mail?.map((x) => (x.id === id ? { ...x, answered: new Date().toISOString() } : x)) }));
     return err;
   };
   const skipAlert = async (a: PersonAlert) => {
@@ -176,16 +183,26 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const lists = tab === "People"
     ? peopleLists.map((k) => ({ k, label: k === "Reached" ? some!.name : k, n: people.filter((p) => inPeople(p, k)).length, on: k === list, go: () => setPeopleList(k), stop: isStage(k) }))
     : tripLists.map((k) => ({ k, label: k, n: base.filter((t) => tripShows(t, k, tripPicks, today)).length, on: k === trips, go: () => { setTrips(k); setTid(null); setShut(false); }, stop: false }));
+  // A swipe on a phone: along the row of lists, then on to the next tab (lib/admin/swipeNav).
+  const swipe = (by: 1 | -1) => {
+    if (over) return;
+    const to = swipeTo(by, tab, TABS, tab === "People" || tab === "Trips" ? lists : []);
+    if (!to) return;
+    if ("tab" in to) go(to.tab as Tab); else lists.find((l) => l.k === to.list)?.go();
+    window.scrollTo(0, 0);
+  };
   const button = (l: (typeof lists)[number]) => <button key={l.k} type="button" aria-pressed={l.on} onClick={l.go}>{l.label}<small>{l.n.toLocaleString("en-CA")}</small></button>;
   const picked = tab === "People" ? Object.values(picks4).filter(Boolean).length + (away ? 1 : 0) + (from ? 1 : 0) : pickedOn(trips, tripPicks), canFilter = tab === "Trips" || attrs.length > 0 || anyAway || sources.length > 0;
   const overP = over?.p ? m.byId.get(over.p) : null, overT = over?.t ? m.trips.find((t) => t.id === over.t) : null;
   const closeOver = useCallback(() => setOver(null), []);
 
   return (
-    <div className="adm">
+    <div className="adm" ref={root}
+      onTouchStart={wide ? undefined : (e) => { touch.current = ownsSwipe(e.target as Element, root.current) ? null : [e.touches[0].clientX, e.touches[0].clientY]; }}
+      onTouchEnd={wide ? undefined : (e) => { const a = touch.current, t = e.changedTouches[0]; touch.current = null; const by = a ? swiped(t.clientX - a[0], t.clientY - a[1]) : 0; if (by) swipe(by); }}>
       <header><a href="/trips" className="lo">Roam</a><nav aria-label="Admin">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => go(t)}>{t}{t === "Messages" && unread > 0 && <b className="g-ct">{unread}</b>}</button>)}</nav><a className={`fb${waiting ? " on" : ""}`} href="/admin/feedback">Feedback{waiting ? ` · ${waiting}` : ""}</a></header>
       {tab === "Dashboard" ? <Dashboard m={m} per={per} who={who} setPer={setPer} picks={picks} openList={openList} openPerson={openPerson} autopilot={auto} flip={flip} stopped={why} ran={last} next={next} />
-        : tab === "Messages" ? <MessagesPage m={m} all={msgs} busy={!!over} openPerson={openPerson} openTrip={openTrip} send={send} act={act} answer={answer} />
+        : tab === "Messages" ? <MessagesPage m={m} all={msgs} busy={!!over} openPerson={openPerson} openTrip={openTrip} send={send} act={act} answer={answer} answerMail={answerMail} />
         : tab === "Money" ? <Money m={m} per={per} who={who} setPer={setPer} picks={picks} openPerson={openPerson} saveCost={saveCost} />
         : (
           <main className={shut || !(person || trip) ? "shut" : ""}>

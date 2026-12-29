@@ -297,3 +297,5 @@
 .adm .g-app.g-ph .g-cb .g-to{order:5;flex:1 0 100%}
 /* The top bar on a phone: the five tabs share the whole width, and the wordmark steps aside to give them room. */
 @media(max-width:620px){.adm header .lo{display:none}.adm header nav{justify-content:space-between;gap:2px}.adm header nav button{padding:0 4px;font-size:13.5px}}
+/* On a phone the search row and the row of lists stay under the dark bar while the list scrolls (29 Dec 2026). 58 = 12 + the 40px search + 6. */
+@media(max-width:1159px){.adm main .top{position:sticky;top:52px;z-index:3;background:#fff;margin-top:-12px;padding:12px 0 6px}.adm main .tabs{position:sticky;top:110px;z-index:3;background:#fff;margin-top:0}}

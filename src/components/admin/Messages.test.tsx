@@ -137,15 +137,20 @@ describe("the Messages page", () => {
 });
 
 describe("an email from someone with no account", () => {
-  it("can be read, and Reply is greyed out everywhere", () => {
+  it("can be read, and the reply goes out from the mailbox, to nobody Roam chose", async () => {
     Object.defineProperty(window, "innerWidth", { value: 1500, configurable: true });
     const withMail: Snapshot = { ...snapshot, help: [], mail: [{ id: "mail-1", from: "stranger@example.com", name: "A Stranger", subject: "A question", body: "Do you have a version for agents?", at: at(0, 14), read: false }] };
     render(<AdminApp snapshot={withMail} today={T} leaveOut={NONE} waiting={0} />);
     fireEvent.click(screen.getByRole("button", { name: /^Messages/ }));
     fireEvent.click(within(el(".g-mid")!).getByText("A Stranger"));
     expect(pane().getByText("Do you have a version for agents?")).toBeTruthy();
-    expect(pane().getByText("Not someone with a Roam account. Reply from Outlook.")).toBeTruthy();
-    expect((bar().getByRole("button", { name: "Reply" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(pane().queryByRole("button", { name: /Reply/ })).toBeNull();
+    expect((bar().getByRole("button", { name: "Reply" }) as HTMLButtonElement).disabled).toBe(false);
+    const sent: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init?: { body?: string }) => { sent.push({ url, body: JSON.parse(init?.body ?? "{}") }); return new Response(JSON.stringify({ sent: true })); });
+    fireEvent.click(bar().getByRole("button", { name: "Reply" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), { target: { value: "Yes, write to me." } });
+    fireEvent.click(pane().getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sent).toEqual([{ url: "/api/admin/mail-reply", body: { id: "mail-1", body: "Yes, write to me." } }]));
+    await waitFor(() => expect(pane().getByText(/^You replied/)).toBeTruthy());
   });
 });

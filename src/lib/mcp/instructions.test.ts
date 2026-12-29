@@ -27,7 +27,9 @@ describe("the connector's instructions (9 Dec 2026)", () => {
 
 describe("the admin's part of the instructions (24 Dec 2026)", () => {
   it("only Roam's owner is told there is one", () => {
-    expect(instructionsFor(ADMIN_USER_IDS[0])).toMatch(/admin_send, admin_block and switching admin_autopilot do nothing until/);
+    expect(instructionsFor(ADMIN_USER_IDS[0], "admin")).toMatch(/admin_send, admin_block and switching admin_autopilot do nothing until/);
+    expect(instructionsFor(ADMIN_USER_IDS[0])).toBe(SERVER_INSTRUCTIONS);
+    expect(instructionsFor("11111111-1111-4111-8111-111111111111", "admin")).not.toMatch(/admin_/);
     for (const id of [null, undefined, "", "11111111-1111-4111-8111-111111111111"]) expect(instructionsFor(id)).toBe(SERVER_INSTRUCTIONS);
     expect(SERVER_INSTRUCTIONS).not.toMatch(/admin_/);
   });

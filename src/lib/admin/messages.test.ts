@@ -159,13 +159,11 @@ describe("email sent to admin@planwithroam.com", () => {
     expect(g("mail-4").unread).toBe(false);
     expect(countOf(all2, "Inbox")).toBe(2);
   });
-  it("someone with no account can be read but not answered from here", () => {
-    const ok = () => true;
+  it("someone with no account can be read, and answered from the mailbox", () => {
     expect(g("mail-3")).toMatchObject({ who: null, name: "A Stranger", email: "stranger@example.com" });
-    expect(canReply(g("mail-3"), ok)).toBe(false);
-    expect(canReply(g("mail-1"), ok)).toBe(true);
-    expect(canReply(g("mail-1"), () => false)).toBe(false);
-    expect(noteOf(g("mail-3"), true)?.text).toBe("Not someone with a Roam account. Reply from Outlook.");
+    expect(canReply(g("mail-3"))).toBe(true);
+    expect(canReply(g("mail-1"))).toBe(true);
+    expect(noteOf(g("mail-3"), true)?.text).toBe("You have not replied.");
     expect(isMailIn(g("mail-3"))).toBe(true);
     expect(mailHtml(g("mail-1"))).toBeNull();
   });

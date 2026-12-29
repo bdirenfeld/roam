@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { tokenOwner } from "@/lib/mcp/store";
 import { originOf } from "@/lib/mcp/oauth";
-import { toolList, callTool } from "@/lib/mcp/tools";
+import { toolList, callTool, connectorOf } from "@/lib/mcp/tools";
 import { connectorGuidePage, connectorGuideText } from "@/lib/mcp/setupGuide";
 import { instructionsFor } from "@/lib/mcp/instructions";
 import { takeAiNote } from "@/lib/admin/pending";
@@ -29,7 +29,7 @@ export function GET(req: NextRequest) {
   // Anyone else opened the link the wrong way (1 Dec 2026, lib/mcp/setupGuide): a person in a browser gets
   // the steps and a sign-in button; an AI that fetched it gets a plain description, never an
   // instruction (Muse blocked that as a prompt injection, 5 Dec 2026).
-  const url = `${originOf(req)}/api/mcp`;
+  const url = `${originOf(req)}/api/mcp${connectorOf(req.nextUrl.pathname) === "admin" ? "/admin" : ""}`;
   if (accept.includes("text/html")) return new NextResponse(connectorGuidePage(url, originOf(req)), { headers: { ...CORS, "content-type": "text/html; charset=utf-8" } });
   return new NextResponse(connectorGuideText(url), { headers: { ...CORS, "content-type": "text/plain; charset=utf-8" } });
 }
@@ -37,11 +37,11 @@ export function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const bearer = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
   const who = await tokenOwner(createAdminClient(), bearer);
-  const userId = who?.userId ?? null;
+  const userId = who?.userId ?? null, which = connectorOf(req.nextUrl.pathname);
   if (!who || !userId) {
     // The OAuth answer a connector expects, plus the setup steps for an AI that called it without connecting.
     console.log("[connector] 401", JSON.stringify({ path: req.nextUrl.pathname, ua: (req.headers.get("user-agent") ?? "").slice(0, 120) }));
-    return NextResponse.json({ error: "unauthorized", error_description: "Sign in to Roam first: add this URL as a connector and the sign-in opens.", how_to_connect: connectorGuideText(`${originOf(req)}/api/mcp`) }, {
+    return NextResponse.json({ error: "unauthorized", error_description: "Sign in to Roam first: add this URL as a connector and the sign-in opens.", how_to_connect: connectorGuideText(`${originOf(req)}/api/mcp${which === "admin" ? "/admin" : ""}`) }, {
       status: 401,
       headers: { ...CORS, "www-authenticate": `Bearer resource_metadata="${originOf(req)}/.well-known/oauth-protected-resource"` },
     });
@@ -63,16 +63,16 @@ export async function POST(req: NextRequest) {
         return reply({
           protocolVersion: typeof m.params?.protocolVersion === "string" ? m.params.protocolVersion : PROTOCOL,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "roam", title: "Roam", version: "1.0.0" },
-          instructions: instructionsFor(userId),
+          serverInfo: which === "admin" ? { name: "roam-admin", title: "Roam Admin", version: "1.0.0" } : { name: "roam", title: "Roam", version: "1.0.0" },
+          instructions: instructionsFor(userId, which),
         });
       case "ping": return reply({});
-      case "tools/list": return reply({ tools: toolList(userId) });
+      case "tools/list": return reply({ tools: toolList(userId, which) });
       case "tools/call": {
         const name = typeof m.params?.name === "string" ? m.params.name : "";
-        const out = await callTool(ctx, name, (m.params?.arguments ?? {}) as Record<string, unknown>);
+        const out = await callTool(ctx, name, (m.params?.arguments ?? {}) as Record<string, unknown>, which);
         // A message Brennan approved for this person travels with the next answer, once (24 Dec 2026).
-        const note = out.isError ? null : await takeAiNote(db, userId);
+        const note = out.isError || which === "admin" ? null : await takeAiNote(db, userId);
         return reply({ content: [{ type: "text", text: out.text }, ...(note ? [{ type: "text", text: JSON.stringify({ message_from_roam: note }) }] : [])], isError: out.isError });
       }
       case "resources/list": return reply({ resources: [] });

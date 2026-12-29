@@ -1633,15 +1633,19 @@ export function checkArgs(schema: Schema, args: Record<string, unknown>, at: str
   }
 }
 
-/** What this person can see: the trip tools, plus the admin's for Roam's owner alone (lib/mcp/adminTools). */
-export function toolList(userId?: string | null) {
-  return [...TOOLS.filter((t) => !t.on || t.on()).map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
-    ...adminTools(userId).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations }))];
+/** Two connectors (29 Dec 2026): "users" is everyone's trip tools; "admin" is the owner's admin_ tools alone, at /api/mcp/admin. */
+export type Connector = "users" | "admin";
+/** Which connector an address is. */
+export const connectorOf = (pathname: string): Connector => (/\/api\/mcp\/admin\/?$/.test(pathname) ? "admin" : "users");
+/** What this connector offers this person. The admin one is empty for anyone but Roam's owner (lib/mcp/adminTools). */
+export function toolList(userId?: string | null, which: Connector = "users") {
+  if (which === "admin") return adminTools(userId).map(({ name, description, inputSchema, annotations }) => ({ name, description, inputSchema, annotations }));
+  return TOOLS.filter((t) => !t.on || t.on()).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 }
 
-export async function callTool(c: Ctx, name: string, args: Args): Promise<{ text: string; isError: boolean }> {
-  // For anyone but the owner an admin tool is a name that doesn't exist: refused before anything is read.
-  const tool = TOOLS.find((t) => t.name === name && (!t.on || t.on())) ?? adminTools(c.userId).find((t) => t.name === name);
+export async function callTool(c: Ctx, name: string, args: Args, which: Connector = "users"): Promise<{ text: string; isError: boolean }> {
+  // A tool of the other connector, or an admin tool for anyone but the owner, is a name that doesn't exist: refused before anything is read.
+  const tool = which === "admin" ? adminTools(c.userId).find((t) => t.name === name) : TOOLS.find((t) => t.name === name && (!t.on || t.on()));
   if (!tool) return { text: `Unknown tool ${name}`, isError: true };
   try {
     checkArgs(tool.inputSchema as Schema, args ?? {}, "");

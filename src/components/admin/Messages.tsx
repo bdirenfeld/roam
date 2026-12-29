@@ -55,7 +55,7 @@ function Body({ x }: { x: Msg }) {
 type Compose = { kind: "new"; to: Person | null; channel: By } | { kind: "reply" | "edit"; id: string };
 
 /** The whole page. On a computer: a button bar, folders, the list and the open message. On a phone: Outlook's phone layout. */
-export default function MessagesPage({ m, all, busy, openPerson, openTrip, send, act, answer }: { m: Model; all: Msg[]; /** A box is open over the page. */ busy: boolean; openPerson: (p: Person) => void; openTrip: (t: Trip) => void; send: Send; act: Act; answer: Answer }) {
+export default function MessagesPage({ m, all, busy, openPerson, openTrip, send, act, answer, answerMail }: { m: Model; all: Msg[]; /** A box is open over the page. */ busy: boolean; openPerson: (p: Person) => void; openTrip: (t: Trip) => void; send: Send; act: Act; answer: Answer; /** Answers an email in the admin@ mailbox, from the mailbox. Null when it went. */ answerMail: (id: string, body: string) => Promise<string | null> }) {
   // Nothing is drawn until the browser says how wide it is: the server can't know.
   const [vw, setVw] = useState<number | null>(null), [listW, setListW] = useState<number | null>(null), mid = useRef<HTMLDivElement>(null), drag = useRef(false), box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -89,7 +89,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
     const text = draft.trim();
     if (!text || !compose) return;
     if (compose.kind === "new") { const c = compose; if (c.to) void run(() => send([{ p: c.to!, step: OWN_WORDS, body: text, by: c.channel, wording: OWN, ...(c.channel === "email" ? { subject: subject.trim() || subjectOf(c.to!, OWN_WORDS) } : {}) }])); }
-    else if (msg && compose.kind === "reply" && isMailIn(msg)) { if (msg.who) void run(() => send([{ p: msg.who!, step: OWN_WORDS, body: text, by: "email", wording: OWN, subject: /^re:/i.test(msg.subject ?? "") ? msg.subject! : `Re: ${msg.subject ?? ""}` }])); }
+    else if (msg && compose.kind === "reply" && isMailIn(msg)) void run(() => answerMail(msg.id, text));
     else if (msg && compose.kind === "reply") void run(() => answer(msg.user, msg.trip, text));
     else if (msg) void run(() => send([outgoing(msg, text)]), () => setSel(null));
   };
@@ -155,25 +155,25 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
   /** The writing box at the top of the reading pane: a reply, a draft being changed, or a new message. */
   const writer = () => {
     const c = compose!, to = c.kind === "new" ? c.to : msg?.who ?? null, email = c.kind === "new" ? c.channel === "email" : c.kind === "edit" && msg?.channel === "email";
+    /* A reply goes to whoever wrote, account or not. */ const toName = to?.label ?? (c.kind === "reply" && msg ? msg.name : null);
     const ways = c.kind === "new" && to ? waysTo(to).filter((w) => w !== "ai") : [], found = c.kind === "new" && !to && find.trim().length > 1 ? m.people.filter((p) => `${p.label} ${p.email ?? ""}`.toLowerCase().includes(find.trim().toLowerCase())).slice(0, 6) : [];
     return (
       <div className="g-cmp">
         <div className="g-cb">
-          <button type="button" className="g-send" disabled={going || !draft.trim() || !to || (c.kind === "new" && !ways.length)} onClick={go}><Ic n="send" />Send</button>
-          <span className="g-to">To {to ? <b className="g-chip">{to.label}</b> : <input className="g-who" value={find} autoFocus onChange={(e) => setFind(e.target.value)} placeholder="Type a name or an email" aria-label="To" />}</span>
+          <button type="button" className="g-send" disabled={going || !draft.trim() || !toName || (c.kind === "new" && !ways.length)} onClick={go}><Ic n="send" />Send</button>
+          <span className="g-to">To {toName ? <b className="g-chip">{toName}</b> : <input className="g-who" value={find} autoFocus onChange={(e) => setFind(e.target.value)} placeholder="Type a name or an email" aria-label="To" />}</span>
           {c.kind === "new" ? ways.length > 0 && <span className="g-seg">{ways.map((w) => <button key={w} type="button" aria-pressed={c.channel === w} onClick={() => setCompose({ ...c, channel: w })}>{w === "app" ? "In Roam" : "Email"}</button>)}</span> : msg && <Tag x={msg} />}
           <button type="button" className="g-dis" onClick={stop}>Discard</button>
         </div>
         {found.length > 0 && <div className="g-whos">{found.map((p) => <button key={p.id} type="button" onClick={() => startNew(p)}><b>{p.label}</b><small>{p.email}</small></button>)}</div>}
         {c.kind === "new" && to && !ways.length && <p className="g-err">Nothing can reach {to.label} right now.</p>}
         {email && (c.kind === "new" ? <label className="g-sj">Subject<input value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} aria-label="Subject" /></label> : <p className="g-sj">Subject <b>{msg ? subjectLine(msg) : ""}</b></p>)}
-        <textarea ref={box} value={draft} autoFocus={!!to} onChange={(e) => setDraft(e.target.value)} aria-label="Message" placeholder={c.kind === "reply" && msg ? `Reply to ${whoShort(msg)}` : "Write your message"} />
+        <textarea ref={box} value={draft} autoFocus={!!toName} onChange={(e) => setDraft(e.target.value)} aria-label="Message" placeholder={c.kind === "reply" && msg ? `Reply to ${whoShort(msg)}` : "Write your message"} />
         {err && <p className="g-err" role="alert">{err}</p>}
       </div>
     );
   };
-  const emailOk = (p: Person) => waysTo(p).includes("email");
-  const acts = (x: Msg) => x.kind === "in" ? (canReply(x, emailOk) ? <button type="button" onClick={() => startReply(x)}><Ic n="reply" />Reply</button> : null)
+  const acts = (x: Msg) => x.kind === "in" ? (canReply(x) ? <button type="button" onClick={() => startReply(x)}><Ic n="reply" />Reply</button> : null)
     : x.kind === "waiting" ? <><button type="button" disabled={going} onClick={() => sendDraft(x)}><Ic n="send" />Send</button><button type="button" onClick={() => startEdit(x)}><Ic n="pen" />Edit</button><button type="button" disabled={going} onClick={() => remove(x)}><Ic n="trash" />Delete</button></>
     : x.who ? <button type="button" onClick={() => startNew(x.who)}><Ic n="mail" />New message</button> : null;
   const card = (x: Msg) => {
@@ -200,7 +200,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
       {!phone && <div className="g-rb">
         <button type="button" className="g-new" onClick={() => startNew(null)}><Ic n="mail" />New message</button><hr />
         <button type="button" disabled={!can("waiting") || going} onClick={() => remove(msg!)}><Ic n="trash" />Delete</button><hr />
-        <button type="button" disabled={!can("in") || !canReply(msg!, emailOk)} onClick={() => startReply(msg!)}><Ic n="reply" />Reply</button>
+        <button type="button" disabled={!can("in") || !canReply(msg!)} onClick={() => startReply(msg!)}><Ic n="reply" />Reply</button>
         <button type="button" disabled={!can("waiting") || going} onClick={() => sendDraft(msg!)}><Ic n="send" />Send</button>
         <button type="button" disabled={!can("waiting")} onClick={() => startEdit(msg!)}><Ic n="pen" />Edit</button>
       </div>}
@@ -229,7 +229,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
           {err && <p className="g-err" role="alert">{err}</p>}
           <div className="g-q3"><Tag x={msg} /><button type="button" className="g-ib" aria-label="Discard" onClick={stop}><Ic n="trash" /></button></div>
         </div></div>}
-        {msg && !compose && <div className="g-rbar">{msg.kind === "in" ? (canReply(msg, emailOk) ? <button type="button" onClick={() => startReply(msg)}><Ic n="reply" />Reply to {whoShort(msg)}</button> : null)
+        {msg && !compose && <div className="g-rbar">{msg.kind === "in" ? (canReply(msg) ? <button type="button" onClick={() => startReply(msg)}><Ic n="reply" />Reply to {whoShort(msg)}</button> : null)
           : msg.kind === "waiting" ? <button type="button" className="g-send" disabled={going} onClick={() => sendDraft(msg)}><Ic n="send" />Send</button>
           : msg.who ? <button type="button" onClick={() => startNew(msg.who)}><Ic n="pen" />New message to {whoShort({ ...msg, kind: "in" })}</button> : null}</div>}
       </div>}

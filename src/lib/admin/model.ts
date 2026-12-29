@@ -38,7 +38,7 @@ export interface Snapshot {
   /** The Help chat, both sides: what people wrote and what he answered (the Messages page). */
   help?: { id: string; user: string; trip: string | null; admin: boolean; body: string; at: string; /** They opened his answer. */ read?: boolean }[];
   /** Email sent to admin@planwithroam.com (lib/admin/mailbox). */
-  mail?: { id: string; from: string; name: string; subject: string; body: string; at: string; read: boolean }[];
+  mail?: { id: string; from: string; name: string; subject: string; body: string; at: string; read: boolean; answered?: string | null }[];
   /** The email Roam sends when a host invites someone to a trip. */
   invites?: { id: string; trip: string; email: string; by: string; at: string; joined: string | null; mail?: string | null }[];
 }
@@ -95,12 +95,13 @@ export function phaseOf(t: Pick<SnapTrip, "start" | "end">, today: string): Phas
 
 /**
  * Is planning this trip stuck? Brennan's rule, 24 Dec 2026: planned on one day only and then quiet for two weeks,
- * or leaving within six weeks with days still empty. Going quiet when the trip is far off is normal.
+ * or leaving within six weeks with fewer than half its days planned (29 Dec 2026: a few empty days before a trip
+ * are rest days, sea days, travel days; his dad's cruise, 10 of 12 planned, was flagged). Going quiet when the trip is far off is normal.
  */
 export function planStuck(t: Pick<SnapTrip, "start" | "end" | "days" | "filled" | "worked" | "made">, today: string): boolean {
   const phase = phaseOf(t, today);
   if (phase === "Past" || phase === "Away now" || t.days - t.filled <= 0) return false;
-  if (t.start && daysBetween(today, t.start) <= SOON_DAYS) return true;
+  if (t.start && daysBetween(today, t.start) <= SOON_DAYS) return t.filled / t.days < 0.5;
   const last = t.worked[t.worked.length - 1] ?? t.made;
   return t.worked.length <= 1 && daysBetween(last, today) >= QUIET_DAYS;
 }

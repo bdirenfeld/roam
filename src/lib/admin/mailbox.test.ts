@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { mailRows, ownWords, readMailbox, rolesOf } from "./mailbox";
+import { graphId, mailRows, ownWords, readMailbox, replyInMailbox, rolesOf } from "./mailbox";
 
 const graph = { value: [
   { id: "A1", subject: "Re: Your trip is waiting", receivedDateTime: "2026-12-28T15:00:00Z", isRead: false, from: { emailAddress: { address: "Pat@Example.com", name: "Pat Example" } }, body: { content: "Thanks, I'll look tonight.\r\n\r\nOn Mon, 28 Dec 2026 at 09:00, Roam <admin@planwithroam.com> wrote:\r\n> Your trip is waiting" } },
@@ -24,7 +24,7 @@ describe("mailRows", () => {
   it("reads sender, subject, words and whether it was opened", () => {
     const r = mailRows(graph);
     expect(r).toHaveLength(2);
-    expect(r[0]).toEqual({ id: "mail-A1", from: "pat@example.com", name: "Pat Example", subject: "Re: Your trip is waiting", body: "Thanks, I'll look tonight.", at: "2026-12-28T15:00:00Z", read: false });
+    expect(r[0]).toEqual({ id: "mail-A1", from: "pat@example.com", name: "Pat Example", subject: "Re: Your trip is waiting", body: "Thanks, I'll look tonight.", at: "2026-12-28T15:00:00Z", read: false, answered: null });
     expect(r[1]).toMatchObject({ from: "sam@example.com", name: "sam@example.com", subject: "(no subject)", body: "Hello", read: true });
   });
   it("is empty for anything that is not Microsoft's list", () => {
@@ -66,5 +66,45 @@ describe("rolesOf", () => {
     expect(rolesOf(tok({ roles: ["Mail.Read"] }))).toEqual(["Mail.Read"]);
     expect(rolesOf(tok({}))).toEqual([]);
     expect(rolesOf("tok")).toEqual([]);
+  });
+});
+
+describe("answered in the mailbox", () => {
+  const inbox = { value: [
+    { id: "B1", conversationId: "c1", subject: "Hi", receivedDateTime: "2026-12-28T15:00:00Z", from: { emailAddress: { address: "pat@example.com" } }, body: { content: "Hi" } },
+    { id: "B2", conversationId: "c2", subject: "Yo", receivedDateTime: "2026-12-28T15:00:00Z", from: { emailAddress: { address: "sam@example.com" } }, body: { content: "Yo" } },
+  ] };
+  it("an email is answered by what the mailbox sent later in the same thread, and by nothing else", () => {
+    const sent = { value: [{ conversationId: "c1", sentDateTime: "2026-12-28T14:00:00Z" }, { conversationId: "c1", sentDateTime: "2026-12-29T09:00:00Z" }, { conversationId: "c9", sentDateTime: "2026-12-29T10:00:00Z" }] };
+    const r = mailRows(inbox, sent);
+    expect(r[0].answered).toBe("2026-12-29T09:00:00Z");
+    expect(r[1].answered).toBeNull();
+    expect(mailRows(inbox)[0].answered).toBeNull();
+  });
+});
+
+describe("replyInMailbox", () => {
+  const set = { tenant: "t", client: "c", secret: "s" };
+  const ok = (body: unknown) => ({ ok: true, status: 202, json: async () => body }) as Response;
+  it("replies to that one email, from the admin mailbox, and never names an address itself", async () => {
+    const get = vi.fn().mockResolvedValueOnce(ok({ access_token: "tok" })).mockResolvedValueOnce(ok({}));
+    expect(await replyInMailbox("mail-AAMkAGI2abcdef=", "  Yes, write to me.  ", set, get as unknown as typeof fetch)).toBeNull();
+    expect(get.mock.calls[1][0]).toBe("https://graph.microsoft.com/v1.0/users/admin%40planwithroam.com/messages/AAMkAGI2abcdef%3D/reply");
+    expect(get.mock.calls[1][1].method).toBe("POST");
+    expect(JSON.parse(get.mock.calls[1][1].body)).toEqual({ comment: "Yes, write to me." });
+  });
+  it("sends nothing for an id that isn't an email's, an empty reply, or missing settings", async () => {
+    const get = vi.fn();
+    for (const id of ["A1", "mail-", "mail-../../users/x", "help-123"]) expect(await replyInMailbox(id, "Hi", set, get as unknown as typeof fetch)).toBe("Write a reply first.");
+    expect(await replyInMailbox("mail-AAMkAGI2abcdef=", "   ", set, get as unknown as typeof fetch)).toBe("Write a reply first.");
+    expect(await replyInMailbox("mail-AAMkAGI2abcdef=", "Hi", { tenant: "t" }, get as unknown as typeof fetch)).toBe("The mailbox isn't connected.");
+    expect(get).not.toHaveBeenCalled();
+    expect(graphId("mail-AAMkAGI2abcdef=")).toBe("AAMkAGI2abcdef=");
+  });
+  it("says so when Microsoft won't allow sending yet", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const get = vi.fn().mockResolvedValueOnce(ok({ access_token: "tok" })).mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ error: { code: "ErrorAccessDenied" } }) });
+    expect(await replyInMailbox("mail-AAMkAGI2abcdef=", "Hi", set, get as unknown as typeof fetch)).toBe("Microsoft won't let Roam send from the mailbox yet. Reply from Outlook.");
+    err.mockRestore();
   });
 });
