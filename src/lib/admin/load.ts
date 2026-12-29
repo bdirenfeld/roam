@@ -12,6 +12,8 @@ import { stoppedEmails } from "./stop";
 import { readMailbox } from "./mailbox";
 
 type Admin = ReturnType<typeof createAdminClient>;
+/** What "missing" says when Microsoft wouldn't hand over the mailbox. */
+export const MAILBOX_MISSING = "email sent to admin@planwithroam.com";
 export interface AdminData {
   snapshot: Snapshot; today: string;
   /** What people wrote in Roam's Help and is still waiting for an answer: the number beside Feedback. */
@@ -80,7 +82,7 @@ export async function loadAdmin(db: Admin): Promise<AdminData | null> {
   // His day, not the server's: a payment at 9 pm in Toronto is today's.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   if (asked.error) missing.push("trip invites");
-  if (!mail) missing.push("email sent to admin@planwithroam.com");
+  if (!mail) missing.push(MAILBOX_MISSING);
   const snapshot: Snapshot = { ...addTracking(data as Snapshot, after), alerts, mail: mail ?? [],
     help: (help.data ?? []).map((h) => ({ id: h.id, user: h.user_id, trip: h.trip_id, admin: h.from_admin, body: h.body, at: h.created_at, read: !!h.read_at })),
     invites: (asked.data ?? []).map((v) => ({ id: v.id, trip: v.trip_id, email: v.email, by: v.invited_by, at: v.created_at, joined: v.accepted_at })) };

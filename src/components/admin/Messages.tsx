@@ -200,7 +200,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
       {!phone && <div className="g-rb">
         <button type="button" className="g-new" onClick={() => startNew(null)}><Ic n="mail" />New message</button><hr />
         <button type="button" disabled={!can("waiting") || going} onClick={() => remove(msg!)}><Ic n="trash" />Delete</button><hr />
-        <button type="button" disabled={!can("in")} onClick={() => startReply(msg!)}><Ic n="reply" />Reply</button>
+        <button type="button" disabled={!can("in") || !canReply(msg!, emailOk)} onClick={() => startReply(msg!)}><Ic n="reply" />Reply</button>
         <button type="button" disabled={!can("waiting") || going} onClick={() => sendDraft(msg!)}><Ic n="send" />Send</button>
         <button type="button" disabled={!can("waiting")} onClick={() => startEdit(msg!)}><Ic n="pen" />Edit</button>
       </div>}

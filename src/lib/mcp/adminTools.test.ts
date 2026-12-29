@@ -7,6 +7,8 @@ import { exact, metric } from "@/lib/admin/shown";
 
 const mail = vi.hoisted(() => ({ sent: [] as { to: string[]; subject: string; text: string }[], ok: true }));
 vi.mock("@/lib/invites/send", async (o) => ({ ...(await o<typeof import("@/lib/invites/send")>()), sendInviteMail: async (_k: string, m: { to: string[]; subject: string; text: string }) => { mail.sent.push(m); return mail.ok ? { ok: true } : { ok: false, status: 422, detail: "x" }; } }));
+const box = vi.hoisted(() => ({ mail: [] as unknown[] | null }));
+vi.mock("@/lib/admin/mailbox", () => ({ readMailbox: async () => box.mail }));
 import { adminTools } from "./adminTools";
 import { callTool, toolList } from "./tools";
 
@@ -24,7 +26,7 @@ const names = (v: unknown) => (v as { name: string }[]).map((x) => x.name);
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(`${T}T17:00:00Z`), toFake: ["Date"] });
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test"); vi.stubEnv("RESEND_API_KEY", "k");
-  mail.sent = []; mail.ok = true;
+  mail.sent = []; mail.ok = true; box.mail = [];
   s = fake({
     emails: { [CY]: "cy@example.com" },
     // Ana and Bo are stuck at Plan (Bo leaves first), Cy never signed in, Di is away on a trip with another one stuck, Eve is doing well.
@@ -224,5 +226,24 @@ describe("blocking and notes", () => {
     expect(await ask("admin_note", { person: "Eve", note: "New", replace: true })).toMatchObject({ note: "New" });
     expect((await raw("admin_note", { person: "Eve", note: "x".repeat(1995) })).isError).toBe(true);
     expect(writes(s)).toHaveLength(2);
+  });
+  it("email sent to admin@ is in admin_messages and admin_today, and says so when the mailbox can't be read", async () => {
+    box.mail = [
+      { id: "mail-1", from: "ana@example.com", name: "x", subject: "Re: Your trip", body: "Can I add a hotel?", at: "2026-12-23T15:00:00Z", read: false },
+      { id: "mail-2", from: "stranger@example.com", name: "A Stranger", subject: "Hello", body: "Hi", at: "2026-12-22T15:00:00Z", read: true },
+    ];
+    const got = await ask("admin_messages") as { emails_to_admin: Record<string, unknown>[] };
+    expect(got.emails_to_admin).toMatchObject([{ from: "ana@example.com", name: "Ana Silva", has_account: true, subject: "Re: Your trip", text: "Can I add a hotel?", waiting: true }, { from: "stranger@example.com", has_account: false, waiting: false }]);
+    expect(((await ask("admin_today")).emails_waiting as unknown[]).length).toBe(1);
+    box.mail = null;
+    const down = await ask("admin_messages") as { emails_to_admin: unknown; could_not_load: string[] };
+    expect(down.emails_to_admin).toBeNull();
+    expect(down.could_not_load).toContain("email sent to admin@planwithroam.com");
+    expect((await ask("admin_today")).emails_waiting).toBeNull();
+  });
+  it("admin_trip says who the trip is shared with", async () => {
+    s.snapshot!.guests = [{ user: BO, trip: "12222222-2222-4222-8222-222222222222" }];
+    s.tables.trip_invites = [{ id: "i1", trip_id: "12222222-2222-4222-8222-222222222222", email: "friend@example.com", invited_by: ANA, created_at: "2026-12-05", accepted_at: null }];
+    expect((await ask("admin_trip", { person: "Ana Silva" })).shared_with).toEqual({ joined: [{ id: BO, name: "Bo Lund", email: "bo@example.com" }], invited_not_joined: ["friend@example.com"] });
   });
 });

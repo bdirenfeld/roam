@@ -135,3 +135,17 @@ describe("the Messages page", () => {
     expect(screen.getByRole("button", { name: "New message" }).className).toBe("g-fab");
   });
 });
+
+describe("an email from someone with no account", () => {
+  it("can be read, and Reply is greyed out everywhere", () => {
+    Object.defineProperty(window, "innerWidth", { value: 1500, configurable: true });
+    const withMail: Snapshot = { ...snapshot, help: [], mail: [{ id: "mail-1", from: "stranger@example.com", name: "A Stranger", subject: "A question", body: "Do you have a version for agents?", at: at(0, 14), read: false }] };
+    render(<AdminApp snapshot={withMail} today={T} leaveOut={NONE} waiting={0} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Messages/ }));
+    fireEvent.click(within(el(".g-mid")!).getByText("A Stranger"));
+    expect(pane().getByText("Do you have a version for agents?")).toBeTruthy();
+    expect(pane().getByText("Not someone with a Roam account. Reply from Outlook.")).toBeTruthy();
+    expect((bar().getByRole("button", { name: "Reply" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(pane().queryByRole("button", { name: /Reply/ })).toBeNull();
+  });
+});
