@@ -28,6 +28,15 @@ export function mailRows(json: unknown): MailIn[] {
   return out;
 }
 
+/** What Microsoft's sign-in says the app may do ("Mail.Read"). Read from the middle part of the token; never logged whole. */
+export function rolesOf(token: string): string[] {
+  try {
+    const part = token.split(".")[1] ?? "";
+    const roles = (JSON.parse(Buffer.from(part.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8")) as { roles?: unknown }).roles;
+    return Array.isArray(roles) ? roles.filter((r): r is string => typeof r === "string") : [];
+  } catch { return []; }
+}
+
 export interface MailSettings { tenant?: string; client?: string; secret?: string }
 export const mailSettings = (): MailSettings => ({ tenant: process.env.MS_TENANT_ID, client: process.env.MS_CLIENT_ID, secret: process.env.MS_CLIENT_SECRET });
 
@@ -43,7 +52,12 @@ export async function readMailbox(s: MailSettings = mailSettings(), get: typeof 
     if (!token) { console.error("[Roam] admin mailbox: sign-in refused", tok.status); return null; }
     const url = `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(MAILBOX)}/mailFolders/inbox/messages?$top=100&$orderby=${encodeURIComponent("receivedDateTime desc")}&$select=id,subject,from,receivedDateTime,isRead,body,bodyPreview`;
     const res = await get(url, { cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, Prefer: 'outlook.body-content-type="text"' } });
-    if (!res.ok) { console.error("[Roam] admin mailbox: read refused", res.status); return null; }
+    if (!res.ok) {
+      // Microsoft's own reason (a code and a sentence, nothing secret), and what the sign-in was allowed to do.
+      const why = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+      console.error("[Roam] admin mailbox: read refused", res.status, why?.error?.code ?? "", (why?.error?.message ?? "").slice(0, 300), "allowed:", rolesOf(token).join(",") || "nothing");
+      return null;
+    }
     return mailRows(await res.json());
   } catch (e) {
     console.error("[Roam] admin mailbox:", e instanceof Error ? e.message : e);

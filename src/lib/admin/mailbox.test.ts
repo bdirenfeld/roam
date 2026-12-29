@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { mailRows, ownWords, readMailbox } from "./mailbox";
+import { mailRows, ownWords, readMailbox, rolesOf } from "./mailbox";
 
 const graph = { value: [
   { id: "A1", subject: "Re: Your trip is waiting", receivedDateTime: "2026-12-28T15:00:00Z", isRead: false, from: { emailAddress: { address: "Pat@Example.com", name: "Pat Example" } }, body: { content: "Thanks, I'll look tonight.\r\n\r\nOn Mon, 28 Dec 2026 at 09:00, Roam <admin@planwithroam.com> wrote:\r\n> Your trip is waiting" } },
@@ -57,5 +57,14 @@ describe("readMailbox", () => {
     expect(await readMailbox(set, vi.fn().mockResolvedValueOnce(ok({ access_token: "tok" })).mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({}) }) as unknown as typeof fetch)).toBeNull();
     expect(await readMailbox(set, vi.fn().mockRejectedValue(new Error("down")) as unknown as typeof fetch)).toBeNull();
     err.mockRestore();
+  });
+});
+
+describe("rolesOf", () => {
+  const tok = (o: unknown) => `h.${Buffer.from(JSON.stringify(o)).toString("base64url")}.s`;
+  it("reads what the sign-in allows, and nothing from a token it can't read", () => {
+    expect(rolesOf(tok({ roles: ["Mail.Read"] }))).toEqual(["Mail.Read"]);
+    expect(rolesOf(tok({}))).toEqual([]);
+    expect(rolesOf("tok")).toEqual([]);
   });
 });
