@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { awayIn, type Model, type Person, type Trip } from "@/lib/admin/model";
+import type { Shared } from "@/lib/admin/shared";
 import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, DayBar, Row } from "./bits";
 import { onText } from "@/lib/admin/shown";
@@ -40,7 +41,7 @@ export function TripList({ m, rows, sel, wide, pick, sort, setSort }: { m: Model
 type Plan = { ship?: boolean; days: { date: string; items: { at: string; name: string }[] }[]; saved: string[] };
 const weekday = (d: string) => `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[new Date(d + "T12:00:00Z").getUTCDay()]} ${dm(d)}`;
 
-export function TripCard({ m, t, openPerson }: { m: Model; t: Trip; openPerson: (p: Person) => void }) {
+export function TripCard({ m, t, openPerson, shared }: { m: Model; t: Trip; openPerson: (p: Person) => void; /** Who it is shared with. */ shared?: Shared }) {
   const [plan, setPlan] = useState<Plan | "failed" | null>(null), over = t.phase === "Past";
   useEffect(() => {
     let off = false;
@@ -63,6 +64,10 @@ export function TripCard({ m, t, openPerson }: { m: Model; t: Trip; openPerson: 
         <Row icon="calendar" label={`${t.filled} of ${t.days} days planned`} rust={t.filled < t.days / 2 && !over} />
       </div>
       <a className="go" href={`/admin/view/${t.id}`}>Open trip</a>
+      {shared && <><h3>Shared with</h3>{shared.joined.length + shared.invited.length === 0 ? <p className="sub">Nobody yet</p> : <div className="bx" data-testid="shared-with">
+        {shared.joined.map((p) => <Row key={p.id} icon="people" label={p.label} value="Joined" onClick={() => openPerson(p)} />)}
+        {shared.invited.map((e) => <Row key={e} icon="people" label={e} value="Invited" />)}
+      </div>}</>}
       {plan === "failed" ? <p className="dn">Couldn&apos;t load the plan.</p> : plan && <>
         {plan.days.some((d) => d.items.length) && <><h3>Plan</h3>{groups.map((g) => (
           <div key={g.from} className={`d${g.items.length ? "" : " no"}`}><b>{weekday(g.from)}</b>{g.items.length ? <div>{g.items.map((x, i) => <div key={i} className="i"><em>{x.at}</em><span>{x.name}</span></div>)}</div> : <span>Nothing planned{g.to !== g.from ? ` to ${weekday(g.to)}` : ""}</span>}</div>

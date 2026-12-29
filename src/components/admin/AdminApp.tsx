@@ -17,6 +17,7 @@ import Money from "./Money";
 import { sourceName } from "@/lib/signin/source";
 import { AfterMessage, ApproveAll, PeopleList, PersonCard, type Act, type Send } from "./People";
 import { SORTS, TripCard, TripList, type Sort } from "./Trips";
+import { sharedWith } from "@/lib/admin/shared";
 import MessagesPage, { type Answer } from "./Messages";
 import { allMessages, countOf } from "@/lib/admin/messages";
 
@@ -198,7 +199,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
                 ? <PeopleList key={list + lower} hideStage={isStage(list)} m={m} rows={peopleRows} sel={shut ? null : person} wide={wide} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />
                 : <TripList key={trips + lower} m={m} rows={tripRows} sel={shut ? null : trip} wide={wide} pick={(t) => { if (wide) { setTid(t.id); setShut(false); } else openTrip(t); }} sort={sort} setSort={setSort} />)}
             </div>
-            {wide && !shut && (person || trip) && <aside className="pane" key={person?.id ?? trip?.id}><Shut onClick={() => setShut(true)} />{person ? <PersonCard key={person.why} m={m} p={person} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} /> : trip && <TripCard m={m} t={trip} openPerson={openPerson} />}</aside>}
+            {wide && !shut && (person || trip) && <aside className="pane" key={person?.id ?? trip?.id}><Shut onClick={() => setShut(true)} />{person ? <PersonCard key={person.why} m={m} p={person} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} /> : trip && <TripCard m={m} t={trip} openPerson={openPerson} shared={sharedWith(trip.id, m, snap)} />}</aside>}
           </main>
         )}
       {filtering && tab === "People" && <Over label="Filter" onClose={() => setFiltering(false)}>
@@ -217,7 +218,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
         {picked > 0 && <button type="button" className="sec" onClick={() => setTripPicks({})}>Clear</button>}
       </Over>}
       {overP && <Over label={overP.label} onClose={closeOver}><PersonCard key={overP.id + overP.why} m={m} p={overP} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} /></Over>}
-      {overT && <Over label={overT.name} onClose={closeOver}><TripCard m={m} t={overT} openPerson={openPerson} /></Over>}
+      {overT && <Over label={overT.name} onClose={closeOver}><TripCard m={m} t={overT} openPerson={openPerson} shared={sharedWith(overT.id, m, snap)} /></Over>}
     </div>
   );
 }
