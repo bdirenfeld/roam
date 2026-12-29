@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { fake, fakeDb } from "@/components/admin/fakeDb";
 import { person, snap, trip } from "@/components/admin/fixture";
 import { loadAdmin } from "./load";
+import { readMailbox } from "./mailbox";
+
+vi.mock("./mailbox", () => ({ readMailbox: vi.fn(async () => []) }));
 
 const help = (user_id: string, from_admin: boolean, created_at: string) => ({ id: created_at, user_id, trip_id: null, from_admin, body: "Hi", created_at });
 
@@ -40,5 +43,16 @@ describe("loading the admin", () => {
     s.broken = ["admin_snapshot"];
     expect(await loadAdmin(fakeDb(s))).toBeNull();
     log.mockRestore();
+  });
+  it("brings email sent to admin@, and says so when Microsoft can't be read", async () => {
+    const one = { id: "mail-1", from: "pat@example.com", name: "Pat", subject: "Hi", body: "Hello", at: "2026-12-20T15:00:00Z", read: false };
+    vi.mocked(readMailbox).mockResolvedValueOnce([one]);
+    const ok = (await loadAdmin(fakeDb(fake({ snapshot: snap([person()]) }))))!;
+    expect(ok.snapshot.mail).toEqual([one]);
+    expect(ok.missing).not.toContain("email sent to admin@planwithroam.com");
+    vi.mocked(readMailbox).mockResolvedValueOnce(null);
+    const bad = (await loadAdmin(fakeDb(fake({ snapshot: snap([person()]) }))))!;
+    expect(bad.snapshot.mail).toEqual([]);
+    expect(bad.missing).toContain("email sent to admin@planwithroam.com");
   });
 });

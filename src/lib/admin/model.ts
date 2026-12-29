@@ -37,6 +37,8 @@ export interface Snapshot {
   /** Travel warnings waiting for a yes. */ alerts?: SnapAlert[];
   /** The Help chat, both sides: what people wrote and what he answered (the Messages page). */
   help?: { id: string; user: string; trip: string | null; admin: boolean; body: string; at: string; /** They opened his answer. */ read?: boolean }[];
+  /** Email sent to admin@planwithroam.com (lib/admin/mailbox). */
+  mail?: { id: string; from: string; name: string; subject: string; body: string; at: string; read: boolean }[];
   /** The email Roam sends when a host invites someone to a trip. */
   invites?: { id: string; trip: string; email: string; by: string; at: string; joined: string | null; mail?: string | null }[];
 }

@@ -9,6 +9,7 @@ import type { Snapshot } from "./model";
 import { addTracking, type Tracking } from "./results";
 import { openAlerts } from "./alerts";
 import { stoppedEmails } from "./stop";
+import { readMailbox } from "./mailbox";
 
 type Admin = ReturnType<typeof createAdminClient>;
 export interface AdminData {
@@ -62,7 +63,7 @@ async function sentFacts(db: Admin, missing: string[]): Promise<Map<string, { su
 /** Null when the snapshot itself couldn't be read. */
 export async function loadAdmin(db: Admin): Promise<AdminData | null> {
   const missing: string[] = [];
-  const [{ data, error }, help, where, ships, after, alerts, stops, facts, asked] = await Promise.all([
+  const [{ data, error }, help, where, ships, after, alerts, stops, facts, asked, mail] = await Promise.all([
     db.rpc("admin_snapshot"),
     db.from("help_messages").select("id, user_id, trip_id, from_admin, body, created_at, read_at").order("created_at", { ascending: false }).limit(1000),
     lives(db, missing),
@@ -72,13 +73,15 @@ export async function loadAdmin(db: Admin): Promise<AdminData | null> {
     stoppedEmails(db),
     sentFacts(db, missing),
     db.from("trip_invites").select("id, trip_id, email, invited_by, created_at, accepted_at").order("created_at", { ascending: false }).limit(1000),
+    readMailbox(),
   ]);
   if (error || !data) return null;
   if (help.error) missing.push("who is waiting for an answer");
   // His day, not the server's: a payment at 9 pm in Toronto is today's.
   const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Toronto" });
   if (asked.error) missing.push("trip invites");
-  const snapshot: Snapshot = { ...addTracking(data as Snapshot, after), alerts,
+  if (!mail) missing.push("email sent to admin@planwithroam.com");
+  const snapshot: Snapshot = { ...addTracking(data as Snapshot, after), alerts, mail: mail ?? [],
     help: (help.data ?? []).map((h) => ({ id: h.id, user: h.user_id, trip: h.trip_id, admin: h.from_admin, body: h.body, at: h.created_at, read: !!h.read_at })),
     invites: (asked.data ?? []).map((v) => ({ id: v.id, trip: v.trip_id, email: v.email, by: v.invited_by, at: v.created_at, joined: v.accepted_at })) };
   for (const x of snapshot.messages) { const f = facts.get(x.id); if (f) { x.subject = f.subject; x.at = f.at; x.mail = f.mail; } }

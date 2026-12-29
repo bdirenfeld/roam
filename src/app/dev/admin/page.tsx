@@ -42,7 +42,12 @@ function withMessages(s: Snapshot, today: string): Snapshot {
   const invites = withDates.map((t, i) => ({ id: `iv${i}`, trip: t.id, email: i % 2 ? `friend${i}@example.com` : inn[(i * 5 + 1) % inn.length].email!, by: t.owner, at: day(i * 2, 16), joined: i % 2 ? null : day(i * 2, 19), mail: i === 3 ? "bounced" : "delivered" }));
   // The Help chat, both sides: the third was answered that evening.
   const help = [...replies.map((r, i) => ({ id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, user: r.user, trip: r.trip, admin: false, body: r.body, at: r.at })), { id: "00000000-0000-4000-9000-000000000099", user: replies[2].user, trip: null, admin: true, body: "Glad to hear it.", at: day(1, 23), read: true }];
-  return { ...s, people, tracked: true, messages: out, replies, invites, help };
+  const sender = m.people.find((p) => p.email && p.messages.length === 0) ?? m.people.find((p) => p.email);
+  const mail = [
+    ...(sender ? [{ id: "mail-a", from: sender.email!.toLowerCase(), name: sender.label, subject: "Re: Your trip is waiting", body: "Thanks for the nudge. Can I add a second hotel to the same trip?\n\nSent from my phone", at: `${today}T14:10:00Z`, read: false }] : []),
+    { id: "mail-b", from: "hello@example.com", name: "Jordan Example", subject: "A question about Roam", body: "Hi, do you have a version for travel agents?", at: `${isoOf(T0 - 1)}T18:30:00Z`, read: false },
+  ];
+  return { ...s, people, tracked: true, messages: out, replies, invites, help, mail };
 }
 
 /** The admin over 1,000 made-up people, in `next dev` only: a 404 on the live site. */

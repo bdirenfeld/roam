@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { madeUp } from "@/components/admin/fixture";
 import { buildModel, type Snapshot } from "./model";
 import { needsAttention } from "./kinds";
-import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, allMessages, countOf, groupOf, inMsgList, listWidth, mailHtml, msgRows, noteOf, outcomeOf, passes, secondTab, seenOf, sourceOf, subjectLine, threadOf, waiting, whenShort, type Msg, type Shown } from "./messages";
+import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, allMessages, canReply, countOf, isChat, isMailIn, groupOf, inMsgList, listWidth, mailHtml, msgRows, noteOf, outcomeOf, passes, secondTab, seenOf, sourceOf, subjectLine, threadOf, waiting, whenShort, type Msg, type Shown } from "./messages";
 
 const T = "2026-12-24", base = madeUp(120, T), inn = base.people.filter((p) => p.in);
 const [A, B, C] = inn, at = (ago: number, hour = 15) => new Date(Date.parse(`${T}T${String(hour).padStart(2, "0")}:00:00Z`) - ago * 86_400_000).toISOString();
@@ -132,5 +132,41 @@ describe("the Messages page", () => {
     expect(listWidth(2000, 1500, true)).toBe(960);
     expect(listWidth(null, 1500, true)).toBeGreaterThanOrEqual(COLS_FROM);
     expect(listWidth(null, 1100, false)).toBeLessThan(COLS_FROM);
+  });
+});
+
+describe("email sent to admin@planwithroam.com", () => {
+  const mail = [
+    { id: "mail-1", from: A.email!.toUpperCase().toLowerCase(), name: "Typed Name", subject: "Re: Zebra crossing", body: "Thanks!", at: at(8), read: false },
+    { id: "mail-2", from: A.email!, name: "x", subject: "Before", body: "Earlier", at: at(12), read: false },
+    { id: "mail-3", from: "stranger@example.com", name: "A Stranger", subject: "Partnership", body: "Hello", at: at(1), read: false },
+    { id: "mail-4", from: "seen@example.com", name: "Seen", subject: "Opened in Outlook", body: "Hello", at: at(1), read: true },
+  ];
+  const s2 = { ...snap, help: [], mail }, m2 = buildModel(s2, T, []), all2 = allMessages(m2, s2), g = (id: string) => all2.find((x) => x.id === id)!;
+  it("lands in the Inbox as an email from the person with that address", () => {
+    expect(g("mail-1")).toMatchObject({ kind: "in", channel: "email", unread: true, answered: null });
+    expect(g("mail-1").who?.id).toBe(A.id);
+    expect(inMsgList(g("mail-1"), "Inbox")).toBe(true);
+    expect(subjectLine(g("mail-1"))).toBe("Re: Zebra crossing");
+    expect(sourceOf(g("mail-1"))).toBe("Email");
+    expect(isChat(g("mail-1"))).toBe(false);
+    expect(passes(g("mail-1"), "Email", true)).toBe(true);
+    expect(passes(g("mail-1"), "Help chat", true)).toBe(false);
+  });
+  it("is answered by his next email to them, and cleared by opening it in Outlook", () => {
+    // m-mail went 9 days ago: after mail-2 (12 days), before mail-1 (8 days).
+    expect(g("mail-2")).toMatchObject({ unread: false, answered: at(9) });
+    expect(g("mail-4").unread).toBe(false);
+    expect(countOf(all2, "Inbox")).toBe(2);
+  });
+  it("someone with no account can be read but not answered from here", () => {
+    const ok = () => true;
+    expect(g("mail-3")).toMatchObject({ who: null, name: "A Stranger", email: "stranger@example.com" });
+    expect(canReply(g("mail-3"), ok)).toBe(false);
+    expect(canReply(g("mail-1"), ok)).toBe(true);
+    expect(canReply(g("mail-1"), () => false)).toBe(false);
+    expect(noteOf(g("mail-3"), true)?.text).toBe("Not someone with a Roam account. Reply from Outlook.");
+    expect(isMailIn(g("mail-3"))).toBe(true);
+    expect(mailHtml(g("mail-1"))).toBeNull();
   });
 });

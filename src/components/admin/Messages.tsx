@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Model, Person, Trip } from "@/lib/admin/model";
-import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, bounced, countOf, fromOf, groupOf, isChat, listWidth, mailHtml, msgRows, noteOf, outcomeOf, preview, reasonOf, secondTab, sourceOf, subjectLine, threadOf, whenFull, whenShort, whoShort, type Filter, type Msg, type SortBy } from "@/lib/admin/messages";
+import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, bounced, canReply, countOf, fromOf, groupOf, isChat, isMailIn, listWidth, mailHtml, msgRows, noteOf, outcomeOf, preview, reasonOf, secondTab, sourceOf, subjectLine, threadOf, whenFull, whenShort, whoShort, type Filter, type Msg, type SortBy } from "@/lib/admin/messages";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { OWN } from "@/lib/admin/wording";
 import { subjectOf } from "@/lib/admin/email";
@@ -89,6 +89,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
     const text = draft.trim();
     if (!text || !compose) return;
     if (compose.kind === "new") { const c = compose; if (c.to) void run(() => send([{ p: c.to!, step: OWN_WORDS, body: text, by: c.channel, wording: OWN, ...(c.channel === "email" ? { subject: subject.trim() || subjectOf(c.to!, OWN_WORDS) } : {}) }])); }
+    else if (msg && compose.kind === "reply" && isMailIn(msg)) { if (msg.who) void run(() => send([{ p: msg.who!, step: OWN_WORDS, body: text, by: "email", wording: OWN, subject: /^re:/i.test(msg.subject ?? "") ? msg.subject! : `Re: ${msg.subject ?? ""}` }])); }
     else if (msg && compose.kind === "reply") void run(() => answer(msg.user, msg.trip, text));
     else if (msg) void run(() => send([outgoing(msg, text)]), () => setSel(null));
   };
@@ -171,7 +172,8 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
       </div>
     );
   };
-  const acts = (x: Msg) => x.kind === "in" ? <button type="button" onClick={() => startReply(x)}><Ic n="reply" />Reply</button>
+  const emailOk = (p: Person) => waysTo(p).includes("email");
+  const acts = (x: Msg) => x.kind === "in" ? (canReply(x, emailOk) ? <button type="button" onClick={() => startReply(x)}><Ic n="reply" />Reply</button> : null)
     : x.kind === "waiting" ? <><button type="button" disabled={going} onClick={() => sendDraft(x)}><Ic n="send" />Send</button><button type="button" onClick={() => startEdit(x)}><Ic n="pen" />Edit</button><button type="button" disabled={going} onClick={() => remove(x)}><Ic n="trash" />Delete</button></>
     : x.who ? <button type="button" onClick={() => startNew(x.who)}><Ic n="mail" />New message</button> : null;
   const card = (x: Msg) => {
@@ -227,7 +229,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
           {err && <p className="g-err" role="alert">{err}</p>}
           <div className="g-q3"><Tag x={msg} /><button type="button" className="g-ib" aria-label="Discard" onClick={stop}><Ic n="trash" /></button></div>
         </div></div>}
-        {msg && !compose && <div className="g-rbar">{msg.kind === "in" ? <button type="button" onClick={() => startReply(msg)}><Ic n="reply" />Reply to {whoShort(msg)}</button>
+        {msg && !compose && <div className="g-rbar">{msg.kind === "in" ? (canReply(msg, emailOk) ? <button type="button" onClick={() => startReply(msg)}><Ic n="reply" />Reply to {whoShort(msg)}</button> : null)
           : msg.kind === "waiting" ? <button type="button" className="g-send" disabled={going} onClick={() => sendDraft(msg)}><Ic n="send" />Send</button>
           : msg.who ? <button type="button" onClick={() => startNew(msg.who)}><Ic n="pen" />New message to {whoShort({ ...msg, kind: "in" })}</button> : null}</div>}
       </div>}
