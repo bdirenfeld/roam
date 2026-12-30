@@ -102,7 +102,7 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: {
         <div className="igr"><span>Ignored {dm(p.ignored.slice(0, 10))}</span>{p.ignoreReason && <em>{p.ignoreReason}</em>}<button type="button" disabled={busy} onClick={() => run("unignore")}>Stop ignoring</button></div>
       )}
       {p.why === "Suspicious" && (
-        <div className="bx actn"><h4>Suspicious</h4><p>{p.suspicion}</p>
+        <div className="bx actn"><h4>Suspicious</h4><p>{p.suspicion}{p.blocked && p.blockReason ? `: ${p.blockReason}` : ""}</p>
           {p.blocked ? <button type="button" className="sec" disabled={busy} onClick={() => run("unblock")}>Unblock</button>
             : sure ? <><small>They can&apos;t sign in again, and any AI they connected is cut off. A screen they already have open can last up to an hour. You can undo this.</small><button type="button" className="go" disabled={busy} onClick={() => run("block")}>Yes, block {p.label}</button><button type="button" className="sec" onClick={() => setSure(false)}>Cancel</button></>
             : <><button type="button" className="go" onClick={() => setSure(true)}>Block</button><button type="button" className="sec" disabled={busy} onClick={() => run("clear")}>Not suspicious</button></>}

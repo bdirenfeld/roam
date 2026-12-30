@@ -62,13 +62,13 @@ async function sentFacts(db: Admin, missing: string[]): Promise<Map<string, { su
   }
 }
 
-/** Who is ignored, and why. A page at a time. */
-async function ignoredPeople(db: Admin, missing: string[]): Promise<Map<string, { at: string; reason: string | null }>> {
-  const out = new Map<string, { at: string; reason: string | null }>();
+/** Who is ignored and why, and why anyone was blocked. A page at a time. */
+async function ignoredPeople(db: Admin, missing: string[]): Promise<Map<string, { at: string | null; reason: string | null; block: string | null }>> {
+  const out = new Map<string, { at: string | null; reason: string | null; block: string | null }>();
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from("admin_people").select("user_id, ignored_at, ignore_reason").not("ignored_at", "is", null).order("user_id").range(from, from + 999);
+    const { data, error } = await db.from("admin_people").select("user_id, ignored_at, ignore_reason, block_reason").or("ignored_at.not.is.null,block_reason.not.is.null").order("user_id").range(from, from + 999);
     if (error) { console.error("[Roam] admin: ignored people:", error.message); missing.push("who is ignored"); }
-    for (const x of data ?? []) out.set(x.user_id, { at: x.ignored_at, reason: x.ignore_reason ?? null });
+    for (const x of data ?? []) if (x.ignored_at || x.block_reason) out.set(x.user_id, { at: x.ignored_at ?? null, reason: x.ignored_at ? x.ignore_reason ?? null : null, block: x.block_reason ?? null });
     if (error || (data ?? []).length < 1000) return out;
   }
 }
@@ -101,7 +101,7 @@ export async function loadAdmin(db: Admin): Promise<AdminData | null> {
   for (const x of snapshot.messages) { const f = facts.get(x.id); if (f) { x.subject = f.subject; x.at = f.at; x.mail = f.mail; } }
   if (!stops) missing.push("who asked for no emails");
   // Unsure counts as asked: the Email choice goes until it can be read again.
-  for (const p of snapshot.people) { p.lives = where.get(p.id); const stop = stops?.get(p.id); p.noEmail = !stops || !!stop; p.stoppedOn = stop?.at ?? null; p.bouncedOn = stop?.bounced ?? null; const ig = quiet.get(p.id); p.ignored = ig?.at ?? null; p.ignoreReason = ig?.reason ?? null; }
+  for (const p of snapshot.people) { p.lives = where.get(p.id); const stop = stops?.get(p.id); p.noEmail = !stops || !!stop; p.stoppedOn = stop?.at ?? null; p.bouncedOn = stop?.bounced ?? null; const ig = quiet.get(p.id); p.ignored = ig?.at ?? null; p.ignoreReason = ig?.reason ?? null; p.blockReason = ig?.block ?? null; }
   for (const t of snapshot.trips) t.ship = ships.has(t.id);
   return { snapshot, today, waiting: conversations((help.data ?? []) as HelpRow[]).filter((c) => c.waiting), missing };
 }

@@ -20,6 +20,8 @@ export interface SnapPerson {
   /** When they pressed Stop emails, and when an email to them bounced (lib/admin/stop). */ stoppedOn?: string | null; bouncedOn?: string | null;
   /** Ignored since (migration 049): a test account, family, the owner's other account. Left out of every stuck list, count and message until it is cleared. */
   ignored?: string | null; ignoreReason?: string | null;
+  /** Why they were blocked (migration 050): the reason given, or the pattern that took them. */
+  blockReason?: string | null;
 }
 export interface SnapTrip {
   id: string; owner: string; title: string | null; place: string | null; start: string | null; end: string | null; made: string; cover: string | null; party: number | null;
@@ -89,7 +91,7 @@ export const JUST_BACK_DAYS = 30;
 export const countryOf = (place: string | null): string => (place ?? "").split(",").map((s) => s.trim()).filter(Boolean).pop() ?? "";
 
 const RUDE = /fuck|shit|cunt|nigg|faggot|porn/i;
-const THROWAWAY = /@(mailinator|guerrillamail|10minutemail|tempmail|temp-mail|yopmail|trashmail|sharklasers|getnada|dispostable)\./i;
+export const THROWAWAY = /@(mailinator|guerrillamail|10minutemail|tempmail|temp-mail|yopmail|trashmail|sharklasers|getnada|dispostable)\./i;
 
 export function phaseOf(t: Pick<SnapTrip, "start" | "end">, today: string): Phase {
   if (!t.start) return "No dates";

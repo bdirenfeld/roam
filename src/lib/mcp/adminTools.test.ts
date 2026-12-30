@@ -7,13 +7,19 @@ import { exact, metric } from "@/lib/admin/shown";
 
 const mail = vi.hoisted(() => ({ sent: [] as { to: string[]; subject: string; text: string }[], ok: true }));
 vi.mock("@/lib/invites/send", async (o) => ({ ...(await o<typeof import("@/lib/invites/send")>()), sendInviteMail: async (_k: string, m: { to: string[]; subject: string; text: string }) => { mail.sent.push(m); return mail.ok ? { ok: true } : { ok: false, status: 422, detail: "x" }; } }));
-const box = vi.hoisted(() => ({ mail: [] as unknown[] | null }));
-vi.mock("@/lib/admin/mailbox", () => ({ readMailbox: async () => box.mail }));
+const box = vi.hoisted(() => ({ mail: [] as unknown[] | null, replies: [] as { id: string; body: string; subject: string | null }[], fail: null as string | null }));
+vi.mock("@/lib/admin/mailbox", () => ({ readMailbox: async () => box.mail, replyInMailbox: async (id: string, body: string, _s: unknown, _g: unknown, subject?: string | null) => {
+  if (box.fail) return box.fail;
+  box.replies.push({ id, body, subject: subject ?? null });
+  const m = (box.mail as { id: string; answered: string | null }[] | null)?.find((x) => x.id === id);
+  if (m) m.answered = "2026-12-24T17:00:01Z";
+  return null;
+} }));
 import { adminTools } from "./adminTools";
 import { callTool, toolList } from "./tools";
 
 const ME = ADMIN_USER_IDS[0], T = "2026-12-24", uid = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
-const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends", "admin_errors", "admin_usage", "admin_ignore"];
+const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends", "admin_errors", "admin_usage", "admin_ignore", "admin_reply"];
 const [ANA, BO, CY, DI, EVE] = [1, 2, 3, 4, 5].map(uid);
 const plan = (n: number, owner: string, start: string, o: object = {}) => trip({ id: `${n}2222222-2222-4222-8222-222222222222`, owner, title: `Trip ${n}`, start, end: start.slice(0, 8) + "28", days: 5, filled: 1, ...o });
 
@@ -26,7 +32,7 @@ const names = (v: unknown) => (v as { name: string }[]).map((x) => x.name);
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(`${T}T17:00:00Z`), toFake: ["Date"] });
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test"); vi.stubEnv("RESEND_API_KEY", "k");
-  mail.sent = []; mail.ok = true; box.mail = [];
+  mail.sent = []; mail.ok = true; box.mail = []; box.replies = []; box.fail = null;
   s = fake({
     emails: { [CY]: "cy@example.com" },
     // Ana and Bo are stuck at Plan (Bo leaves first), Cy never signed in, Di is away on a trip with another one stuck, Eve is doing well.
@@ -41,11 +47,11 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("who has the admin tools", () => {
-  it("the owner has all eighteen, and an app is told which ones change something", () => {
+  it("the owner has all nineteen, and an app is told which ones change something", () => {
     const mine = toolList(ME, "admin").filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(mine.map((t) => t.name).sort()).toEqual([...NAMES].sort());
-    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_ignore", "admin_note", "admin_send"]);
-    expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_send"]);
+    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_ignore", "admin_note", "admin_reply", "admin_send"]);
+    expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_reply", "admin_send"]);
   });
   it("nobody else is shown one, and their list is the trip tools exactly", () => {
     for (const id of [ANA, "", null, undefined]) expect(adminTools(id)).toEqual([]);
@@ -420,6 +426,155 @@ describe("ignoring people through the connector (30 Dec 2026)", () => {
   it("admin_ignore refuses a bad action, too many people and a long reason, and nobody else has it", async () => {
     for (const bad of [{ people: ["Ana Silva"], action: "block" }, { people: [] }, { people: ["Ana Silva"], reason: "x".repeat(201) }]) expect((await raw("admin_ignore", bad)).isError).toBe(true);
     expect(await raw("admin_ignore", { people: ["Bo Lund"] }, ANA)).toEqual({ text: "Unknown tool admin_ignore", isError: true });
+    expect(writes(s)).toEqual([]);
+  });
+});
+
+describe("answering people who wrote in (30 Dec 2026)", () => {
+  const email = (n: number, from: string, o: object = {}) => ({ id: `mail-AAMkAGI2abcdef${n}`, from, name: from.split("@")[0], subject: `Question ${n}`, body: `Can I share trip ${n}?`, at: `2026-12-23T1${n % 10}:00:00Z`, read: false, answered: null, ...o });
+  const HELP = "a1111111-1111-4111-8111-111111111111";
+  const wrote = (user: string, id = HELP, at = "2026-12-23T09:00:00Z") => ({ id, user_id: user, trip_id: null, from_admin: false, body: "The map won't load", created_at: at, read_at: null });
+  type Today = { waiting_for_an_answer: { id: string; help_id: string }[]; waiting_for_an_answer_total: number; emails_waiting: { email_id: string }[]; emails_waiting_total: number };
+
+  it("an email: the preview sends nothing, the yes sends it from the mailbox, it leaves the waiting list and is kept in their history", async () => {
+    box.mail = [email(1, "ana@example.com")];
+    const t = await ask("admin_today") as unknown as Today;
+    expect([t.emails_waiting.map((x) => x.email_id), t.emails_waiting_total]).toEqual([["mail-AAMkAGI2abcdef1"], 1]);
+    const pre = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "  Yes, from Settings.  " });
+    expect(pre).toMatchObject({ sent: false, to: { id: ANA, name: "Ana Silva", email: "ana@example.com", has_account: true, ignored: false }, replying_to: { email_id: "mail-AAMkAGI2abcdef1", subject: "Question 1", text: "Can I share trip 1?" }, subject: "RE: Question 1", reply: "Yes, from Settings." });
+    expect([box.replies, writes(s), typeof pre.confirm]).toEqual([[], [], "string"]);
+    const done = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "  Yes, from Settings.  ", confirm: pre.confirm });
+    expect([done.sent, done.no_longer_waiting, box.replies]).toEqual([true, true, [{ id: "mail-AAMkAGI2abcdef1", body: "Yes, from Settings.", subject: null }]]);
+    expect(writes(s)).toEqual([["insert", "admin_messages", expect.objectContaining({ user_id: ANA, channel: "email", step: "Note", subject: "RE: Question 1", body: "Yes, from Settings.", status: "sent" })]]);
+    const after = await ask("admin_today") as unknown as Today;
+    expect([after.emails_waiting, after.emails_waiting_total]).toEqual([[], 0]);
+    // The same yes again, or a new try at an answered email: nothing more goes.
+    for (const again of [{ confirm: pre.confirm }, {}]) expect((await raw("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "Yes, from Settings.", ...again })).isError).toBe(true);
+    expect(box.replies.length).toBe(1);
+  });
+  it("a Help message: answered in their Help chat by its help_id, gone from waiting, and admin_person shows the answer", async () => {
+    s.tables.help_messages = [wrote(BO)];
+    const t = await ask("admin_today") as unknown as Today;
+    expect([t.waiting_for_an_answer.map((x) => [x.id, x.help_id]), t.waiting_for_an_answer_total]).toEqual([[[BO, HELP]], 1]);
+    const pre = await ask("admin_reply", { help_id: HELP, message: "Try it now." });
+    expect(pre).toMatchObject({ sent: false, to: { id: BO, has_account: true }, replying_to: { help_id: HELP, text: "The map won't load" }, reply: "Try it now." });
+    expect([pre.subject, writes(s)]).toEqual([undefined, []]);
+    expect((await ask("admin_reply", { help_id: HELP, message: "Try it now.", confirm: pre.confirm })).sent).toBe(true);
+    expect(writes(s)).toEqual([["insert", "help_messages", expect.objectContaining({ user_id: BO, trip_id: null, from_admin: true, body: "Try it now.", context: { by: ME } })]]);
+    // The real database stamps the time.
+    s.tables.help_messages[1].created_at = "2026-12-24T17:00:00Z";
+    const after = await ask("admin_today") as unknown as Today;
+    expect([after.waiting_for_an_answer, after.waiting_for_an_answer_total]).toEqual([[], 0]);
+    expect((await ask("admin_person", { person: "Bo Lund" })).owner_answered_in_help).toEqual([{ at: "2026-12-24T17:00:00Z", trip: null, text: "Try it now.", they_opened_it: false }]);
+    expect((await raw("admin_reply", { help_id: HELP, message: "Try it now.", confirm: pre.confirm })).isError).toBe(true);
+    expect((await raw("admin_reply", { help_id: HELP, message: "x", subject: "y" })).isError).toBe(true);
+  });
+  it("by person: the newest thing of theirs still waiting, email or Help; nothing waiting is said so", async () => {
+    box.mail = [email(1, "ana@example.com"), email(2, "ana@example.com", { at: "2026-12-20T10:00:00Z", read: true })];
+    s.tables.help_messages = [wrote(ANA, HELP, "2026-12-22T09:00:00Z")];
+    expect((await ask("admin_reply", { person: "Ana Silva", message: "Hi" })).replying_to).toMatchObject({ email_id: "mail-AAMkAGI2abcdef1" });
+    box.mail = [];
+    expect((await ask("admin_reply", { person: "Ana Silva", message: "Hi" })).replying_to).toMatchObject({ help_id: HELP });
+    const none = await raw("admin_reply", { person: "Bo Lund", message: "Hi" });
+    expect([none.isError, none.text]).toEqual([true, expect.stringContaining("nothing waiting")]);
+  });
+  it("someone ignored can be answered, and the preview says they are ignored; someone blocked cannot", async () => {
+    box.mail = [email(1, "ana@example.com"), email(2, "bo@example.com")];
+    s.tables.admin_people = [{ user_id: ANA, ignored_at: "2026-12-20T00:00:00Z", ignore_reason: "test account" }];
+    s.snapshot!.people.find((p) => p.id === BO)!.blocked = "2026-12-01T00:00:00Z";
+    const pre = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "Hello" });
+    expect([(pre.to as { ignored: boolean }).ignored, typeof pre.ignored_note]).toEqual([true, "string"]);
+    expect((await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "Hello", confirm: pre.confirm })).sent).toBe(true);
+    const no = await raw("admin_reply", { email_id: "mail-AAMkAGI2abcdef2", message: "Hello" });
+    expect([no.isError, no.text]).toEqual([true, expect.stringContaining("blocked")]);
+    expect(box.replies.map((r) => r.id)).toEqual(["mail-AAMkAGI2abcdef1"]);
+  });
+  it("someone with no account is answered too, and nothing is written to Roam; a changed word after the preview sends nothing", async () => {
+    box.mail = [email(3, "stranger@else.org")];
+    const pre = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef3", message: "Hello", subject: "About Roam" });
+    expect([pre.to, pre.subject]).toEqual([{ id: null, name: "stranger", email: "stranger@else.org", has_account: false, ignored: false }, "About Roam"]);
+    const changed = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef3", message: "Hello there", subject: "About Roam", confirm: pre.confirm });
+    expect([changed.sent, typeof changed.changed, box.replies]).toEqual([false, "string", []]);
+    const done = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef3", message: "Hello", subject: "About Roam", confirm: pre.confirm });
+    expect([done.sent, typeof done.history, box.replies, writes(s)]).toEqual([true, "string", [{ id: "mail-AAMkAGI2abcdef3", body: "Hello", subject: "About Roam" }], []]);
+  });
+  it("refuses a bad call before anything is read out, says so when Microsoft refuses, and nobody else has it", async () => {
+    box.mail = [email(1, "ana@example.com")];
+    for (const bad of [{ email_id: "mail-AAMkAGI2abcdef1" }, { message: "Hi" }, { message: "Hi", person: "Ana Silva", email_id: "mail-AAMkAGI2abcdef1" }, { message: "Hi", email_id: "mail-nope" }, { message: "x".repeat(2001), person: "Ana Silva" }]) expect((await raw("admin_reply", bad)).isError).toBe(true);
+    const pre = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "Hi" });
+    box.fail = "Couldn't send that. Try again.";
+    const r = await raw("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "Hi", confirm: pre.confirm });
+    expect([r.isError, r.text, writes(s)]).toEqual([true, expect.stringContaining("Nothing was sent"), []]);
+    expect(await raw("admin_reply", { person: "Bo Lund", message: "Hi" }, ANA)).toEqual({ text: "Unknown tool admin_reply", isError: true });
+  });
+  it("waiting email is counted in full and paged, however many there are", async () => {
+    box.mail = Array.from({ length: 130 }, (_, n) => ({ id: `mail-AAMkAGI2abcdef${1000 + n}`, from: `w${n}@else.org`, name: `W${n}`, subject: `S${n}`, body: "Hi", at: new Date(Date.UTC(2026, 11, 23) - n * 60000).toISOString(), read: n >= 125, answered: null }));
+    const t = await ask("admin_today") as unknown as Today;
+    expect([t.emails_waiting.length, t.emails_waiting_total]).toEqual([50, 125]);
+    const page = (o: object) => ask("admin_messages", o) as unknown as Promise<{ emails_to_admin: { email_id: string; waiting: boolean }[]; emails_to_admin_total: number; emails_waiting_total: number }>;
+    const a = await page({ emails_limit: 100 }), b = await page({ emails_limit: 100, emails_offset: 100 }), w = await page({ emails: "waiting", emails_limit: 100, emails_offset: 100 });
+    expect([a.emails_to_admin.length, b.emails_to_admin.length, a.emails_to_admin_total, a.emails_waiting_total]).toEqual([100, 30, 130, 125]);
+    expect(new Set([...a.emails_to_admin, ...b.emails_to_admin].map((x) => x.email_id)).size).toBe(130);
+    expect([w.emails_to_admin.length, w.emails_to_admin.every((x) => x.waiting), w.emails_to_admin_total]).toEqual([25, true, 125]);
+  });
+});
+
+describe("junk sign-ups decided by pattern (30 Dec 2026)", () => {
+  const J = [6, 7, 8].map(uid), PAID = uid(9);
+  beforeEach(() => {
+    const junk = (id: string, n: number, o: object = {}) => person({ id, name: `Junk ${n}`, email: `a${n}@dpvmx.com`, joined: "2026-11-20", in: false, confirmed: false, active: [], ...o });
+    s.snapshot!.people.push(...J.map((id, n) => junk(id, n)), junk(PAID, 9, { name: "Paid Pat", in: true, confirmed: true }));
+    s.snapshot!.sales.push({ user: PAID, plan: "trip", amount: 2995, currency: "cad", on: "2026-12-03" });
+  });
+  type Pre = Out & { would_change: { id: string; email: string; joined: string; stage: string }[]; protected_not_included: { id: string; why: string }[]; matched: number; count: number };
+  const signIn = async () => ((await ask("admin_today")).stuck as { step: string; people: number }[]).find((x) => x.step === "Sign in")!.people;
+
+  it("admin_today and the Suspicious list group look-alike sign-ups with the match to decide them", async () => {
+    const g = (await ask("admin_today")).sign_ups_that_look_alike as { pattern: string; match: object; people: number; would_change: number; protected: number }[];
+    expect(g.find((x) => (x.match as { domain?: string }).domain === "dpvmx.com")).toMatchObject({ pattern: "Same email domain", people: 4, would_change: 3, protected: 1 });
+    expect(g.find((x) => x.pattern.startsWith("Never confirmed"))).toMatchObject({ match: { never_confirmed: true, joined_before: "2026-12-10" }, would_change: 3 });
+    expect(((await ask("admin_people", { list: "Suspicious" })).sign_ups_that_look_alike as unknown[]).length).toBe(g.length);
+    expect((await ask("admin_people")).sign_ups_that_look_alike).toBeUndefined();
+  });
+  it("ignore by domain: previews exactly who, protects the paying, changes nothing until the yes, then they are gone from the counts", async () => {
+    const before = await signIn();
+    const pre = await ask("admin_ignore", { match: { domain: "dpvmx.com" } }) as Pre;
+    expect([pre.changed, pre.matched, pre.count, pre.would_change.map((p) => p.id).sort(), pre.protected_not_included.map((p) => [p.id, p.why]), pre.reason, pre.matches]).toEqual([false, 4, 3, [...J].sort(), [[PAID, "Paying"]], "Matched: everyone at dpvmx.com", "everyone at dpvmx.com"]);
+    expect(pre.would_change[0]).toMatchObject({ email: expect.stringContaining("@dpvmx.com"), joined: "2026-11-20", stage: "Sign in" });
+    expect([writes(s), await signIn()]).toEqual([[], before]);
+    // The code is for this pattern only.
+    const other = await ask("admin_ignore", { match: { domain: "dpvmx.com", never_confirmed: true }, confirm: pre.confirm });
+    expect([other.changed, typeof other.fresh_preview, writes(s)]).toEqual([false, "string", []]);
+    const done = await ask("admin_ignore", { match: { domain: "dpvmx.com" }, confirm: pre.confirm });
+    expect([done.changed, done.count]).toEqual([true, 3]);
+    expect(writes(s).map((w) => [(w[2] as { user_id: string }).user_id, (w[2] as { ignore_reason: string }).ignore_reason]).sort()).toEqual(J.map((id) => [id, "Matched: everyone at dpvmx.com"]).sort());
+    expect(await signIn()).toBe(before - 3);
+    const one = await ask("admin_person", { person: J[0] });
+    expect([one.ignored, one.ignore_reason]).toEqual([true, "Matched: everyone at dpvmx.com"]);
+    expect((await ask("admin_person", { person: PAID })).ignored).toBe(false);
+    expect(await ask("admin_ignore", { match: { domain: "dpvmx.com" } })).toMatchObject({ changed: false, nobody_to_change: expect.any(String) });
+  });
+  it("block by never confirmed: the pattern is kept as the reason, and the ignored are left alone", async () => {
+    s.tables.admin_people = [{ user_id: J[2], ignored_at: "2026-12-20T00:00:00Z", ignore_reason: null }];
+    const m = { never_confirmed: true, joined_before: "2026-12-01" };
+    const pre = await ask("admin_block", { match: m }) as Pre;
+    expect([pre.would_change.map((p) => p.id).sort(), pre.protected_not_included.map((p) => [p.id, p.why])]).toEqual([[J[0], J[1]].sort(), [[J[2], "Already ignored"]]]);
+    expect(s.log.some((l) => l[0] === "ban")).toBe(false);
+    const done = await ask("admin_block", { match: m, reason: "junk wave", confirm: pre.confirm });
+    expect(done.changed).toBe(false);
+    const pre2 = await ask("admin_block", { match: m, reason: "junk wave" }), done2 = await ask("admin_block", { match: m, reason: "junk wave", confirm: pre2.confirm });
+    expect([done2.changed, done2.count, s.log.filter((l) => l[0] === "ban").map((l) => l[1]).sort()]).toEqual([true, 2, [J[0], J[1]].sort()]);
+    expect(writes(s).filter((w) => w[1] === "admin_people").map((w) => (w[2] as { block_reason: string }).block_reason)).toEqual(["junk wave", "junk wave"]);
+    s.snapshot!.people.find((p) => p.id === J[0])!.blocked = "2026-12-24T17:00:00Z";
+    expect((await ask("admin_person", { person: J[0] })).blocked_because).toBe("junk wave");
+  });
+  it("takes 200 a call and says how many more match; refuses a pattern that could take in real people", async () => {
+    s.snapshot!.people.push(...Array.from({ length: 230 }, (_, k) => person({ id: `${String(k).padStart(8, "0")}-9999-4999-8999-999999999999`, name: `S${k}`, email: `s${k}@spam.io`, joined: "2026-11-01", in: false, confirmed: false, active: [] })));
+    const pre = await ask("admin_ignore", { match: { domain: "spam.io" } }) as Pre;
+    expect([pre.count, pre.matched, pre.more_than_one_call_takes]).toEqual([200, 230, expect.stringContaining("30 more")]);
+    for (const bad of [{ match: { domain: "gmail.com" } }, { match: { joined_before: "2026-12-01" } }, { match: {} }, { match: { domain: "dpvmx.com" }, people: ["Bo Lund"] }, {}, { match: { domain: "dpvmx.com", paid: true } }]) {
+      for (const tool of ["admin_ignore", "admin_block"]) expect((await raw(tool, bad)).isError).toBe(true);
+    }
     expect(writes(s)).toEqual([]);
   });
 });

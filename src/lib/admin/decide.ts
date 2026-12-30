@@ -34,7 +34,8 @@ export async function decide(db: ReturnType<typeof createAdminClient>, id: unkno
         const { error: keys } = await db.from("mcp_tokens").delete().eq("user_id", id);
         if (keys) return { error: "Blocked, but their AI is still connected. Try again.", status: 503 };
       }
-      set = { blocked_at: on ? now : null }; break;
+      // Why: the reason given, or the pattern that took them. Gone with the block.
+      set = { blocked_at: on ? now : null, block_reason: on && typeof value === "string" && value.trim() ? value.trim().slice(0, REASON_MOST) : null }; break;
     }
     default: return { error: "Not found", status: 404 };
   }

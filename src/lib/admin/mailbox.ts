@@ -15,6 +15,8 @@ export function ownWords(text: string): string {
   return kept || text.trim();
 }
 
+/** Pages of 100 read at most, on top of the newest 100: unread mail in the Inbox, and what the mailbox sent. */
+export const UNREAD_PAGES = 10, SENT_PAGES = 3;
 interface GraphMail { conversationId?: string; sentDateTime?: string; id?: string; subject?: string | null; receivedDateTime?: string; isRead?: boolean; from?: { emailAddress?: { address?: string; name?: string } } | null; body?: { content?: string } | null; bodyPreview?: string }
 /** Microsoft's answer as the Inbox's rows. Mail with no sender address, or from the mailbox itself, is left out. */
 export function mailRows(json: unknown, sent?: unknown): MailIn[] {
@@ -55,7 +57,27 @@ async function signIn(s: Required<{ [K in keyof MailSettings]: string }>, get: t
     return token ?? null;
 }
 
-/** The newest 100 in the mailbox's Inbox. [] when the settings aren't there; null when Microsoft couldn't be read. */
+/** Page after page, as far as Microsoft's own "next" link goes or `most` pages. What can't be read is left out: the rest still counts. */
+async function pages(get: typeof fetch, first: string, headers: Record<string, string>, most: number): Promise<GraphMail[]> {
+  const rows: GraphMail[] = [];
+  let url: string | null = first;
+  for (let n = 0; url && n < most; n++) {
+    const at: string = url;
+    const res = await Promise.resolve().then(() => get(at, { cache: "no-store", signal: signal(), headers })).catch(() => null);
+    const j = res?.ok ? ((await res.json().catch(() => null)) as { value?: GraphMail[]; "@odata.nextLink"?: unknown } | null) : null;
+    if (!j) break;
+    if (Array.isArray(j.value)) rows.push(...j.value);
+    const next = j["@odata.nextLink"];
+    // Only ever Microsoft's own address: the sign-in goes with it.
+    url = typeof next === "string" && next.startsWith("https://graph.microsoft.com/") ? next : null;
+    if (url && n === most - 1) console.error("[Roam] admin mailbox: more than", most, "pages; the oldest were not read");
+  }
+  return rows;
+}
+
+/**
+ * The newest 100 in the mailbox's Inbox, and every unread email older than those (30 Dec 2026: an email nobody has
+ * answered must not drop out of sight when a hundred newer ones arrive). [] when the settings aren't there; null when Microsoft couldn't be read. */
 export async function readMailbox(s: MailSettings = mailSettings(), get: typeof fetch = fetch): Promise<MailIn[] | null> {
   if (!s.tenant || !s.client || !s.secret) return [];
   try {
@@ -70,8 +92,12 @@ export async function readMailbox(s: MailSettings = mailSettings(), get: typeof 
       return null;
     }
     // What the mailbox sent, to know which emails were answered. If it can't be read, nothing is marked answered.
-    const sent = await Promise.resolve().then(() => get(`${BOX}/mailFolders/sentitems/messages?$top=100&$orderby=${encodeURIComponent("sentDateTime desc")}&$select=conversationId,sentDateTime`, { cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}` } })).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-    return mailRows(await res.json(), sent);
+    const SELECT = "id,conversationId,subject,from,receivedDateTime,isRead,body,bodyPreview", auth = { Authorization: `Bearer ${token}` };
+    const newest = ((await res.json()) as { value?: GraphMail[] } | null)?.value, first = Array.isArray(newest) ? newest : [], have = new Set(first.map((x) => x.id));
+    // A full first page means there may be older mail: whatever is still unread there is read too. No order asked for: Microsoft refuses one beside this filter.
+    const older = first.length >= 100 ? (await pages(get, `${BOX}/mailFolders/inbox/messages?$top=100&$filter=${encodeURIComponent("isRead eq false")}&$select=${SELECT}`, { ...auth, Prefer: 'outlook.body-content-type="text"' }, UNREAD_PAGES)).filter((x) => !have.has(x.id)) : [];
+    const sent = await pages(get, `${BOX}/mailFolders/sentitems/messages?$top=100&$orderby=${encodeURIComponent("sentDateTime desc")}&$select=conversationId,sentDateTime`, auth, first.length >= 100 ? SENT_PAGES : 1);
+    return mailRows({ value: [...first, ...older] }, { value: sent }).sort((a, b) => b.at.localeCompare(a.at));
   } catch (e) {
     console.error("[Roam] admin mailbox:", e instanceof Error ? e.message : e);
     return null;
@@ -85,14 +111,14 @@ export const graphId = (id: unknown): string | null => (typeof id === "string" &
  * Answers one email in the mailbox, from the mailbox: Microsoft addresses it to whoever wrote, in the same thread.
  * Null when it went; otherwise what to tell him.
  */
-export async function replyInMailbox(id: string, text: string, s: MailSettings = mailSettings(), get: typeof fetch = fetch): Promise<string | null> {
+export async function replyInMailbox(id: string, text: string, s: MailSettings = mailSettings(), get: typeof fetch = fetch, /** Leave out to keep the thread's own "RE: …". */ subject?: string | null): Promise<string | null> {
   const gid = graphId(id), body = text.trim();
   if (!gid || !body) return "Write a reply first.";
   if (!s.tenant || !s.client || !s.secret) return "The mailbox isn't connected.";
   try {
     const token = await signIn({ tenant: s.tenant, client: s.client, secret: s.secret }, get);
     if (!token) return "Microsoft refused the sign-in. Try again.";
-    const res = await get(`${BOX}/messages/${encodeURIComponent(gid)}/reply`, { method: "POST", cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ comment: body }) });
+    const res = await get(`${BOX}/messages/${encodeURIComponent(gid)}/reply`, { method: "POST", cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(subject?.trim() ? { message: { subject: subject.trim().slice(0, 200) }, comment: body } : { comment: body }) });
     if (res.ok) return null;
     const why = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
     console.error("[Roam] admin mailbox: reply refused", res.status, why?.error?.code ?? "", (why?.error?.message ?? "").slice(0, 300), "allowed:", rolesOf(token).join(",") || "nothing");

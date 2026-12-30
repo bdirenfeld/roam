@@ -108,3 +108,43 @@ describe("replyInMailbox", () => {
     err.mockRestore();
   });
 });
+
+describe("past the newest hundred (30 Dec 2026)", () => {
+  const set = { tenant: "t", client: "c", secret: "s" };
+  const ok = (j: unknown) => ({ ok: true, status: 200, json: async () => j });
+  const row = (n: number, read: boolean) => ({ id: `AAMkAGI2abcdef${n}`, conversationId: `c${n}`, subject: `S${n}`, receivedDateTime: new Date(Date.UTC(2026, 11, 29) - n * 3600000).toISOString(), isRead: read, from: { emailAddress: { address: `p${n}@example.com`, name: `P${n}` } }, body: { content: "Hi" } });
+  it("a full first page means older unread mail is read too, page after page, and the answer is newest first with none twice", async () => {
+    const first = Array.from({ length: 100 }, (_, n) => row(n, n > 2)), calls: string[] = [];
+    const get = vi.fn(async (url: string) => {
+      calls.push(url);
+      if (url.includes("login.microsoftonline.com")) return ok({ access_token: "tok" });
+      if (url.includes("sentitems")) return ok({ value: [{ conversationId: "c150", sentDateTime: "2026-12-29T12:00:00Z" }] });
+      if (url.includes("page2")) return ok({ value: [row(200, false)] });
+      if (url.includes("eq%20false")) return ok({ value: [row(2, false), row(150, false)], "@odata.nextLink": "https://graph.microsoft.com/v1.0/page2" });
+      return ok({ value: first });
+    });
+    const r = (await readMailbox(set, get as unknown as typeof fetch))!;
+    expect(r.length).toBe(102);
+    expect(r.slice(-2).map((x) => x.subject)).toEqual(["S150", "S200"]);
+    expect(r.map((x) => x.at)).toEqual(r.map((x) => x.at).slice().sort().reverse());
+    // Unread and not answered: the three new ones and the oldest; the one the mailbox answered is not waiting.
+    expect(r.filter((x) => !x.read && !x.answered).map((x) => x.subject)).toEqual(["S0", "S1", "S2", "S200"]);
+    expect(calls.filter((u) => u.includes("eq%20false") || u.includes("page2")).length).toBe(2);
+  });
+  it("a short first page asks for nothing more, and a next link that isn't Microsoft's is never followed", async () => {
+    const few = vi.fn().mockResolvedValueOnce(ok({ access_token: "tok" })).mockResolvedValueOnce(ok({ value: [row(1, false)] })).mockResolvedValue(ok({ value: [] }));
+    expect((await readMailbox(set, few as unknown as typeof fetch))!.length).toBe(1);
+    expect(few.mock.calls.some((c) => String(c[0]).includes("eq%20false"))).toBe(false);
+    const calls: string[] = [];
+    const evil = vi.fn(async (url: string) => { calls.push(url); return url.includes("login") ? ok({ access_token: "tok" }) : url.includes("eq%20false") ? ok({ value: [], "@odata.nextLink": "https://evil.example/steal" }) : url.includes("sentitems") ? ok({ value: [] }) : ok({ value: Array.from({ length: 100 }, (_, n) => row(n, true)) }); });
+    await readMailbox(set, evil as unknown as typeof fetch);
+    expect(calls.some((u) => u.includes("evil.example"))).toBe(false);
+  });
+  it("a reply can carry its own subject; without one the thread's is kept", async () => {
+    const get = vi.fn().mockResolvedValue(ok({ access_token: "tok" }));
+    await replyInMailbox("mail-AAMkAGI2abcdef=", "Hi", set, get as unknown as typeof fetch, "  New subject ");
+    await replyInMailbox("mail-AAMkAGI2abcdef=", "Hi", set, get as unknown as typeof fetch);
+    const sent = get.mock.calls.filter((c) => String(c[0]).endsWith("/reply")).map((c) => JSON.parse((c[1] as { body: string }).body));
+    expect(sent).toEqual([{ message: { subject: "New subject" }, comment: "Hi" }, { comment: "Hi" }]);
+  });
+});
