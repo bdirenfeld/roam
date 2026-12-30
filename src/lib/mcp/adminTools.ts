@@ -27,6 +27,9 @@ import { OWN } from "@/lib/admin/wording";
 import { sourceName } from "@/lib/signin/source";
 import { NOTE_MOST, decide } from "@/lib/admin/decide";
 import { tripPlan } from "@/lib/admin/tripPlan";
+import { activityDays } from "@/lib/admin/activity";
+import { loadActivity, loadChangesFor } from "@/lib/admin/activityLoad";
+import { cohorts, did, inCommon } from "@/lib/admin/patterns";
 import { CONFIRM_MINUTES, confirmCode, confirms, idFor } from "./confirm";
 import { ToolError } from "./toolError";
 
@@ -48,6 +51,7 @@ export const NOT_RECORDED = {
   cost: "What a bill was for beyond the name it was given (AI, maps and photos, hosting).",
   payout: "When a payment reaches the bank. Stripe's own payouts page has that.",
   errors: "What went wrong for this person: only how many errors in 30 days.",
+  activity: "What someone only looked at without changing anything (only that they opened Roam that day), renamed or deleted trips, and anything they changed before 29 Nov 2026 or more than 60 days ago.",
   help: "Conversations in the Featurebase help widget. Replies here are only what was written in Roam's own Help.",
 } as const;
 /** Email people sent to admin@planwithroam.com, newest first. Null when the mailbox couldn't be read. */
@@ -378,6 +382,43 @@ const TOOLS: AdminTool[] = [
       if (!code || !confirms(code, what)) return { changed: false, ...(code ? { fresh_preview: "Nothing was changed. That code is for something else, or too old. This is the new preview." } : {}), would_switch: a.on ? "on" : "off", what_happens: a.on ? "From the next daily run Roam sends these by itself, with no yes from you for each one. It stops itself if emails bounce or people stop them." : "Nothing more goes out without your yes.", ...state, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: AGAIN };
       if (!(await setAutopilot(c.db, a.on))) throw new ToolError("Couldn't save that. Try again.");
       return { changed: true, ...state, on: a.on, stopped_itself: a.on ? null : stopped };
+    },
+  },
+  {
+    name: "admin_activity", description: "Roam's owner only. What one person did in the last 60 days, day by day, as their window in the admin shows it: each sitting of planning (stops added, places saved, moved, removed, and whether their AI did it), trips made, bookings uploaded, invitations sent, payments, and the days they only opened Roam. Times are UTC. Read only.",
+    annotations: READ, inputSchema: S({ person: PERSON }, ["person"]),
+    run: async (c, a) => {
+      const { all, m } = await open(c), p = find(m, text(a, "person") ?? "");
+      return { ...brief(p), stage: stageOf(p), stuck_at: nextStep(p, m.today) ? p.why : null, times: "UTC", days: activityDays(await loadActivity(c.db, p.id), new Date()), ...foot(all, [NOT_RECORDED.activity]) };
+    },
+  },
+  {
+    name: "admin_stuck", description: "Roam's owner only. Everyone stuck at one step, side by side, to look for what they have in common: when each joined and from where, how many days they used Roam, their trip and how much of it is planned, whether an AI is connected, errors they hit, and what they changed in the last 60 days (sittings, minutes, stops added, places saved, moved, removed, last change). in_common counts how many share each thing. Counts only: say what the numbers show, never why, unless the owner asks for a guess and it is called one. Read only.",
+    annotations: READ, inputSchema: S({ step: { type: "string", enum: [...STOPS], description: "The step they are stuck at" } }, ["step"]),
+    run: async (c, a) => {
+      const { all, m } = await open(c), step = text(a, "step");
+      if (!step || !(STOPS as readonly string[]).includes(step)) throw new ToolError(`step is one of: ${STOPS.join(", ")}.`);
+      const everyone = m.people.filter((p) => p.why === step && !p.own && !!nextStep(p, m.today)), ps = everyone.slice(0, MOST);
+      const changes = await loadChangesFor(c.db, ps.map((p) => p.id));
+      const rows = ps.map((p) => ({ p, did: changes ? did(changes.get(p.id) ?? []) : null }));
+      return {
+        step, stuck_here: everyone.length, listed: ps.length, in_common: inCommon(rows),
+        people: rows.map(({ p, did: d }) => ({
+          ...brief(p), because: nextStep(p, m.today)?.because ?? null, joined: p.joined, came_from: p.source ? sourceName(p.source) : null, signed_in: p.in, days_used: p.active.length, last_on: onText(p, m.today),
+          trips: p.trips.length, trip: p.main?.name ?? null, leaves: p.main?.start ?? null, days_planned: p.main ? `${p.main.filled} of ${p.main.days}` : null, ai_connected: p.ai, errors_in_30_days: p.errors, paid: p.paid,
+          changed_in_last_60_days: d,
+        })),
+        ...foot(all, [NOT_RECORDED.activity, NOT_RECORDED.source, NOT_RECORDED.errors]),
+        ...(changes ? {} : { could_not_load: [...all.missing, "what they changed"] }),
+      };
+    },
+  },
+  {
+    name: "admin_trends", description: "Roam's owner only. Each week's new sign-ups, newest first, and how far they got: signed in, made a trip, planned something, planned on two days, came back a week or more later, paid. For seeing whether fewer people are dropping off over time. A week less than two weeks old has no came-back number yet. The owner's own and family accounts are left out. Read only.",
+    annotations: READ, inputSchema: S({ weeks: { type: "number", description: "How many weeks back, 1 to 52. 12 unless given." } }),
+    run: async (c, a) => {
+      const { all, m } = await open(c), asked = Number(a.weeks), weeks = Number.isFinite(asked) && asked >= 1 ? Math.min(52, Math.floor(asked)) : 12;
+      return { weeks, by_signup_week: cohorts(m.people.filter((p) => !p.own), m.today, weeks), ...foot(all, [NOT_RECORDED.opens]) };
     },
   },
   {

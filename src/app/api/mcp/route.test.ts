@@ -30,7 +30,7 @@ describe("two connectors (29 Dec 2026)", () => {
   it("the admin address has the admin tools alone, and a trip tool doesn't exist there", async () => {
     s.user = ADMIN_USER_IDS[0];
     const mine = await names();
-    expect(mine.length).toBe(12);
+    expect(mine.length).toBe(15);
     expect(mine.every((n) => n.startsWith("admin_"))).toBe(true);
     expect((await rpc("initialize")).result).toMatchObject({ serverInfo: { name: "roam-admin", title: "Roam Admin" } });
     expect((await rpc("tools/call", { name: "list_trips", arguments: {} })).result).toMatchObject({ isError: true, content: [{ text: "Unknown tool list_trips" }] });
@@ -45,7 +45,7 @@ describe("two connectors (29 Dec 2026)", () => {
 describe("the admin connector, as the owner and as anyone else (24 Dec 2026)", () => {
   it("lists the admin tools, and says they exist, for the owner's token only", async () => {
     const tools = async () => ((await rpc("tools/list")).result.tools as { name: string }[]).filter((t) => t.name.startsWith("admin_")).length;
-    s.user = ADMIN_USER_IDS[0]; expect(await tools()).toBe(12);
+    s.user = ADMIN_USER_IDS[0]; expect(await tools()).toBe(15);
     expect((await rpc("initialize")).result.instructions).toContain("admin_today");
     s.user = THEM; expect(await tools()).toBe(0);
     expect((await rpc("initialize")).result.instructions).not.toContain("admin_");

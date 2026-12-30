@@ -13,7 +13,7 @@ import { adminTools } from "./adminTools";
 import { callTool, toolList } from "./tools";
 
 const ME = ADMIN_USER_IDS[0], T = "2026-12-24", uid = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
-const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot"];
+const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends"];
 const [ANA, BO, CY, DI, EVE] = [1, 2, 3, 4, 5].map(uid);
 const plan = (n: number, owner: string, start: string, o: object = {}) => trip({ id: `${n}2222222-2222-4222-8222-222222222222`, owner, title: `Trip ${n}`, start, end: start.slice(0, 8) + "28", days: 5, filled: 1, ...o });
 
@@ -41,7 +41,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("who has the admin tools", () => {
-  it("the owner has all twelve, and an app is told which ones change something", () => {
+  it("the owner has all fifteen, and an app is told which ones change something", () => {
     const mine = toolList(ME, "admin").filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(mine.map((t) => t.name).sort()).toEqual([...NAMES].sort());
     expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_note", "admin_send"]);
@@ -248,5 +248,49 @@ describe("blocking and notes", () => {
     s.snapshot!.guests = [{ user: BO, trip: "12222222-2222-4222-8222-222222222222" }];
     s.tables.trip_invites = [{ id: "i1", trip_id: "12222222-2222-4222-8222-222222222222", email: "friend@example.com", invited_by: ANA, created_at: "2026-12-05", accepted_at: null }];
     expect((await ask("admin_trip", { person: "Ana Silva" })).shared_with).toEqual({ joined: [{ id: BO, name: "Bo Lund", email: "bo@example.com" }], invited_not_joined: ["friend@example.com"] });
+  });
+});
+
+describe("what people did, for spotting where they stall (29 Dec 2026)", () => {
+  const act = (actor: string, at: string, o: object = {}) => ({ actor_id: actor, trip_id: "12222222-2222-4222-8222-222222222222", entity: "card", action: "create", source: "app", created_at: at, status: "in_itinerary", d0: null, d1: "x", t0: null, t1: null, ...o });
+  beforeEach(() => {
+    s.tables.trip_activity = [act(ANA, "2026-12-22T15:00:00Z"), act(ANA, "2026-12-22T15:06:00Z", { action: "remove" }), act(ANA, "2026-12-01T15:00:00Z", { source: "mcp" }), act(EVE, "2026-12-20T15:00:00Z")];
+    s.tables.trips = [{ id: "12222222-2222-4222-8222-222222222222", user_id: ANA, title: "Trip 1", created_at: "2026-10-01T00:00:00Z" }];
+  });
+  it("admin_activity gives one person's days, newest first", async () => {
+    const r = await ask("admin_activity", { person: "Ana Silva" }) as { days: { key: string; lines: { text: string; detail: string; ai?: boolean }[] }[]; times: string; not_recorded: string[] };
+    expect(r.days.map((d) => [d.key, d.lines.map((l) => l.text)])).toEqual([["2026-12-22", ["Planned Trip 1 for 6 minutes"]], ["2026-12-01", ["Their AI changed Trip 1"]]]);
+    expect(r.days[0].lines[0].detail).toBe("Added 1 stop, removed 1");
+    expect(r.times).toBe("UTC");
+    expect(r.not_recorded.join(" ")).toMatch(/only looked at/);
+  });
+  it("admin_stuck lists everyone at a step with what they changed, and counts what they share", async () => {
+    const r = await ask("admin_stuck", { step: "Plan" }) as { stuck_here: number; in_common: Record<string, unknown>; people: { name: string; days_planned: string; changed_in_last_60_days: Record<string, unknown> }[] };
+    expect(r.people.map((p) => p.name).sort()).toEqual(expect.arrayContaining(["Ana Silva", "Bo Lund"]));
+    expect(r.people.some((p) => p.name === "Eve Stone" || p.name === "Brennan")).toBe(false);
+    expect(r.stuck_here).toBe(r.people.length);
+    const ana = r.people.find((p) => p.name === "Ana Silva")!, bo = r.people.find((p) => p.name === "Bo Lund")!;
+    expect(ana.changed_in_last_60_days).toMatchObject({ sittings: 2, added: 2, removed: 1, by_their_ai: 1, last_change: "2026-12-22T15:06:00.000Z" });
+    expect(ana.days_planned).toBe("1 of 5");
+    expect(bo.changed_in_last_60_days).toMatchObject({ sittings: 0, last_change: null });
+    expect(r.in_common).toMatchObject({ people: r.people.length, added_a_stop: 1 });
+  });
+  it("admin_stuck still lists people when the changes can't be read, and says so; a wrong step is refused", async () => {
+    s.broken = ["trip_activity"];
+    const r = await ask("admin_stuck", { step: "Plan" }) as { people: { changed_in_last_60_days: unknown }[]; could_not_load: string[] };
+    expect(r.people.length).toBeGreaterThan(0);
+    expect(r.people.every((p) => p.changed_in_last_60_days === null)).toBe(true);
+    expect(r.could_not_load).toContain("what they changed");
+    expect((await raw("admin_stuck", { step: "Dinner" })).isError).toBe(true);
+  });
+  it("admin_trends counts each week's sign-ups and leaves the owner out", async () => {
+    const r = await ask("admin_trends", { weeks: 52 }) as { by_signup_week: { signed_up: number; signed_in: number }[] };
+    const all = r.by_signup_week.reduce((n, w) => n + w.signed_up, 0), inn = r.by_signup_week.reduce((n, w) => n + w.signed_in, 0);
+    expect([all, inn]).toEqual([5, 4]);
+  });
+  it("none of the three exists for anyone else, and none writes", async () => {
+    for (const n of ["admin_activity", "admin_stuck", "admin_trends"]) expect((await raw(n, { person: "Bo", step: "Plan" }, ANA)).text).toBe(`Unknown tool ${n}`);
+    await ask("admin_stuck", { step: "Plan" }); await ask("admin_trends"); await ask("admin_activity", { person: "Ana Silva" });
+    expect(s.log.filter((l) => !["read", "rpc"].includes(String(l[0])))).toEqual([]);
   });
 });
