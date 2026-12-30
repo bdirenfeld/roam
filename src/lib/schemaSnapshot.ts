@@ -29,6 +29,7 @@
 export const SCHEMA: Record<string, string[]> = {
   admin_costs: ["month", "what", "amount", "currency"],
   admin_messages: ["id", "user_id", "trip_id", "step", "channel", "subject", "body", "button", "link", "status", "created_at", "sent_at", "read_at", "wording", "mail_id", "mail_status"],
+  admin_outreach: ["email", "name", "subject", "body", "wave", "status", "sent_at", "sent_by", "opted_out_at", "opted_out_why", "created_at"],
   admin_people: ["user_id", "flag", "blocked_at", "skipped_step", "skipped_at", "replies_done_at", "note", "updated_at", "no_email_at", "bounced_at", "ignored_at", "ignore_reason", "block_reason"],
   admin_settings: ["key", "value", "updated_at"],
   app_opens: ["user_id", "day", "opens", "last_at"],

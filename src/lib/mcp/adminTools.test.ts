@@ -7,8 +7,8 @@ import { exact, metric } from "@/lib/admin/shown";
 
 const mail = vi.hoisted(() => ({ sent: [] as { to: string[]; subject: string; text: string }[], ok: true }));
 vi.mock("@/lib/invites/send", async (o) => ({ ...(await o<typeof import("@/lib/invites/send")>()), sendInviteMail: async (_k: string, m: { to: string[]; subject: string; text: string }) => { mail.sent.push(m); return mail.ok ? { ok: true } : { ok: false, status: 422, detail: "x" }; } }));
-const box = vi.hoisted(() => ({ mail: [] as unknown[] | null, replies: [] as { id: string; body: string; subject: string | null }[], fail: null as string | null }));
-vi.mock("@/lib/admin/mailbox", () => ({ readMailbox: async () => box.mail, replyInMailbox: async (id: string, body: string, _s: unknown, _g: unknown, subject?: string | null) => {
+const box = vi.hoisted(() => ({ mail: [] as unknown[] | null, replies: [] as { id: string; body: string; subject: string | null }[], fail: null as string | null, out: [] as { to: string; name?: string | null; subject: string; text: string }[], failTo: null as string | null }));
+vi.mock("@/lib/admin/mailbox", () => ({ MAILBOX: "admin@planwithroam.com", sendFromMailbox: async (list: { to: string; name?: string | null; subject: string; text: string }[]) => list.map((m) => { if (m.to === box.failTo) return "Couldn't send that. Try again."; box.out.push(m); return null; }), readMailbox: async () => box.mail, replyInMailbox: async (id: string, body: string, _s: unknown, _g: unknown, subject?: string | null) => {
   if (box.fail) return box.fail;
   box.replies.push({ id, body, subject: subject ?? null });
   const m = (box.mail as { id: string; answered: string | null }[] | null)?.find((x) => x.id === id);
@@ -19,7 +19,7 @@ import { adminTools } from "./adminTools";
 import { callTool, toolList } from "./tools";
 
 const ME = ADMIN_USER_IDS[0], T = "2026-12-24", uid = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
-const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends", "admin_errors", "admin_usage", "admin_ignore", "admin_reply"];
+const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends", "admin_errors", "admin_usage", "admin_ignore", "admin_reply", "admin_outreach"];
 const [ANA, BO, CY, DI, EVE] = [1, 2, 3, 4, 5].map(uid);
 const plan = (n: number, owner: string, start: string, o: object = {}) => trip({ id: `${n}2222222-2222-4222-8222-222222222222`, owner, title: `Trip ${n}`, start, end: start.slice(0, 8) + "28", days: 5, filled: 1, ...o });
 
@@ -32,7 +32,7 @@ const names = (v: unknown) => (v as { name: string }[]).map((x) => x.name);
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date(`${T}T17:00:00Z`), toFake: ["Date"] });
   vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "test"); vi.stubEnv("RESEND_API_KEY", "k");
-  mail.sent = []; mail.ok = true; box.mail = []; box.replies = []; box.fail = null;
+  mail.sent = []; mail.ok = true; box.mail = []; box.replies = []; box.fail = null; box.out = []; box.failTo = null;
   s = fake({
     emails: { [CY]: "cy@example.com" },
     // Ana and Bo are stuck at Plan (Bo leaves first), Cy never signed in, Di is away on a trip with another one stuck, Eve is doing well.
@@ -47,11 +47,11 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("who has the admin tools", () => {
-  it("the owner has all nineteen, and an app is told which ones change something", () => {
+  it("the owner has all twenty, and an app is told which ones change something", () => {
     const mine = toolList(ME, "admin").filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(mine.map((t) => t.name).sort()).toEqual([...NAMES].sort());
-    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_ignore", "admin_note", "admin_reply", "admin_send"]);
-    expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_reply", "admin_send"]);
+    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_ignore", "admin_note", "admin_outreach", "admin_reply", "admin_send"]);
+    expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_outreach", "admin_reply", "admin_send"]);
   });
   it("nobody else is shown one, and their list is the trip tools exactly", () => {
     for (const id of [ANA, "", null, undefined]) expect(adminTools(id)).toEqual([]);
@@ -576,5 +576,72 @@ describe("junk sign-ups decided by pattern (30 Dec 2026)", () => {
       for (const tool of ["admin_ignore", "admin_block"]) expect((await raw(tool, bad)).isError).toBe(true);
     }
     expect(writes(s)).toEqual([]);
+  });
+});
+
+describe("writing to people who don't have Roam yet (30 Dec 2026)", () => {
+  const kim = { email: "Kim@Creator.io", name: "Kim", subject: "A trip planner your followers can open", message: "Hi Kim, would you try Roam?" }, lee = { email: "lee@creator.io", subject: "For your next group trip", message: "Hi Lee." };
+  const FOOT = "Not interested? Reply 'no thanks' and I won't email again.";
+  const sentRow = (email: string, o: object = {}) => ({ email, name: null, subject: "S", wave: "beta-wave-1", status: "sent", sent_at: "2026-12-20T15:00:00Z", opted_out_at: null, opted_out_why: null, ...o });
+  type Pre = Out & { would_send: { email: string; subject: string; message: string }[]; cannot: { email: string; why_not: string }[] };
+
+  it("the preview sends nothing and says who can't be written to and why", async () => {
+    s.tables.admin_outreach = [sentRow("old@creator.io"), sentRow("gone@creator.io", { opted_out_at: "2026-12-22T00:00:00Z", opted_out_why: "Replied no thanks" })];
+    const pre = await ask("admin_outreach", { wave: "beta-wave-1", people: [kim, { ...lee, email: "ana@example.com" }, { ...lee, email: "old@creator.io" }, { ...lee, email: "gone@creator.io" }, { ...lee, email: "nope" }, { ...lee, email: "brennan@x.com", subject: "" }] }) as Pre;
+    expect([pre.sent, pre.from, pre.wave, pre.count]).toEqual([false, "admin@planwithroam.com", "beta-wave-1", 1]);
+    expect(pre.would_send).toEqual([{ email: "kim@creator.io", name: "Kim", subject: kim.subject, message: `Hi Kim, would you try Roam?\n\n${FOOT}` }]);
+    expect(pre.cannot.map((x) => [x.email, x.why_not])).toEqual([["ana@example.com", "Already has a Roam account"], ["old@creator.io", "Already contacted on 2026-12-20 (beta-wave-1)"], ["gone@creator.io", "Opted out on 2026-12-22: Replied no thanks"], ["nope", "Not a valid email address"], ["brennan@x.com", "No subject"]]);
+    expect([box.out, writes(s), typeof pre.confirm]).toEqual([[], [], "string"]);
+  });
+  it("the yes sends one email to each from admin@, logged with the wave; the same address a second time is refused", async () => {
+    const pre = await ask("admin_outreach", { wave: "beta-wave-1", people: [kim, lee] }) as Pre;
+    const done = await ask("admin_outreach", { wave: "beta-wave-1", people: [kim, lee], confirm: pre.confirm });
+    expect([done.sent, done.count, (done.sent_to as { email: string }[]).map((x) => x.email), done.failed]).toEqual([true, 2, ["kim@creator.io", "lee@creator.io"], []]);
+    expect(box.out.map((m) => [m.to, m.subject, m.text.endsWith(FOOT)])).toEqual([["kim@creator.io", kim.subject, true], ["lee@creator.io", lee.subject, true]]);
+    const w = writes(s);
+    expect(w.filter((x) => x[0] === "insert").map((x) => [(x[2] as { email: string }).email, (x[2] as { wave: string }).wave, (x[2] as { sent_by: string }).sent_by])).toEqual([["kim@creator.io", "beta-wave-1", ME], ["lee@creator.io", "beta-wave-1", ME]]);
+    expect(w.filter((x) => x[0] === "update").map((x) => (x[2] as { status: string }).status)).toEqual(["sent", "sent"]);
+    // The real database marks them sent; the made-up one only adds rows.
+    s.tables.admin_outreach = s.tables.admin_outreach.map((r) => ({ ...r, status: "sent", sent_at: "2026-12-24T17:00:00Z" }));
+    const again = await ask("admin_outreach", { wave: "beta-wave-2", people: [kim] }) as Pre;
+    expect([again.sent, again.count, again.cannot.map((x) => x.why_not), again.confirm]).toEqual([false, 0, ["Already contacted on 2026-12-24 (beta-wave-1)"], undefined]);
+    expect((await ask("admin_outreach", { wave: "beta-wave-1", people: [kim, lee], confirm: pre.confirm })).sent).toBe(false);
+    expect(box.out.length).toBe(2);
+  });
+  it("a changed word after the preview sends nothing; one that fails is reported and can be tried again", async () => {
+    const pre = await ask("admin_outreach", { people: [kim, lee] }) as Pre;
+    const changed = await ask("admin_outreach", { people: [kim, { ...lee, message: "Hi Lee!!" }], confirm: pre.confirm });
+    expect([changed.sent, typeof changed.changed, box.out]).toEqual([false, "string", []]);
+    box.failTo = "lee@creator.io";
+    const done = await ask("admin_outreach", { people: [kim, lee], confirm: pre.confirm });
+    expect([done.count, (done.failed as { email: string; problem: string }[]).map((x) => [x.email, x.problem])]).toEqual([1, [["lee@creator.io", "Couldn't send that. Try again."]]]);
+    expect(writes(s).filter((x) => x[0] === "delete").length).toBe(1);
+  });
+  it("someone who replies no thanks, or whose email bounced, is left out of every later preview", async () => {
+    s.tables.admin_outreach = [sentRow("kim@creator.io"), sentRow("max@creator.io")];
+    box.mail = [{ id: "mail-AAMkAGI2abcdef1", from: "kim@creator.io", name: "Kim", subject: "RE: x", body: "No thanks.", at: "2026-12-23T10:00:00Z", read: false, answered: null },
+      { id: "mail-AAMkAGI2abcdef2", from: "postmaster@planwithroam.com", name: "Postmaster", subject: "Undeliverable", body: "Delivery has failed to these recipients: max@creator.io", at: "2026-12-23T11:00:00Z", read: false, answered: null }];
+    const pre = await ask("admin_outreach", { people: [kim, { ...lee, email: "max@creator.io" }, lee] }) as Pre;
+    expect([pre.would_send.map((x) => x.email), pre.cannot.map((x) => [x.email, x.why_not])]).toEqual([["lee@creator.io"], [["kim@creator.io", "Opted out on 2026-12-23: Replied no thanks"], ["max@creator.io", "Opted out on 2026-12-23: The email bounced"]]]);
+    expect(writes(s).filter((x) => x[0] === "update").map((x) => (x[2] as { opted_out_why: string }).opted_out_why).sort()).toEqual(["Replied no thanks", "The email bounced"]);
+    box.mail = null;
+    const blind = await raw("admin_outreach", { people: [lee] });
+    expect([blind.isError, blind.text]).toEqual([true, expect.stringContaining("Nothing was sent")]);
+  });
+  it("with no people it reads the history: who, when, which wave, who signed up since and who said no", async () => {
+    s.tables.admin_outreach = [sentRow("ana@example.com", { name: "Ana" }), sentRow("kim@creator.io", { wave: "beta-wave-2", sent_at: "2026-12-22T15:00:00Z" }), sentRow("gone@creator.io", { opted_out_at: "2026-12-22T00:00:00Z", opted_out_why: "Replied no thanks" })];
+    const h = await ask("admin_outreach") as unknown as { history: boolean; contacted: number; signed_up_since: number; opted_out: number; waves: string[]; people: { email: string; wave: string; signed_up: { id: string } | null; opted_out: { why: string } | null }[] };
+    expect([h.history, h.contacted, h.signed_up_since, h.opted_out, h.waves]).toEqual([true, 3, 1, 1, ["beta-wave-1", "beta-wave-2"]]);
+    expect(h.people.map((p) => [p.email, p.signed_up?.id ?? null, p.opted_out?.why ?? null])).toEqual([["kim@creator.io", null, null], ["ana@example.com", ANA, null], ["gone@creator.io", null, "Replied no thanks"]]);
+    expect(((await ask("admin_outreach", { wave: "beta-wave-2" })).people as unknown[]).length).toBe(1);
+    expect([box.out, writes(s)]).toEqual([[], []]);
+  });
+  it("more than 50 in a call is refused, and nobody else has the tool", async () => {
+    const many = await raw("admin_outreach", { people: Array.from({ length: 51 }, (_, n) => ({ ...lee, email: `p${n}@creator.io` })) });
+    expect([many.isError, many.text]).toEqual([true, expect.stringContaining("50 at most")]);
+    s.broken = ["admin_outreach"];
+    expect((await raw("admin_outreach", { people: [kim] })).isError).toBe(true);
+    expect(await raw("admin_outreach", { people: [kim] }, ANA)).toEqual({ text: "Unknown tool admin_outreach", isError: true });
+    expect(box.out).toEqual([]);
   });
 });

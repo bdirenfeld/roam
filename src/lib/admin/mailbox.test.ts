@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { graphId, mailRows, ownWords, readMailbox, replyInMailbox, rolesOf } from "./mailbox";
+import { graphId, mailRows, ownWords, readMailbox, replyInMailbox, rolesOf, sendFromMailbox } from "./mailbox";
 
 const graph = { value: [
   { id: "A1", subject: "Re: Your trip is waiting", receivedDateTime: "2026-12-28T15:00:00Z", isRead: false, from: { emailAddress: { address: "Pat@Example.com", name: "Pat Example" } }, body: { content: "Thanks, I'll look tonight.\r\n\r\nOn Mon, 28 Dec 2026 at 09:00, Roam <admin@planwithroam.com> wrote:\r\n> Your trip is waiting" } },
@@ -146,5 +146,25 @@ describe("past the newest hundred (30 Dec 2026)", () => {
     await replyInMailbox("mail-AAMkAGI2abcdef=", "Hi", set, get as unknown as typeof fetch);
     const sent = get.mock.calls.filter((c) => String(c[0]).endsWith("/reply")).map((c) => JSON.parse((c[1] as { body: string }).body));
     expect(sent).toEqual([{ message: { subject: "New subject" }, comment: "Hi" }, { comment: "Hi" }]);
+  });
+});
+
+describe("a new email from the mailbox (30 Dec 2026, outreach)", () => {
+  const set = { tenant: "t", client: "c", secret: "s" }, ok = (j: unknown) => ({ ok: true, status: 202, json: async () => j });
+  it("one email to one address each, from admin@, kept in Sent Items; one that fails doesn't stop the rest", async () => {
+    const get = vi.fn(async (url: string, init?: { body?: string }) => (url.includes("login") ? ok({ access_token: "tok" }) : init?.body?.includes("bad@") ? { ok: false, status: 400, json: async () => ({}) } : ok({})));
+    const r = await sendFromMailbox([{ to: "kim@example.com", name: "Kim", subject: "Hi", text: "One" }, { to: "bad@example.com", subject: "Hi", text: "Two" }, { to: "lee@example.com", subject: "Hi", text: "Three" }], set, get as unknown as typeof fetch);
+    expect(r).toEqual([null, "Couldn't send that. Try again.", null]);
+    const sends = get.mock.calls.filter((c) => String(c[0]).endsWith("/users/admin%40planwithroam.com/sendMail")).map((c) => JSON.parse((c[1] as { body: string }).body));
+    expect(sends.length).toBe(3);
+    expect(sends[0]).toEqual({ message: { subject: "Hi", body: { contentType: "Text", content: "One" }, toRecipients: [{ emailAddress: { address: "kim@example.com", name: "Kim" } }] }, saveToSentItems: true });
+    for (const m of sends) { expect(m.message.toRecipients.length).toBe(1); expect(Object.keys(m.message).some((k) => /cc/i.test(k))).toBe(false); }
+    expect(get.mock.calls.filter((c) => String(c[0]).includes("login")).length).toBe(1);
+  });
+  it("sends nothing without the settings or the sign-in", async () => {
+    const get = vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) });
+    expect(await sendFromMailbox([{ to: "kim@example.com", subject: "Hi", text: "x" }], { tenant: "t" }, get as unknown as typeof fetch)).toEqual(["The mailbox isn't connected."]);
+    expect(await sendFromMailbox([{ to: "kim@example.com", subject: "Hi", text: "x" }], set, get as unknown as typeof fetch)).toEqual(["Microsoft refused the sign-in. Try again."]);
+    expect(get.mock.calls.some((c) => String(c[0]).includes("sendMail"))).toBe(false);
   });
 });

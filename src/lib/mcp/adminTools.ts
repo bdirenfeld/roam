@@ -20,7 +20,8 @@ import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { cleanSubject, subjectOf } from "@/lib/admin/email";
 import { sendEmail, sendNotes } from "@/lib/admin/send";
 import { allMessages, isMailIn, type Msg } from "@/lib/admin/messages";
-import { replyInMailbox } from "@/lib/admin/mailbox";
+import { MAILBOX, replyInMailbox, sendFromMailbox } from "@/lib/admin/mailbox";
+import { MESSAGE_MOST, OPT_OUT_LINE, OUTREACH_MOST, cleanWave, keepNos, readLog, saidNo, sendOutreach, sortOut, withFooter } from "@/lib/admin/outreach";
 import { keepMailReply, replyInHelp } from "@/lib/admin/reply";
 import { BULK_MOST, junkGroups, matchText, pick, readMatch, type Match } from "@/lib/admin/junk";
 import { sharedWith } from "@/lib/admin/shared";
@@ -500,6 +501,47 @@ const TOOLS: AdminTool[] = [
       if (err) throw new ToolError(`${err} Nothing was sent.`);
       const kept = p ? await keepMailReply(c.db, { id: idFor(code, p.id), userId: p.id, subject: title!, body }) : null;
       return { sent: true, ...shown, no_longer_waiting: true, ...(kept === false ? { not_kept: "The email went, but couldn't be added to their history in Roam. It is in the mailbox's Sent Items." } : {}), ...(p ? {} : { history: "They have no Roam account, so this is kept only in the mailbox's Sent Items." }), about: TYPED };
+    },
+  },
+  {
+    name: "admin_outreach", description: `Roam's owner only. Emails people who don't have Roam yet, from ${MAILBOX}: the owner's own subject and message for each person, one email each, never a group. Up to ${OUTREACH_MOST} a call; the caller paces the rest. The first call sends nothing: it returns exactly who gets what, everyone who can't be written to and why (has a Roam account, written to before, opted out, bounced, a bad address), and a confirm code. Show the owner every address and the full wording and get a yes; only then call again with the same settings and the code. An address is written to once, ever. Every email ends with a one-line way to say no, and anyone who says no or whose email comes back is never written to again. With no people, this only reads: who was written to, when, in which wave, whether they have signed up since, and who opted out.`,
+    annotations: { readOnlyHint: false, destructiveHint: true }, inputSchema: S({
+      people: { type: "array", maxItems: OUTREACH_MOST, description: `Who to write to, ${OUTREACH_MOST} at most. Leave out to read the history.`, items: { type: "object", additionalProperties: false, required: ["email", "subject", "message"], properties: { email: { type: "string" }, name: { type: "string" }, subject: { type: "string", description: "200 characters at most" }, message: { type: "string", description: `The owner's own words to this person, ${MESSAGE_MOST.toLocaleString("en-CA")} characters at most. The opt-out line is added under it.` } } } },
+      wave: { type: "string", description: "A label kept with each send, as 'beta-wave-1'. For the history: only this wave." },
+      confirm: { type: "string", description: "The code from the preview, only after the owner said yes to it" },
+      limit: { type: "integer", description: "History only: 100 unless given, 500 at most" }, offset: { type: "integer", description: "History only" },
+    }),
+    run: async (c, a) => {
+      const given = a.people, wave = cleanWave(a.wave), code = text(a, "confirm");
+      if (given != null && !Array.isArray(given)) throw new ToolError("people must be a list of { email, name?, subject, message }");
+      if (Array.isArray(given) && given.length > OUTREACH_MOST) throw new ToolError(`${given.length} people is too many for one call: ${OUTREACH_MOST} at most. Nothing was sent. Send them in smaller lots.`);
+      const { all } = await open(c), log = await readLog(c.db);
+      if (!log) throw new ToolError("Couldn't read who was written to before. Nothing was sent. Try again.");
+      // Everyone with an account, the owner's own included.
+      const accounts = new Map(all.snapshot.people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
+      const mailOff = all.missing.includes(MAILBOX_MISSING), no = saidNo(mailOff ? [] : all.snapshot.mail ?? [], new Set(Array.from(log.keys())));
+      await keepNos(c.db, log, no);
+      if (!Array.isArray(given) || !given.length) {
+        const limit = count(a, "limit", 100, 500), offset = count(a, "offset", 0, 1e6);
+        const rows = Array.from(log.values()).filter((r) => r.status !== "never" && (!wave || r.wave === wave)).sort((x, y) => (y.sent_at ?? "").localeCompare(x.sent_at ?? "") || x.email.localeCompare(y.email));
+        const out = (r: (typeof rows)[number]) => { const p = accounts.get(r.email), said = r.opted_out_at ? { at: r.opted_out_at, why: r.opted_out_why } : no.get(r.email) ?? null; return { email: r.email, name: r.name, subject: r.subject, wave: r.wave, sent_at: r.sent_at, ...(r.status === "sending" ? { unsure: "A send to this address was started and never finished. It may or may not have gone; it won't be written to again." } : {}), signed_up: p ? { on: p.joined, id: p.id, signed_in: p.in } : null, opted_out: said ? { on: said.at.slice(0, 10), why: said.why } : null }; };
+        const shown = rows.map(out);
+        return { sent: false, history: true, ...(wave ? { wave } : {}), contacted: shown.length, signed_up_since: shown.filter((x) => x.signed_up).length, opted_out: shown.filter((x) => x.opted_out).length,
+          waves: Array.from(new Set(Array.from(log.values()).map((r) => r.wave).filter((w): w is string => !!w))).sort(), from: offset, people: shown.slice(offset, offset + limit), times: "UTC",
+          signed_up_means: "An account now exists with the same email address. Someone who signed up with a different address isn't matched.",
+          ...foot(all, ["Whether an outreach email was opened. A no is read from replies and bounces in the mailbox; a reply worded another way isn't recognised, so read emails_waiting too."]), ...(mailOff ? { opt_outs_may_be_missing: "The mailbox couldn't be read, so a recent no or bounce may not show yet." } : {}) };
+      }
+      if (mailOff) throw new ToolError("Couldn't read the mailbox, so a recent 'no thanks' or bounce could be missed. Nothing was sent. Try again.");
+      const { to, cannot } = sortOut(given, new Set(Array.from(accounts.keys())), log, no);
+      const list = to.map((w) => ({ email: w.email, name: w.name, subject: w.subject, message: withFooter(w.message) }));
+      if (!to.length) return { sent: false, count: 0, nothing_to_send: "Nobody on this list can be written to.", cannot, ...foot(all) };
+      const what = ["outreach", c.userId, wave, to.map((w) => [w.email, w.name, w.subject, w.message])];
+      if (!code || !confirms(code, what)) {
+        return { sent: false, ...(code ? { changed: "Nothing was sent. Who would get it or what it says has changed since that preview, or it is too old. This is the new one." } : {}), from: MAILBOX, wave, count: to.length, would_send: list, cannot,
+          each_one: "Goes by itself to that one address, with this line under it: " + OPT_OUT_LINE, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: "Show the owner every address, subject and full message here, and who can't be written to. Only if they say yes to this, call again with the same settings plus this confirm code.", ...foot(all) };
+      }
+      const went = await sendOutreach(c.db, c.userId, to, wave, (ms) => sendFromMailbox(ms));
+      return { sent: went.some((w) => w.sent), from: MAILBOX, wave, count: went.filter((w) => w.sent).length, sent_to: went.filter((w) => w.sent).map((w) => ({ email: w.email, name: w.name })), failed: went.filter((w) => !w.sent).map((w) => ({ email: w.email, name: w.name, problem: w.problem })), cannot, about: TYPED };
     },
   },
   {

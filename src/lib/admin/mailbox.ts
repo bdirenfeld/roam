@@ -2,7 +2,8 @@
  * Email people send to admin@planwithroam.com (29 Dec 2026): replies to Roam's emails land in that Microsoft 365
  * mailbox, and the admin's Inbox shows them beside the Help chat. A reply goes out from the mailbox itself
  * (Mail.Send), so it lands in the same email thread and in Sent Items. Settings: MS_TENANT_ID, MS_CLIENT_ID,
- * MS_CLIENT_SECRET. Only ever this one mailbox, and only ever a reply to an email that is in it.
+ * MS_CLIENT_SECRET. Only ever this one mailbox. A reply is to an email that is in it; a new email (30 Dec 2026, the
+ * owner's outreach to people who don't have Roam yet) goes only through lib/admin/outreach, which he approves name by name.
  */
 export const MAILBOX = "admin@planwithroam.com";
 export interface MailIn { id: string; from: string; name: string; subject: string; body: string; at: string; /** Opened in Outlook. */ read: boolean; /** When the mailbox answered in the same thread, from Roam or from Outlook. */ answered?: string | null }
@@ -127,4 +128,32 @@ export async function replyInMailbox(id: string, text: string, s: MailSettings =
     console.error("[Roam] admin mailbox reply:", e instanceof Error ? e.message : e);
     return "Couldn't send that. Try again.";
   }
+}
+
+export interface NewMail { to: string; name?: string | null; subject: string; text: string }
+/**
+ * New emails from the mailbox, one to each person: never a group, never a copy to anyone. Each is kept in Sent Items.
+ * One answer per email, in order: null when it went, otherwise what to say. Only lib/admin/outreach calls this.
+ */
+export async function sendFromMailbox(list: NewMail[], s: MailSettings = mailSettings(), get: typeof fetch = fetch): Promise<(string | null)[]> {
+  const all = (why: string) => list.map(() => why);
+  if (!s.tenant || !s.client || !s.secret) return all("The mailbox isn't connected.");
+  let token: string | null = null;
+  try { token = await signIn({ tenant: s.tenant, client: s.client, secret: s.secret }, get); } catch { token = null; }
+  if (!token) return all("Microsoft refused the sign-in. Try again.");
+  const out: (string | null)[] = [];
+  for (const m of list) {
+    try {
+      const res = await get(`${BOX}/sendMail`, { method: "POST", cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ message: { subject: m.subject, body: { contentType: "Text", content: m.text }, toRecipients: [{ emailAddress: { address: m.to, ...(m.name ? { name: m.name } : {}) } }] }, saveToSentItems: true }) });
+      if (res.ok) { out.push(null); continue; }
+      const why = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+      console.error("[Roam] admin mailbox: send refused", res.status, why?.error?.code ?? "", (why?.error?.message ?? "").slice(0, 300), "allowed:", rolesOf(token).join(",") || "nothing");
+      out.push(res.status === 403 ? "Microsoft won't let Roam send from the mailbox." : res.status === 429 ? "Microsoft says too many at once. Try this one again later." : "Couldn't send that. Try again.");
+    } catch (e) {
+      console.error("[Roam] admin mailbox send:", e instanceof Error ? e.message : e);
+      out.push("Couldn't send that. Try again.");
+    }
+  }
+  return out;
 }
