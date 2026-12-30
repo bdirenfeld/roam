@@ -76,6 +76,8 @@ export default function DevAdmin({ searchParams }: { searchParams: { n?: string;
   if (!devPreviewAllowed()) notFound();
   if (searchParams.note) return <NoteSpot><NoteCard note={forApp(searchParams.note)} /></NoteSpot>;
   const made = madeUp(Number(searchParams.n ?? 1000), "2026-12-24");
+  // Two ignored people, to see how they are marked.
+  made.people.slice(3, 5).forEach((p, i) => { p.ignored = "2026-12-20T00:00:00Z"; p.ignoreReason = i ? null : "test account"; });
   if (searchParams.msgs) return <AdminApp snapshot={withMessages(made, "2026-12-24")} today="2026-12-24" leaveOut={[]} waiting={2} demoActivity={DEMO_ACTIVITY} />;
   return <AdminApp snapshot={searchParams.more ? withMore(made, "2026-12-24") : made} today="2026-12-24" leaveOut={[]} waiting={2} demoActivity={DEMO_ACTIVITY} />;
 }

@@ -17,7 +17,7 @@ import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, Face, Over, Row } from "./bits";
 import AlertBox from "./Alerts";
 
-export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock", value?: string) => Promise<string | null>;
+export type Act = (p: Person, action: "note" | "flag" | "clear" | "skip" | "unskip" | "block" | "unblock" | "ignore" | "unignore", value?: string) => Promise<string | null>;
 const BY: { by: By; label: string; send: string }[] = [{ by: "app", label: "In Roam", send: "Send in Roam" }, { by: "email", label: "Email", send: "Send email" }, { by: "ai", label: "AI", send: "Send to their AI" }];
 export interface Outgoing { p: Person; step: string; body: string; by: By; subject?: string; wording?: string; alert?: PersonAlert }
 export type Send = (list: Outgoing[]) => Promise<string | null>;
@@ -35,13 +35,13 @@ export function PeopleList({ m, rows, sel, wide, pick, hideStage }: { m: Model; 
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
     return <><div className="bx flat">{shown.map((p) => { const need = needsAttention(p, m.today); return (
-      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{(p.email || (hideStage && need)) && <div className="l"><span>{p.email}</span>{hideStage && need && <em className="warn">Needs attention</em>}</div>}{!hideStage && <div className="l"><span>{stageOf(p)}</span>{need && <em className="warn">Needs attention</em>}</div>}{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
+      <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}{p.ignored && <em className="ig">Ignored</em>}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{(p.email || (hideStage && need)) && <div className="l"><span>{p.email}</span>{hideStage && need && <em className="warn">Needs attention</em>}</div>}{!hideStage && <div className="l"><span>{stageOf(p)}</span>{need && <em className="warn">Needs attention</em>}</div>}{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
     ); })}</div>{more}</>;
   }
   return <><table className="pt"><thead><tr>{PEOPLE_COLS.map((h, i) => <th key={h} style={c.w(i)}>{h}{i < PEOPLE_COLS.length - 1 && c.grip(i)}</th>)}</tr></thead><tbody>
     {shown.map((p) => { const need = needsAttention(p, m.today); return (
       <tr key={p.id} className={p === sel ? "sel" : ""} onClick={() => pick(p)}>
-        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span></button></td><td className="em" title={p.email ?? undefined}>{p.email}</td><td>{stageOf(p)}</td><td className={need ? "warn" : "s"}>{need ? "Yes" : "No"}</td><td className="s">{onText(p, m.today)}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td>
+        <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span>{p.ignored && <em className="ig">Ignored</em>}</button></td><td className="em" title={p.email ?? undefined}>{p.email}</td><td>{stageOf(p)}</td><td className={need ? "warn" : "s"}>{need ? "Yes" : "No"}</td><td className="s">{onText(p, m.today)}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td>
       </tr>); })}
   </tbody></table>{more}</>;
 }
@@ -85,7 +85,7 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: {
   // Someone who never signed in can't see a message inside Roam: theirs is an email.
   const ways = BY.filter((w) => waysTo(p).includes(w.by));
   const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectOf(p, step ? p.why : OWN_WORDS));
-  const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note), [faults, setFaults] = useState(false);
+  const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note), [faults, setFaults] = useState(false), [ignoring, setIgnoring] = useState(false), [reason, setReason] = useState("");
   const run = (a: Parameters<Act>[1], v?: string) => { setBusy(true); setErr(""); void act(p, a, v).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); }); };
   // Changed words count for neither wording.
   const asWritten = !!step && text.trim() === step.message.trim() && (!mail || subject.trim() === subjectOf(p, p.why));
@@ -98,6 +98,9 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: {
     <>
       <div className="hd"><Face name={p.label} big /><div><h2>{p.label}</h2><p>Joined {dm(p.joined)} · {p.last ? `last active ${onText(p, m.today).replace("Today", "today")}` : neverIn(p).toLowerCase()}</p></div></div>
       {err && <p className="dn" role="alert">{err}</p>}
+      {p.ignored && (
+        <div className="igr"><span>Ignored {dm(p.ignored.slice(0, 10))}</span>{p.ignoreReason && <em>{p.ignoreReason}</em>}<button type="button" disabled={busy} onClick={() => run("unignore")}>Stop ignoring</button></div>
+      )}
       {p.why === "Suspicious" && (
         <div className="bx actn"><h4>Suspicious</h4><p>{p.suspicion}</p>
           {p.blocked ? <button type="button" className="sec" disabled={busy} onClick={() => run("unblock")}>Unblock</button>
@@ -131,12 +134,15 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: {
       ))}</div>}
       {activity && <Activity userId={p.id} door={activity} />}
       {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.channel === "email" ? " · Email" : x.channel === "ai" ? " · AI" : ""}{x.read ? " · Seen" : ""}{cameBack(x) ? ` · Back ${dm(dayOf(x.back!))}` : ""}{didIt(x) && DONE[x.step] ? ` · ${DONE[x.step].replace(/^./, (c) => c.toUpperCase())}` : ""}</em></span></div>)}</div>}
-      {!step && p.in && p.why !== "Suspicious" && (writing
+      {!step && p.in && p.why !== "Suspicious" && !p.ignored && (writing
         ? <div className="bx actn">{box}{go(OWN_WORDS)}<div className="also">{see}<button type="button" onClick={() => { setWriting(false); setLook(false); }}>Cancel</button></div></div>
         : <button type="button" className="sec" onClick={() => setWriting(true)}>Write a message</button>)}
       {noting ? <><textarea rows={3} placeholder="Note" aria-label="Note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} />{note.trim() !== (p.note ?? "") && <button type="button" className="sec" disabled={busy} onClick={() => run("note", note)}>Save note</button>}</>
         : <button type="button" className="sec" onClick={() => setNoting(true)}>Add a note</button>}
-      {p.why !== "Suspicious" && <button type="button" className="sec" disabled={busy} onClick={() => run("flag")}>Flag as suspicious</button>}
+      {!p.ignored && (ignoring
+        ? <><input aria-label="Reason" placeholder="Reason" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /><button type="button" className="go" disabled={busy} onClick={() => { setIgnoring(false); run("ignore", reason); }}>Ignore {p.label}</button><button type="button" className="sec" onClick={() => setIgnoring(false)}>Cancel</button></>
+        : <button type="button" className="sec" disabled={busy} onClick={() => setIgnoring(true)}>Ignore</button>)}
+      {p.why !== "Suspicious" && !p.ignored && <button type="button" className="sec" disabled={busy} onClick={() => run("flag")}>Flag as suspicious</button>}
     </>
   );
 }

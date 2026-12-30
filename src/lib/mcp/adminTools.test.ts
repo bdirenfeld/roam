@@ -13,7 +13,7 @@ import { adminTools } from "./adminTools";
 import { callTool, toolList } from "./tools";
 
 const ME = ADMIN_USER_IDS[0], T = "2026-12-24", uid = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
-const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends", "admin_errors", "admin_usage"];
+const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends", "admin_errors", "admin_usage", "admin_ignore"];
 const [ANA, BO, CY, DI, EVE] = [1, 2, 3, 4, 5].map(uid);
 const plan = (n: number, owner: string, start: string, o: object = {}) => trip({ id: `${n}2222222-2222-4222-8222-222222222222`, owner, title: `Trip ${n}`, start, end: start.slice(0, 8) + "28", days: 5, filled: 1, ...o });
 
@@ -41,10 +41,10 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("who has the admin tools", () => {
-  it("the owner has all seventeen, and an app is told which ones change something", () => {
+  it("the owner has all eighteen, and an app is told which ones change something", () => {
     const mine = toolList(ME, "admin").filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(mine.map((t) => t.name).sort()).toEqual([...NAMES].sort());
-    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_note", "admin_send"]);
+    expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_ignore", "admin_note", "admin_send"]);
     expect(mine.filter((t) => t.annotations.destructiveHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_send"]);
   });
   it("nobody else is shown one, and their list is the trip tools exactly", () => {
@@ -333,5 +333,93 @@ describe("errors and visits through the connector (29 Dec 2026)", () => {
     for (const n of ["admin_errors", "admin_usage"]) expect((await raw(n, {}, ANA)).text).toBe(`Unknown tool ${n}`);
     await ask("admin_errors"); await ask("admin_usage");
     expect(s.log.filter((l) => !["read", "rpc"].includes(String(l[0])))).toEqual([]);
+  });
+});
+
+describe("ignoring people through the connector (30 Dec 2026)", () => {
+  const ignore = (id: string, reason: string | null = "test account") => { s.tables.admin_people = [...(s.tables.admin_people ?? []), { user_id: id, ignored_at: "2026-12-20T00:00:00Z", ignore_reason: reason }]; };
+  type Today = { waiting_for_an_answer: { id: string }[]; suspicious_to_decide: { id: string }[]; stuck: { step: string; people: number; messages_ready: number; first_five: { id: string }[] }[]; ignored_people: number };
+  const planOf = (t: Today) => t.stuck.find((x) => x.step === "Plan")!;
+
+  it("admin_today leaves them out of stuck, messages ready, the first five, suspicious and waiting", async () => {
+    s.tables.help_messages = [ANA, BO].map((u, i) => ({ id: `h${i}`, user_id: u, trip_id: null, from_admin: false, body: "help", created_at: "2026-12-23T10:00:00Z", read_at: null }));
+    const before = await ask("admin_today") as unknown as Today;
+    expect([planOf(before).people, planOf(before).messages_ready, planOf(before).first_five.map((p) => p.id).sort(), before.waiting_for_an_answer.map((w) => w.id).sort(), before.ignored_people]).toEqual([2, 2, [ANA, BO], [ANA, BO], 0]);
+    ignore(ANA);
+    s.snapshot!.people.push({ ...s.snapshot!.people[1], id: uid(7), name: "fuckai", email: "x@example.com" }); ignore(uid(7));
+    const t = await ask("admin_today") as unknown as Today;
+    expect([planOf(t).people, planOf(t).messages_ready, planOf(t).first_five.map((p) => p.id), t.waiting_for_an_answer.map((w) => w.id), t.suspicious_to_decide, t.ignored_people]).toEqual([1, 1, [BO], [BO], [], 2]);
+  });
+  it("a draft or a send never includes them: not by step, and named they come back in cannot as ignored", async () => {
+    ignore(ANA);
+    const step = await ask("admin_draft", { step: "Plan" }) as unknown as { messages: { id: string }[]; cannot: unknown[] };
+    expect([step.messages.map((x) => x.id), step.cannot]).toEqual([[BO], []]);
+    const named = await ask("admin_draft", { people: ["Ana Silva", "Bo Lund"] }) as unknown as { messages: { id: string }[]; cannot: { id: string; why_not: string }[] };
+    expect([named.messages.map((x) => x.id), named.cannot.map((x) => [x.id, x.why_not])]).toEqual([[BO], [[ANA, "ignored"]]]);
+    const own = await ask("admin_send", { people: ["Ana Silva"], message: "Hello Ana" });
+    expect([own.sent, (own.cannot as { why_not: string }[])[0].why_not, own.confirm]).toEqual([false, "ignored", undefined]);
+    for (const by of ["email", "ai"]) expect(((await ask("admin_draft", { people: ["Ana Silva"], by })).cannot as { why_not: string }[])[0].why_not).toBe("ignored");
+    const pre = await ask("admin_send", { step: "Plan" }), done = await ask("admin_send", { step: "Plan", confirm: pre.confirm });
+    expect([(pre.would_send as { id: string }[]).map((x) => x.id), done.sent, (done.to as { id: string }[]).map((x) => x.id)]).toEqual([[BO], true, [BO]]);
+    expect((s.tables.admin_messages ?? []).map((r) => r.user_id)).toEqual([BO]);
+  });
+  it("ignored after the preview, before the yes: nothing goes to them", async () => {
+    const pre = await ask("admin_send", { people: ["Ana Silva"] });
+    ignore(ANA);
+    const again = await ask("admin_send", { people: ["Ana Silva"], confirm: pre.confirm });
+    expect([again.sent, s.tables.admin_messages ?? []]).toEqual([false, []]);
+  });
+  it("Autopilot's list has nobody ignored", async () => {
+    const all = (o: Out) => (o.would_write_next_run as { people: number }[]).reduce((n, x) => n + x.people, 0), before = all(await ask("admin_autopilot"));
+    for (const p of s.snapshot!.people) if (p.id !== ME) ignore(p.id);
+    const after = await ask("admin_autopilot") as Out & { people: Record<string, number> };
+    expect([before > 0, all(after), after.people.Stuck]).toEqual([true, 0, 0]);
+  });
+  it("admin_people leaves them out unless asked for the Ignored list; admin_person says so and keeps the note", async () => {
+    s.snapshot!.people.find((p) => p.id === ANA)!.note = "IGNORE: test"; ignore(ANA, "family");
+    const every = await ask("admin_people") as unknown as { total: number; people: { id: string }[]; ignored_people: number };
+    expect([every.people.some((p) => p.id === ANA), every.total, every.ignored_people]).toEqual([false, 4, 1]);
+    for (const list of ["Plan", "On a trip now", "New sign-ups"]) expect(((await ask("admin_people", { list })).people as { id: string }[]).some((p) => p.id === ANA)).toBe(false);
+    const ig = await ask("admin_people", { list: "Ignored" }) as unknown as { people: { id: string; ignored: boolean; ignore_reason: string }[] };
+    expect(ig.people.map((p) => [p.id, p.ignored, p.ignore_reason])).toEqual([[ANA, true, "family"]]);
+    const one = await ask("admin_person", { person: "Ana Silva" });
+    expect([one.ignored, one.ignore_reason, one.ignored_since, one.stuck_at, one.note, one.where_they_are]).toEqual([true, "family", "2026-12-20T00:00:00Z", null, "IGNORE: test", "Ignored: family"]);
+    expect((await ask("admin_person", { person: "Bo Lund" })).ignored).toBe(false);
+  });
+  it("numbers, trends, stuck and usage leave them out and say how many; money they paid still counts", async () => {
+    const was = await ask("admin_numbers", { dates: "all time" }) as unknown as { numbers: { what: string; now: number }[]; revenue: { now: string } };
+    ignore(ANA);
+    s.tables.app_visits = [ANA, BO].map((u) => ({ user_id: u, started_at: "2026-12-22T15:00:00Z", last_at: "2026-12-22T15:10:00Z", screens: { day: 1 } }));
+    const n = await ask("admin_numbers", { dates: "all time" }) as unknown as { numbers: { what: string; now: number }[]; revenue: { now: string }; ignored_people: number; people_in_roam: number; stuck_now: { step: string; people: number }[] };
+    const of = (o: typeof was, k: string) => o.numbers.find((x) => x.what === k)!.now;
+    expect([of(n, "New sign-ups"), of(n, "Active users"), n.revenue.now, n.ignored_people, n.people_in_roam, n.stuck_now.find((x) => x.step === "Plan")!.people]).toEqual([of(was, "New sign-ups") - 1, of(was, "Active users") - 1, was.revenue.now, 1, 5, 1]);
+    const tr = await ask("admin_trends", { weeks: 52 }) as unknown as { by_signup_week: { signed_up: number }[]; ignored_people: number };
+    expect([tr.by_signup_week.reduce((x, w) => x + w.signed_up, 0), tr.ignored_people]).toEqual([4, 1]);
+    expect(names((await ask("admin_stuck", { step: "Plan" })).people)).toEqual(["Bo Lund"]);
+    const u = await ask("admin_usage") as unknown as { visits: number; all_visits_recorded: number; ignored_people: number };
+    expect([u.visits, u.all_visits_recorded, u.ignored_people]).toEqual([1, 2, 1]);
+  });
+  it("admin_ignore changes nothing until the code comes back, then ignores; unignore puts them back as they were", async () => {
+    const pre = await ask("admin_ignore", { people: ["Ana Silva"], reason: "test account" });
+    expect([pre.changed, pre.action, pre.reason, names(pre.would_change), typeof pre.confirm, writes(s)]).toEqual([false, "ignore", "test account", ["Ana Silva"], "string", []]);
+    const wrong = await ask("admin_ignore", { people: ["Ana Silva"], reason: "family", confirm: pre.confirm });
+    expect([wrong.changed, typeof wrong.fresh_preview, writes(s)]).toEqual([false, "string", []]);
+    const done = await ask("admin_ignore", { people: ["Ana Silva"], reason: "test account", confirm: pre.confirm });
+    expect([done.changed, names(done.done)]).toEqual([true, ["Ana Silva"]]);
+    expect(writes(s)).toEqual([["upsert", "admin_people", expect.objectContaining({ user_id: ANA, ignored_at: expect.any(String), ignore_reason: "test account" })]]);
+    expect(planOf(await ask("admin_today") as unknown as Today).first_five.map((p) => p.id)).toEqual([BO]);
+    expect(await ask("admin_ignore", { people: ["Ana Silva"] })).toMatchObject({ changed: false, already_done: [{ id: ANA }] });
+    const back = await ask("admin_ignore", { people: ["Ana Silva"], action: "unignore" }), undone = await ask("admin_ignore", { people: ["Ana Silva"], action: "unignore", confirm: back.confirm });
+    expect([back.changed, undone.changed, writes(s)[1][2]]).toEqual([false, true, expect.objectContaining({ user_id: ANA, ignored_at: null, ignore_reason: null })]);
+    // The made-up database only adds rows; the real one replaces the person's row.
+    s.tables.admin_people = [];
+    const t = await ask("admin_today") as unknown as Today;
+    expect([planOf(t).messages_ready, planOf(t).first_five.map((p) => p.id).sort()]).toEqual([2, [ANA, BO]]);
+    expect(((await ask("admin_draft", { people: ["Ana Silva"] })).messages as { id: string }[]).map((x) => x.id)).toEqual([ANA]);
+  });
+  it("admin_ignore refuses a bad action, too many people and a long reason, and nobody else has it", async () => {
+    for (const bad of [{ people: ["Ana Silva"], action: "block" }, { people: [] }, { people: ["Ana Silva"], reason: "x".repeat(201) }]) expect((await raw("admin_ignore", bad)).isError).toBe(true);
+    expect(await raw("admin_ignore", { people: ["Bo Lund"] }, ANA)).toEqual({ text: "Unknown tool admin_ignore", isError: true });
+    expect(writes(s)).toEqual([]);
   });
 });

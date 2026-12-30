@@ -323,3 +323,8 @@ html:has(.adm),html:has(.adm) body{overscroll-behavior-y:none}
 .adm .ac-faults li{padding:8px 0;border-bottom:1px solid var(--line)}.adm .ac-faults li:last-child{border-bottom:0}
 .adm .ac-faults span{display:block;font-size:13px;color:rgba(26,26,46,.62)}.adm .ac-faults code{display:block;font-size:12.5px;white-space:pre-wrap;word-break:break-word;margin-top:2px}
 @media(max-width:520px){.adm .ac-items,.adm .ac-wait{margin-left:14px}}
+.adm em.ig{display:inline-block;margin-left:8px;padding:1px 7px;border:1px solid rgba(26,26,46,.18);border-radius:10px;font-style:normal;font-size:11px;font-weight:500;line-height:16px;color:rgba(26,26,46,.62);vertical-align:middle;white-space:nowrap}
+.adm .igr{display:flex;align-items:baseline;gap:8px;margin:6px 0 12px;padding:9px 14px;border:1px solid rgba(26,26,46,.12);border-radius:12px;font-size:14px}
+.adm .igr span{font-weight:500;white-space:nowrap}
+.adm .igr em{flex:1;min-width:0;font-style:normal;color:rgba(26,26,46,.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adm .igr button{margin-left:auto;padding:0;border:0;background:none;font:inherit;font-size:13px;color:#B0541F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;cursor:pointer}

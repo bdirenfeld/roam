@@ -6,6 +6,7 @@ import { STOPS } from "./model";
 
 const FOREVER = "876000h";
 export const NOTE_MOST = 2000;
+export const REASON_MOST = 200;
 export type Decided = { saved: true } | { error: string; status: number };
 
 export async function decide(db: ReturnType<typeof createAdminClient>, id: unknown, action: unknown, value?: unknown): Promise<Decided> {
@@ -21,6 +22,9 @@ export async function decide(db: ReturnType<typeof createAdminClient>, id: unkno
       if (!(STOPS as readonly unknown[]).includes(value)) return { error: "Not found", status: 404 };
       set = { skipped_step: value as string, skipped_at: now }; break;
     case "unskip": set = { skipped_step: null, skipped_at: null }; break;
+    // Ignored (30 Dec 2026): a test account or family. They keep using Roam; Roam stops counting them and never writes to them.
+    case "ignore": set = { ignored_at: now, ignore_reason: typeof value === "string" && value.trim() ? value.trim().slice(0, REASON_MOST) : null }; break;
+    case "unignore": set = { ignored_at: null, ignore_reason: null }; break;
     case "block": case "unblock": {
       const on = action === "block";
       const { error } = await db.auth.admin.updateUserById(id, { ban_duration: on ? FOREVER : "none" });

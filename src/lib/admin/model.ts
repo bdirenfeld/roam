@@ -18,6 +18,8 @@ export interface SnapPerson {
   /** They pressed "Stop emails from Roam" (lib/admin/stop). */
   noEmail?: boolean;
   /** When they pressed Stop emails, and when an email to them bounced (lib/admin/stop). */ stoppedOn?: string | null; bouncedOn?: string | null;
+  /** Ignored since (migration 049): a test account, family, the owner's other account. Left out of every stuck list, count and message until it is cleared. */
+  ignored?: string | null; ignoreReason?: string | null;
 }
 export interface SnapTrip {
   id: string; owner: string; title: string | null; place: string | null; start: string | null; end: string | null; made: string; cover: string | null; party: number | null;
@@ -46,7 +48,7 @@ export interface Snapshot {
 /** One each, in the order people use Roam. */
 export const STOPS = ["Sign in", "First trip", "Plan", "Next trip"] as const;
 export type Stop = (typeof STOPS)[number];
-export type Why = Stop | "Suspicious" | "Guests" | "Doing well";
+export type Why = Stop | "Suspicious" | "Guests" | "Doing well" | "Ignored";
 export const STEPS = ["Signed up", "Sign in", "First trip", "Plan", "Travel", "Next trip"] as const;
 export type Phase = "Away now" | "Upcoming" | "Past" | "No dates";
 
@@ -130,6 +132,8 @@ function whyOf(p: Person, today: string): { why: Why; main: Trip | null } {
   const ahead = live.filter((t) => t.phase !== "Past").sort((a, b) => (a.start ?? "9999").localeCompare(b.start ?? "9999"));
   const done = p.trips.filter((t) => t.phase === "Past").sort((a, b) => (b.end ?? "").localeCompare(a.end ?? ""));
   const main = ahead[0] ?? done[0] ?? p.trips[0] ?? null;
+  // Ignored comes first: nothing else is asked of them.
+  if (p.ignored) return { why: "Ignored", main };
   if (p.suspicion) return { why: "Suspicious", main };
   if (!p.in) return { why: "Sign in", main };
   if (!p.trips.length) return { why: p.guestOn ? "Guests" : "First trip", main };
@@ -184,10 +188,10 @@ export function buildModel(s: Snapshot, today: string, leaveOut: readonly string
     who.trips.push(trip); trips.push(trip);
   }
   for (const x of s.messages) byId.get(x.user)?.messages.push(x);
-  for (const r of s.replies) { const p = byId.get(r.user); if (p && r.at > (p.repliesDone ?? "")) p.wrote = true; }
+  for (const r of s.replies) { const p = byId.get(r.user); if (p && !p.ignored && r.at > (p.repliesDone ?? "")) p.wrote = true; }
   for (const a of s.alerts ?? []) {
     const p = byId.get(a.user), t = p?.trips.find((x) => x.id === a.trip);
-    if (p && t && !p.suspicion && !t.archived && (t.phase === "Upcoming" || t.phase === "Away now")) p.alerts.push({ ...a, name: t.name });
+    if (p && t && !p.suspicion && !p.ignored && !t.archived && (t.phase === "Upcoming" || t.phase === "Away now")) p.alerts.push({ ...a, name: t.name });
   }
   const awayOn = (t: SnapTrip | undefined) => (t && !t.archived && t.title !== SAMPLE_TITLE && phaseOf(t, today) === "Away now" ? t : null);
   for (const g of s.guests) { const p = byId.get(g.user); if (p) p.now = awayOn(titles.get(g.trip)) ?? p.now; }
@@ -232,7 +236,8 @@ function workOut(m: Model, per: string, who: Who, viewed: string): Numbers {
   const [a, b] = span(per), [va, vb] = span(viewed), during = (d: string) => d >= a && d <= b;
   const ok = (p: Person | undefined) => !!p && (who === "New sign-ups" ? p.joined >= va && p.joined <= vb : matches(p, who, viewed));
   const sales = m.sales.filter((s) => during(s.on) && ok(m.byId.get(s.user)));
-  const joined = m.people.filter((p) => during(p.joined) && p.why !== "Suspicious" && ok(p));
+  // Ignored people are not customers: they count in no sign-up, usage or came-back number. What they paid still counts as money.
+  const joined = m.people.filter((p) => during(p.joined) && p.why !== "Suspicious" && p.why !== "Ignored" && ok(p));
   const placed = joined.filter((p) => p.trips.some((t) => t.planned + t.saved > 0));
   const inPeriod = new Set(monthsIn(per));
   return {
@@ -240,7 +245,7 @@ function workOut(m: Model, per: string, who: Who, viewed: string): Numbers {
     costs: Math.round(m.costs.filter((c) => inPeriod.has(c.month.slice(0, 7))).reduce((x, c) => x + c.amount * shareOf(per, c.month.slice(0, 7), m.today), 0)
       + m.sales.filter((s) => during(s.on)).reduce((x, s) => x + stripeCut(s.amount), 0)),
     sales, joined, placed,
-    used: m.people.filter((p) => ok(p) && p.active.some(during)),
+    used: m.people.filter((p) => ok(p) && p.why !== "Ignored" && p.active.some(during)),
     // Came back = planned on a second day. The best users do; most people stop after one (24 Dec 2026).
     back: placed.filter((p) => p.worked.length > 1),
     customers: Array.from(new Set(sales.map((s) => s.user))).map((id) => m.byId.get(id)!),
@@ -268,6 +273,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 export function stateOf(p: Person): { text: string; act: boolean } {
   const t = p.main;
   switch (p.why) {
+    case "Ignored": return { text: p.ignoreReason ? `Ignored: ${p.ignoreReason}` : "Ignored", act: false };
     case "Suspicious": return { text: p.suspicion!, act: !p.blocked };
     case "Sign in": return { text: neverIn(p), act: true };
     case "First trip": return { text: t ? "Nothing in it yet" : p.sample ? "Only the sample trip" : "No trip yet", act: true };
@@ -314,8 +320,10 @@ export function nextStep(p: Person, today: string, wording: Wording = wordingFor
 export const ready = (p: Person, today: string): boolean => p.in && !p.skip && !p.messaged && !!nextStep(p, today);
 
 /** The lists on People. */
+export const IGNORED = "Ignored";
+/** Ignored people are on their own list and no other. */
 export const inList = (p: Person, list: string, today: string): boolean =>
-  list === "Everyone" || (list === WARNING ? p.alerts.length > 0 : list === "New sign-ups" ? daysBetween(p.joined, today) <= 30 : list === "Paying" ? p.paid : p.why === list);
+  list === IGNORED ? !!p.ignored : p.ignored ? false : list === "Everyone" || (list === WARNING ? p.alerts.length > 0 : list === "New sign-ups" ? daysBetween(p.joined, today) <= 30 : list === "Paying" ? p.paid : p.why === list);
 
 /** The lists on Trips. */
 export const TRIP_LISTS = ["Needs help", "Away now", "Upcoming", "No dates", "Past", "Archived", "All"] as const;

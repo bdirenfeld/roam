@@ -12,7 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADMIN_USER_IDS, isAdmin } from "@/lib/adminView";
 import { cleanBody, type Conversation } from "@/lib/help/message";
 import { loadAdmin, type AdminData } from "@/lib/admin/load";
-import { STEPS, STOPS, WHO, awayIn, buildModel, change, inList, matches, neverIn, nextStep, numbers, ready, stageOf, stateOf, stripeCut, type Model, type Person, type SnapMessage, type Trip, type Who } from "@/lib/admin/model";
+import { IGNORED, STEPS, STOPS, WHO, awayIn, buildModel, change, inList, matches, neverIn, nextStep, numbers, ready, stageOf, stateOf, stripeCut, type Model, type Person, type SnapMessage, type Trip, type Who } from "@/lib/admin/model";
 import { MOST, METRICS, approvable, exact, metric, nextText, onText, peopleOrder, planText, waysTo, type By, type Metric } from "@/lib/admin/shown";
 import { before, daysBetween, monthEnd, monthsIn, periodName, presets, span, within } from "@/lib/admin/period";
 import { addressOf, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
@@ -25,7 +25,7 @@ import { MAILBOX_MISSING } from "@/lib/admin/load";
 import { DONE, cameBack, didIt } from "@/lib/admin/results";
 import { OWN } from "@/lib/admin/wording";
 import { sourceName } from "@/lib/signin/source";
-import { NOTE_MOST, decide } from "@/lib/admin/decide";
+import { NOTE_MOST, REASON_MOST, decide } from "@/lib/admin/decide";
 import { tripPlan } from "@/lib/admin/tripPlan";
 import { activityDays } from "@/lib/admin/activity";
 import { ERROR_DAYS, loadActivity, loadChangesFor, loadErrors, loadVisits } from "@/lib/admin/activityLoad";
@@ -68,7 +68,10 @@ const PERSON = { type: "string", description: "Their id, email or name" };
 const PEOPLE = { type: "array", items: { type: "string" }, description: "Ids, emails or names, one each" };
 const DATES = { type: "string", description: "'this month' (the default), 'last month', 'last 3 months', 'this year', 'all time', a month as 2026-12, a year as 2026, or two days as 2026-12-01..2026-12-24" };
 const WHOM = { type: "string", enum: [...WHO], description: "Everyone (the default), New sign-ups (joined in these dates), Paying or Free" };
-const LISTS = ["Everyone", "New sign-ups", "Paying", ...STOPS, "Suspicious", "Guests", "Doing well", "Replied", "On a trip now"] as const;
+const LISTS = ["Everyone", "New sign-ups", "Paying", ...STOPS, "Suspicious", "Guests", "Doing well", "Replied", "On a trip now", IGNORED] as const;
+/** Said wherever ignored people are left out of a count. */
+const LEFT_OUT = "Ignored people (test accounts, family) are left out of every count and list here. What they paid still counts as money.";
+const ignoredCount = (m: Model) => m.people.filter((p) => p.ignored).length;
 const BYS: By[] = ["app", "email", "ai"];
 const BY_NAME: Record<By, string> = { app: "in Roam", email: "by email", ai: "through the AI they connected" };
 
@@ -140,6 +143,7 @@ const talkOut = (m: Model, c: Conversation) => {
 };
 const row = (m: Model, p: Person) => ({
   ...brief(p), stage: stageOf(p), needs_attention: needsAttention(p, m.today), where_they_are: stateOf(p).text, stuck_at: nextStep(p, m.today) ? p.why : null, because: nextStep(p, m.today)?.because ?? null, next_step: nextText(p, m.today),
+  ignored: !!p.ignored, ignore_reason: p.ignored ? p.ignoreReason ?? null : null,
   trip: p.main?.name ?? null, leaves: p.main?.start ?? null, last_on: onText(p, m.today), joined: p.joined, came_from: p.source ? sourceName(p.source) : null, paid: p.paid, lives: livesLine(p.lives) || null,
 });
 const tripRow = (t: Trip, today: string) => ({ id: t.id, name: t.name, place: t.place, start: t.start, end: t.end, when: awayIn(t, today), days: t.days, days_planned: t.filled, archived: t.archived });
@@ -167,6 +171,7 @@ interface Out { p: Person; step: string; body: string; subject: string | null; /
 /** The message for one person, or why they can't have one: what the screen would offer, and nobody who is on a trip. */
 function offer(p: Person, by: By, today: string, own: { body: string | null; subject: string | null }): Out | string {
   const step = nextStep(p, today);
+  if (p.ignored) return "ignored";
   if (p.blocked) return "Blocked";
   if (p.why === "Suspicious") return `Suspicious (${p.suspicion}): decide that first`;
   if (p.now) return "On a trip now";
@@ -215,11 +220,12 @@ const TOOLS: AdminTool[] = [
       const { all, m } = await open(c);
       return {
         today: m.today,
-        waiting_for_an_answer: all.missing.includes("who is waiting for an answer") ? null : all.waiting.map((x) => talkOut(m, x)),
+        waiting_for_an_answer: all.missing.includes("who is waiting for an answer") ? null : all.waiting.filter((x) => !m.byId.get(x.userId)?.ignored).map((x) => talkOut(m, x)),
         suspicious_to_decide: m.people.filter((p) => p.why === "Suspicious" && !p.blocked).map((p) => ({ ...brief(p), why: p.suspicion })),
         stuck: STOPS.map((k) => { const at = m.people.filter((p) => p.why === k).sort(peopleOrder(k)); return { step: k, people: at.length, messages_ready: at.filter((p) => ready(p, m.today)).length, first_five: at.filter((p) => !p.skip && !p.messaged).slice(0, 5).map((p) => row(m, p)) }; }),
         emails_waiting: emailsIn(all, m)?.filter((x) => x.waiting) ?? null,
-        on_a_trip_now: m.people.filter((p) => p.now).length,
+        on_a_trip_now: m.people.filter((p) => p.now && !p.ignored).length,
+        ignored_people: ignoredCount(m), ignored_means: LEFT_OUT,
         ...foot(all, [NOT_RECORDED.help, NOT_RECORDED.email]),
       };
     },
@@ -240,6 +246,7 @@ const TOOLS: AdminTool[] = [
         how_far_new_people_got: STEPS.map((t, i) => ({ step: t, people: joined.filter((p) => p.reached >= i).length })),
         stuck_now: STOPS.map((t) => ({ step: t, people: m.people.filter((p) => p.why === t && matches(p, who, per)).length })),
         what_people_buy: bought(m, per, who),
+        people_in_roam: m.people.length, ignored_people: ignoredCount(m), ignored_means: LEFT_OUT,
         ...(show ? { behind: { what: show, count: list.length, people: list.slice(0, 100).map(([p, x]) => ({ ...brief(p), detail: x })) } } : {}),
         ...foot(all, [NOT_RECORDED.source, NOT_RECORDED.opens]),
       };
@@ -251,7 +258,7 @@ const TOOLS: AdminTool[] = [
     run: async (c, a) => {
       const { all, m } = await open(c), p = find(m, text(a, "person") ?? ""), talk = all.waiting.filter((x) => x.userId === p.id);
       return {
-        ...row(m, p), next_step_detail: nextStep(p, m.today)?.do ?? null, suspicious: p.suspicion, blocked: !!p.blocked, note: p.note,
+        ...row(m, p), next_step_detail: nextStep(p, m.today)?.do ?? null, suspicious: p.suspicion, blocked: !!p.blocked, note: p.note, ignored_since: p.ignored ?? null,
         on_a_trip_now: p.now ? { name: p.now.title || p.now.place, until: p.now.end } : null, guest_on: p.guestOn, ai_connected: p.ai, address: addressOf(p.lives) || null, passport: p.lives?.passport || null, errors_in_30_days: p.errors,
         trips: p.trips.map((t) => tripRow(t, m.today)),
         payments: m.sales.filter((s) => s.user === p.id).map((s) => ({ on: s.on, what: planText(s.plan), amount: exact(s.amount) })),
@@ -264,7 +271,7 @@ const TOOLS: AdminTool[] = [
     },
   },
   {
-    name: "admin_people", description: "Roam's owner only. A list of people, as the People screen has it: everyone at a step (Plan comes soonest trip first), new sign-ups, paying, suspicious, on a trip now, or Replied for who wrote in and needs an answer. Search and filter by where they live or their passport.",
+    name: "admin_people", description: "Roam's owner only. A list of people, as the People screen has it: everyone at a step (Plan comes soonest trip first), new sign-ups, paying, suspicious, on a trip now, or Replied for who wrote in and needs an answer. Ignored people are on the Ignored list and no other. Search and filter by where they live or their passport.",
     annotations: READ, inputSchema: S({
       list: { type: "string", enum: [...LISTS], description: "Everyone is the default" }, search: { type: "string", description: "In their name, email, address or trip names" },
       country: { type: "string" }, region: { type: "string", description: "Province or state" }, city: { type: "string", description: "As 'Toronto, Ontario'" }, passport: { type: "string", description: "Country" },
@@ -278,10 +285,10 @@ const TOOLS: AdminTool[] = [
       if (list === "Replied") {
         if (all.missing.includes("who is waiting for an answer")) throw new ToolError("Couldn't load who is waiting for an answer. Try again.");
         const narrow = !!q || Object.values(picks).some(Boolean);
-        return { ...out(all.waiting.filter((x) => { const p = m.byId.get(x.userId); return p ? fits(p) : !narrow; }), (x) => talkOut(m, x)), ...foot(all, [NOT_RECORDED.help, NOT_RECORDED.email]) };
+        return { ...out(all.waiting.filter((x) => { const p = m.byId.get(x.userId); return p ? !p.ignored && fits(p) : !narrow; }), (x) => talkOut(m, x)), ...foot(all, [NOT_RECORDED.help, NOT_RECORDED.email]) };
       }
-      const rows = m.people.filter((p) => (list === "On a trip now" ? !!p.now : inList(p, list, m.today)) && fits(p)).sort(peopleOrder(list));
-      return { ...out(rows, (p) => ({ ...row(m, p), ...(p.why === "Suspicious" ? { suspicious: p.suspicion } : {}) })), ...foot(all, [NOT_RECORDED.opens]) };
+      const rows = m.people.filter((p) => (list === "On a trip now" ? !!p.now && !p.ignored : inList(p, list, m.today)) && fits(p)).sort(peopleOrder(list));
+      return { ...out(rows, (p) => ({ ...row(m, p), ...(p.why === "Suspicious" ? { suspicious: p.suspicion } : {}) })), ignored_people: ignoredCount(m), ...foot(all, [NOT_RECORDED.opens]) };
     },
   },
   {
@@ -332,7 +339,7 @@ const TOOLS: AdminTool[] = [
       const done = by === "email" ? await sendEmail(c.db, c.userId, list[0]) : await sendNotes(c.db, list, by);
       if ("error" in done) throw failed(done);
       const went = new Set(done.sent), got = to.filter((_, i) => went.has(list[i].id)), not = to.filter((_, i) => !went.has(list[i].id));
-      return { sent: true, by: BY_NAME[by], count: got.length, to: got.map((o) => brief(o.p)), not_sent: [...not.map((o) => ({ ...brief(o.p), why_not: "Blocked or messaged a moment ago" })), ...cannot], about: TYPED };
+      return { sent: true, by: BY_NAME[by], count: got.length, to: got.map((o) => brief(o.p)), not_sent: [...not.map((o) => ({ ...brief(o.p), why_not: "Blocked, ignored or messaged a moment ago" })), ...cannot], about: TYPED };
     },
   },
   {
@@ -372,6 +379,28 @@ const TOOLS: AdminTool[] = [
     },
   },
   {
+    name: "admin_ignore", description: "Roam's owner only. Ignores people, or stops ignoring them: for test accounts, family and the owner's other accounts. An ignored person keeps using Roam as before; Roam leaves them out of every stuck list, count and number and never writes to them, by hand, by Approve all or by Autopilot. Their note is untouched. The first call changes nothing: it returns exactly who, and a confirm code. Show the owner the names and get a yes first; only then call again with the same settings and the code.",
+    annotations: { readOnlyHint: false, destructiveHint: false }, inputSchema: S({ people: PEOPLE, action: { type: "string", enum: ["ignore", "unignore"], description: "ignore unless given" }, reason: { type: "string", description: `Why, for ignore only: 'test account', 'family'. ${REASON_MOST} characters at most.` }, confirm: { type: "string", description: "The code from the preview, only after the owner said yes to it" } }, ["people"]),
+    run: async (c, a) => {
+      const action = text(a, "action") ?? "ignore", on = action === "ignore", code = text(a, "confirm"), names = texts(a, "people"), reason = on ? text(a, "reason") : null;
+      if (action !== "ignore" && action !== "unignore") throw new ToolError("action is ignore or unignore");
+      if (!names.length || names.length > 20) throw new ToolError("Give 1 to 20 people.");
+      if (reason && reason.length > REASON_MOST) throw new ToolError(`reason can be ${REASON_MOST} characters at most`);
+      const { all, m } = await open(c), ps = findAll(m, names), to = ps.filter((p) => !!p.ignored !== on), already = ps.filter((p) => !!p.ignored === on).map(brief);
+      if (!to.length) return { changed: false, already_done: already, ...foot(all) };
+      const what = [action, c.userId, reason, to.map((p) => [p.id, p.label, p.email])];
+      if (!code || !confirms(code, what)) {
+        return { changed: false, ...(code ? { fresh_preview: "Nothing was changed. That code is for something else, or too old. This is the new preview." } : {}), action, ...(on ? { reason } : {}),
+          would_change: to.map((p) => ({ ...brief(p), stuck_at: nextStep(p, m.today) ? p.why : null, paid: p.paid, trips: p.trips.length, last_on: onText(p, m.today), note: p.note })), already_done: already,
+          what_happens: on ? "They keep using Roam as before. Roam stops counting them and never writes to them, by hand or by Autopilot. Their note stays. You can undo this." : "They are counted again, and can be stuck and written to like anyone else.",
+          confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: AGAIN, ...foot(all) };
+      }
+      const done: object[] = [], failures: object[] = [];
+      for (const p of to) { const r = await decide(c.db, p.id, action, reason ?? undefined); if ("error" in r) failures.push({ ...brief(p), problem: r.error }); else done.push(brief(p)); }
+      return { changed: done.length > 0, action, ...(on ? { reason } : {}), done, ...(failures.length ? { failed: failures } : {}), already_done: already, about: TYPED };
+    },
+  },
+  {
     name: "admin_autopilot", description: "Roam's owner only. Autopilot is one switch: on, Roam writes by itself once a day to everyone who is stuck, the way most likely to reach them, once each. With no settings this only reads: whether it is on, why it last stopped itself, who it would write to, leave alone and never write to, and any message it has paused. To switch it, the first call changes nothing and returns a confirm code; show the owner what would go out and get a yes first.",
     annotations: { readOnlyHint: false, destructiveHint: true }, inputSchema: S({ on: { type: "boolean", description: "true switches it on, false off. Leave out to only read." }, confirm: { type: "string", description: "The code from the preview, only after the owner said yes to it" } }),
     run: async (c, a) => {
@@ -399,7 +428,7 @@ const TOOLS: AdminTool[] = [
     run: async (c, a) => {
       const { all, m } = await open(c), step = text(a, "step");
       if (!step || !(STOPS as readonly string[]).includes(step)) throw new ToolError(`step is one of: ${STOPS.join(", ")}.`);
-      const everyone = m.people.filter((p) => p.why === step && !p.own && !!nextStep(p, m.today)), ps = everyone.slice(0, MOST);
+      const everyone = m.people.filter((p) => p.why === step && !p.own && !p.ignored && !!nextStep(p, m.today)), ps = everyone.slice(0, MOST);
       const [changes, seen] = await Promise.all([loadChangesFor(c.db, ps.map((p) => p.id)), loadVisits(c.db, ps.map((p) => p.id))]);
       const rows = ps.map((p) => ({ p, did: changes ? did(changes.get(p.id) ?? []) : null }));
       return {
@@ -415,11 +444,11 @@ const TOOLS: AdminTool[] = [
     },
   },
   {
-    name: "admin_trends", description: "Roam's owner only. Each week's new sign-ups, newest first, and how far they got: signed in, made a trip, planned something, planned on two days, came back a week or more later, paid. For seeing whether fewer people are dropping off over time. A week less than two weeks old has no came-back number yet. The owner's own and family accounts are left out. Read only.",
+    name: "admin_trends", description: "Roam's owner only. Each week's new sign-ups, newest first, and how far they got: signed in, made a trip, planned something, planned on two days, came back a week or more later, paid. For seeing whether fewer people are dropping off over time. A week less than two weeks old has no came-back number yet. The owner's own and family accounts, and anyone ignored, are left out; ignored_people says how many. Read only.",
     annotations: READ, inputSchema: S({ weeks: { type: "number", description: "How many weeks back, 1 to 52. 12 unless given." } }),
     run: async (c, a) => {
       const { all, m } = await open(c), asked = Number(a.weeks), weeks = Number.isFinite(asked) && asked >= 1 ? Math.min(52, Math.floor(asked)) : 12;
-      return { weeks, by_signup_week: cohorts(m.people.filter((p) => !p.own), m.today, weeks), ...foot(all, [NOT_RECORDED.opens]) };
+      return { weeks, by_signup_week: cohorts(m.people.filter((p) => !p.own && !p.ignored), m.today, weeks), ignored_people: ignoredCount(m), ignored_means: LEFT_OUT, ...foot(all, [NOT_RECORDED.opens]) };
     },
   },
   {
@@ -446,8 +475,8 @@ const TOOLS: AdminTool[] = [
       const rows = await loadVisits(c.db, ps ? ps.map((p) => p.id) : null, days);
       if (!rows) return { days, ...foot(all), could_not_load: [...all.missing, "visits"] };
       // The owner's own accounts and family aren't how customers use Roam.
-      const theirs = rows.filter((v) => { const p = m.byId.get(v.user); return !!p && (!!ps || !p.own); });
-      return { days, ...(ps ? { people_asked: ps.map(brief) } : {}), ...usage(theirs), ...foot(all, [NOT_RECORDED.visits]) };
+      const theirs = rows.filter((v) => { const p = m.byId.get(v.user); return !!p && (!!ps || (!p.own && !p.ignored)); });
+      return { days, ...(ps ? { people_asked: ps.map(brief) } : {}), ...usage(theirs), all_visits_recorded: rows.length, ignored_people: ignoredCount(m), ignored_means: ps ? "The people asked for are counted whether ignored or not." : LEFT_OUT, ...foot(all, [NOT_RECORDED.visits]) };
     },
   },
   {

@@ -4,7 +4,7 @@ import type { Stopped } from "@/lib/admin/autopilot";
 import type { LastRun } from "@/lib/admin/kinds";
 import "./admin.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { STAGES, STOPS, TRIP_LISTS, WHO, buildModel, inList, stageOf, tripInList, type Person, type PersonAlert, type Snapshot, type Trip, type Who } from "@/lib/admin/model";
+import { IGNORED, STAGES, STOPS, TRIP_LISTS, WHO, buildModel, inList, stageOf, tripInList, type Person, type PersonAlert, type Snapshot, type Trip, type Who } from "@/lib/admin/model";
 import { choicesFor, pickedOn, tripShows, type TripPicks } from "@/lib/admin/tripFilter";
 import { ATTRS, attrChoices, attrsMatch, livesLine, type Picks } from "@/lib/admin/lives";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
@@ -81,12 +81,12 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   // Only what someone has filled in can be picked.
   const attrs = useMemo(() => ATTRS.map((a) => ({ a, of: attrChoices(m.people.map((p) => p.lives), a) })).filter((x) => x.of.length), [m]), anyAway = useMemo(() => m.people.some((p) => p.now), [m]);
   const sources = useMemo(() => Array.from(new Set(m.people.map((p) => p.source).filter((v): v is string => !!v))).sort((a, b) => sourceName(a).localeCompare(sourceName(b))), [m]);
-  const inPeople = useCallback((p: Person, l: string) => (l === "Reached" ? !!some?.ids.has(p.id) : isStage(l) ? stageOf(p) === l : inList(p, l, today)), [some, today]);
+  const inPeople = useCallback((p: Person, l: string) => (l === "Reached" ? !!some?.ids.has(p.id) : l === "Everyone" && lower ? true : isStage(l) ? !p.ignored && stageOf(p) === l : inList(p, l, today)), [some, today, lower]);
   /** The step a list is about: a Dashboard row's list is still that step's order, messages and results. */
   const step = list === "Reached" ? some?.step ?? list : list;
   const peopleRows = useMemo(() => people.filter((p) => inPeople(p, list)).sort(peopleOrder(step)), [people, inPeople, list, step]);
   // The buttons are the stages, everyone counted once: the same word each person's row says (28 Dec 2026).
-  const peopleLists = [...STAGES.filter((k) => k === list || m.people.some((p) => stageOf(p) === k)), ...(list === "Suspicious" || m.people.some((p) => p.why === "Suspicious") ? ["Suspicious"] : []), ...(list === WARNING || m.people.some((p) => p.alerts.length) ? [WARNING] : []), ...(some ? ["Reached"] : []), "Everyone"];
+  const peopleLists = [...STAGES.filter((k) => k === list || m.people.some((p) => !p.ignored && stageOf(p) === k)), ...(list === "Suspicious" || m.people.some((p) => p.why === "Suspicious") ? ["Suspicious"] : []), ...(list === WARNING || m.people.some((p) => p.alerts.length) ? [WARNING] : []), ...(some ? ["Reached"] : []), ...(list === IGNORED || m.people.some((p) => p.ignored) ? [IGNORED] : []), "Everyone"];
 
   const base = useMemo(() => m.trips.filter((t) => (!lower || `${t.name} ${t.who.label} ${t.place ?? ""}`.toLowerCase().includes(lower))), [m, lower]);
   const tripRows = useMemo(() => base.filter((t) => tripShows(t, trips, tripPicks, today)).sort((a, b) => SORTS[sort](a, b) || a.id.localeCompare(b.id)), [base, trips, tripPicks, today, sort]);
@@ -99,7 +99,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
     const err = await post("/api/admin/person", { id: p.id, action, value });
     if (err) return err;
     const now = new Date().toISOString();
-    const set = { note: { note: value?.trim() || null }, flag: { flag: "flagged" as const }, clear: { flag: "cleared" as const }, skip: { skipped: value ?? null, skippedAt: now }, unskip: { skipped: null, skippedAt: null }, block: { blocked: now, ai: false }, unblock: { blocked: null } }[action];
+    const set = { note: { note: value?.trim() || null }, flag: { flag: "flagged" as const }, clear: { flag: "cleared" as const }, skip: { skipped: value ?? null, skippedAt: now }, unskip: { skipped: null, skippedAt: null }, block: { blocked: now, ai: false }, unblock: { blocked: null }, ignore: { ignored: now, ignoreReason: value?.trim() || null }, unignore: { ignored: null, ignoreReason: null } }[action];
     setSnap((s) => ({ ...s, people: s.people.map((x) => (x.id === p.id ? { ...x, ...set } : x)) }));
     return null;
   };

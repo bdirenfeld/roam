@@ -45,6 +45,6 @@ export const approvable = (rows: Person[], list: string, today: string): Person[
 
 export type By = "app" | "email" | "ai";
 /** How a message can reach them. Someone who never signed in can't see one inside Roam: theirs is an email, unless they asked for none. */
-export const waysTo = (p: Person): By[] => (["app", "email", "ai"] as const).filter((by) => (by === "email" ? !p.noEmail && (!!p.email || !p.in) : p.in && (by === "app" || p.ai)));
+export const waysTo = (p: Person): By[] => (p.ignored ? [] : ["app", "email", "ai"] as const).filter((by) => (by === "email" ? !p.noEmail && (!!p.email || !p.in) : p.in && (by === "app" || p.ai)));
 
 export const planText = (plan: string) => (plan === "year" ? "Year pass" : "One trip");

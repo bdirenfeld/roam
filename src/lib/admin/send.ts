@@ -19,7 +19,12 @@ type Admin = ReturnType<typeof createAdminClient>;
 export type Sent = { sent: string[] } | { error: string; status: number };
 export interface Wanted { id?: unknown; userId?: unknown; tripId?: unknown; step?: unknown; subject?: unknown; body?: unknown; wording?: unknown; alertId?: unknown }
 const no = (error: string, status: number): Sent => ({ error, status });
-const FAILED = "Couldn't send that. Try again.", HAD = "Already sent, or they're blocked. Reload the page.", GONE = "Already sent, or it no longer applies. Reload the page.";
+const FAILED = "Couldn't send that. Try again.", HAD = "Already sent, or they're blocked. Reload the page.", GONE = "Already sent, or it no longer applies. Reload the page.", IGNORED = "They're ignored. Stop ignoring them first.";
+/** The ignored among these people. Null when it can't be read: unsure never sends. */
+async function ignoredAmong(db: Admin, who: string[]): Promise<Set<string> | null> {
+  const { data, error } = await db.from("admin_people").select("user_id").in("user_id", who).not("ignored_at", "is", null);
+  return error ? null : new Set((data ?? []).map((x) => x.user_id as string));
+}
 
 /** One or a whole list. They show the next time the person opens Roam, or (`ai`) go to the AI they connected the next time it uses Roam. */
 export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Promise<Sent> {
@@ -38,11 +43,14 @@ export async function sendNotes(db: Admin, list: Wanted[], by: "app" | "ai"): Pr
     db.from("admin_messages").select("user_id, step, trip_id").in("user_id", who).in("step", Array.from(new Set(rows.map((r) => r.step)))),
     ai ? db.from("mcp_tokens").select("user_id").in("user_id", who).limit(1000) : Promise.resolve({ data: [], error: null }),
   ]);
-  if (blocked.error || before.error || linked.error) return no(FAILED, 503);
+  const quiet = await ignoredAmong(db, who);
+  if (blocked.error || before.error || linked.error || !quiet) return no(FAILED, 503);
+  // Ignored people get nothing, his own words included, by hand or by Autopilot.
+  if (who.every((id) => quiet.has(id))) return no(IGNORED, 409);
   if (ai && who.some((id) => !(linked.data ?? []).some((x) => x.user_id === id))) return no("They haven't connected an AI.", 409);
   // Two tabs, two taps, or last month: nobody gets the same nudge twice (25 Dec 2026: it used to come round every 14 days).
   const out = new Set((blocked.data ?? []).map((b) => b.user_id)), had = (r: { user_id: string; step: string; trip_id: string | null }) => (before.data ?? []).some((b) => b.user_id === r.user_id && askedBefore({ step: b.step, trip: b.trip_id }, r.step, r.trip_id));
-  const fresh = rows.filter((r) => !out.has(r.user_id) && (r.step === OWN_WORDS || !had(r)));
+  const fresh = rows.filter((r) => !out.has(r.user_id) && !quiet.has(r.user_id) && (r.step === OWN_WORDS || !had(r)));
   // The screen was out of date: say so, never "sent".
   if (!fresh.length) return no(HAD, 409);
   // Claimed first, so one warning can't go out twice.
@@ -65,7 +73,9 @@ export async function sendEmail(db: Admin, me: string, m: Wanted | null): Promis
     db.from("admin_messages").select("user_id, step, trip_id").in("user_id", [m.userId]).in("step", [m.step]),
     db.auth.admin.getUserById(m.userId),
   ]);
-  if (blocked.error || before.error || who.error) return no(FAILED, 503);
+  const quiet = await ignoredAmong(db, [m.userId]);
+  if (blocked.error || before.error || who.error || !quiet) return no(FAILED, 503);
+  if (quiet.size) return no(IGNORED, 409);
   const to = who.data.user?.email;
   if (!to) return no("They have no email address.", 409);
   // They pressed "Stop emails from Roam". Unsure is not a reason to email them.

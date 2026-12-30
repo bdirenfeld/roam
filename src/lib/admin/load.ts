@@ -62,10 +62,21 @@ async function sentFacts(db: Admin, missing: string[]): Promise<Map<string, { su
   }
 }
 
+/** Who is ignored, and why. A page at a time. */
+async function ignoredPeople(db: Admin, missing: string[]): Promise<Map<string, { at: string; reason: string | null }>> {
+  const out = new Map<string, { at: string; reason: string | null }>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from("admin_people").select("user_id, ignored_at, ignore_reason").not("ignored_at", "is", null).order("user_id").range(from, from + 999);
+    if (error) { console.error("[Roam] admin: ignored people:", error.message); missing.push("who is ignored"); }
+    for (const x of data ?? []) out.set(x.user_id, { at: x.ignored_at, reason: x.ignore_reason ?? null });
+    if (error || (data ?? []).length < 1000) return out;
+  }
+}
+
 /** Null when the snapshot itself couldn't be read. */
 export async function loadAdmin(db: Admin): Promise<AdminData | null> {
   const missing: string[] = [];
-  const [{ data, error }, help, where, ships, after, alerts, stops, facts, asked, mail] = await Promise.all([
+  const [{ data, error }, help, where, ships, after, alerts, stops, facts, asked, mail, quiet] = await Promise.all([
     db.rpc("admin_snapshot"),
     db.from("help_messages").select("id, user_id, trip_id, from_admin, body, created_at, read_at").order("created_at", { ascending: false }).limit(1000),
     lives(db, missing),
@@ -76,6 +87,7 @@ export async function loadAdmin(db: Admin): Promise<AdminData | null> {
     sentFacts(db, missing),
     db.from("trip_invites").select("id, trip_id, email, invited_by, created_at, accepted_at").order("created_at", { ascending: false }).limit(1000),
     readMailbox(),
+    ignoredPeople(db, missing),
   ]);
   if (error || !data) return null;
   if (help.error) missing.push("who is waiting for an answer");
@@ -89,7 +101,7 @@ export async function loadAdmin(db: Admin): Promise<AdminData | null> {
   for (const x of snapshot.messages) { const f = facts.get(x.id); if (f) { x.subject = f.subject; x.at = f.at; x.mail = f.mail; } }
   if (!stops) missing.push("who asked for no emails");
   // Unsure counts as asked: the Email choice goes until it can be read again.
-  for (const p of snapshot.people) { p.lives = where.get(p.id); const stop = stops?.get(p.id); p.noEmail = !stops || !!stop; p.stoppedOn = stop?.at ?? null; p.bouncedOn = stop?.bounced ?? null; }
+  for (const p of snapshot.people) { p.lives = where.get(p.id); const stop = stops?.get(p.id); p.noEmail = !stops || !!stop; p.stoppedOn = stop?.at ?? null; p.bouncedOn = stop?.bounced ?? null; const ig = quiet.get(p.id); p.ignored = ig?.at ?? null; p.ignoreReason = ig?.reason ?? null; }
   for (const t of snapshot.trips) t.ship = ships.has(t.id);
   return { snapshot, today, waiting: conversations((help.data ?? []) as HelpRow[]).filter((c) => c.waiting), missing };
 }
