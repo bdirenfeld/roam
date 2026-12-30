@@ -22,7 +22,7 @@ export function fakeDb(s: FakeDb) {
       select: () => q, order: () => q, or: () => q,
       limit: (n: number) => { rows = rows.slice(0, n); return q; }, range: (a: number, b: number) => { rows = rows.slice(a, b + 1); return q; },
       eq: (k: string, v: unknown) => keep((r) => k.includes(".") || r[k] === v), in: (k: string, v: unknown[]) => keep((r) => v.includes(r[k])),
-      is: (k: string, v: unknown) => keep((r) => (r[k] ?? null) === v), not: (k: string) => keep((r) => r[k] != null), gte: (k: string, v: string) => keep((r) => String(r[k]) >= v), gt: (k: string, v: string) => keep((r) => String(r[k]) > v),
+      is: (k: string, v: unknown) => keep((r) => (r[k] ?? null) === v), not: (k: string) => keep((r) => r[k] != null), gte: (k: string, v: string) => keep((r) => String(r[k]) >= v), lte: (k: string, v: string) => keep((r) => String(r[k]) <= v), gt: (k: string, v: string) => keep((r) => String(r[k]) > v),
       insert: (v: Row) => write("insert", v, () => { s.tables[t] = [...(s.tables[t] ?? []), v]; }),
       upsert: (v: Row | Row[]) => write("upsert", v, () => { s.tables[t] = [...(s.tables[t] ?? []), ...[v].flat()]; }),
       update: (v: Row) => write("update", v, () => {}), delete: () => write("delete", null, () => {}),

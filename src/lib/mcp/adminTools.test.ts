@@ -13,7 +13,7 @@ import { adminTools } from "./adminTools";
 import { callTool, toolList } from "./tools";
 
 const ME = ADMIN_USER_IDS[0], T = "2026-12-24", uid = (n: number) => `${n}1111111-1111-4111-8111-111111111111`;
-const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends"];
+const NAMES = ["admin_today", "admin_numbers", "admin_person", "admin_people", "admin_messages", "admin_draft", "admin_send", "admin_money", "admin_block", "admin_trip", "admin_note", "admin_autopilot", "admin_activity", "admin_stuck", "admin_trends", "admin_errors", "admin_usage"];
 const [ANA, BO, CY, DI, EVE] = [1, 2, 3, 4, 5].map(uid);
 const plan = (n: number, owner: string, start: string, o: object = {}) => trip({ id: `${n}2222222-2222-4222-8222-222222222222`, owner, title: `Trip ${n}`, start, end: start.slice(0, 8) + "28", days: 5, filled: 1, ...o });
 
@@ -41,7 +41,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 
 describe("who has the admin tools", () => {
-  it("the owner has all fifteen, and an app is told which ones change something", () => {
+  it("the owner has all seventeen, and an app is told which ones change something", () => {
     const mine = toolList(ME, "admin").filter((t) => t.name.startsWith("admin_")) as unknown as { name: string; annotations: { readOnlyHint: boolean; destructiveHint: boolean } }[];
     expect(mine.map((t) => t.name).sort()).toEqual([...NAMES].sort());
     expect(mine.filter((t) => !t.annotations.readOnlyHint).map((t) => t.name).sort()).toEqual(["admin_autopilot", "admin_block", "admin_note", "admin_send"]);
@@ -291,6 +291,47 @@ describe("what people did, for spotting where they stall (29 Dec 2026)", () => {
   it("none of the three exists for anyone else, and none writes", async () => {
     for (const n of ["admin_activity", "admin_stuck", "admin_trends"]) expect((await raw(n, { person: "Bo", step: "Plan" }, ANA)).text).toBe(`Unknown tool ${n}`);
     await ask("admin_stuck", { step: "Plan" }); await ask("admin_trends"); await ask("admin_activity", { person: "Ana Silva" });
+    expect(s.log.filter((l) => !["read", "rpc"].includes(String(l[0])))).toEqual([]);
+  });
+});
+
+describe("errors and visits through the connector (29 Dec 2026)", () => {
+  beforeEach(() => {
+    s.tables.client_errors = [
+      { user_id: ANA, at: "2026-12-22T15:00:00Z", kind: "error", message: "ChunkLoadError: Loading chunk 12 failed.", path: "/trips/12222222-2222-4222-8222-222222222222/map" },
+      { user_id: BO, at: "2026-12-23T15:00:00Z", kind: "error", message: "ChunkLoadError: Loading chunk 99 failed.", path: "/trips" },
+      { user_id: ANA, at: "2026-12-23T16:00:00Z", kind: "error", message: "TypeError: x is undefined", path: null },
+    ];
+    s.tables.app_visits = [
+      { user_id: ANA, started_at: "2026-12-22T15:00:00Z", last_at: "2026-12-22T15:12:00Z", screens: { day: 3, map: 1 } },
+      { user_id: BO, started_at: "2026-12-23T15:00:00Z", last_at: "2026-12-23T15:00:20Z", screens: { journeys: 1 } },
+      { user_id: ME, started_at: "2026-12-23T15:00:00Z", last_at: "2026-12-23T16:00:00Z", screens: { plan: 9 } },
+    ];
+  });
+  it("admin_errors groups everyone's, most people first, and names who; for one person it lists each", async () => {
+    const all = await ask("admin_errors") as { errors_logged: number; people_who_hit_one: number; groups: { error: string; times: number; people: number; who: string[] }[] };
+    expect([all.errors_logged, all.people_who_hit_one]).toEqual([3, 2]);
+    expect(all.groups.map((g) => [g.times, g.people, g.who.slice().sort()])).toEqual([[2, 2, ["Ana Silva", "Bo Lund"]], [1, 1, ["Ana Silva"]]]);
+    const one = await ask("admin_errors", { person: "Ana Silva" }) as { errors: { error: string; screen: string }[] };
+    expect(one.errors.map((e) => [e.error, e.screen])).toEqual([["ChunkLoadError: Loading chunk 12 failed.", "/trips/…/map"], ["TypeError: x is undefined", "not recorded"]]);
+    s.broken = ["client_errors"];
+    expect((await ask("admin_errors")).could_not_load).toContain("errors");
+  });
+  it("admin_usage adds up visits and screens, without the owner's own", async () => {
+    const u = await ask("admin_usage") as { visits: number; people: number; minutes: number; visits_under_a_minute: number; screens: { screen: string }[] };
+    expect([u.visits, u.people, u.minutes, u.visits_under_a_minute]).toEqual([2, 2, 12, 1]);
+    expect(u.screens.map((x) => x.screen).sort()).toEqual(["day", "journeys", "map"]);
+    expect((await ask("admin_usage", { people: ["Bo Lund"] })).visits).toBe(1);
+  });
+  it("admin_activity and admin_stuck carry time in Roam", async () => {
+    const a = await ask("admin_activity", { person: "Ana Silva" }) as { visits: { minutes: number; screens_opened: object }[] };
+    expect(a.visits).toEqual([{ from: "2026-12-22T15:00:00Z", to: "2026-12-22T15:12:00Z", minutes: 12, screens_opened: { day: 3, map: 1 } }]);
+    const st = await ask("admin_stuck", { step: "Plan" }) as { people: { name: string; time_in_roam_last_60_days: object }[] };
+    expect(st.people.find((p) => p.name === "Ana Silva")!.time_in_roam_last_60_days).toEqual({ visits: 1, minutes: 12, longest_minutes: 12 });
+  });
+  it("neither exists for anyone else, and neither writes", async () => {
+    for (const n of ["admin_errors", "admin_usage"]) expect((await raw(n, {}, ANA)).text).toBe(`Unknown tool ${n}`);
+    await ask("admin_errors"); await ask("admin_usage");
     expect(s.log.filter((l) => !["read", "rpc"].includes(String(l[0])))).toEqual([]);
   });
 });

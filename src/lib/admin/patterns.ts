@@ -51,3 +51,37 @@ export function cohorts(people: Joiner[], today: string, weeks: number) {
     };
   });
 }
+
+/** The same error is the same first line with its numbers and ids taken out, so "chunk 12" and "chunk 48" are one. */
+export const errorKey = (message: string) => message.split("\n")[0].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gi, "…").replace(/\d+/g, "N").slice(0, 160);
+/** Errors grouped, the one that hit the most people first: how often, how many people, on which screens, and when last. */
+export function errorGroups(rows: { user: string; at: string; message: string; screen: string }[]) {
+  const by = new Map<string, { example: string; times: number; users: Set<string>; screens: Map<string, number>; last: string; first: string }>();
+  for (const e of rows) {
+    const k = errorKey(e.message); let g = by.get(k);
+    if (!g) { g = { example: e.message, times: 0, users: new Set(), screens: new Map(), last: e.at, first: e.at }; by.set(k, g); }
+    g.times++; g.users.add(e.user); g.screens.set(e.screen, (g.screens.get(e.screen) ?? 0) + 1);
+    if (e.at > g.last) g.last = e.at; if (e.at < g.first) g.first = e.at;
+  }
+  return Array.from(by.values()).sort((a, b) => b.users.size - a.users.size || b.times - a.times)
+    .map((g) => ({ error: g.example, times: g.times, people: g.users.size, screens: Array.from(g.screens.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([screen, times]) => ({ screen, times })), first: g.first, last: g.last, user_ids: Array.from(g.users).slice(0, 20) }));
+}
+
+type Seen = { user: string; from: string; to: string; screens: Record<string, number> };
+const minutesOf = (v: Seen) => Math.max(0, Math.round((Date.parse(v.to) - Date.parse(v.from)) / 60000));
+const middle = (ns: number[]) => { const s = ns.slice().sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2)) : 0; };
+/** One person's visits added up. */
+export const timeIn = (visits: Seen[]) => ({ visits: visits.length, minutes: visits.reduce((n, v) => n + minutesOf(v), 0), longest_minutes: visits.reduce((n, v) => Math.max(n, minutesOf(v)), 0) });
+/** How Roam is used across visits: how many, how long, and for each kind of screen how many visits and people opened it. */
+export function usage(visits: Seen[]) {
+  const screens = new Map<string, { visits: number; users: Set<string>; times: number }>(), people = new Set(visits.map((v) => v.user)), lens = visits.map(minutesOf);
+  for (const v of visits) for (const [k, n] of Object.entries(v.screens)) {
+    let s = screens.get(k); if (!s) { s = { visits: 0, users: new Set(), times: 0 }; screens.set(k, s); }
+    s.visits++; s.users.add(v.user); s.times += n;
+  }
+  return {
+    visits: visits.length, people: people.size, minutes: lens.reduce((a, b) => a + b, 0), typical_visit_minutes: middle(lens), visits_under_a_minute: lens.filter((m) => m < 1).length,
+    visits_per_person: people.size ? Math.round((visits.length / people.size) * 10) / 10 : 0,
+    screens: Array.from(screens.entries()).sort((a, b) => b[1].visits - a[1].visits).map(([screen, s]) => ({ screen, visits_that_opened_it: s.visits, people_who_opened_it: s.users.size, times_opened: s.times })),
+  };
+}

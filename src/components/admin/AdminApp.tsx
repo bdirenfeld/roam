@@ -20,7 +20,7 @@ import { SORTS, TripCard, TripList, type Sort } from "./Trips";
 import { sharedWith } from "@/lib/admin/shared";
 import { ownsSwipe, swipeTo } from "@/lib/admin/swipeNav";
 import type { RawActivity } from "@/lib/admin/activity";
-import type { LoadActivity } from "./Activity";
+import type { ActivityDoor } from "./Activity";
 import MessagesPage, { type Answer } from "./Messages";
 import { allMessages, countOf } from "@/lib/admin/messages";
 
@@ -122,7 +122,19 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
     return err;
   };
   // What a person did lately is read when their window opens, never with the whole admin.
-  const activity = useCallback<LoadActivity>(async (id) => demoActivity ?? (await fetch(`/api/admin/activity?user=${id}`).then((r) => (r.ok ? (r.json() as Promise<RawActivity>) : null)).catch(() => null)), [demoActivity]);
+  const activity = useMemo<ActivityDoor>(() => {
+    const read = <T,>(q: string): Promise<T | null> => fetch(`/api/admin/activity?${q}`).then((r) => (r.ok ? (r.json() as Promise<T>) : null)).catch(() => null);
+    if (demoActivity) return {
+      days: async () => demoActivity,
+      items: async () => [{ what: "Added", name: "Colosseum", note: "" }, { what: "Added", name: "Trattoria Da Enzo", note: "" }, { what: "Moved", name: "Vatican Museums", note: "9:00 am → 1:00 pm" }, { what: "Removed", name: "Hard Rock Cafe", note: "" }],
+      errors: async () => [{ at: "2026-12-23T21:14:00Z", message: "ChunkLoadError: Loading chunk 4821 failed.", screen: "/trips/…/map" }, { at: "2026-12-20T15:02:00Z", message: "TypeError: Cannot read properties of undefined (reading 'lat')", screen: "/trips/…/days/…" }],
+    };
+    return {
+      days: (id) => read<RawActivity>(`user=${id}`),
+      items: (id, o) => read<{ items: { what: string; name: string; note: string }[] }>(`user=${id}&trip=${o.trip}&from=${encodeURIComponent(o.from)}&to=${encodeURIComponent(o.to)}${o.ai ? "&ai=1" : ""}`).then((x) => x?.items ?? null),
+      errors: (id) => read<{ errors: { at: string; message: string; screen: string }[] }>(`user=${id}&errors=1`).then((x) => x?.errors ?? null),
+    };
+  }, [demoActivity]);
   const skipAlert = async (a: PersonAlert) => {
     const err = await post("/api/admin/alert", { id: a.id });
     if (!err) setSnap((s) => ({ ...s, alerts: s.alerts?.filter((x) => x.id !== a.id) }));

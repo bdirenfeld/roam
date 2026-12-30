@@ -4,7 +4,7 @@ import { useState } from "react";
 import { STOPS, neverIn, nextStep, stageOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf, livesLine } from "@/lib/admin/lives";
 import { useCols } from "./cols";
-import { Activity, type LoadActivity } from "./Activity";
+import { Activity, Faults, type ActivityDoor } from "./Activity";
 import { needsAttention } from "@/lib/admin/kinds";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectOf } from "@/lib/admin/email";
@@ -79,13 +79,13 @@ export function AfterMessage({ m, step }: { m: Model; step: string }) {
 }
 
 /** One person: who they are, where they are stuck, what to say, and what Brennan has decided. */
-export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: { m: Model; p: Person; act: Act; send: Send; skipAlert: (a: PersonAlert) => Promise<string | null>; openTrip: (t: Trip) => void; /** Reads what they did lately; without it the section is not drawn. */ activity?: LoadActivity }) {
+export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: { m: Model; p: Person; act: Act; send: Send; skipAlert: (a: PersonAlert) => Promise<string | null>; openTrip: (t: Trip) => void; /** Reads what they did lately and what went wrong; without it neither is drawn. */ activity?: ActivityDoor }) {
   const step = nextStep(p, m.today), [look, setLook] = useState(false), [writing, setWriting] = useState(false);
   const [text, setText] = useState(step?.message ?? ""), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   // Someone who never signed in can't see a message inside Roam: theirs is an email.
   const ways = BY.filter((w) => waysTo(p).includes(w.by));
   const [by, setBy] = useState<By>(p.in ? "app" : "email"), mail = by === "email", [subject, setSubject] = useState(() => subjectOf(p, step ? p.why : OWN_WORDS));
-  const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note);
+  const [note, setNote] = useState(p.note ?? ""), [noting, setNoting] = useState(!!p.note), [faults, setFaults] = useState(false);
   const run = (a: Parameters<Act>[1], v?: string) => { setBusy(true); setErr(""); void act(p, a, v).then((e) => { setBusy(false); setSure(false); setErr(e ?? ""); }); };
   // Changed words count for neither wording.
   const asWritten = !!step && text.trim() === step.message.trim() && (!mail || subject.trim() === subjectOf(p, p.why));
@@ -122,13 +122,14 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: {
         {p.lives?.passport && <Row icon="badge" label={p.lives.passport} value="Passport" />}
         {p.source && <Row icon="pin" label={sourceName(p.source)} value="Source" />}
         {p.ai && <Row icon="link" label="AI connected" />}
-        {p.errors > 0 && <Row icon="alert" label={`${p.errors} ${p.errors === 1 ? "error" : "errors"} in 30 days`} rust />}
+        {p.errors > 0 && <Row icon="alert" label={`${p.errors} ${p.errors === 1 ? "error" : "errors"} in 30 days`} rust onClick={activity ? () => setFaults(!faults) : undefined} />}
+        {faults && activity && <Faults userId={p.id} door={activity} />}
         {p.guestOn && <Row icon="people" label={`Guest on ${p.guestOn}`} />}
       </div>
       {p.trips.length > 0 && <div className="bx">{p.trips.map((t) => (
         <button key={t.id} type="button" className="rw" onClick={() => openTrip(t)}><Cover src={t.cover} /><span>{t.name}<em>{t.start ? `${rangeLabel(t.start, t.end ?? t.start)} · ${t.filled} of ${t.days} days` : "No dates"}</em></span><i aria-hidden="true">›</i></button>
       ))}</div>}
-      {activity && <Activity userId={p.id} load={activity} />}
+      {activity && <Activity userId={p.id} door={activity} />}
       {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.channel === "email" ? " · Email" : x.channel === "ai" ? " · AI" : ""}{x.read ? " · Seen" : ""}{cameBack(x) ? ` · Back ${dm(dayOf(x.back!))}` : ""}{didIt(x) && DONE[x.step] ? ` · ${DONE[x.step].replace(/^./, (c) => c.toUpperCase())}` : ""}</em></span></div>)}</div>}
       {!step && p.in && p.why !== "Suspicious" && (writing
         ? <div className="bx actn">{box}{go(OWN_WORDS)}<div className="also">{see}<button type="button" onClick={() => { setWriting(false); setLook(false); }}>Cancel</button></div></div>

@@ -32,6 +32,7 @@ export const SCHEMA: Record<string, string[]> = {
   admin_people: ["user_id", "flag", "blocked_at", "skipped_step", "skipped_at", "replies_done_at", "note", "updated_at", "no_email_at", "bounced_at"],
   admin_settings: ["key", "value", "updated_at"],
   app_opens: ["user_id", "day", "opens", "last_at"],
+  app_visits: ["id", "user_id", "started_at", "last_at", "screens"],
   signup_sources: ["user_id", "source", "created_at"],
   advisory_state: ["source", "country", "level", "regional", "raising", "link", "level_from", "level_on", "regional_from", "regional_on", "checked_at"],
   trip_alerts: ["id", "user_id", "trip_id", "kind", "key", "source", "country", "title", "before", "after", "starts_on", "ends_on", "link", "status", "created_at", "decided_at"],

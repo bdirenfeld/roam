@@ -28,8 +28,8 @@ import { sourceName } from "@/lib/signin/source";
 import { NOTE_MOST, decide } from "@/lib/admin/decide";
 import { tripPlan } from "@/lib/admin/tripPlan";
 import { activityDays } from "@/lib/admin/activity";
-import { loadActivity, loadChangesFor } from "@/lib/admin/activityLoad";
-import { cohorts, did, inCommon } from "@/lib/admin/patterns";
+import { ERROR_DAYS, loadActivity, loadChangesFor, loadErrors, loadVisits } from "@/lib/admin/activityLoad";
+import { cohorts, did, errorGroups, inCommon, timeIn, usage } from "@/lib/admin/patterns";
 import { CONFIRM_MINUTES, confirmCode, confirms, idFor } from "./confirm";
 import { ToolError } from "./toolError";
 
@@ -50,7 +50,8 @@ export const NOT_RECORDED = {
   opens: "Opening Roam before 24 Dec 2026. Earlier days come from sign-ins and planning, so a visit where nothing changed is missing.",
   cost: "What a bill was for beyond the name it was given (AI, maps and photos, hosting).",
   payout: "When a payment reaches the bank. Stripe's own payouts page has that.",
-  errors: "What went wrong for this person: only how many errors in 30 days.",
+  errors: "For errors: only what the app itself could not handle and logged (the message and the screen), 60 a person a day at most. A slow screen, a wrong result or something confusing is not an error and is not here.",
+  visits: "Visits before 29 Dec 2026: how long people stayed and which screens they opened is kept only from then. A visit's length is from opening Roam to the last minute it was in front; only the kind of screen is kept (day, map, plan, budget, settings, journeys, world, profile, share), never which trip or what was tapped.",
   activity: "What someone only looked at without changing anything (only that they opened Roam that day), renamed or deleted trips, and anything they changed before 29 Nov 2026 or more than 60 days ago.",
   help: "Conversations in the Featurebase help widget. Replies here are only what was written in Roam's own Help.",
 } as const;
@@ -385,31 +386,31 @@ const TOOLS: AdminTool[] = [
     },
   },
   {
-    name: "admin_activity", description: "Roam's owner only. What one person did in the last 60 days, day by day, as their window in the admin shows it: each sitting of planning (stops added, places saved, moved, removed, and whether their AI did it), trips made, bookings uploaded, invitations sent, payments, and the days they only opened Roam. Times are UTC. Read only.",
+    name: "admin_activity", description: "Roam's owner only. What one person did in the last 60 days, day by day, as their window in the admin shows it: each sitting of planning (stops added, places saved, moved, removed, and whether their AI did it), trips made, bookings uploaded, invitations sent, payments, and the days they only opened Roam; plus each visit with its length and the kinds of screen opened. Times are UTC. Read only.",
     annotations: READ, inputSchema: S({ person: PERSON }, ["person"]),
     run: async (c, a) => {
-      const { all, m } = await open(c), p = find(m, text(a, "person") ?? "");
-      return { ...brief(p), stage: stageOf(p), stuck_at: nextStep(p, m.today) ? p.why : null, times: "UTC", days: activityDays(await loadActivity(c.db, p.id), new Date()), ...foot(all, [NOT_RECORDED.activity]) };
+      const { all, m } = await open(c), p = find(m, text(a, "person") ?? ""), raw = await loadActivity(c.db, p.id);
+      return { ...brief(p), stage: stageOf(p), stuck_at: nextStep(p, m.today) ? p.why : null, times: "UTC", days: activityDays(raw, new Date()), visits: (raw.visits ?? []).map((v) => ({ from: v.from, to: v.to, minutes: Math.round((Date.parse(v.to) - Date.parse(v.from)) / 60000), screens_opened: v.screens })), ...foot(all, [NOT_RECORDED.activity, NOT_RECORDED.visits]) };
     },
   },
   {
-    name: "admin_stuck", description: "Roam's owner only. Everyone stuck at one step, side by side, to look for what they have in common: when each joined and from where, how many days they used Roam, their trip and how much of it is planned, whether an AI is connected, errors they hit, and what they changed in the last 60 days (sittings, minutes, stops added, places saved, moved, removed, last change). in_common counts how many share each thing. Counts only: say what the numbers show, never why, unless the owner asks for a guess and it is called one. Read only.",
+    name: "admin_stuck", description: "Roam's owner only. Everyone stuck at one step, side by side, to look for what they have in common: when each joined and from where, how many days they used Roam, their trip and how much of it is planned, whether an AI is connected, errors they hit, and what they changed in the last 60 days (sittings, minutes, stops added, places saved, moved, removed, last change), and their visits and minutes in Roam. in_common counts how many share each thing. Counts only: say what the numbers show, never why, unless the owner asks for a guess and it is called one. Read only.",
     annotations: READ, inputSchema: S({ step: { type: "string", enum: [...STOPS], description: "The step they are stuck at" } }, ["step"]),
     run: async (c, a) => {
       const { all, m } = await open(c), step = text(a, "step");
       if (!step || !(STOPS as readonly string[]).includes(step)) throw new ToolError(`step is one of: ${STOPS.join(", ")}.`);
       const everyone = m.people.filter((p) => p.why === step && !p.own && !!nextStep(p, m.today)), ps = everyone.slice(0, MOST);
-      const changes = await loadChangesFor(c.db, ps.map((p) => p.id));
+      const [changes, seen] = await Promise.all([loadChangesFor(c.db, ps.map((p) => p.id)), loadVisits(c.db, ps.map((p) => p.id))]);
       const rows = ps.map((p) => ({ p, did: changes ? did(changes.get(p.id) ?? []) : null }));
       return {
         step, stuck_here: everyone.length, listed: ps.length, in_common: inCommon(rows),
         people: rows.map(({ p, did: d }) => ({
           ...brief(p), because: nextStep(p, m.today)?.because ?? null, joined: p.joined, came_from: p.source ? sourceName(p.source) : null, signed_in: p.in, days_used: p.active.length, last_on: onText(p, m.today),
           trips: p.trips.length, trip: p.main?.name ?? null, leaves: p.main?.start ?? null, days_planned: p.main ? `${p.main.filled} of ${p.main.days}` : null, ai_connected: p.ai, errors_in_30_days: p.errors, paid: p.paid,
-          changed_in_last_60_days: d,
+          changed_in_last_60_days: d, time_in_roam_last_60_days: seen ? timeIn(seen.filter((v) => v.user === p.id)) : null,
         })),
-        ...foot(all, [NOT_RECORDED.activity, NOT_RECORDED.source, NOT_RECORDED.errors]),
-        ...(changes ? {} : { could_not_load: [...all.missing, "what they changed"] }),
+        ...foot(all, [NOT_RECORDED.activity, NOT_RECORDED.visits, NOT_RECORDED.source, NOT_RECORDED.errors]),
+        ...(changes && seen ? {} : { could_not_load: [...all.missing, ...(changes ? [] : ["what they changed"]), ...(seen ? [] : ["their visits"])] }),
       };
     },
   },
@@ -419,6 +420,34 @@ const TOOLS: AdminTool[] = [
     run: async (c, a) => {
       const { all, m } = await open(c), asked = Number(a.weeks), weeks = Number.isFinite(asked) && asked >= 1 ? Math.min(52, Math.floor(asked)) : 12;
       return { weeks, by_signup_week: cohorts(m.people.filter((p) => !p.own), m.today, weeks), ...foot(all, [NOT_RECORDED.opens]) };
+    },
+  },
+  {
+    name: "admin_errors", description: "Roam's owner only. What went wrong in the app, as it logged it: for one person, each error with when and on which screen; for everyone, the errors grouped so the one that hit the most people comes first, with how often, how many people, which screens and when it was first and last seen. The messages are developer text: explain to the owner in plain words what is failing and for whom, and say when you are guessing at the cause. Read only.",
+    annotations: READ, inputSchema: S({ person: { ...PERSON, description: "Their id, email or name. Leave out for everyone." }, days: { type: "number", description: `How many days back, 1 to 90. ${ERROR_DAYS} unless given.` } }),
+    run: async (c, a) => {
+      const { all, m } = await open(c), asked = Number(a.days), days = Number.isFinite(asked) && asked >= 1 ? Math.min(90, Math.floor(asked)) : ERROR_DAYS, who = text(a, "person"), p = who ? find(m, who) : null;
+      const rows = await loadErrors(c.db, p?.id ?? null, days);
+      if (!rows) return { days, ...foot(all), could_not_load: [...all.missing, "errors"] };
+      const name = (id: string) => m.byId.get(id)?.label ?? "someone not in the admin's list";
+      return {
+        days, times: "UTC", errors_logged: rows.length,
+        ...(p ? { ...brief(p), errors: rows.map(({ at, kind, message, screen }) => ({ at, kind, error: message, screen })) }
+          : { people_who_hit_one: new Set(rows.map((r) => r.user)).size, groups: errorGroups(rows).map(({ user_ids, ...g }) => ({ ...g, who: user_ids.map(name) })) }),
+        ...foot(all, [NOT_RECORDED.errors]),
+      };
+    },
+  },
+  {
+    name: "admin_usage", description: "Roam's owner only. How Roam is actually used across visits: how many visits and people, total and typical minutes a visit, how many visits ended within a minute, and for each kind of screen (day, map, plan, budget, settings, journeys, world, profile, share) how many visits and people opened it. For seeing what people use and what they never open. Kept only from 29 Dec 2026. Read only.",
+    annotations: READ, inputSchema: S({ days: { type: "number", description: "How many days back, 1 to 365. 30 unless given." }, people: { type: "array", items: { type: "string" }, description: "Only these people (ids, emails or names). Leave out for everyone." } }),
+    run: async (c, a) => {
+      const { all, m } = await open(c), asked = Number(a.days), days = Number.isFinite(asked) && asked >= 1 ? Math.min(365, Math.floor(asked)) : 30, qs = texts(a, "people"), ps = qs.length ? findAll(m, qs) : null;
+      const rows = await loadVisits(c.db, ps ? ps.map((p) => p.id) : null, days);
+      if (!rows) return { days, ...foot(all), could_not_load: [...all.missing, "visits"] };
+      // The owner's own accounts and family aren't how customers use Roam.
+      const theirs = rows.filter((v) => { const p = m.byId.get(v.user); return !!p && (!!ps || !p.own); });
+      return { days, ...(ps ? { people_asked: ps.map(brief) } : {}), ...usage(theirs), ...foot(all, [NOT_RECORDED.visits]) };
     },
   },
   {
