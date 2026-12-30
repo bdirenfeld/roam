@@ -78,6 +78,8 @@ export const askedBefore = (x: { step: string; trip?: string | null }, step: str
   x.step === step && (!PER_TRIP.includes(step) || x.trip == null || x.trip === (trip ?? null));
 /** Leaving within this many days with empty days = stuck. */
 export const SOON_DAYS = 42;
+/** Worked on within this many days = still planning, leave them alone. */
+export const BUSY_DAYS = 7;
 /** Home for less than this: leave them alone. */
 export const JUST_BACK_DAYS = 30;
 
@@ -101,8 +103,9 @@ export function phaseOf(t: Pick<SnapTrip, "start" | "end">, today: string): Phas
 export function planStuck(t: Pick<SnapTrip, "start" | "end" | "days" | "filled" | "worked" | "made">, today: string): boolean {
   const phase = phaseOf(t, today);
   if (phase === "Past" || phase === "Away now" || t.days - t.filled <= 0) return false;
-  if (t.start && daysBetween(today, t.start) <= SOON_DAYS) return t.filled / t.days < 0.5;
   const last = t.worked[t.worked.length - 1] ?? t.made;
+  // Leaving soon: under half planned, and nobody has worked on it for a week. Someone just in there planning isn't stuck.
+  if (t.start && daysBetween(today, t.start) <= SOON_DAYS) return t.filled / t.days < 0.5 && daysBetween(last, today) >= BUSY_DAYS;
   return t.worked.length <= 1 && daysBetween(last, today) >= QUIET_DAYS;
 }
 

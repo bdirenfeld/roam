@@ -15,12 +15,15 @@ describe("who is stuck at planning (Brennan's rule, 24 Dec 2026)", () => {
     expect(planStuck(trip({ worked: ["2026-05-01", "2026-06-06"], start: "2028-04-01", end: "2028-04-15" }), T)).toBe(false);
   });
   it("leaving within six weeks with fewer than half the days planned, however busy they were", () => {
-    expect(planStuck(trip({ filled: 3, worked: ["2026-12-01", "2026-12-23"], start: "2027-02-04", end: "2027-02-08" }), T)).toBe(true);
+    expect(planStuck(trip({ filled: 3, worked: ["2026-12-01", "2026-12-16"], start: "2027-02-04", end: "2027-02-08" }), T)).toBe(true);
     // 29 Dec 2026: a cruise six days off with 10 of 12 days planned is ready, not stuck.
-    expect(planStuck(trip({ days: 12, filled: 10, worked: ["2026-12-01", "2026-12-23"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(false);
-    expect(planStuck(trip({ days: 12, filled: 6, worked: ["2026-12-01", "2026-12-23"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(false);
-    expect(planStuck(trip({ days: 12, filled: 5, worked: ["2026-12-01", "2026-12-23"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(true);
-    expect(planStuck(trip({ worked: ["2026-12-01", "2026-12-23"], start: "2027-02-05", end: "2027-02-08" }), T)).toBe(false);
+    expect(planStuck(trip({ days: 12, filled: 10, worked: ["2026-12-01", "2026-12-16"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(false);
+    expect(planStuck(trip({ days: 12, filled: 6, worked: ["2026-12-01", "2026-12-16"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(false);
+    expect(planStuck(trip({ days: 12, filled: 5, worked: ["2026-12-01", "2026-12-16"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(true);
+    // Worked on within the last week: still planning, not stuck (29 Dec 2026).
+    expect(planStuck(trip({ days: 12, filled: 5, worked: ["2026-12-01", "2026-12-18"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(false);
+    expect(planStuck(trip({ days: 12, filled: 5, worked: ["2026-12-01", "2026-12-17"], start: "2026-12-30", end: "2027-01-10" }), T)).toBe(true);
+    expect(planStuck(trip({ worked: ["2026-12-01", "2026-12-16"], start: "2027-02-05", end: "2027-02-08" }), T)).toBe(false);
   });
   it("never when every day is filled, while away, or afterwards", () => {
     expect(planStuck(trip({ filled: 8, worked: ["2026-10-01"] }), T)).toBe(false);
