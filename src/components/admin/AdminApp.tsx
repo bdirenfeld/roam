@@ -19,6 +19,8 @@ import { AfterMessage, ApproveAll, PeopleList, PersonCard, type Act, type Send }
 import { SORTS, TripCard, TripList, type Sort } from "./Trips";
 import { sharedWith } from "@/lib/admin/shared";
 import { ownsSwipe, swipeTo } from "@/lib/admin/swipeNav";
+import type { RawActivity } from "@/lib/admin/activity";
+import type { LoadActivity } from "./Activity";
 import MessagesPage, { type Answer } from "./Messages";
 import { allMessages, countOf } from "@/lib/admin/messages";
 
@@ -36,7 +38,7 @@ async function post(url: string, body: unknown): Promise<string | null> {
 }
 
 /** Brennan's dashboard for Roam (24 Dec 2026): Dashboard, People, Trips, Messages, Money. Admin only; the page checks. */
-export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot = false, stopped = null, last = null, next }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean; stopped?: Stopped | null; last?: LastRun | null; next?: string }) {
+export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot = false, stopped = null, last = null, next, demoActivity }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean; stopped?: Stopped | null; last?: LastRun | null; next?: string; /** The made-up admin's stand-in for what a person did. */ demoActivity?: RawActivity }) {
   // One switch (25 Dec 2026). Shown as he set it at once, and put back if it couldn't be saved.
   const [auto, setAuto] = useState(autopilot), [why, setWhy] = useState(stopped);
   const flip = async () => { const on = !auto; setAuto(on); setWhy(null); if (await post("/api/admin/autopilot", { on })) setAuto(!on); };
@@ -119,6 +121,8 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
     if (!err) setSnap((s) => ({ ...s, mail: s.mail?.map((x) => (x.id === id ? { ...x, answered: new Date().toISOString() } : x)) }));
     return err;
   };
+  // What a person did lately is read when their window opens, never with the whole admin.
+  const activity = useCallback<LoadActivity>(async (id) => demoActivity ?? (await fetch(`/api/admin/activity?user=${id}`).then((r) => (r.ok ? (r.json() as Promise<RawActivity>) : null)).catch(() => null)), [demoActivity]);
   const skipAlert = async (a: PersonAlert) => {
     const err = await post("/api/admin/alert", { id: a.id });
     if (!err) setSnap((s) => ({ ...s, alerts: s.alerts?.filter((x) => x.id !== a.id) }));
@@ -216,7 +220,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
                 ? <PeopleList key={list + lower} hideStage={isStage(list)} m={m} rows={peopleRows} sel={shut ? null : person} wide={wide} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />
                 : <TripList key={trips + lower} m={m} rows={tripRows} sel={shut ? null : trip} wide={wide} pick={(t) => { if (wide) { setTid(t.id); setShut(false); } else openTrip(t); }} sort={sort} setSort={setSort} />)}
             </div>
-            {wide && !shut && (person || trip) && <aside className="pane" key={person?.id ?? trip?.id}><Shut onClick={() => setShut(true)} />{person ? <PersonCard key={person.why} m={m} p={person} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} /> : trip && <TripCard m={m} t={trip} openPerson={openPerson} shared={sharedWith(trip.id, m, snap)} />}</aside>}
+            {wide && !shut && (person || trip) && <aside className="pane" key={person?.id ?? trip?.id}><Shut onClick={() => setShut(true)} />{person ? <PersonCard key={person.why} m={m} p={person} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} activity={activity} /> : trip && <TripCard m={m} t={trip} openPerson={openPerson} shared={sharedWith(trip.id, m, snap)} />}</aside>}
           </main>
         )}
       {filtering && tab === "People" && <Over label="Filter" onClose={() => setFiltering(false)}>
@@ -234,7 +238,7 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
         <button type="button" className="go" onClick={() => setFiltering(false)}>Show {tripRows.length.toLocaleString("en-CA")} {tripRows.length === 1 ? "trip" : "trips"}</button>
         {picked > 0 && <button type="button" className="sec" onClick={() => setTripPicks({})}>Clear</button>}
       </Over>}
-      {overP && <Over label={overP.label} onClose={closeOver}><PersonCard key={overP.id + overP.why} m={m} p={overP} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} /></Over>}
+      {overP && <Over label={overP.label} onClose={closeOver}><PersonCard key={overP.id + overP.why} m={m} p={overP} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} activity={activity} /></Over>}
       {overT && <Over label={overT.name} onClose={closeOver}><TripCard m={m} t={overT} openPerson={openPerson} shared={sharedWith(overT.id, m, snap)} /></Over>}
     </div>
   );

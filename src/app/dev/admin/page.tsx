@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { devPreviewAllowed } from "@/app/dev/phone/devOnly";
 import { madeUp } from "@/components/admin/fixture";
 import AdminApp from "@/components/admin/AdminApp";
+import type { RawActivity } from "@/lib/admin/activity";
 import NoteCard from "@/components/notes/NoteCard";
 import { NoteSpot } from "@/components/notes/NoteHost";
 import { forApp } from "@/lib/admin/note";
@@ -51,10 +52,30 @@ function withMessages(s: Snapshot, today: string): Snapshot {
 }
 
 /** The admin over 1,000 made-up people, in `next dev` only: a 404 on the live site. */
+// What "a person did lately" in the made-up admin: the same for everyone, enough to show every kind of line.
+const at = (d: number, h: number, m = 0) => new Date(Date.UTC(2026, 11, d, h + 5, m)).toISOString();
+const add = (trip: string, d: number, h: number, m: number, o: object = {}) => ({ trip, action: "create", source: "app", at: at(d, h, m), status: "in_itinerary", d1: "x", ...o });
+const DEMO_ACTIVITY: RawActivity = {
+  trips: { it: { title: "Italy 2027", owner: null }, ny: { title: "New York", owner: null }, fa: { title: "Family trip", owner: null }, li: { title: "Lisbon", owner: "Noah Rossi" } },
+  changes: [
+    ...[12, 14, 17, 21, 26].map((m) => add("it", 24, 16, m)), add("it", 24, 16, 28, { action: "update", d0: "a", d1: "b" }), add("it", 24, 16, 30, { action: "remove" }),
+    add("ny", 24, 15, 50), add("li", 24, 13, 15, { action: "update", d0: "a", d1: "b" }),
+    ...Array.from({ length: 15 }, (_, i) => add("it", 24, 9, 40 + Math.floor(i / 8), { source: "mcp" })),
+    add("ny", 24, 9, 10, { action: "remove" }), add("it", 24, 8, 50, { action: "update", d0: "a", d1: "b" }), add("fa", 24, 8, 30), add("fa", 24, 8, 33),
+    ...[12, 15, 18, 21].map((m) => add("fa", 23, 21, m)), add("it", 22, 20, 5), add("it", 22, 20, 9),
+    ...Array.from({ length: 9 }, (_, i) => add("it", 12, 19, 30 + i * 2)),
+  ],
+  made: [{ trip: "it", at: at(12, 19, 28) }],
+  uploads: [{ trip: "it", kind: "hotel", at: at(24, 8, 55) }],
+  shares: [{ trip: "fa", at: at(24, 8, 41) }, { trip: "fa", at: at(24, 8, 41) }],
+  buys: [], opens: [{ at: at(24, 16, 32) }, { at: at(23, 22, 5) }, { at: at(22, 20, 20) }, { at: at(20, 11, 2) }, { at: at(12, 19, 55) }],
+  joined: { at: at(12, 19, 26), source: "Instagram" },
+};
+
 export default function DevAdmin({ searchParams }: { searchParams: { n?: string; note?: string; more?: string; msgs?: string } }) {
   if (!devPreviewAllowed()) notFound();
   if (searchParams.note) return <NoteSpot><NoteCard note={forApp(searchParams.note)} /></NoteSpot>;
   const made = madeUp(Number(searchParams.n ?? 1000), "2026-12-24");
-  if (searchParams.msgs) return <AdminApp snapshot={withMessages(made, "2026-12-24")} today="2026-12-24" leaveOut={[]} waiting={2} />;
-  return <AdminApp snapshot={searchParams.more ? withMore(made, "2026-12-24") : made} today="2026-12-24" leaveOut={[]} waiting={2} />;
+  if (searchParams.msgs) return <AdminApp snapshot={withMessages(made, "2026-12-24")} today="2026-12-24" leaveOut={[]} waiting={2} demoActivity={DEMO_ACTIVITY} />;
+  return <AdminApp snapshot={searchParams.more ? withMore(made, "2026-12-24") : made} today="2026-12-24" leaveOut={[]} waiting={2} demoActivity={DEMO_ACTIVITY} />;
 }

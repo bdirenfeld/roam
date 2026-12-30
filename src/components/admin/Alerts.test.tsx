@@ -12,7 +12,8 @@ beforeEach(() => {
   sessionStorage.clear(); sent.length = 0;
   window.matchMedia = (() => ({ matches: true, addEventListener() {}, removeEventListener() {} })) as never;
   window.scrollTo = (() => {}) as never;
-  vi.stubGlobal("fetch", async (url: string, o?: RequestInit) => { sent.push({ url, body: JSON.parse(String(o?.body ?? "{}")) }); return new Response("{}"); });
+  // Opening a person reads what they did lately; that is a read, not something sent.
+  vi.stubGlobal("fetch", async (url: string, o?: RequestInit) => { if (!url.startsWith("/api/admin/activity")) sent.push({ url, body: JSON.parse(String(o?.body ?? "{}")) }); return new Response("{}"); });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const show = (alerts?: SnapAlert[]) => render(<AdminApp snapshot={snap([person({ last: T } as never)], [trip({ title: "Rome with the kids", filled: 8, worked: ["2026-12-01", "2026-12-20"] })], { alerts })} today={T} leaveOut={NONE} waiting={0} />);

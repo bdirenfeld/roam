@@ -4,6 +4,7 @@ import { useState } from "react";
 import { STOPS, neverIn, nextStep, stageOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf, livesLine } from "@/lib/admin/lives";
 import { useCols } from "./cols";
+import { Activity, type LoadActivity } from "./Activity";
 import { needsAttention } from "@/lib/admin/kinds";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { subjectOf } from "@/lib/admin/email";
@@ -78,7 +79,7 @@ export function AfterMessage({ m, step }: { m: Model; step: string }) {
 }
 
 /** One person: who they are, where they are stuck, what to say, and what Brennan has decided. */
-export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model; p: Person; act: Act; send: Send; skipAlert: (a: PersonAlert) => Promise<string | null>; openTrip: (t: Trip) => void }) {
+export function PersonCard({ m, p, act, send, skipAlert, openTrip, activity }: { m: Model; p: Person; act: Act; send: Send; skipAlert: (a: PersonAlert) => Promise<string | null>; openTrip: (t: Trip) => void; /** Reads what they did lately; without it the section is not drawn. */ activity?: LoadActivity }) {
   const step = nextStep(p, m.today), [look, setLook] = useState(false), [writing, setWriting] = useState(false);
   const [text, setText] = useState(step?.message ?? ""), [sure, setSure] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState("");
   // Someone who never signed in can't see a message inside Roam: theirs is an email.
@@ -127,6 +128,7 @@ export function PersonCard({ m, p, act, send, skipAlert, openTrip }: { m: Model;
       {p.trips.length > 0 && <div className="bx">{p.trips.map((t) => (
         <button key={t.id} type="button" className="rw" onClick={() => openTrip(t)}><Cover src={t.cover} /><span>{t.name}<em>{t.start ? `${rangeLabel(t.start, t.end ?? t.start)} · ${t.filled} of ${t.days} days` : "No dates"}</em></span><i aria-hidden="true">›</i></button>
       ))}</div>}
+      {activity && <Activity userId={p.id} load={activity} />}
       {p.messages.length > 0 && <div className="bx">{p.messages.map((x) => <div key={x.id} className="rw msg"><span>{x.body}<em>{dm(x.on)}{x.channel === "email" ? " · Email" : x.channel === "ai" ? " · AI" : ""}{x.read ? " · Seen" : ""}{cameBack(x) ? ` · Back ${dm(dayOf(x.back!))}` : ""}{didIt(x) && DONE[x.step] ? ` · ${DONE[x.step].replace(/^./, (c) => c.toUpperCase())}` : ""}</em></span></div>)}</div>}
       {!step && p.in && p.why !== "Suspicious" && (writing
         ? <div className="bx actn">{box}{go(OWN_WORDS)}<div className="also">{see}<button type="button" onClick={() => { setWriting(false); setLook(false); }}>Cancel</button></div></div>

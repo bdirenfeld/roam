@@ -301,3 +301,14 @@
 @media(max-width:1159px){.adm main .top{position:sticky;top:52px;z-index:3;background:#fff;margin-top:-12px;padding:12px 0 6px}.adm main .tabs{position:sticky;top:110px;z-index:3;background:#fff;margin-top:0}}
 /* No stretch or bounce when the admin is flung past its top or bottom (29 Dec 2026): the pinned rows stay still. Pull-to-refresh goes with it. */
 html:has(.adm),html:has(.adm) body{overscroll-behavior-y:none}
+/* Recent activity in a person's window (29 Dec 2026): a box a day, a short line for each thing they did. */
+.adm .ac-day{display:flex;font-size:13px;font-weight:600;margin:16px 0 0}.adm .ac-day em{margin-left:auto;font-style:normal;font-weight:400;color:var(--cap,rgba(26,26,46,.62))}
+.adm .ac-bx{margin-top:6px}
+.adm .ac-ev{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}.adm .ac-ev:last-child{border-bottom:0}
+.adm .ac-t{flex:none;width:60px;font-size:13px;color:rgba(26,26,46,.62);padding-top:1px}
+.adm .ac-w{flex:1;min-width:0}.adm .ac-w small{display:block;font-size:13px;color:rgba(26,26,46,.62);margin-top:1px}
+.adm .ac-ai{font-style:normal;font-size:11.5px;border:1px solid rgba(26,26,46,.2);border-radius:6px;padding:0 5px;margin-left:6px;color:rgba(26,26,46,.62)}
+.adm .ac-lnk{background:none;border:0;padding:0;font:inherit;font-size:14px;font-weight:500;color:#B0541F;cursor:pointer;text-align:left}
+.adm .ac-earlier{display:block;width:100%;text-align:center;min-height:44px}
+/* The Dashboard's and Money's two dropdowns change every number under them, so on a phone they stay under the dark bar (29 Dec 2026). */
+@media(max-width:1159px){.adm .pk2{position:sticky;top:52px;z-index:3;background:#fff;margin-top:-12px;padding:12px 0 8px}}
