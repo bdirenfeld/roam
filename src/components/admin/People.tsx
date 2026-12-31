@@ -4,6 +4,7 @@ import { useState } from "react";
 import { STOPS, neverIn, nextStep, stageOf, type Model, type Person, type PersonAlert, type Trip } from "@/lib/admin/model";
 import { addressOf, livesLine } from "@/lib/admin/lives";
 import { useCols } from "./cols";
+import { PEOPLE_SORT, ariaSort, arrow, nextSort, sortBy, type ColSort } from "@/lib/admin/sortRows";
 import { Activity, Faults, type ActivityDoor } from "./Activity";
 import { needsAttention } from "@/lib/admin/kinds";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
@@ -29,8 +30,11 @@ const PEOPLE_COLS = ["Person", "Email", "Stage", "Needs attention", "Last active
 export function PeopleList({ m, rows, sel, wide, pick, hideStage }: { m: Model; rows: Person[]; sel: Person | null; wide: boolean; pick: (p: Person) => void; hideStage?: boolean }) {
   const [n, setN] = useState(60);
   const c = useCols("people");
+  // A click on a heading sorts by it; again flips it. Until then the list keeps its own order.
+  const [by, setBy] = useState<ColSort | null>(null);
   if (!rows.length) return <p className="none">Nobody here.</p>;
-  const shown = rows.slice(0, n);
+  const sorted = wide ? sortBy(rows, PEOPLE_SORT, by, m.today) : rows;
+  const shown = sorted.slice(0, n);
   if (sel && !shown.includes(sel) && rows.includes(sel)) shown.unshift(sel);
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
@@ -38,7 +42,7 @@ export function PeopleList({ m, rows, sel, wide, pick, hideStage }: { m: Model; 
       <button key={p.id} type="button" className="row" onClick={() => pick(p)}><Face name={p.label} /><div className="in"><div className="l"><strong>{p.label}{p.ignored && <em className="ig">Ignored</em>}</strong><span>{p.last ? `Active ${onText(p, m.today).replace("Today", "today")}` : ""}</span></div>{(p.email || (hideStage && need)) && <div className="l"><span>{p.email}</span>{hideStage && need && <em className="warn">Needs attention</em>}</div>}{!hideStage && <div className="l"><span>{stageOf(p)}</span>{need && <em className="warn">Needs attention</em>}</div>}{livesLine(p.lives) && <div className="l"><span>{livesLine(p.lives)}</span></div>}</div></button>
     ); })}</div>{more}</>;
   }
-  return <><table className="pt"><thead><tr>{PEOPLE_COLS.map((h, i) => <th key={h} style={c.w(i)}>{h}{i < PEOPLE_COLS.length - 1 && c.grip(i)}</th>)}</tr></thead><tbody>
+  return <><table className="pt"><thead><tr>{PEOPLE_COLS.map((h, i) => <th key={h} style={c.w(i)} aria-sort={ariaSort(by, i)}><button type="button" title={`Sort by ${h}`} onClick={() => setBy(nextSort(by, i, PEOPLE_SORT))}>{h}{arrow(by, i)}</button>{i < PEOPLE_COLS.length - 1 && c.grip(i)}</th>)}</tr></thead><tbody>
     {shown.map((p) => { const need = needsAttention(p, m.today); return (
       <tr key={p.id} className={p === sel ? "sel" : ""} onClick={() => pick(p)}>
         <td><button type="button" className="t"><Face name={p.label} /><span>{p.label}</span>{p.ignored && <em className="ig">Ignored</em>}</button></td><td className="em" title={p.email ?? undefined}>{p.email}</td><td>{stageOf(p)}</td><td className={need ? "warn" : "s"}>{need ? "Yes" : "No"}</td><td className="s">{onText(p, m.today)}</td><td>{p.lives?.city}</td><td>{p.lives?.region}</td><td>{p.lives?.country}</td>

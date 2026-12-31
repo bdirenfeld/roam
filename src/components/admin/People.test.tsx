@@ -85,3 +85,23 @@ describe("on a stage's own list the repeated word is left out", () => {
     expect(lines("Ana")[2]).toBe("PlanNeeds attention");
   });
 });
+
+describe("sorting People by a column (31 Dec 2026)", () => {
+  const T2 = "2026-12-24";
+  const m2 = buildModel(snap([person({ id: "a", name: "Cy", email: "cy@example.com" }), person({ id: "b", name: "Ana", email: "ana@example.com" }), person({ id: "c", name: "Bo", email: "bo@example.com" })]), T2, []);
+  const order = () => Array.from(document.querySelectorAll("tbody tr td:first-child button.t > span:last-of-type")).map((el) => el.textContent);
+  it("a click on a heading sorts by it, a second click flips it, and the heading says so", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    render(<PeopleList m={m2} rows={m2.people} sel={null} wide pick={() => {}} />);
+    const before = order();
+    await userEvent.click(screen.getByRole("button", { name: "Person" }));
+    expect(order()).toEqual(["Ana", "Bo", "Cy"]);
+    expect(screen.getByRole("columnheader", { name: /Person/ })).toHaveAttribute("aria-sort", "ascending");
+    await userEvent.click(screen.getByRole("button", { name: /Person/ }));
+    expect(order()).toEqual(["Cy", "Bo", "Ana"]);
+    await userEvent.click(screen.getByRole("button", { name: "Email" }));
+    expect(order()).toEqual(["Ana", "Bo", "Cy"]);
+    expect(screen.getByRole("columnheader", { name: /Person/ })).toHaveAttribute("aria-sort", "none");
+    expect(before.length).toBe(3);
+  });
+});

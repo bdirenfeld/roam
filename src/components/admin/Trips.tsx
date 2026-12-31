@@ -7,6 +7,7 @@ import { dm, rangeLabel } from "@/lib/admin/period";
 import { Cover, DayBar, Row } from "./bits";
 import { onText } from "@/lib/admin/shown";
 import { useCols } from "./cols";
+import { TRIPS_SORT, ariaSort, arrow, nextSort, sortBy, type ColSort } from "@/lib/admin/sortRows";
 
 export const SORTS = { "Last planned": (a: Trip, b: Trip) => b.last.localeCompare(a.last), "Trip date": (a: Trip, b: Trip) => +(a.phase === "Past") - +(b.phase === "Past") || (a.phase === "Past" ? (b.start ?? "").localeCompare(a.start ?? "") : (a.start ?? "9999").localeCompare(b.start ?? "9999")), "Most planned": (a: Trip, b: Trip) => b.planned - a.planned };
 export type Sort = keyof typeof SORTS;
@@ -14,11 +15,15 @@ const dates = (t: Trip) => (t.start ? rangeLabel(t.start, t.end ?? t.start) : ""
 const soon = (s: string) => /days|tomorrow/.test(s);
 const last = (t: Trip, today: string) => (t.last === today ? "Today" : dm(t.last));
 
-export function TripList({ m, rows, sel, wide, pick, sort, setSort }: { m: Model; rows: Trip[]; sel: Trip | null; wide: boolean; pick: (t: Trip) => void; sort: Sort; setSort: (s: Sort) => void }) {
+export function TripList({ m, rows, sel, wide, pick, sort }: { m: Model; rows: Trip[]; sel: Trip | null; wide: boolean; pick: (t: Trip) => void; sort: Sort; setSort: (s: Sort) => void }) {
   const [n, setN] = useState(40);
   const c = useCols("trips");
+  // A click on a heading sorts by it; again flips it. Choosing from "Sort by" goes back to that order.
+  const [by, setBy] = useState<ColSort | null>(null);
+  useEffect(() => { setBy(null); }, [sort]);
   if (!rows.length) return <p className="none">Nothing here.</p>;
-  const shown = rows.slice(0, n);
+  const sorted = wide ? sortBy(rows, TRIPS_SORT, by, m.today) : rows;
+  const shown = sorted.slice(0, n);
   if (sel && !shown.includes(sel) && rows.includes(sel)) shown.unshift(sel);
   const more = rows.length > n && <button type="button" className="more" onClick={() => setN(n + 200)}>Show more</button>;
   if (!wide) {
@@ -26,8 +31,10 @@ export function TripList({ m, rows, sel, wide, pick, sort, setSort }: { m: Model
       <button key={t.id} type="button" className="row" onClick={() => pick(t)}><Cover src={t.cover} /><div className="in"><div className="l"><strong>{t.name}</strong><span className={soon(w) ? "soon" : t.phase === "Past" ? "" : "ink"}>{dates(t).replace(/ 20\d\d/g, "") || "No dates"}</span></div><div className="l"><em>{t.who.label}{t.country && !t.name.includes(t.country) ? ` · ${t.country}` : ""}</em>{t.days > 0 && <em>{t.filled} of {t.days} days</em>}</div></div></button>
     ); })}</div>{more}</>;
   }
-  const H = ({ k, label, i }: { k: Sort; label: string; i: number }) => <th style={c.w(i)} aria-sort={sort === k ? "descending" : "none"}><button type="button" onClick={() => setSort(k)}>{label}{sort === k ? " ↓" : ""}</button>{i < 5 && c.grip(i)}</th>;
-  return <><table className="tt"><thead><tr><th style={c.w(0)}>Trip{c.grip(0)}</th>{H({ k: "Trip date", label: "When", i: 1 })}{["Country", "Travellers"].map((h, i) => <th key={h} style={c.w(i + 2)}>{h}{c.grip(i + 2)}</th>)}{H({ k: "Most planned", label: "Days planned", i: 4 })}{H({ k: "Last planned", label: "Last planned", i: 5 })}</tr></thead><tbody>
+  // Before a heading is clicked, the arrow marks the order "Sort by" chose.
+  const FROM_PICK: Record<Sort, number> = { "Trip date": 1, "Most planned": 4, "Last planned": 5 };
+  const TRIP_COLS = ["Trip", "When", "Country", "Travellers", "Days planned", "Last planned"];
+  return <><table className="tt"><thead><tr>{TRIP_COLS.map((h, i) => <th key={h} style={c.w(i)} aria-sort={by ? ariaSort(by, i) : FROM_PICK[sort] === i ? "descending" : "none"}><button type="button" title={`Sort by ${h}`} onClick={() => setBy(nextSort(by, i, TRIPS_SORT))}>{h}{by ? arrow(by, i) : FROM_PICK[sort] === i ? " \u2193" : ""}</button>{i < 5 && c.grip(i)}</th>)}</tr></thead><tbody>
     {shown.map((t) => { const w = awayIn(t, m.today); return (
       <tr key={t.id} className={t === sel ? "sel" : ""} onClick={() => pick(t)}>
         <td><button type="button" className="t"><Cover src={t.cover} /><span>{t.name}<small>{t.who.label}</small></span></button></td>
