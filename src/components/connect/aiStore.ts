@@ -22,12 +22,15 @@ export interface AiState {
   fresh: boolean;
   /** The Connect your AI box is open. */
   open: boolean;
+  /** The small window that asks, once per opening of Roam, is up. */
+  ask: boolean;
   /** Which of the hero photos the nudge wears this opening; -1 until picked. */
   photo: number;
 }
 
-const BLANK: AiState = { status: null, seen: 0, fresh: false, open: false, photo: -1 };
+const BLANK: AiState = { status: null, seen: 0, fresh: false, open: false, ask: false, photo: -1 };
 const OPENED_KEY = "roam:ai-opened";
+const ASKED_KEY = "roam:ai-asked";
 const PHOTO_KEY = "roam:ai-photo";
 const PHOTO_LAST_KEY = "roam:ai-photo-last";
 export const FRESH_MS = 6000;
@@ -64,9 +67,18 @@ export function useAi(): AiState {
 export function openConnect(): void {
   if (read().open) return;
   funnelEvent(FUNNEL.aiOpened);
-  set({ open: true });
+  set({ open: true, ask: false });
 }
 export function closeConnect(): void { set({ open: false }); }
+
+/** The small window at sign-in: once per opening of Roam, and never over the box itself. */
+export function openAsk(): void {
+  const s = read();
+  if (s.ask || s.open) return;
+  try { if (window.sessionStorage.getItem(ASKED_KEY) === "1") return; window.sessionStorage.setItem(ASKED_KEY, "1"); } catch { return; }
+  set({ ask: true });
+}
+export function closeAsk(): void { set({ ask: false }); }
 
 function pickPhoto(): number {
   try {

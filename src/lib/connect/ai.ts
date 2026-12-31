@@ -78,6 +78,16 @@ export const WHERE_TO_ADD: [string, string][] = [
   ["Another AI", "Look for \u201cconnectors\u201d or \u201cMCP\u201d in its settings."],
 ];
 
+/** The box's first question, "Which AI do you use?" (31 Dec 2026): plain lines, as Todoist lists them. Gemini stays on the help page. */
+export const PICK_AI = ["Claude", "ChatGPT", "Muse", "Another AI"];
+
+/** Step 2 for the AI that was picked: what to call it, and where its place to add a link is. */
+export function stepFor(which: string | null): { who: string; where: string } {
+  const row = WHERE_TO_ADD.find(([name]) => name === which);
+  if (!row) return { who: "your AI", where: "Or paste it in a chat and ask it to add it." };
+  return { who: row[0] === "Another AI" ? "your AI" : row[0], where: row[1] };
+}
+
 export const NOT_WORKING: [string, string][] = [
   ["Your AI never asked you to sign in", "Copy Roam\u2019s link again and paste the whole of it."],
   ["You tapped Allow and Roam is still waiting", "Ask your AI: \u201cWhat trips do I have in Roam?\u201d"],

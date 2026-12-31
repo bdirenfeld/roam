@@ -26,14 +26,3 @@ export function AiHeroCard() {
     </button>
   );
 }
-
-/** The same ask once there are journeys: a slim bar above them, not a photo ("just give it as a bar"). */
-export function AiBar() {
-  return (
-    <button type="button" onClick={openConnect} data-testid="ai-bar" className="w-full md:max-w-[420px] flex items-center gap-[14px] h-[54px] mb-[14px] md:mb-7 pl-[18px] pr-4 rounded-[14px] border border-[rgba(26,26,46,0.14)] bg-white text-[15px] font-semibold text-[#1A1A2E] text-left active:opacity-70">
-      <span className="ai-beacon" aria-hidden="true" />
-      <span className="flex-1">Connect your AI</span>
-      <span aria-hidden="true" className="text-[18px] font-normal text-[rgba(26,26,46,0.4)]">›</span>
-    </button>
-  );
-}

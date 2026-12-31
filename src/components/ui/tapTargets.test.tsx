@@ -22,6 +22,7 @@ vi.mock("@/components/overlays/AppOverlays", () => ({
 
 import { ToastProvider, useToast } from "./Toast";
 import AppHeader from "./AppHeader";
+import { __resetAi } from "@/components/connect/aiStore";
 import PartyPicker from "@/components/trip/PartyPicker";
 
 afterEach(cleanup);
@@ -79,11 +80,24 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     for (const id of ["new-journey-target", "profile-target"]) expect(screen.getByTestId(id).className).toContain("-inset-x-1");
   });
 
-  it("the Journeys header's AI sparkle is finger-sized like its neighbours (30 Dec 2026)", () => {
+  it("the sparkle beside Journeys is finger-sized, and reaches right, away from the word (31 Dec 2026)", () => {
+    window.localStorage.setItem("roam:ai", JSON.stringify({ status: { connected: true, ever: true, name: "Claude" }, seen: 0 }));
+    __resetAi();
     render(<AppHeader showNewTrip showWorld showAi />);
-    const spark = screen.getByRole("button", { name: "Connect your AI" });
-    expectTarget(screen.getByTestId("ai-spark-target"), spark);
-    expect(screen.getByTestId("ai-spark-target").className).toContain("-inset-x-1");
+    const mark = screen.getByRole("button", { name: "Connected to Claude" });
+    expectTarget(screen.getByTestId("ai-mark-target"), mark);
+    // 14px mark: 4 left (the word is there) + 26 right = 44 wide; 15 above and below = 44 tall.
+    expect(screen.getByTestId("ai-mark-target").className).toBe("absolute -left-1 -right-[26px] -inset-y-[15px]");
+    window.localStorage.clear();
+    __resetAi();
+  });
+
+  it("with no AI connected the Journeys header draws no sparkle at all", () => {
+    window.localStorage.clear();
+    __resetAi();
+    render(<AppHeader showNewTrip showWorld showAi />);
+    expect(screen.queryByTestId("ai-mark")).toBeNull();
+    expect(screen.queryByTestId("ai-spark")).toBeNull();
   });
 
   it("every listed control has its target, and the tight ones are held back", () => {

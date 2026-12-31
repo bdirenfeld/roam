@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { unlimited } from "@/lib/paywall/allowance";
 import AppHeader from "@/components/ui/AppHeader";
 import TripCard from "@/components/ui/TripCard";
@@ -9,8 +10,7 @@ import YearView from "@/components/trips/YearView";
 import CollapsibleSection from "@/components/trip/CollapsibleSection";
 import { onlySample } from "@/lib/sampleTrip/plan";
 import { showNudge } from "@/lib/connect/ai";
-import { AiBar } from "@/components/connect/AiNudge";
-import { useAi } from "@/components/connect/aiStore";
+import { openAsk, useAi } from "@/components/connect/aiStore";
 import type { Arranged } from "@/lib/trips/arrange";
 import type { Journeys } from "@/lib/offline/journeys";
 import type { Trip } from "@/types/database";
@@ -28,6 +28,9 @@ export default function JourneysView({ data, arranged, phone }: { data: Journeys
   // people have no AI connected; the bar above the journeys waits, so nothing jumps for the rest.
   const ai = useAi();
   const nudge = showNudge(ai.status, ai.seen);
+  // With journeys there is no photo card to ask, so a small window does, once per opening of Roam.
+  const hasJourneys = !onlySample(trips);
+  useEffect(() => { if (nudge && hasJourneys) openAsk(); }, [nudge, hasJourneys]);
 
   return (
     // White on a computer too (27 Dec 2026): the phone, Plan, Settings and Budget are white; grey was only here and on /profile.
@@ -47,7 +50,6 @@ export default function JourneysView({ data, arranged, phone }: { data: Journeys
         <div className="px-4 pt-3 pb-6 md:px-0 md:pt-0 md:pb-0 md:mt-2">
           {!onlySample(trips) ? (
             <>
-              {nudge && <AiBar />}
               {/* Upcoming — stacked on mobile, 2-up grid on desktop */}
               {upcoming.length > 0 && (
                 <div className="space-y-3 mb-8 md:space-y-0 md:grid md:grid-cols-2 md:gap-7 md:mb-14">

@@ -5,25 +5,24 @@ import { BOXED_ROWS } from "@/components/ui/boxedRows";
 import { openConnect, useAi } from "./aiStore";
 
 /**
- * Profile's "Your AI" row (30 Dec 2026): which AI is connected, or the way to connect one.
- * The place to look once the nudge on Journeys has gone. `onOpen` closes the Profile window
- * first, as Help does, so the box is not opened behind it.
+ * Profile's "Connected AI" row (31 Dec 2026): one plain row in its own box above Sign out, as
+ * other apps keep their connections. No colour, no button: the name in grey once one is
+ * connected, and an arrow. He turned down a row among the facts, a bar, a badge under his name
+ * and a sparkle beside it. The place to connect once the window at sign-in has stopped asking.
+ * `onOpen` closes the Profile window first, as Help does, so the box is not opened behind it.
  */
 export default function AiProfileRow({ onOpen }: { onOpen?: () => void }) {
   const ai = useAi();
   const on = !!ai.status?.connected;
+  const who = aiWord(ai.status?.name);
   return (
-    <div className={`${BOXED_ROWS} bg-white mb-3.5`}>
-      <button type="button" onClick={() => { onOpen?.(); openConnect(); }} data-testid="profile-ai" className="w-full flex items-center justify-between gap-3 min-h-[50px] px-4 text-left text-[15px] active:opacity-70">
-        <span className="text-[rgba(26,26,46,0.62)]">Your AI</span>
-        {on ? (
-          <span className="inline-flex items-center gap-[7px] font-semibold text-[#1D7A55]">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-            {aiWord(ai.status?.name) === "your AI" ? "Connected" : aiWord(ai.status?.name)}
-          </span>
-        ) : (
-          <span className="font-semibold text-[#1A1A2E] underline underline-offset-4">Connect</span>
-        )}
+    <div className={`${BOXED_ROWS} bg-white mt-3.5`}>
+      <button type="button" onClick={() => { onOpen?.(); openConnect(); }} data-testid="profile-ai" className="w-full flex items-center justify-between gap-3 min-h-[50px] px-4 text-left text-[15px] text-[#1A1A2E] active:opacity-70">
+        <span>Connected AI</span>
+        <span className="inline-flex items-center gap-2 min-w-0">
+          {on && who !== "your AI" && <span data-testid="profile-ai-name" className="truncate text-[rgba(26,26,46,0.62)]">{who}</span>}
+          <span aria-hidden="true" className="text-[18px] text-[rgba(26,26,46,0.4)]">›</span>
+        </span>
       </button>
     </div>
   );

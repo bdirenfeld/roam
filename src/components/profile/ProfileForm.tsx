@@ -169,8 +169,6 @@ export default function ProfileForm({ initial = null, variant = "page", onDismis
             </div>
           </div>
 
-          <AiProfileRow onOpen={onDismiss} />
-
           {/* Editable travel profile + save */}
           <ProfileClient
             userId={data.userId}
@@ -180,6 +178,8 @@ export default function ProfileForm({ initial = null, variant = "page", onDismis
             initialPassportCountry={data.passportCountry}
             initialHomeAddress={data.homeAddress ?? null}
           />
+
+          <AiProfileRow onOpen={onDismiss} />
 
           {/* Sign out and Delete account. They show at every width (26 Nov 2026): the
               computer's Profile window is the phone's screen, by his ruling. Before that

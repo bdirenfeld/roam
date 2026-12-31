@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AI_LINK, AI_LINK_FULL, aiName, aiWord, nextSeen, showNudge, statusFrom, type TokenRow } from "./ai";
+import { AI_LINK, AI_LINK_FULL, PICK_AI, aiName, aiWord, nextSeen, showNudge, statusFrom, stepFor, type TokenRow } from "./ai";
 
 const NOW = Date.parse("2026-12-30T12:00:00Z");
 const row = (kind: string, client: string, expires: string, created: string): TokenRow => ({ kind, client_id: client, expires_at: expires, created_at: created });
@@ -66,5 +66,19 @@ describe("the Connect your AI nudge", () => {
     expect(nextSeen(2, true)).toBe(2);
     expect(nextSeen(0, true)).toBe(1);
     expect(nextSeen(NaN, false)).toBe(1);
+  });
+});
+
+describe("the steps for the AI that was picked (31 Dec 2026)", () => {
+  it("the box offers four plain choices, each with its own place to add the link", () => {
+    expect(PICK_AI).toEqual(["Claude", "ChatGPT", "Muse", "Another AI"]);
+    for (const name of PICK_AI) expect(stepFor(name).where.length).toBeGreaterThan(10);
+  });
+  it("names the AI in the step, and says 'your AI' for another one or none", () => {
+    expect(stepFor("Claude")).toEqual({ who: "Claude", where: "Connectors, Add, Add custom connector." });
+    expect(stepFor("Muse").where).toContain("Client ID, type: roam");
+    expect(stepFor("Another AI").who).toBe("your AI");
+    expect(stepFor(null).who).toBe("your AI");
+    expect(stepFor("Nonsense").who).toBe("your AI");
   });
 });

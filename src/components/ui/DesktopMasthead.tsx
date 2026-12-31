@@ -382,7 +382,7 @@ export default function DesktopMasthead({ previewPath }: { previewPath?: string 
       )}
 
       {/* Your AI (30 Dec 2026): connected or not, and the way to connect it. Off a journey, like the globe. */}
-      {!showTripStrip && <AiSpark bar />}
+      {!showTripStrip && <AiSpark />}
 
       {/* The world map (9 Dec 2026), between Plan a journey and the avatar on the same pages:
           a quiet disc the avatar's size, so it reads as one of the bar's own controls. */}

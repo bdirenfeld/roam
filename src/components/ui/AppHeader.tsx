@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { NewJourneyLink, ProfileLink } from "@/components/overlays/AppOverlays";
 import HelpDot from "@/components/help/HelpDot";
-import AiSpark from "@/components/connect/AiSpark";
+import AiMark from "@/components/connect/AiMark";
 
 interface AppHeaderProps {
   avatarUrl?: string | null;
@@ -26,6 +26,7 @@ export default function AppHeader({ avatarUrl, subtitle, showNewTrip, showWorld,
             Journeys
           </span>
         </Link>
+        {showAi && <AiMark />}
         {subtitle && (
           <p className="text-xs text-gray-500 font-medium -mt-0.5">{subtitle}</p>
         )}
@@ -41,7 +42,6 @@ export default function AppHeader({ avatarUrl, subtitle, showNewTrip, showWorld,
         {/* "+" and the avatar open their screens in place. Both stay real
             links to /trips/new and /profile, so ctrl/cmd-click still opens
             the page — see components/overlays/AppOverlays.tsx. */}
-        {showAi && <AiSpark />}
         {showNewTrip && (
           <NewJourneyLink title="Plan a journey" ariaLabel="Plan a journey" className="relative">
             <span aria-hidden="true" data-testid="new-journey-target" className="absolute -inset-x-1 -inset-y-1.5" />
