@@ -1,3 +1,4 @@
+import { SIGNATURE_HTML, SIGNATURE_TEXT } from "@/lib/mail/signature";
 /** A message from the admin as an email (24 Dec 2026): Brennan's words in Roam's look, one button, who it's from and how to stop them. */
 import { FROM_DEFAULT, type InviteMail } from "@/lib/invites/send";
 import { esc, mailButton, mailShell, tripCard, SITE } from "@/lib/mail/shell";
@@ -53,11 +54,11 @@ export function adminMail(o: { to: string; subject: string; body: string; from?:
   const joined = o.joined && !Number.isNaN(Date.parse(o.joined)) ? `You signed up for Roam on ${day(o.joined)} as ${esc(o.to)}.<br>` : "";
   return {
     from: o.from ?? FROM_DEFAULT.replace(/^[^<]*</, `${FROM_NAME} <`), to: [o.to], reply_to: REPLY_TO, subject: o.subject,
-    text: `${o.body}\n\nBrennan, Roam\nReply to this email to reach me.\n\n${o.stop ? `Stop emails from Roam: ${o.stop}` : STOP}\n`,
+    text: `${o.body}\n\n${SIGNATURE_TEXT}\n\nReply to this email to reach me.\n\n${o.stop ? `Stop emails from Roam: ${o.stop}` : STOP}\n`,
     html: mailShell({
       preview: words.replace(/\s+/g, " "),
       inner: `<p style="margin:0;font-size:16px">${html}</p>` + (o.trip ? tripCard(o.trip) : "") + (url ? mailButton(buttonFor(url), url) : "") +
-        `<p style="margin:18px 0 0;font-size:14.5px;color:#6B6B7B">Brennan, Roam<br>Reply to this email to reach me.</p>`,
+        `<div style="margin:22px 0 0">${SIGNATURE_HTML}</div><p style="margin:14px 0 0;font-size:13px;color:#6B6B7B">Reply to this email to reach me.</p>`,
       foot: `${joined}${o.stop ? `<a href="${esc(o.stop)}" style="color:inherit">Stop emails from Roam</a>` : STOP} &middot; ${SITE}`,
     }),
   };

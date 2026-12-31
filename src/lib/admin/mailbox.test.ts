@@ -91,7 +91,11 @@ describe("replyInMailbox", () => {
     expect(await replyInMailbox("mail-AAMkAGI2abcdef=", "  Yes, write to me.  ", set, get as unknown as typeof fetch)).toBeNull();
     expect(get.mock.calls[1][0]).toBe("https://graph.microsoft.com/v1.0/users/admin%40planwithroam.com/messages/AAMkAGI2abcdef%3D/reply");
     expect(get.mock.calls[1][1].method).toBe("POST");
-    expect(JSON.parse(get.mock.calls[1][1].body)).toEqual({ comment: "Yes, write to me." });
+    // His words, then his signature (31 Dec 2026). Never an address: Microsoft works out who it answers.
+    const sent = JSON.parse(get.mock.calls[1][1].body) as { message: { body: { contentType: string; content: string }; toRecipients?: unknown }; comment?: string };
+    expect([Object.keys(sent), Object.keys(sent.message), sent.message.body.contentType]).toEqual([["message"], ["body"], "HTML"]);
+    expect(sent.message.body.content.indexOf("Yes, write to me.")).toBeLessThan(sent.message.body.content.indexOf("Best regards,"));
+    expect(sent.message.body.content).toContain("https://planwithroam.com/mail/roam-icon.png");
   });
   it("sends nothing for an id that isn't an email's, an empty reply, or missing settings", async () => {
     const get = vi.fn();
@@ -145,7 +149,7 @@ describe("past the newest hundred (30 Dec 2026)", () => {
     await replyInMailbox("mail-AAMkAGI2abcdef=", "Hi", set, get as unknown as typeof fetch, "  New subject ");
     await replyInMailbox("mail-AAMkAGI2abcdef=", "Hi", set, get as unknown as typeof fetch);
     const sent = get.mock.calls.filter((c) => String(c[0]).endsWith("/reply")).map((c) => JSON.parse((c[1] as { body: string }).body));
-    expect(sent).toEqual([{ message: { subject: "New subject" }, comment: "Hi" }, { comment: "Hi" }]);
+    expect(sent.map((x) => [x.message.subject ?? null, x.comment ?? null, x.message.body.content.includes("Best regards,")])).toEqual([["New subject", null, true], [null, null, true]]);
   });
 });
 
@@ -157,6 +161,10 @@ describe("a new email from the mailbox (30 Dec 2026, outreach)", () => {
     expect(r).toEqual([null, "Couldn't send that. Try again.", null]);
     const sends = get.mock.calls.filter((c) => String(c[0]).endsWith("/users/admin%40planwithroam.com/sendMail")).map((c) => JSON.parse((c[1] as { body: string }).body));
     expect(sends.length).toBe(3);
+    // With the signed copy given, that is what goes (31 Dec 2026).
+    get.mockClear();
+    await sendFromMailbox([{ to: "kim@example.com", subject: "Hi", text: "One", html: "<div>One, signed</div>" }], set, get as unknown as typeof fetch);
+    expect(JSON.parse((get.mock.calls.find((c) => String(c[0]).endsWith("/sendMail"))![1] as { body: string }).body).message.body).toEqual({ contentType: "HTML", content: "<div>One, signed</div>" });
     expect(sends[0]).toEqual({ message: { subject: "Hi", body: { contentType: "Text", content: "One" }, toRecipients: [{ emailAddress: { address: "kim@example.com", name: "Kim" } }] }, saveToSentItems: true });
     for (const m of sends) { expect(m.message.toRecipients.length).toBe(1); expect(Object.keys(m.message).some((k) => /cc/i.test(k))).toBe(false); }
     expect(get.mock.calls.filter((c) => String(c[0]).includes("login")).length).toBe(1);

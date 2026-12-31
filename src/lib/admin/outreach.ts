@@ -1,3 +1,4 @@
+import { signedHtml } from "@/lib/mail/signature";
 /**
  * Emails to people who don't have Roam yet (30 Dec 2026): the owner's own words to each, from admin@planwithroam.com,
  * approved name by name through the connector. An address is written to once, ever; anyone who says no, or whose
@@ -13,6 +14,8 @@ export const SUBJECT_MOST = 200, MESSAGE_MOST = 4000, NAME_MOST = 100, WAVE_MOST
 /** Under every one, in his voice. */
 export const OPT_OUT_LINE = "Not interested? Reply 'no thanks' and I won't email again.";
 export const withFooter = (message: string): string => `${message.trim()}\n\n${OPT_OUT_LINE}`;
+/** The email as it goes out: his words, his signature, then the way to say no under it. */
+export const outreachHtml = (message: string): string => signedHtml(message, OPT_OUT_LINE);
 
 export interface Wanted { email: string; name: string | null; subject: string; message: string }
 export interface LogRow { email: string; name: string | null; subject: string | null; body?: string | null; wave: string | null; status: string; sent_at: string | null; opted_out_at: string | null; opted_out_why: string | null }
@@ -101,7 +104,7 @@ export async function sendOutreach(db: Admin, by: string, list: Wanted[], wave: 
     if (error) out.push({ email: w.email, name: w.name, sent: false, problem: error.code === "23505" ? "Already contacted a moment ago" : "Couldn't keep a record, so it wasn't sent. Try again." });
     else claimed.push(w);
   }
-  const answers = claimed.length ? await send(claimed.map((w) => ({ to: w.email, name: w.name, subject: w.subject, text: withFooter(w.message) }))) : [];
+  const answers = claimed.length ? await send(claimed.map((w) => ({ to: w.email, name: w.name, subject: w.subject, text: withFooter(w.message), html: outreachHtml(w.message) }))) : [];
   for (let i = 0; i < claimed.length; i++) {
     const w = claimed[i], problem = answers[i] ?? null;
     if (problem) { await db.from("admin_outreach").delete().eq("email", w.email).eq("status", "sending"); out.push({ email: w.email, name: w.name, sent: false, problem }); continue; }

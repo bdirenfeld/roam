@@ -1,3 +1,4 @@
+import { signedHtml } from "@/lib/mail/signature";
 /**
  * Email people send to admin@planwithroam.com (29 Dec 2026): replies to Roam's emails land in that Microsoft 365
  * mailbox, and the admin's Inbox shows them beside the Help chat. A reply goes out from the mailbox itself
@@ -119,7 +120,7 @@ export async function replyInMailbox(id: string, text: string, s: MailSettings =
   try {
     const token = await signIn({ tenant: s.tenant, client: s.client, secret: s.secret }, get);
     if (!token) return "Microsoft refused the sign-in. Try again.";
-    const res = await get(`${BOX}/messages/${encodeURIComponent(gid)}/reply`, { method: "POST", cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(subject?.trim() ? { message: { subject: subject.trim().slice(0, 200) }, comment: body } : { comment: body }) });
+    const res = await get(`${BOX}/messages/${encodeURIComponent(gid)}/reply`, { method: "POST", cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ message: { ...(subject?.trim() ? { subject: subject.trim().slice(0, 200) } : {}), body: { contentType: "HTML", content: signedHtml(body) } } }) });
     if (res.ok) return null;
     const why = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
     console.error("[Roam] admin mailbox: reply refused", res.status, why?.error?.code ?? "", (why?.error?.message ?? "").slice(0, 300), "allowed:", rolesOf(token).join(",") || "nothing");
@@ -130,7 +131,7 @@ export async function replyInMailbox(id: string, text: string, s: MailSettings =
   }
 }
 
-export interface NewMail { to: string; name?: string | null; subject: string; text: string }
+export interface NewMail { to: string; name?: string | null; subject: string; text: string; /** The same email with his signature; sent in place of the plain words when given. */ html?: string }
 /**
  * New emails from the mailbox, one to each person: never a group, never a copy to anyone. Each is kept in Sent Items.
  * One answer per email, in order: null when it went, otherwise what to say. Only lib/admin/outreach calls this.
@@ -145,7 +146,7 @@ export async function sendFromMailbox(list: NewMail[], s: MailSettings = mailSet
   for (const m of list) {
     try {
       const res = await get(`${BOX}/sendMail`, { method: "POST", cache: "no-store", signal: signal(), headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ message: { subject: m.subject, body: { contentType: "Text", content: m.text }, toRecipients: [{ emailAddress: { address: m.to, ...(m.name ? { name: m.name } : {}) } }] }, saveToSentItems: true }) });
+        body: JSON.stringify({ message: { subject: m.subject, body: m.html ? { contentType: "HTML", content: m.html } : { contentType: "Text", content: m.text }, toRecipients: [{ emailAddress: { address: m.to, ...(m.name ? { name: m.name } : {}) } }] }, saveToSentItems: true }) });
       if (res.ok) { out.push(null); continue; }
       const why = (await res.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
       console.error("[Roam] admin mailbox: send refused", res.status, why?.error?.code ?? "", (why?.error?.message ?? "").slice(0, 300), "allowed:", rolesOf(token).join(",") || "nothing");

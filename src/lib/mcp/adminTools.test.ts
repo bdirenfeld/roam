@@ -180,6 +180,7 @@ describe("sending", () => {
     expect((await raw("admin_send", { people: [ANA, BO], by: "email" })).text).toMatch(/one person at a time/);
     const args = { people: ["Cy"], by: "email" }, p = await ask("admin_send", args) as Out & { would_send: { subject: string; message: string }[] };
     expect(p.would_send[0]).toMatchObject({ email: "cy@example.com", subject: "Cy, your Roam account is ready" });
+    expect((p as unknown as { signature: string }).signature).toMatch(/^Included: his "Roam" signature/);
     expect(mail.sent).toEqual([]);
     mail.ok = false;
     expect((await raw("admin_send", { ...args, confirm: p.confirm })).isError).toBe(true);
@@ -441,6 +442,7 @@ describe("answering people who wrote in (30 Dec 2026)", () => {
     const t = await ask("admin_today") as unknown as Today;
     expect([t.emails_waiting.map((x) => x.email_id), t.emails_waiting_total]).toEqual([["mail-AAMkAGI2abcdef1"], 1]);
     const pre = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "  Yes, from Settings.  " });
+    expect((pre as unknown as { signature: string }).signature).toMatch(/^Included: his "Roam" signature/);
     expect(pre).toMatchObject({ sent: false, to: { id: ANA, name: "Ana Silva", email: "ana@example.com", has_account: true, ignored: false }, replying_to: { email_id: "mail-AAMkAGI2abcdef1", subject: "Question 1", text: "Can I share trip 1?" }, subject: "RE: Question 1", reply: "Yes, from Settings." });
     expect([box.replies, writes(s), typeof pre.confirm]).toEqual([[], [], "string"]);
     const done = await ask("admin_reply", { email_id: "mail-AAMkAGI2abcdef1", message: "  Yes, from Settings.  ", confirm: pre.confirm });
@@ -589,6 +591,9 @@ describe("writing to people who don't have Roam yet (30 Dec 2026)", () => {
     s.tables.admin_outreach = [sentRow("old@creator.io"), sentRow("gone@creator.io", { opted_out_at: "2026-12-22T00:00:00Z", opted_out_why: "Replied no thanks" })];
     const pre = await ask("admin_outreach", { wave: "beta-wave-1", people: [kim, { ...lee, email: "ana@example.com" }, { ...lee, email: "old@creator.io" }, { ...lee, email: "gone@creator.io" }, { ...lee, email: "nope" }, { ...lee, email: "brennan@x.com", subject: "" }] }) as Pre;
     expect([pre.sent, pre.from, pre.wave, pre.count]).toEqual([false, "admin@planwithroam.com", "beta-wave-1", 1]);
+    // The preview says his signature goes with it, and that the way to say no sits under it (31 Dec 2026).
+    expect((pre as unknown as { signature: string }).signature).toMatch(/^Included: his "Roam" signature/);
+    expect((pre as unknown as { each_one: string }).each_one).toContain("then his signature, then this line under the signature");
     expect(pre.would_send).toEqual([{ email: "kim@creator.io", name: "Kim", subject: kim.subject, message: `Hi Kim, would you try Roam?\n\n${FOOT}` }]);
     expect(pre.cannot.map((x) => [x.email, x.why_not])).toEqual([["ana@example.com", "Already has a Roam account"], ["old@creator.io", "Already contacted on 2026-12-20 (beta-wave-1)"], ["gone@creator.io", "Opted out on 2026-12-22: Replied no thanks"], ["nope", "Not a valid email address"], ["brennan@x.com", "No subject"]]);
     expect([box.out, writes(s), typeof pre.confirm]).toEqual([[], [], "string"]);

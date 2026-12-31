@@ -51,6 +51,16 @@ describe("sending and the log", () => {
     const went = await sendOutreach(fakeDb(s), ME, to, "beta-wave-1", async (ms) => { out.push(ms); return ms.map(() => null); });
     expect(went).toEqual([{ email: "kim@example.com", name: "Kim", sent: true }, { email: "lee@example.com", name: "Lee", sent: true }]);
     expect(out[0].map((m) => [m.to, m.text.endsWith(OPT_OUT_LINE)])).toEqual([["kim@example.com", true], ["lee@example.com", true]]);
+    // What goes out (31 Dec 2026): his words, his signature, and the way to say no under the signature.
+    for (const m of out[0]) {
+      const h = m.html ?? "";
+      expect(h).toContain("https://planwithroam.com/mail/roam-icon.png");
+      expect(h.indexOf("Best regards,")).toBeGreaterThan(0);
+      expect(h.indexOf("Not interested?")).toBeGreaterThan(h.indexOf("Founder, Roam"));
+    }
+    expect(out[0][1].html).toContain("Hi Lee.");
+    // The record kept of it is the words alone, as before.
+    expect(writes(s).filter((x) => x[0] === "insert").every((x) => !String((x[2] as { body: string }).body).includes("<"))).toBe(true);
     const w = writes(s);
     expect(w.slice(0, 2).map((x) => [x[0], (x[2] as { email: string; wave: string; status: string; sent_by: string }).email, (x[2] as { wave: string }).wave, (x[2] as { status: string }).status])).toEqual([["insert", "kim@example.com", "beta-wave-1", "sending"], ["insert", "lee@example.com", "beta-wave-1", "sending"]]);
     expect(w.slice(2).map((x) => [x[0], (x[2] as { status: string }).status, typeof (x[2] as { sent_at: string }).sent_at])).toEqual([["update", "sent", "string"], ["update", "sent", "string"]]);

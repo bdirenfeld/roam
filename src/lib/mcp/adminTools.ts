@@ -1,3 +1,4 @@
+import { SIGNATURE_PREVIEW } from "@/lib/mail/signature";
 /**
  * Roam's admin through the connector, for Brennan's account alone (24 Dec 2026). `adminTools` is the only door:
  * for anyone else it is empty, so the tools are neither listed nor callable (lib/mcp/tools).
@@ -383,7 +384,7 @@ const TOOLS: AdminTool[] = [
       const what = ["send", c.userId, by, to.map((o) => [o.p.id, o.p.label, o.p.email, o.p.main?.id ?? null, o.step, o.subject, o.body])];
       if (!code || !confirms(code, what)) {
         return { sent: false, ...(code ? { changed: "Nothing was sent. Who would get it or what it says has changed since that preview, or it is too old. This is the new one." } : {}),
-          by: BY_NAME[by], count: to.length, would_send: to.map((o) => outText(o, by)), cannot, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: AGAIN, ...foot(all) };
+          by: BY_NAME[by], count: to.length, would_send: to.map((o) => outText(o, by)), ...(by === "email" ? { signature: SIGNATURE_PREVIEW } : {}), cannot, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: AGAIN, ...foot(all) };
       }
       const list = to.map((o) => ({ id: idFor(code, o.p.id), userId: o.p.id, tripId: o.step === OWN_WORDS ? null : o.p.main?.id ?? null, step: o.step, subject: o.subject, body: o.body, wording: o.wording }));
       const done = by === "email" ? await sendEmail(c.db, c.userId, list[0]) : await sendNotes(c.db, list, by);
@@ -486,7 +487,7 @@ const TOOLS: AdminTool[] = [
       const shown = {
         to, channel: mail ? "An email from admin@planwithroam.com, in the same thread" : "Roam's Help chat: they see it the next time they open Help",
         replying_to: mail ? { email_id: mail.id, at: mail.at, subject: mail.subject, text: short(mail.body) } : { help_id: target, trip: tripName(m, talk!.tripId), at: theirs[theirs.length - 1].created_at, text: short(theirs.map((r) => r.body).join("\n\n")) },
-        ...(title ? { subject: title } : {}), reply: body,
+        ...(title ? { subject: title } : {}), reply: body, ...(mail ? { signature: SIGNATURE_PREVIEW } : {}),
       };
       if (!code || !confirms(code, what)) {
         return { sent: false, ...(code ? { changed: "Nothing was sent. What it answers or what it says has changed since that preview, or it is too old. This is the new one." } : {}), ...shown,
@@ -538,7 +539,7 @@ const TOOLS: AdminTool[] = [
       const what = ["outreach", c.userId, wave, to.map((w) => [w.email, w.name, w.subject, w.message])];
       if (!code || !confirms(code, what)) {
         return { sent: false, ...(code ? { changed: "Nothing was sent. Who would get it or what it says has changed since that preview, or it is too old. This is the new one." } : {}), from: MAILBOX, wave, count: to.length, would_send: list, cannot,
-          each_one: "Goes by itself to that one address, with this line under it: " + OPT_OUT_LINE, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: "Show the owner every address, subject and full message here, and who can't be written to. Only if they say yes to this, call again with the same settings plus this confirm code.", ...foot(all) };
+          signature: SIGNATURE_PREVIEW, each_one: "Goes by itself to that one address: the message, then his signature, then this line under the signature: " + OPT_OUT_LINE, confirm: confirmCode(what), good_for_minutes: CONFIRM_MINUTES, next: "Show the owner every address, subject and full message here, and who can't be written to. Only if they say yes to this, call again with the same settings plus this confirm code.", ...foot(all) };
       }
       const went = await sendOutreach(c.db, c.userId, to, wave, (ms) => sendFromMailbox(ms));
       return { sent: went.some((w) => w.sent), from: MAILBOX, wave, count: went.filter((w) => w.sent).length, sent_to: went.filter((w) => w.sent).map((w) => ({ email: w.email, name: w.name })), failed: went.filter((w) => !w.sent).map((w) => ({ email: w.email, name: w.name, problem: w.problem })), cannot, about: TYPED };
