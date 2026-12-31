@@ -10,6 +10,7 @@ import SharedWithFaces from "@/components/trip/SharedWithFaces";
 import AppMenu from "@/components/ui/AppMenu";
 import HelpDot from "@/components/help/HelpDot";
 import AdminDoor from "@/components/help/AdminDoor";
+import AiSpark from "@/components/connect/AiSpark";
 import { openHelp } from "@/lib/help/unread";
 import {
   NewJourneyLink,
@@ -379,6 +380,9 @@ export default function DesktopMasthead({ previewPath }: { previewPath?: string 
           Plan a journey
         </NewJourneyLink>
       )}
+
+      {/* Your AI (30 Dec 2026): connected or not, and the way to connect it. Off a journey, like the globe. */}
+      {!showTripStrip && <AiSpark bar />}
 
       {/* The world map (9 Dec 2026), between Plan a journey and the avatar on the same pages:
           a quiet disc the avatar's size, so it reads as one of the bar's own controls. */}

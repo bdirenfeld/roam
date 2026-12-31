@@ -8,6 +8,9 @@ import PastJourneysList from "@/components/trip/PastJourneysList";
 import YearView from "@/components/trips/YearView";
 import CollapsibleSection from "@/components/trip/CollapsibleSection";
 import { onlySample } from "@/lib/sampleTrip/plan";
+import { showNudge } from "@/lib/connect/ai";
+import { AiBar } from "@/components/connect/AiNudge";
+import { useAi } from "@/components/connect/aiStore";
 import type { Arranged } from "@/lib/trips/arrange";
 import type { Journeys } from "@/lib/offline/journeys";
 import type { Trip } from "@/types/database";
@@ -20,11 +23,16 @@ export default function JourneysView({ data, arranged, phone }: { data: Journeys
   const firstSample: Trip | null = trips.find((t) => t.user_id === userId) ?? null;
   // The year strip only means anything once a journey has real dates.
   const hasDatedTrips = trips.some((t) => t.start_date && t.end_date);
+  // Connect your AI (30 Dec 2026): asked the first three times Roam is opened, then dropped.
+  // Until we know (a first visit's first moment) the empty screen leads with it, as most new
+  // people have no AI connected; the bar above the journeys waits, so nothing jumps for the rest.
+  const ai = useAi();
+  const nudge = showNudge(ai.status, ai.seen);
 
   return (
     // White on a computer too (27 Dec 2026): the phone, Plan, Settings and Budget are white; grey was only here and on /profile.
     <div data-testid="journeys-root" className="md:bg-white md:min-h-[calc(100dvh-64px)]">
-      <AppHeader avatarUrl={profile?.avatar_url} showNewTrip showWorld />
+      <AppHeader avatarUrl={profile?.avatar_url} showNewTrip showWorld showAi />
 
       {/* Desktop bounded column; mobile passes through */}
       <div className="md:max-w-[1100px] md:mx-auto md:px-14 md:pt-10 md:pb-12">
@@ -39,6 +47,7 @@ export default function JourneysView({ data, arranged, phone }: { data: Journeys
         <div className="px-4 pt-3 pb-6 md:px-0 md:pt-0 md:pb-0 md:mt-2">
           {!onlySample(trips) ? (
             <>
+              {nudge && <AiBar />}
               {/* Upcoming — stacked on mobile, 2-up grid on desktop */}
               {upcoming.length > 0 && (
                 <div className="space-y-3 mb-8 md:space-y-0 md:grid md:grid-cols-2 md:gap-7 md:mb-14">
@@ -95,7 +104,7 @@ export default function JourneysView({ data, arranged, phone }: { data: Journeys
               )}
             </>
           ) : (
-            <FirstScreen sample={firstSample} sampleHref={firstSample ? hrefs[firstSample.id] : undefined} free={!unlimited(profile)} />
+            <FirstScreen sample={firstSample} sampleHref={firstSample ? hrefs[firstSample.id] : undefined} free={!unlimited(profile)} ai={!ai.status || nudge ? "nudge" : "plain"} />
           )}
         </div>
       </div>

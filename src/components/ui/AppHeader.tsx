@@ -2,6 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { NewJourneyLink, ProfileLink } from "@/components/overlays/AppOverlays";
 import HelpDot from "@/components/help/HelpDot";
+import AiSpark from "@/components/connect/AiSpark";
 
 interface AppHeaderProps {
   avatarUrl?: string | null;
@@ -9,9 +10,11 @@ interface AppHeaderProps {
   showNewTrip?: boolean;
   /** The globe to the world map (Journeys only; the landing demo has nowhere for it to go). */
   showWorld?: boolean;
+  /** The sparkle that says whether your AI is connected, and connects it (Journeys only). */
+  showAi?: boolean;
 }
 
-export default function AppHeader({ avatarUrl, subtitle, showNewTrip, showWorld }: AppHeaderProps) {
+export default function AppHeader({ avatarUrl, subtitle, showNewTrip, showWorld, showAi }: AppHeaderProps) {
   return (
     <header className="flex md:hidden items-center justify-between px-4 py-3 border-b border-gray-100 bg-white sticky top-0 z-30">
       <div className="flex items-baseline gap-2.5 min-w-0">
@@ -38,6 +41,7 @@ export default function AppHeader({ avatarUrl, subtitle, showNewTrip, showWorld 
         {/* "+" and the avatar open their screens in place. Both stay real
             links to /trips/new and /profile, so ctrl/cmd-click still opens
             the page — see components/overlays/AppOverlays.tsx. */}
+        {showAi && <AiSpark />}
         {showNewTrip && (
           <NewJourneyLink title="Plan a journey" ariaLabel="Plan a journey" className="relative">
             <span aria-hidden="true" data-testid="new-journey-target" className="absolute -inset-x-1 -inset-y-1.5" />

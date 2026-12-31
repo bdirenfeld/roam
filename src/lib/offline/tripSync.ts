@@ -12,6 +12,7 @@ import { loadTrip } from "./loadTrip";
 import { askMark, markOf } from "./tripMark";
 import { onWrote } from "./wrote";
 import { forgetJourneys } from "./journeys";
+import { AI_CACHE_KEY } from "@/lib/connect/ai";
 import type { Card } from "@/types/database";
 
 /** A tap or a return to the app asks the server again, at most this often. */
@@ -233,6 +234,8 @@ export function forgetEverything(): Promise<void> {
   syncs.clear();
   me = null;
   forgetJourneys();
+  // Whether this person's AI is connected is theirs too (components/connect/aiStore).
+  try { window.localStorage.removeItem(AI_CACHE_KEY); } catch { /* nothing kept */ }
   return forgetAllCopies();
 }
 export function __forgetCopies() { syncs.clear(); me = null; }

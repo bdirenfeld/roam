@@ -79,6 +79,13 @@ describe("finger-sized tap areas (6 Oct 2026, taps audit)", () => {
     for (const id of ["new-journey-target", "profile-target"]) expect(screen.getByTestId(id).className).toContain("-inset-x-1");
   });
 
+  it("the Journeys header's AI sparkle is finger-sized like its neighbours (30 Dec 2026)", () => {
+    render(<AppHeader showNewTrip showWorld showAi />);
+    const spark = screen.getByRole("button", { name: "Connect your AI" });
+    expectTarget(screen.getByTestId("ai-spark-target"), spark);
+    expect(screen.getByTestId("ai-spark-target").className).toContain("-inset-x-1");
+  });
+
   it("every listed control has its target, and the tight ones are held back", () => {
     const src = (p: string) => readFileSync(p, "utf8");
     // The map's search: + fills its row's end, 50 wide and as tall as the row.

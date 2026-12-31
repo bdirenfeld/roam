@@ -11,6 +11,7 @@ import InstallBanner from "@/components/ui/InstallBanner";
 import ErrorReporter from "@/components/ui/ErrorReporter";
 import AdminViewBanner from "@/components/ui/AdminViewBanner";
 import HelpHost from "@/components/help/HelpHost";
+import ConnectAiHost from "@/components/connect/ConnectAiHost";
 import OpenMark from "@/components/admin/OpenMark";
 import VisitMark from "@/components/admin/VisitMark";
 import NoteHost from "@/components/notes/NoteHost";
@@ -62,6 +63,8 @@ export default function AppLayout({
         <ErrorReporter />
         {/* Help for the doors outside a journey, and the unread dot. */}
         <HelpHost />
+        {/* Connect your AI: asks whether one is connected, and draws the box every door opens. */}
+        <ConnectAiHost />
         <OpenMark />
         <VisitMark />
         <NoteHost />

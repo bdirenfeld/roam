@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import ProfileClient from "@/components/profile/ProfileClient";
+import AiProfileRow from "@/components/connect/AiProfileRow";
 import { signOut } from "@/lib/auth-actions";
 import { readHomeCity, type HomeCity } from "@/lib/homeCity";
 import { forgetEverything } from "@/lib/offline/tripSync";
@@ -167,6 +168,8 @@ export default function ProfileForm({ initial = null, variant = "page", onDismis
               </p>
             </div>
           </div>
+
+          <AiProfileRow onOpen={onDismiss} />
 
           {/* Editable travel profile + save */}
           <ProfileClient

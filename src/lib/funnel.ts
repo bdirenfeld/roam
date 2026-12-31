@@ -18,6 +18,10 @@ export const FUNNEL = {
   installShown: "install_shown",
   installLater: "install_later",
   installAccepted: "install_accepted",
+  // Connect your AI (30 Dec 2026): the box opened, the link copied, an AI connected.
+  aiOpened: "ai_connect_opened",
+  aiCopied: "ai_link_copied",
+  aiConnected: "ai_connected",
 } as const;
 export type FunnelEvent = (typeof FUNNEL)[keyof typeof FUNNEL];
 
