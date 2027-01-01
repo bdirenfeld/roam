@@ -43,7 +43,8 @@ beforeEach(() => {
 describe("the copy sheet", () => {
   it("prefills the name, a start a year on (same weekday), the caption, the weekday line and the party a year older", async () => {
     render(<CopyJourneySheet trip={ny} onClose={vi.fn()} today="2026-10-07" />);
-    expect(screen.getByRole("heading").textContent).toBe("Copy New York (Mia & Daddy)");
+    // The name is in the first row, so the heading doesn't say it again (1 Jan 2027).
+    expect(screen.getByRole("heading").textContent).toBe("Copy to new dates");
     expect(screen.getByRole("heading").className).toMatch(/truncate/);
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("New York (Mia & Daddy)");
     expect(screen.getByTestId("copy-start").textContent).toContain("Thu 22 Jul 2027");

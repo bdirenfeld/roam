@@ -29,7 +29,7 @@ describe("the day's words (6 Oct 2026, delight audit)", () => {
     expect(screen.queryByText("Nothing planned yet")).toBeNull();
   });
 
-  it("untimed cards sit under 'Any time', not an instruction", () => {
+  it("untimed cards carry no label above them: each row's own 'Set time' says it (1 Jan 2027)", () => {
     const card = (id: string, start: string | null) => ({
       id, day_id: "d1", trip_id: "t", start_time: start, end_time: null, position: 0,
       status: null, source_url: null, ai_generated: false, confirmed: false,
@@ -37,7 +37,7 @@ describe("the day's words (6 Oct 2026, delight audit)", () => {
     });
     const full = { ...day, cards: [card("Breakfast", "09:00"), card("Gelato", null)] } as unknown as DayWithCards;
     render(<CardTimeline dayWithCards={full} onGapTap={vi.fn()} />);
-    expect(screen.getByText("Any time")).toBeTruthy();
+    expect(screen.queryByText("Any time")).toBeNull();
     expect(screen.queryByText(/tap the chip/)).toBeNull();
   });
 });

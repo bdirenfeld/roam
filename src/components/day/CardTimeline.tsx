@@ -327,15 +327,6 @@ export default function CardTimeline({
 
           {/* Untimed cards sit last. One quiet line in the same voice as
               "1h free · add" says why, and what to do about it. */}
-          {untimedCards.length > 0 && timedCards.length > 0 && (
-            <p
-              className="mb-2 pl-[33px] text-[12.5px]"
-              style={{ color: "rgba(26,26,46,0.45)" }}
-            >
-              {/* "Any time", was "No time yet · tap the chip to set one" (6 Oct 2026, delight audit) */}
-              Any time
-            </p>
-          )}
 
           {untimedCards.map((card) => (
             <div key={card.id} data-card-id={card.id}>

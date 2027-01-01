@@ -138,7 +138,7 @@ export default function CopyJourneySheet({ trip, onClose, onCopied, today }: {
         </div>
         <div className="flex items-center gap-3 px-5 pt-3 md:pt-4 pb-3 flex-shrink-0">
           {/* One line, cut with … when the name is long (his ask on the mock). */}
-          <h3 className="flex-1 min-w-0 truncate text-[17px] font-semibold" style={{ color: INK }}>Copy {trip.title}</h3>
+          <h3 className="flex-1 min-w-0 truncate text-[17px] font-semibold" style={{ color: INK }}>Copy to new dates</h3>
           <button
             type="button"
             onClick={onClose}
