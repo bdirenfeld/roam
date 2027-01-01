@@ -103,7 +103,7 @@ describe("the admin", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Autopilot" }));
     expect(box.getByRole("button", { name: /^Next run \d+ \w+, \d+( am)?–\d+ [ap]m/ })).toBeTruthy();
   });
-  it("a list opened from the Dashboard has a way back to it: a button, and the phone's own Back", () => {
+  it("a list opened from the Dashboard has a way back to it: a button, and the phone's own Back", async () => {
     show();
     const pressed = () => screen.getAllByRole("button", { pressed: true }).map((b) => b.textContent).filter((t) => ["Dashboard", "People"].includes(t ?? ""));
     expect(screen.queryByRole("button", { name: "Back to Dashboard" })).toBeNull();
@@ -111,8 +111,8 @@ describe("the admin", () => {
     expect(pressed()).toEqual(["People"]);
     expect(screen.getByRole("button", { name: "Back to Dashboard" })).toBeTruthy();
     // The phone's Back button, or the one on the page (which presses it).
-    fireEvent.popState(window);
-    expect(pressed()).toEqual(["Dashboard"]);
+    fireEvent.click(screen.getByRole("button", { name: "Back to Dashboard" }));
+    await waitFor(() => expect(pressed()).toEqual(["Dashboard"]));
     // Going to People by the tab is not coming from the Dashboard: no Back.
     fireEvent.click(screen.getByRole("button", { name: "People" }));
     expect(screen.queryByRole("button", { name: "Back to Dashboard" })).toBeNull();

@@ -76,6 +76,20 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
   const writing = compose && compose.kind !== "new" && msg && compose.id === msg.id ? compose.kind : null;
 
   const stop = () => { setCompose(null); setDraft(""); setErr(""); setBig(false); setFind(""); };
+  // On a phone an open message is a step of its own: the phone's Back closes it and stays in Messages (1 Jan 2027).
+  const sheet = phone && !!(msg || fresh), stepped = useRef(false);
+  useEffect(() => {
+    try {
+      if (sheet && !stepped.current) { window.history.pushState({ ...(window.history.state as object | null), roamMsg: true }, ""); stepped.current = true; }
+      else if (!sheet && stepped.current) { stepped.current = false; window.history.back(); }
+    } catch { /* no history: its own arrow still closes it */ }
+  }, [sheet]);
+  useEffect(() => {
+    // Back to a screen that still has the message open (a person's window was over it) leaves it open.
+    const pop = (e: PopStateEvent) => { if (!stepped.current || (e.state as { roamMsg?: boolean } | null)?.roamMsg) return; stepped.current = false; setSel(null); setCompose(null); setDraft(""); setErr(""); setBig(false); setFind(""); };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
   const pick = (x: Msg) => { setSel(x.id); stop(); setOpen({}); setMenu(false); };
   const openFolder = (k: string) => { setList(k); setSel(null); setFolders(false); setSecond(false); setFilter("All messages"); setN(200); stop(); };
   const startNew = (to: Person | null) => { stop(); const ways = to ? waysTo(to).filter((w) => w !== "ai") : []; setCompose({ kind: "new", to, channel: ways[0] ?? "app" }); setSubject(to ? subjectOf(to, OWN_WORDS) : ""); if (to) requestAnimationFrame(() => box.current?.focus()); };

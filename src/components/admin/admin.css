@@ -328,3 +328,7 @@ html:has(.adm),html:has(.adm) body{overscroll-behavior-y:none}
 .adm .igr span{font-weight:500;white-space:nowrap}
 .adm .igr em{flex:1;min-width:0;font-style:normal;color:rgba(26,26,46,.62);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm .igr button{margin-left:auto;padding:0;border:0;background:none;font:inherit;font-size:13px;color:#B0541F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;cursor:pointer}
+/* Read again (1 Jan 2027): the time it was last read sits in the bar on a computer and is the refresh button; on a phone a pull down refreshes and a small pill says so. */
+.adm header .up{margin-left:auto;height:44px;padding:0 6px;font-size:13px;color:rgba(255,255,255,.7);white-space:nowrap;border-radius:10px}.adm header .up:hover{color:#fff}.adm header .up+.fb{margin-left:0}
+.adm .rf{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:60;padding:7px 14px;border-radius:99px;background:#1A1A2E;color:#fff;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 4px 14px rgba(26,26,46,.22);pointer-events:none}
+@media(max-width:900px){.adm header .up{display:none}}@media(min-width:901px){.adm .rf:not(.err){display:none}}

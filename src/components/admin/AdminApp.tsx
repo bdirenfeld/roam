@@ -24,10 +24,12 @@ import type { ActivityDoor } from "./Activity";
 import MessagesPage, { type Answer } from "./Messages";
 import { allMessages, countOf } from "@/lib/admin/messages";
 
+import { TABS, readPlace, tabMove, withPlace, type Place, type Tab } from "@/lib/admin/place";
+import { atTop, isStale, pulled, stampText } from "@/lib/admin/refresh";
+
 const isStage = (l: string) => (STAGES as readonly string[]).includes(l);
-const TABS = ["Dashboard", "People", "Trips", "Messages", "Money"] as const;
-type Tab = (typeof TABS)[number];
 const KEEP = "roam-admin-place";
+type Fresh = { snapshot: Snapshot; today: string; waiting: number };
 
 async function post(url: string, body: unknown): Promise<string | null> {
   try {
@@ -38,11 +40,14 @@ async function post(url: string, body: unknown): Promise<string | null> {
 }
 
 /** Brennan's dashboard for Roam (24 Dec 2026): Dashboard, People, Trips, Messages, Money. Admin only; the page checks. */
-export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot = false, stopped = null, last = null, next, demoActivity }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean; stopped?: Stopped | null; last?: LastRun | null; next?: string; /** The made-up admin's stand-in for what a person did. */ demoActivity?: RawActivity }) {
+export default function AdminApp({ snapshot, today: openedOn, leaveOut, waiting: waitingAtOpen, autopilot = false, stopped = null, last = null, next, demoActivity }: { snapshot: Snapshot; today: string; leaveOut: readonly string[]; waiting: number; autopilot?: boolean; stopped?: Stopped | null; last?: LastRun | null; next?: string; /** The made-up admin's stand-in for what a person did. */ demoActivity?: RawActivity }) {
   // One switch (25 Dec 2026). Shown as he set it at once, and put back if it couldn't be saved.
   const [auto, setAuto] = useState(autopilot), [why, setWhy] = useState(stopped);
   const flip = async () => { const on = !auto; setAuto(on); setWhy(null); if (await post("/api/admin/autopilot", { on })) setAuto(!on); };
-  const [snap, setSnap] = useState(snapshot), m = useMemo(() => buildModel(snap, today, leaveOut), [snap, today, leaveOut]);
+  const [snap, setSnapRaw] = useState(snapshot), [today, setToday] = useState(openedOn), [waiting, setWaiting] = useState(waitingAtOpen);
+  // Something he changed here: a read that began before it must not put the old answer back.
+  const writes = useRef(0), setSnap: typeof setSnapRaw = (v) => { writes.current++; setSnapRaw(v); };
+  const m = useMemo(() => buildModel(snap, today, leaveOut), [snap, today, leaveOut]);
   const wide = useWide();
   // Every message, for the Messages page and the number beside its tab: what waits for an answer.
   const msgs = useMemo(() => allMessages(m, snap), [m, snap]), unread = countOf(msgs, "Inbox");
@@ -53,11 +58,61 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const [shut, setShut] = useState(false), [over, setOver] = useState<{ p?: string; t?: string } | null>(null), top = useRef<HTMLDivElement>(null), root = useRef<HTMLDivElement>(null), touch = useRef<[number, number] | null>(null);
   const setPer = (k: string) => { setPerRaw(k); setCustom(false); };
 
+  // Read again (1 Jan 2027): on coming back to the admin, on a pull down, on a tap on the time. lib/admin/refresh.
+  const [readAt, setReadAt] = useState<number | null>(null), [reading, setReading] = useState(false), [said, setSaid] = useState(""), [pull, setPull] = useState<0 | 1 | 2>(0), canPull = useRef(false);
+  const readRef = useRef<number | null>(null), busy = useRef(false), demo = !!demoActivity;
+  useEffect(() => { readRef.current = Date.now(); setReadAt(readRef.current); }, []);
+  useEffect(() => { if (!said) return; const t = setTimeout(() => setSaid(""), 2500); return () => clearTimeout(t); }, [said]);
+  const refresh = useCallback(async (asked: boolean) => {
+    if (busy.current) return;
+    busy.current = true; setReading(true);
+    const before = writes.current;
+    const got = demo ? await new Promise<"same">((r) => setTimeout(() => r("same"), 500)) : await fetch("/api/admin/snapshot", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<Fresh>) : null)).catch(() => null);
+    busy.current = false; setReading(false);
+    if (!got || (got !== "same" && !got.snapshot?.people)) { if (asked) setSaid("Couldn't refresh. Try again."); return; }
+    if (before !== writes.current) return;
+    if (got !== "same") { setSnapRaw(got.snapshot); setToday(got.today); setWaiting(got.waiting); }
+    readRef.current = Date.now(); setReadAt(readRef.current); setSaid(stampText(readRef.current));
+  }, [demo]);
+  useEffect(() => {
+    // Not while he is typing: the page under a half-written message stays as it is.
+    const here = () => { if (document.visibilityState === "visible" && isStale(readRef.current, Date.now()) && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName ?? "")) void refresh(false); };
+    document.addEventListener("visibilitychange", here); window.addEventListener("focus", here); window.addEventListener("pageshow", here);
+    return () => { document.removeEventListener("visibilitychange", here); window.removeEventListener("focus", here); window.removeEventListener("pageshow", here); };
+  }, [refresh]);
+
+  // Where he is goes in the browser's history, so Back returns to the last admin screen (lib/admin/place).
+  const [back, setBack] = useState(false);
+  const how = useRef<"push" | "replace" | "skip">("replace"), under = useRef<Tab | null>(null), depth = useRef(0), kept = useRef("");
+  useEffect(() => {
+    const mode = how.current; how.current = "replace";
+    if (mode === "skip") return;
+    const place: Place = { tab, list, trips, some: some ? { name: some.name, ids: Array.from(some.ids), ...(some.step ? { step: some.step } : {}) } : null, over, back, from: under.current, depth: depth.current };
+    // What Back just put on screen is in the history already.
+    const key = JSON.stringify(place);
+    if (mode !== "push" && key === kept.current) return;
+    kept.current = key;
+    try { const st = withPlace(window.history.state, place); if (mode === "push") window.history.pushState(st, ""); else window.history.replaceState(st, ""); } catch { /* no history: the screen still works */ }
+  }, [tab, list, trips, some, over, back]);
+  useEffect(() => {
+    const pop = (e: PopStateEvent) => {
+      const p = readPlace(e.state);
+      if (!p) return;
+      kept.current = JSON.stringify(p); under.current = p.from; depth.current = p.depth;
+      setTab((was) => { if (was !== p.tab) window.scrollTo(0, 0); return p.tab; });
+      setList(p.list); setTrips(p.trips); setSome(p.some ? { ...p.some, ids: new Set(p.some.ids) } : null); setOver(p.over); setBack(p.back);
+    };
+    window.addEventListener("popstate", pop);
+    return () => window.removeEventListener("popstate", pop);
+  }, []);
+
   // Opening a trip leaves this page; coming back lands on the same list.
   useEffect(() => {
     try {
       const k = JSON.parse(sessionStorage.getItem(KEEP) ?? "null") as { tab?: Tab; list?: string; trips?: string; pid?: string; tid?: string } | null;
       if (!k) return;
+      // The Dashboard stays underneath, so Back from here goes there before it leaves the admin.
+      if (k.tab && TABS.includes(k.tab) && k.tab !== "Dashboard" && !readPlace(window.history.state)?.from) { how.current = "push"; under.current = "Dashboard"; }
       if (k.tab && TABS.includes(k.tab)) setTab(k.tab);
       if (k.list && k.list !== "Reached") setList(k.list);
       if (k.trips && (TRIP_LISTS as readonly string[]).includes(k.trips)) setTrips(k.trips);
@@ -66,15 +121,13 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   }, []);
   useEffect(() => { try { sessionStorage.setItem(KEEP, JSON.stringify({ tab, list, trips, pid, tid })); } catch { /* private window */ } }, [tab, list, trips, pid, tid]);
 
-  // Came to a list from the Dashboard: Back (the button, or the phone's own) returns there.
-  const [back, setBack] = useState(false);
-  useEffect(() => {
-    if (!back) return;
-    const pop = () => { setBack(false); setTab("Dashboard"); setOver(null); window.scrollTo(0, 0); };
-    window.addEventListener("popstate", pop);
-    return () => window.removeEventListener("popstate", pop);
-  }, [back]);
-  const go = (t: Tab) => { setBack(false); setTab(t); setQ(""); setShut(false); setSome(null); if (list === "Reached") setList("Everyone"); setOver(null); };
+  const go = (t: Tab) => {
+    const move = tabMove(tab, under.current, t);
+    // The tab underneath: the screen changes now, and the history steps back to match.
+    if (move === "back") { how.current = "skip"; under.current = null; depth.current = 0; try { window.history.back(); } catch { /* no history */ } }
+    else if (move === "push") { how.current = "push"; under.current = tab; depth.current = 0; }
+    setBack(false); setTab(t); setQ(""); setShut(false); setSome(null); if (list === "Reached") setList("Everyone"); setOver(null);
+  };
   const lower = q.trim().toLowerCase();
 
   const people = useMemo(() => m.people.filter((p) => (!away || p.now) && (!from || p.source === from) && attrsMatch(p.lives, picks4) && (!lower || `${p.label} ${p.email ?? ""} ${p.lives?.address ?? ""} ${livesLine(p.lives)} ${p.trips.map((t) => t.name).join(" ")}`.toLowerCase().includes(lower))), [m, lower, away, from, picks4]);
@@ -147,11 +200,11 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   };
 
   // From a trip to its person and back, or from a graph to a person: a box over whatever is open.
-  const openPerson = (p: Person) => setOver({ p: p.id });
-  const openTrip = (t: Trip) => setOver({ t: t.id });
+  const openPerson = (p: Person) => { how.current = "push"; depth.current++; setOver({ p: p.id }); };
+  const openTrip = (t: Trip) => { how.current = "push"; depth.current++; setOver({ t: t.id }); };
   const openList = (name: string, ps: Person[]) => {
     setQ(""); setPid(null); setShut(false); setPicks4({}); setAway(false); setFrom(""); setTab("People");
-    if (!back) { try { window.history.pushState({ roamAdmin: "list" }, ""); } catch { /* no history: the button still works */ } setBack(true); }
+    if (!back) { how.current = "push"; under.current = tab; depth.current = 0; setBack(true); }
     // A Dashboard row is the stuck people at a step, fewer than everyone at that stage: its own list, still that step's messages.
     const stop = (STOPS as readonly string[]).includes(name);
     setSome({ name: stop ? `Stuck at ${name}` : name, ids: new Set(ps.map((p) => p.id)), step: stop ? name : undefined }); setList("Reached");
@@ -210,13 +263,17 @@ export default function AdminApp({ snapshot, today, leaveOut, waiting, autopilot
   const button = (l: (typeof lists)[number]) => <button key={l.k} type="button" aria-pressed={l.on} onClick={l.go}>{l.label}<small>{l.n.toLocaleString("en-CA")}</small></button>;
   const picked = tab === "People" ? Object.values(picks4).filter(Boolean).length + (away ? 1 : 0) + (from ? 1 : 0) : pickedOn(trips, tripPicks), canFilter = tab === "Trips" || attrs.length > 0 || anyAway || sources.length > 0;
   const overP = over?.p ? m.byId.get(over.p) : null, overT = over?.t ? m.trips.find((t) => t.id === over.t) : null;
-  const closeOver = useCallback(() => setOver(null), []);
+  // Closing the window closes every window opened over it, and steps the history back past them all.
+  const closeOver = useCallback(() => { const n = depth.current; how.current = "skip"; depth.current = 0; setOver(null); if (n > 0) { try { window.history.go(-n); } catch { /* no history */ } } }, []);
+  const stamp = reading ? "Refreshing…" : readAt !== null ? stampText(readAt) : "";
 
   return (
     <div className="adm" ref={root}
-      onTouchStart={wide ? undefined : (e) => { touch.current = ownsSwipe(e.target as Element, root.current) ? null : [e.touches[0].clientX, e.touches[0].clientY]; }}
-      onTouchEnd={wide ? undefined : (e) => { const a = touch.current, t = e.changedTouches[0]; touch.current = null; const by = a ? swiped(t.clientX - a[0], t.clientY - a[1]) : 0; if (by) swipe(by); }}>
-      <header><a href="/trips" className="lo">Roam</a><nav aria-label="Admin">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => go(t)}>{t}{t === "Messages" && unread > 0 && <b className="g-ct">{unread}</b>}</button>)}</nav><a className={`fb${waiting ? " on" : ""}`} href="/admin/feedback">Feedback{waiting ? ` · ${waiting}` : ""}</a></header>
+      onTouchStart={wide ? undefined : (e) => { touch.current = ownsSwipe(e.target as Element, root.current) ? null : [e.touches[0].clientX, e.touches[0].clientY]; canPull.current = !!touch.current && atTop(e.target as Element, root.current, window.scrollY); }}
+      onTouchMove={wide ? undefined : (e) => { const a = touch.current; if (!a || !canPull.current) return; const dx = e.touches[0].clientX - a[0], dy = e.touches[0].clientY - a[1]; setPull(pulled(dx, dy) ? 2 : dy > 24 && Math.abs(dx) < dy / 2 ? 1 : 0); }}
+      onTouchEnd={wide ? undefined : (e) => { const a = touch.current, t = e.changedTouches[0]; touch.current = null; setPull(0); if (a && canPull.current && pulled(t.clientX - a[0], t.clientY - a[1])) { void refresh(true); return; } const by = a ? swiped(t.clientX - a[0], t.clientY - a[1]) : 0; if (by) swipe(by); }}>
+      <header><a href="/trips" className="lo">Roam</a><nav aria-label="Admin">{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => go(t)}>{t}{t === "Messages" && unread > 0 && <b className="g-ct">{unread}</b>}</button>)}</nav>{stamp && <button type="button" className="up" title="Refresh" onClick={() => void refresh(true)}>{stamp}<span aria-hidden="true"> ↻</span></button>}<a className={`fb${waiting ? " on" : ""}`} href="/admin/feedback">Feedback{waiting ? ` · ${waiting}` : ""}</a></header>
+      {(pull > 0 || reading || said) && <div className={`rf${!pull && !reading && said.startsWith("Couldn") ? " err" : ""}`} role="status">{reading ? "Refreshing…" : pull === 2 ? "Let go to refresh" : pull === 1 ? "Pull down to refresh" : said}</div>}
       {tab === "Dashboard" ? <Dashboard m={m} per={per} who={who} setPer={setPer} picks={picks} openList={openList} openPerson={openPerson} autopilot={auto} flip={flip} stopped={why} ran={last} next={next} />
         : tab === "Messages" ? <MessagesPage m={m} all={msgs} busy={!!over} openPerson={openPerson} openTrip={openTrip} send={send} act={act} answer={answer} answerMail={answerMail} />
         : tab === "Money" ? <Money m={m} per={per} who={who} setPer={setPer} picks={picks} openPerson={openPerson} saveCost={saveCost} />
