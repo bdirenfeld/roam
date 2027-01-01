@@ -180,11 +180,13 @@ export default function AdminApp({ snapshot, today: openedOn, leaveOut, waiting:
     if (demoActivity) return {
       days: async () => demoActivity,
       items: async () => [{ what: "Added", name: "Colosseum", note: "" }, { what: "Added", name: "Trattoria Da Enzo", note: "" }, { what: "Moved", name: "Vatican Museums", note: "9:00 am → 1:00 pm" }, { what: "Removed", name: "Hard Rock Cafe", note: "" }],
+      tripDays: async () => ({ ...demoActivity, changes: demoActivity.changes.filter((c) => c.trip === "it").map((c, i) => ({ ...c, who: c.source === "mcp" || i % 5 ? "a" : "b" })), people: { a: "Ana", b: "Noah" }, made: demoActivity.made, uploads: demoActivity.uploads.filter((u) => u.trip === "it"), shares: [{ trip: "it", at: demoActivity.shares[0]?.at ?? "" }, { trip: "it", at: demoActivity.shares[0]?.at ?? "" }].filter((x) => x.at), buys: [], opens: [], joined: null, visits: [] }),
       errors: async () => [{ at: "2026-12-23T21:14:00Z", message: "ChunkLoadError: Loading chunk 4821 failed.", screen: "/trips/…/map" }, { at: "2026-12-20T15:02:00Z", message: "TypeError: Cannot read properties of undefined (reading 'lat')", screen: "/trips/…/days/…" }],
     };
     return {
       days: (id) => read<RawActivity>(`user=${id}`),
       items: (id, o) => read<{ items: { what: string; name: string; note: string }[] }>(`user=${id}&trip=${o.trip}&from=${encodeURIComponent(o.from)}&to=${encodeURIComponent(o.to)}${o.ai ? "&ai=1" : ""}`).then((x) => x?.items ?? null),
+      tripDays: (id) => read<RawActivity>(`about=${id}`),
       errors: (id) => read<{ errors: { at: string; message: string; screen: string }[] }>(`user=${id}&errors=1`).then((x) => x?.errors ?? null),
     };
   }, [demoActivity]);
@@ -289,7 +291,7 @@ export default function AdminApp({ snapshot, today: openedOn, leaveOut, waiting:
                 ? <PeopleList key={list + lower} hideStage={isStage(list)} m={m} rows={peopleRows} sel={shut ? null : person} wide={wide} pick={(p) => { if (wide) { setPid(p.id); setShut(false); } else openPerson(p); }} />
                 : <TripList key={trips + lower} m={m} rows={tripRows} sel={shut ? null : trip} wide={wide} pick={(t) => { if (wide) { setTid(t.id); setShut(false); } else openTrip(t); }} sort={sort} setSort={setSort} />)}
             </div>
-            {wide && !shut && (person || trip) && <aside className="pane" key={person?.id ?? trip?.id}><Shut onClick={() => setShut(true)} />{person ? <PersonCard key={person.why} m={m} p={person} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} activity={activity} /> : trip && <TripCard m={m} t={trip} openPerson={openPerson} shared={sharedWith(trip.id, m, snap)} />}</aside>}
+            {wide && !shut && (person || trip) && <aside className="pane" key={person?.id ?? trip?.id}><Shut onClick={() => setShut(true)} />{person ? <PersonCard key={person.why} m={m} p={person} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} activity={activity} /> : trip && <TripCard m={m} t={trip} openPerson={openPerson} shared={sharedWith(trip.id, m, snap)} activity={activity} />}</aside>}
           </main>
         )}
       {filtering && tab === "People" && <Over label="Filter" onClose={() => setFiltering(false)}>
@@ -308,7 +310,7 @@ export default function AdminApp({ snapshot, today: openedOn, leaveOut, waiting:
         {picked > 0 && <button type="button" className="sec" onClick={() => setTripPicks({})}>Clear</button>}
       </Over>}
       {overP && <Over label={overP.label} onClose={closeOver}><PersonCard key={overP.id + overP.why} m={m} p={overP} act={act} send={send} skipAlert={skipAlert} openTrip={openTrip} activity={activity} /></Over>}
-      {overT && <Over label={overT.name} onClose={closeOver}><TripCard m={m} t={overT} openPerson={openPerson} shared={sharedWith(overT.id, m, snap)} /></Over>}
+      {overT && <Over label={overT.name} onClose={closeOver}><TripCard m={m} t={overT} openPerson={openPerson} shared={sharedWith(overT.id, m, snap)} activity={activity} /></Over>}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isUuid } from "@/lib/help/message";
-import { loadActivity, loadDetail, loadErrors } from "@/lib/admin/activityLoad";
+import { loadActivity, loadDetail, loadErrors, loadTripActivity } from "@/lib/admin/activityLoad";
 import { detailItems } from "@/lib/admin/activity";
 
 // A GET-only route keeps every answer for good unless told not to (28 Dec 2026).
@@ -19,6 +19,9 @@ export async function GET(req: NextRequest) {
   const gate = await requireAdmin();
   if ("response" in gate) return gate.response;
   const q = req.nextUrl.searchParams, id = q.get("user"), db = createAdminClient();
+  // ?about=<trip>: everything done on that one trip, by anyone.
+  const about = q.get("about");
+  if (about) return isUuid(about) ? NextResponse.json(await loadTripActivity(db, about)) : NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!isUuid(id)) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (q.get("errors")) {
     const rows = await loadErrors(db, id);

@@ -5,7 +5,7 @@
  * close together on one trip are one line ("Planned Italy for 18 minutes"), so a busy hour is not sixty rows.
  * Times and days are the reader's own clock.
  */
-export type RawChange = { trip: string; action: string; source: string; at: string; status?: string | null; d0?: string | null; d1?: string | null; t0?: string | null; t1?: string | null };
+export type RawChange = { /** Who made it: only read for a trip's own activity, where several people may have. */ who?: string; trip: string; action: string; source: string; at: string; status?: string | null; d0?: string | null; d1?: string | null; t0?: string | null; t1?: string | null };
 export type RawActivity = {
   /** Changes to stops (cards) this person made, any order. */
   changes: RawChange[];
@@ -20,9 +20,11 @@ export type RawActivity = {
   joined: { at: string; source: string | null } | null;
   /** Visits to Roam (app_visits, kept from 29 Dec 2026): when each began and was last seen, and how often each kind of screen was opened. */
   visits?: { from: string; to: string; screens: Record<string, number> }[];
+  /** Set when this is ONE TRIP's activity (1 Jan 2027), not one person's: each line then says who, by these names, and leaves the trip's name out. */
+  people?: Record<string, string>;
 };
 /** open: the sitting behind a line, for listing what was changed in it. minutes: how long it took, first change to last (or the whole visit). */
-export type Line = { time: string; text: string; detail: string; ai?: boolean; minutes?: number; open?: { trip: string; from: string; to: string; ai: boolean } };
+export type Line = { time: string; text: string; detail: string; ai?: boolean; minutes?: number; open?: { trip: string; from: string; to: string; ai: boolean; /** Whose changes, on a trip's activity. */ who?: string } };
 /** total: the time that day, "32 min in Roam" where visits are kept, else "18 min planning". */
 export type Day = { key: string; label: string; seen: string; total: string; lines: Line[] };
 
@@ -54,23 +56,29 @@ const SCREEN_WORDS: Record<string, string> = { journeys: "Journeys", day: "Day",
 /** The screens of a visit in words, most opened first. */
 export const screenWords = (screens: Record<string, number>): string[] => Object.entries(screens).sort((a, b) => b[1] - a[1]).map(([k]) => SCREEN_WORDS[k] ?? cap(k));
 
-type Sitting = { trip: string; ai: boolean; from: number; to: number; added: number; saved: number; moved: number; changed: number; removed: number };
+type Sitting = { trip: string; who?: string; ai: boolean; from: number; to: number; added: number; saved: number; moved: number; changed: number; removed: number };
 
 /** Changes rolled into sittings: same trip, same hand (theirs or their AI's), no gap over ten minutes. */
 export function sittings(changes: RawChange[]): Sitting[] {
   const rows = changes.map((c) => ({ c, t: Date.parse(c.at) })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
   const open = new Map<string, Sitting>(), out: Sitting[] = [];
   for (const { c, t } of rows) {
-    const ai = c.source === "mcp", k = `${c.trip}|${ai}`;
+    const ai = c.source === "mcp", k = `${c.trip}|${c.who ?? ""}|${ai}`;
     let s = open.get(k);
-    if (!s || t - s.to > SITTING_GAP_MIN * 60000) { s = { trip: c.trip, ai, from: t, to: t, added: 0, saved: 0, moved: 0, changed: 0, removed: 0 }; open.set(k, s); out.push(s); }
+    if (!s || t - s.to > SITTING_GAP_MIN * 60000) { s = { trip: c.trip, who: c.who, ai, from: t, to: t, added: 0, saved: 0, moved: 0, changed: 0, removed: 0 }; open.set(k, s); out.push(s); }
     s.to = t;
     s[kindOf(c)]++;
   }
   return out;
 }
 
-const sittingLine = (s: Sitting, trips: RawActivity["trips"]): Line => {
+const sittingLine = (s: Sitting, trips: RawActivity["trips"], people?: RawActivity["people"]): Line => {
+  if (people) {
+    // A trip's own activity: who, and what they did to it.
+    const who = (s.who && people[s.who]) || "Someone", mins = Math.round((s.to - s.from) / 60000);
+    const parts = [s.added && `added ${count(s.added, "stop", "stops")}`, s.saved && `saved ${count(s.saved, "place", "places")}`, s.moved && `moved ${s.moved}`, s.changed && `changed ${s.changed}`, s.removed && `removed ${s.removed}`].filter(Boolean) as string[];
+    return { time: clock(new Date(s.from)), text: s.ai ? `${who}'s AI changed the plan` : `${who} planned for ${lasted(mins)}`, detail: cap(parts.join(", ")) + (s.ai ? ` in ${lasted(mins)}` : ""), minutes: mins, open: { trip: s.trip, from: new Date(s.from).toISOString(), to: new Date(s.to).toISOString(), ai: s.ai, who: s.who }, ...(s.ai ? { ai: true } : {}) };
+  }
   const t = trips[s.trip], name = t?.title || "a trip that is gone", mins = Math.round((s.to - s.from) / 60000);
   const parts = [s.added && `added ${count(s.added, "stop", "stops")}`, s.saved && `saved ${count(s.saved, "place", "places")}`, s.moved && `moved ${s.moved}`, s.changed && `changed ${s.changed}`, s.removed && `removed ${s.removed}`].filter(Boolean) as string[];
   const text = s.ai ? `Their AI changed ${name}` : t?.owner ? `Changed ${name}, ${t.owner}'s trip` : `Planned ${name} for ${lasted(mins)}`;
@@ -86,7 +94,8 @@ export function activityDays(raw: RawActivity, now: Date): Day[] {
   const all: { t: number; line: Line }[] = [], sat = sittings(raw.changes);
   const put = (at: string, text: string, detail = "") => { const t = Date.parse(at); if (Number.isFinite(t)) all.push({ t, line: { time: clock(new Date(t)), text, detail } }); };
   const name = (id: string | null) => (id && raw.trips[id]?.title) || "a trip";
-  for (const s of sat) all.push({ t: s.from, line: sittingLine(s, raw.trips) });
+  const one = !!raw.people;
+  for (const s of sat) all.push({ t: s.from, line: sittingLine(s, raw.trips, raw.people) });
   // A visit in which they changed nothing is a line of its own; one with planning in it is already told by its sittings.
   const visits = (raw.visits ?? []).map((v) => ({ from: Date.parse(v.from), to: Date.parse(v.to), screens: v.screens })).filter((v) => Number.isFinite(v.from) && Number.isFinite(v.to));
   for (const v of visits) {
@@ -94,12 +103,12 @@ export function activityDays(raw: RawActivity, now: Date): Day[] {
     const mins = Math.round((v.to - v.from) / 60000), seen = screenWords(v.screens);
     all.push({ t: v.from, line: { time: clock(new Date(v.from)), text: `In Roam for ${lasted(mins)}`, detail: seen.length ? `Looked at ${seen.join(", ")}` : "", minutes: mins } });
   }
-  for (const m of raw.made) put(m.at, `Created ${name(m.trip)}`);
-  for (const u of raw.uploads) put(u.at, `Uploaded a booking to ${name(u.trip)}`, (u.kind && KIND_WORDS[u.kind]) || "");
+  for (const m of raw.made) put(m.at, one ? "Trip created" : `Created ${name(m.trip)}`);
+  for (const u of raw.uploads) put(u.at, one ? "Booking uploaded" : `Uploaded a booking to ${name(u.trip)}`, (u.kind && KIND_WORDS[u.kind]) || "");
   // Invitations sent together are one line.
   const sent = new Map<string, { at: string; n: number }>();
   for (const s of raw.shares) { const k = `${s.trip}|${s.at.slice(0, 15)}`, was = sent.get(k); if (was) was.n++; else sent.set(k, { at: s.at, n: 1 }); }
-  sent.forEach((v, k) => put(v.at, `Shared ${name(k.split("|")[0])} with ${count(v.n, "person", "people")}`, "By email"));
+  sent.forEach((v, k) => put(v.at, one ? `Shared with ${count(v.n, "person", "people")}` : `Shared ${name(k.split("|")[0])} with ${count(v.n, "person", "people")}`, "By email"));
   for (const b of raw.buys) put(b.at, (b.plan && PLAN_WORDS[b.plan]) || "Paid for Roam");
   if (raw.joined) put(raw.joined.at, "Signed up", raw.joined.source ? `From ${raw.joined.source}` : "");
 

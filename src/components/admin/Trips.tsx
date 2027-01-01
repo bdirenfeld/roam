@@ -1,5 +1,6 @@
 "use client";
 
+import { Activity, type ActivityDoor } from "./Activity";
 import { useEffect, useState } from "react";
 import { awayIn, type Model, type Person, type Trip } from "@/lib/admin/model";
 import type { Shared } from "@/lib/admin/shared";
@@ -48,7 +49,7 @@ export function TripList({ m, rows, sel, wide, pick, sort }: { m: Model; rows: T
 type Plan = { ship?: boolean; days: { date: string; items: { at: string; name: string }[] }[]; saved: string[] };
 const weekday = (d: string) => `${"Sun Mon Tue Wed Thu Fri Sat".split(" ")[new Date(d + "T12:00:00Z").getUTCDay()]} ${dm(d)}`;
 
-export function TripCard({ m, t, openPerson, shared }: { m: Model; t: Trip; openPerson: (p: Person) => void; /** Who it is shared with. */ shared?: Shared }) {
+export function TripCard({ m, t, openPerson, shared, activity }: { m: Model; t: Trip; openPerson: (p: Person) => void; /** Who it is shared with. */ shared?: Shared; /** What was done on it lately, and by whom. */ activity?: ActivityDoor }) {
   const [plan, setPlan] = useState<Plan | "failed" | null>(null), over = t.phase === "Past";
   useEffect(() => {
     let off = false;
@@ -75,6 +76,7 @@ export function TripCard({ m, t, openPerson, shared }: { m: Model; t: Trip; open
         {shared.joined.map((p) => <Row key={p.id} icon="people" label={p.label} value="Joined" onClick={() => openPerson(p)} />)}
         {shared.invited.map((e) => <Row key={e} icon="people" label={e} value="Invited" />)}
       </div>}</>}
+      {activity && <Activity key={t.id} userId="" tripId={t.id} door={activity} />}
       {plan === "failed" ? <p className="dn">Couldn&apos;t load the plan.</p> : plan && <>
         {plan.days.some((d) => d.items.length) && <><h3>Plan</h3>{groups.map((g) => (
           <div key={g.from} className={`d${g.items.length ? "" : " no"}`}><b>{weekday(g.from)}</b>{g.items.length ? <div>{g.items.map((x, i) => <div key={i} className="i"><em>{x.at}</em><span>{x.name}</span></div>)}</div> : <span>Nothing planned{g.to !== g.from ? ` to ${weekday(g.to)}` : ""}</span>}</div>

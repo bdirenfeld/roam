@@ -7,7 +7,7 @@ import { signedHtml } from "@/lib/mail/signature";
  * owner's outreach to people who don't have Roam yet) goes only through lib/admin/outreach, which he approves name by name.
  */
 export const MAILBOX = "admin@planwithroam.com";
-export interface MailIn { id: string; from: string; name: string; subject: string; body: string; at: string; /** Opened in Outlook. */ read: boolean; /** When the mailbox answered in the same thread, from Roam or from Outlook. */ answered?: string | null }
+export interface MailIn { id: string; from: string; name: string; subject: string; body: string; at: string; /** Opened in Outlook. */ read: boolean; /** When the mailbox answered in the same thread, from Roam or from Outlook. */ answered?: string | null; /** What the mailbox sent in the same thread, oldest first, in its own words: the chain under the email (1 Jan 2027). */ replies?: { at: string; body: string }[] }
 
 /** What they wrote, without the email they were answering quoted underneath. */
 export function ownWords(text: string): string {
@@ -29,7 +29,8 @@ export function mailRows(json: unknown, sent?: unknown): MailIn[] {
   for (const x of list) {
     const from = x.from?.emailAddress?.address?.trim().toLowerCase();
     if (!x.id || !from || !x.receivedDateTime || from === MAILBOX) continue;
-    out.push({ id: `mail-${x.id}`, from, name: x.from?.emailAddress?.name?.trim() || from, subject: (x.subject ?? "").trim() || "(no subject)", body: ownWords(x.body?.content ?? x.bodyPreview ?? ""), at: x.receivedDateTime, read: !!x.isRead,
+    const chain = x.conversationId ? went.filter((w) => w.conversationId === x.conversationId && !!w.sentDateTime).sort((a, b) => a.sentDateTime!.localeCompare(b.sentDateTime!)).map((w) => ({ at: w.sentDateTime!, body: ownWords(w.body?.content ?? w.bodyPreview ?? "") })).filter((r) => r.body) : [];
+    out.push({ ...(chain.length ? { replies: chain } : {}), id: `mail-${x.id}`, from, name: x.from?.emailAddress?.name?.trim() || from, subject: (x.subject ?? "").trim() || "(no subject)", body: ownWords(x.body?.content ?? x.bodyPreview ?? ""), at: x.receivedDateTime, read: !!x.isRead,
       answered: (x.conversationId && went.filter((w) => w.conversationId === x.conversationId && !!w.sentDateTime && w.sentDateTime > x.receivedDateTime!).map((w) => w.sentDateTime!).sort()[0]) || null });
   }
   return out;
@@ -98,7 +99,7 @@ export async function readMailbox(s: MailSettings = mailSettings(), get: typeof 
     const newest = ((await res.json()) as { value?: GraphMail[] } | null)?.value, first = Array.isArray(newest) ? newest : [], have = new Set(first.map((x) => x.id));
     // A full first page means there may be older mail: whatever is still unread there is read too. No order asked for: Microsoft refuses one beside this filter.
     const older = first.length >= 100 ? (await pages(get, `${BOX}/mailFolders/inbox/messages?$top=100&$filter=${encodeURIComponent("isRead eq false")}&$select=${SELECT}`, { ...auth, Prefer: 'outlook.body-content-type="text"' }, UNREAD_PAGES)).filter((x) => !have.has(x.id)) : [];
-    const sent = await pages(get, `${BOX}/mailFolders/sentitems/messages?$top=100&$orderby=${encodeURIComponent("sentDateTime desc")}&$select=conversationId,sentDateTime`, auth, first.length >= 100 ? SENT_PAGES : 1);
+    const sent = await pages(get, `${BOX}/mailFolders/sentitems/messages?$top=100&$orderby=${encodeURIComponent("sentDateTime desc")}&$select=conversationId,sentDateTime,body,bodyPreview`, { ...auth, Prefer: 'outlook.body-content-type="text"' }, first.length >= 100 ? SENT_PAGES : 1);
     return mailRows({ value: [...first, ...older] }, { value: sent }).sort((a, b) => b.at.localeCompare(a.at));
   } catch (e) {
     console.error("[Roam] admin mailbox:", e instanceof Error ? e.message : e);

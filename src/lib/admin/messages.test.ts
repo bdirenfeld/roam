@@ -168,3 +168,32 @@ describe("email sent to admin@planwithroam.com", () => {
     expect(mailHtml(g("mail-1"))).toBeNull();
   });
 });
+
+describe("his replies under an email (1 Jan 2027)", () => {
+  const T0 = at(1, 14), r1 = at(1, 16), r2 = at(0, 9);
+  const mail = [
+    { id: "mail-x", from: A.email!.toLowerCase(), name: "A", subject: "Re: Your trip is waiting", body: "Can I add a hotel?", at: T0, read: true, answered: r1, replies: [{ at: r1, body: "Yes, upload it." }, { at: r2, body: "Did that work?" }] },
+    // A second email of theirs in the same thread carries the same answers.
+    { id: "mail-y", from: A.email!.toLowerCase(), name: "A", subject: "Re: Your trip is waiting", body: "One more thing", at: at(1, 15), read: true, answered: r1, replies: [{ at: r1, body: "Yes, upload it." }, { at: r2, body: "Did that work?" }] },
+    { id: "mail-z", from: "stranger@example.com", name: "Stranger", subject: "Hello", body: "Do you have an agent plan?", at: T0, read: true, answered: r1, replies: [{ at: r1, body: "Not yet." }] },
+  ];
+  // One of the answers to A went out through Roam and is already kept as a message of his.
+  const s3 = { ...snap, help: [], mail, messages: [...snap.messages, sent("kept", A.id, { channel: "email", step: "Note", subject: "Re: Your trip is waiting", body: "Did that work?", on: r2.slice(0, 10), at: new Date(Date.parse(r2) + 20_000).toISOString() })] };
+  const m3 = buildModel(s3, T, []), all3 = allMessages(m3, s3), one = (id: string) => all3.find((x) => x.id === id);
+
+  it("each reply is a sent email in the same conversation, said once", () => {
+    const fromBox = all3.filter((x) => x.fromBox);
+    expect(fromBox.map((x) => [x.email, x.body])).toEqual(expect.arrayContaining([[A.email!.toLowerCase(), "Yes, upload it."], ["stranger@example.com", "Not yet."]]));
+    expect(fromBox.length).toBe(2);
+    expect(fromBox.every((x) => x.kind === "sent" && x.channel === "email" && /^re:/i.test(x.subject ?? ""))).toBe(true);
+  });
+  it("shows under the email it answers, for someone with an account and for a stranger", () => {
+    expect(threadOf(all3, one("mail-x")!).map((x) => x.body)).toEqual(expect.arrayContaining(["Yes, upload it.", "Did that work?"]));
+    expect(threadOf(all3, one("mail-z")!).map((x) => x.body)).toEqual(["Not yet."]);
+  });
+  it("is listed in Sent, and is drawn as its own words, not as a Roam email", () => {
+    const r = all3.find((x) => x.fromBox)!;
+    expect(inMsgList(r, "Sent")).toBe(true);
+    expect(mailHtml(r)).toBeNull();
+  });
+});

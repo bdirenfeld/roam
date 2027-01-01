@@ -100,3 +100,22 @@ describe("detailItems", () => {
     ]);
   });
 });
+
+describe("one trip's activity (1 Jan 2027)", () => {
+  const who = (id: string, trip: string, at: string, action = "create", o: object = {}) => ({ ...ch(trip, at, action, o), who: id });
+  const raw = base({ people: { a: "Ana", b: "Noah" }, changes: [who("a", "it", "2026-12-29T21:12:00Z"), who("a", "it", "2026-12-29T21:18:00Z"), who("b", "it", "2026-12-29T21:14:00Z", "update", { d0: "d1", d1: "d2" }), who("a", "it", "2026-12-29T14:40:00Z", "create", { source: "mcp" })], made: [{ trip: "it", at: "2026-12-28T15:00:00Z" }], shares: [{ trip: "it", at: "2026-12-28T15:05:00Z" }, { trip: "it", at: "2026-12-28T15:05:00Z" }], uploads: [{ trip: "it", kind: "hotel", at: "2026-12-28T15:09:00Z" }] });
+  const days = activityDays(raw, NOW), lines = days.flatMap((d) => d.lines);
+
+  it("two people at once are two lines, each saying who, and never the trip's name", () => {
+    expect(lines.map((l) => l.text)).toEqual(["Noah planned for under a minute", "Ana planned for 6 minutes", "Ana's AI changed the plan", "Booking uploaded", "Shared with 2 people", "Trip created"]);
+    expect(lines.every((l) => !l.text.includes("Italy"))).toBe(true);
+  });
+  it("a line opens to that person's own changes", () => {
+    expect(lines[0].open?.who).toBe("b");
+    expect(lines[1].open).toMatchObject({ who: "a", trip: "it", ai: false });
+    expect(lines[2]).toMatchObject({ ai: true, open: { who: "a", ai: true } });
+  });
+  it("someone it has no name for is Someone, not a blank", () => {
+    expect(activityDays(base({ people: {}, changes: [who("z", "it", "2026-12-29T21:12:00Z")] }), NOW)[0].lines[0].text).toBe("Someone planned for under a minute");
+  });
+});

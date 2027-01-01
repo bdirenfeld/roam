@@ -176,3 +176,26 @@ describe("a new email from the mailbox (30 Dec 2026, outreach)", () => {
     expect(get.mock.calls.some((c) => String(c[0]).includes("sendMail"))).toBe(false);
   });
 });
+
+describe("the chain under an email (1 Jan 2027)", () => {
+  const inbox = { value: [{ id: "C1", conversationId: "k1", subject: "Re: Your trip", receivedDateTime: "2026-12-30T15:00:00Z", isRead: true, from: { emailAddress: { address: "pat@example.com", name: "Pat" } }, body: { content: "Can I add a hotel?" } },
+    { id: "C2", conversationId: "k2", subject: "Other", receivedDateTime: "2026-12-30T16:00:00Z", isRead: false, from: { emailAddress: { address: "sam@example.com" } }, body: { content: "Hi" } }] };
+  const sent = { value: [{ conversationId: "k1", sentDateTime: "2026-12-30T18:00:00Z", body: { content: "Second answer." } },
+    { conversationId: "k1", sentDateTime: "2026-12-30T15:30:00Z", body: { content: "Yes, upload it.\n\nOn Wed, 30 Dec 2026 at 10:00, Pat <pat@example.com> wrote:\n> Can I add a hotel?" } },
+    { conversationId: "k9", sentDateTime: "2026-12-30T17:00:00Z", body: { content: "Someone else's thread" } }] };
+  it("carries what the mailbox sent in the same thread, oldest first, without the email quoted underneath", () => {
+    const [other, pat] = mailRows(inbox, sent).sort((a, b) => b.at.localeCompare(a.at));
+    expect(pat.replies).toEqual([{ at: "2026-12-30T15:30:00Z", body: "Yes, upload it." }, { at: "2026-12-30T18:00:00Z", body: "Second answer." }]);
+    expect(pat.answered).toBe("2026-12-30T15:30:00Z");
+    expect(other.replies).toBeUndefined();
+  });
+  it("asks Microsoft for the words of what was sent, as text", async () => {
+    const asked: { url: string; prefer?: string }[] = [];
+    const get = (async (url: string, o?: RequestInit) => { asked.push({ url: String(url), prefer: (o?.headers as Record<string, string> | undefined)?.Prefer }); return new Response(JSON.stringify(String(url).includes("/token") ? { access_token: "t" } : String(url).includes("sentitems") ? sent : inbox)); }) as typeof fetch;
+    const rows = await readMailbox({ tenant: "a", client: "b", secret: "c" }, get);
+    const went = asked.find((a) => a.url.includes("sentitems"))!;
+    expect(decodeURIComponent(went.url)).toContain("$select=conversationId,sentDateTime,body,bodyPreview");
+    expect(went.prefer).toBe('outlook.body-content-type="text"');
+    expect(rows?.find((r) => r.from === "pat@example.com")?.replies?.length).toBe(2);
+  });
+});

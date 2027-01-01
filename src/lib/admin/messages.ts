@@ -15,7 +15,7 @@ export type MsgKind = "sent" | "waiting" | "in" | "invite";
 export interface Msg extends SnapMessage {
   kind: MsgKind; who: Person | null; name: string; email: string | null; about: Trip | null;
   /** Written in and not answered. */ unread?: boolean; /** When he answered what they wrote. */ answered?: string | null;
-  /** His answer in the Help chat. */ reply?: boolean; /** An invite: who sent it, and when the guest joined. */ by?: string; joined?: string | null;
+  /** His answer in the Help chat. */ reply?: boolean; /** An email he sent from the mailbox itself (Outlook or Roam), read back from its Sent Items: shown as its words, not redrawn as a Roam email. */ fromBox?: boolean; /** An invite: who sent it, and when the guest joined. */ by?: string; joined?: string | null;
 }
 
 /** Outlook's folders, with Roam's own under Sent. */
@@ -65,10 +65,18 @@ export function allMessages(m: Model, s: Pick<Snapshot, "help" | "invites" | "ma
   }
   for (const v of s.invites ?? []) { const t = trip.get(v.trip) ?? null, host = m.byId.get(v.by), guest = m.people.find((p) => p.email === v.email) ?? null; out.push({ ...base, id: v.id, kind: "invite", user: v.by, trip: v.trip, step: "Trip invite", channel: "email", subject: `${host ? firstName(host) : "Someone"} invited you to ${t?.name ?? "a trip"}`, body: `${host ? firstName(host) : "Someone"} invited you to see a trip they're planning.`, mail: v.mail ?? null, on: dayIn(v.at), at: v.at, who: guest, name: guest?.label ?? v.email, email: v.email, about: t, by: host?.label ?? "Someone", joined: v.joined }); }
   // Email to admin@planwithroam.com. Answered when the mailbox replied in its thread (from Roam or Outlook), or by his first Roam email to them after it; opening it in Outlook also clears it.
-  const byMail = new Map(m.people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p]));
+  const byMail = new Map(m.people.filter((p) => p.email).map((p) => [p.email!.toLowerCase(), p])), shown = new Set<string>();
   for (const e of s.mail ?? []) {
     const p = byMail.get(e.from) ?? null;
     const answered = e.answered ?? p?.messages.filter((y) => y.channel === "email" && !!y.at && y.at > e.at).map((y) => y.at!).sort()[0] ?? null;
+    // His answers in the same thread, read from the mailbox's Sent Items: the chain, as Outlook shows it. One already kept as a Roam message is not said twice.
+    const kept = (p?.messages ?? []).filter((y) => y.channel === "email" && !!y.at).map((y) => Date.parse(y.at!));
+    (e.replies ?? []).forEach((r, i) => {
+      // Two emails of theirs in one thread carry the same answers: each is shown once.
+      if (shown.has(`${e.from}|${r.at}`) || kept.some((t) => Math.abs(t - Date.parse(r.at)) < 180000)) return;
+      shown.add(`${e.from}|${r.at}`);
+      out.push({ ...base, id: `${e.id}-r${i}`, kind: "sent", user: p?.id ?? "", step: OWN_WORDS, channel: "email", subject: /^re:/i.test(e.subject) ? e.subject : `RE: ${e.subject}`, body: r.body, on: dayIn(r.at), at: r.at, who: p, name: p?.label ?? e.name, email: e.from, about: null, fromBox: true });
+    });
     out.push({ ...base, id: e.id, kind: "in", user: p?.id ?? "", step: "Email", channel: "email", subject: e.subject, body: e.body, on: dayIn(e.at), at: e.at, who: p, name: p?.label ?? e.name, email: e.from, about: null, answered, unread: !answered && !e.read });
   }
   return [...out.sort(newest), ...waiting(m)];
@@ -183,7 +191,7 @@ export function threadOf(all: Msg[], x: Msg): Msg[] {
 
 /** An email exactly as it arrived: the same builders that send it. Null for anything that was not an email. */
 export function mailHtml(x: Msg): string | null {
-  if (x.channel !== "email" || x.kind === "in") return null;
+  if (x.channel !== "email" || x.kind === "in" || x.fromBox) return null;
   const to = x.email ?? "";
   if (x.kind === "invite") return inviteMail({ to, url: "https://planwithroam.com/journey/…", senderName: x.by ?? "Someone", journey: x.about?.name ?? "A trip", start: x.about?.start, end: x.about?.end, cover: x.about?.cover }).html;
   const t = x.about;

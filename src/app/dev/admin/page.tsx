@@ -45,7 +45,7 @@ function withMessages(s: Snapshot, today: string): Snapshot {
   const help = [...replies.map((r, i) => ({ id: `00000000-0000-4000-9000-${String(i).padStart(12, "0")}`, user: r.user, trip: r.trip, admin: false, body: r.body, at: r.at })), { id: "00000000-0000-4000-9000-000000000099", user: replies[2].user, trip: null, admin: true, body: "Glad to hear it.", at: day(1, 23), read: true }];
   const sender = m.people.find((p) => p.email && p.messages.length === 0) ?? m.people.find((p) => p.email);
   const mail = [
-    ...(sender ? [{ id: "mail-a", from: sender.email!.toLowerCase(), name: sender.label, subject: "Re: Your trip is waiting", body: "Thanks for the nudge. Can I add a second hotel to the same trip?\n\nSent from my phone", at: `${today}T14:10:00Z`, read: false }] : []),
+    ...(sender ? [{ id: "mail-a", from: sender.email!.toLowerCase(), name: sender.label, subject: "Re: Your trip is waiting", body: "Thanks for the nudge. Can I add a second hotel to the same trip?\n\nSent from my phone", at: `${today}T14:10:00Z`, read: true, answered: `${today}T15:02:00Z`, replies: [{ at: `${today}T15:02:00Z`, body: "Hi,\n\nYes. Open the trip, tap Bookings, then Upload a booking, and add the second hotel's confirmation. Roam puts it on the right nights.\n\nBest regards,\n\nBrennan Direnfeld\nFounder, Roam\nplanwithroam.com" }] }] : []),
     { id: "mail-b", from: "hello@example.com", name: "Jordan Example", subject: "A question about Roam", body: "Hi, do you have a version for travel agents?", at: `${isoOf(T0 - 1)}T18:30:00Z`, read: false },
   ];
   return { ...s, people, tracked: true, messages: out, replies, invites, help, mail };

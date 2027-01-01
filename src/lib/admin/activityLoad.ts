@@ -52,6 +52,29 @@ export async function loadActivity(db: SupabaseClient, id: string, now = Date.no
   };
 }
 
+/** Everything done on ONE trip in the last sixty days, by anyone (1 Jan 2027): the same lines as a person's window, each saying who. */
+export async function loadTripActivity(db: SupabaseClient, tripId: string, now = Date.now()): Promise<RawActivity> {
+  const since = sinceDays(ACTIVITY_DAYS, now);
+  const [changes, trip, docs, invites] = await Promise.all([
+    db.from("trip_activity").select(CHANGE).eq("trip_id", tripId).eq("entity", "card").gte("created_at", since).order("created_at", { ascending: false }).limit(MOST),
+    db.from("trips").select("id,title,created_at").eq("id", tripId).maybeSingle(),
+    db.from("documents").select("trip_id,document_type,created_at").eq("trip_id", tripId).gte("created_at", since),
+    db.from("trip_invites").select("trip_id,created_at").eq("trip_id", tripId).gte("created_at", since),
+  ]);
+  const rows = (changes.data ?? []) as unknown as Row[], t = trip.data as { id: string; title: string | null; created_at: string } | null;
+  const ids = Array.from(new Set(rows.map((r) => r.actor_id).filter(Boolean)));
+  const named = ids.length ? (((await db.from("users").select("id,name,email").in("id", ids)).data ?? []) as { id: string; name: string | null; email: string | null }[]) : [];
+  const people: Record<string, string> = {};
+  for (const u of named) people[u.id] = u.name?.trim().split(/\s+/)[0] || u.email?.split("@")[0] || "Someone";
+  return {
+    changes: rows.map((r) => ({ ...change(r), who: r.actor_id })), trips: t ? { [t.id]: { title: t.title ?? "", owner: null } } : {}, people,
+    made: t && t.created_at >= since ? [{ trip: t.id, at: t.created_at }] : [],
+    uploads: ((docs.data ?? []) as { trip_id: string | null; document_type: string | null; created_at: string }[]).map((d) => ({ trip: d.trip_id, kind: d.document_type, at: d.created_at })),
+    shares: ((invites.data ?? []) as { trip_id: string; created_at: string }[]).map((i) => ({ trip: i.trip_id, at: i.created_at })),
+    buys: [], opens: [], joined: null,
+  };
+}
+
 /** The stop changes several people made in the last sixty days, by person, newest 5,000 between them. */
 export async function loadChangesFor(db: SupabaseClient, ids: string[], now = Date.now()): Promise<Map<string, RawChange[]> | null> {
   const out = new Map<string, RawChange[]>(ids.map((id) => [id, []]));

@@ -93,7 +93,7 @@
 /* Five tabs on a phone: closer together, and the row slides if a phone is narrower still. */
 @media(max-width:620px){.adm header{padding:0 8px;gap:4px}.adm header .lo{font-size:17px}.adm header nav{flex:1;overflow-x:auto;scrollbar-width:none}.adm header nav button{flex:none;padding:0 3px;font-size:12.5px}.adm header .fb{width:34px}}
 /* Messages, laid out like Outlook (29 Dec 2026): a button bar, folders, a list by date or in columns, the open message. Every class starts g-. */
-.adm header nav .g-ct{margin-left:6px;padding:1px 7px;border-radius:99px;background:#B0541F;color:#fff;font-size:11.5px;font-weight:600}
+.adm header nav .g-ct{margin-left:6px;padding:1px 7px;border-radius:99px;background:#fff;color:#1A1A2E;font-size:11.5px;font-weight:600}
 .adm .g-app{--ink:#1A1A2E;--hot:#B0541F;--pick:#F0EFEB;--hov:#FAFAF8;--box:rgba(26,26,46,.16);--line:rgba(26,26,46,.1);position:relative;height:calc(100dvh - 52px);display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 .adm .g-app i{font-style:normal}.adm .g-app svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .adm .g-app input,.adm .g-app textarea{font:inherit;color:inherit;margin:0;border-radius:0;background:none}.adm .g-app h3,.adm .g-app h5{font-weight:600}
@@ -113,7 +113,7 @@
 .adm .g-app button.g-sub{padding-left:30px!important;font-size:13.5px}
 .adm .g-app .g-fp small,.adm .g-app .g-fd small{font-size:12.5px;color:var(--soft)}
 .adm .g-app button.g-hot{font-weight:600}
-.adm .g-app button.g-hot small{color:var(--hot);font-weight:700}
+.adm .g-app button.g-hot small{color:var(--ink);font-weight:700}
 .adm .g-app .g-fd button{height:48px;font-size:16px}
 .adm .g-app .g-mid{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
 .adm .g-app .g-find{flex:none;margin:10px 12px 0;display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;box-shadow:inset 0 0 0 1px var(--box);color:var(--soft)}
@@ -131,7 +131,7 @@
 .adm .g-app .g-mi{position:relative;display:flex;gap:12px;align-items:flex-start;width:100%;padding:9px 14px 10px 16px;border-bottom:1px solid var(--line)}
 .adm .g-app .g-mi:hover{background:var(--hov)}
 .adm .g-app .g-mi.g-sel{background:var(--pick)}
-.adm .g-app .g-mi.g-un::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--hot)}
+.adm .g-app .g-mi.g-un::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ink)}
 .adm .g-app .g-mi .g-av{display:none}
 .adm .g-app .g-in{flex:1;display:grid;gap:1px}
 .adm .g-app .g-l{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
@@ -141,11 +141,11 @@
 .adm .g-app .g-sb{font-size:13.5px}
 .adm .g-app .g-pv,.adm .g-app .g-l time{font-size:12.5px;color:var(--soft)}
 .adm .g-app .g-mi.g-un .g-nm{font-weight:700}
-.adm .g-app .g-mi.g-un .g-sb{color:var(--hot);font-weight:600}
+.adm .g-app .g-mi.g-un .g-sb{color:var(--ink);font-weight:700}
 .adm .g-app .g-tag{font-size:11.5px;padding:1px 8px;border-radius:99px;background:#F0EFEB;color:var(--soft)}
 .adm .g-app .g-tag.g-bad{background:#FBEEE6;color:var(--hot)}
 .adm .g-app .g-st{font-size:12px;color:var(--soft)}
-.adm .g-app .g-ct{margin-left:6px;padding:1px 7px;border-radius:99px;background:#B0541F;color:#fff;font-size:11.5px;font-weight:600}
+.adm .g-app .g-ct{margin-left:6px;padding:1px 7px;border-radius:99px;background:#1A1A2E;color:#fff;font-size:11.5px;font-weight:600}
 .adm .g-app .g-hd5,.adm .g-app .g-row{display:grid!important;grid-template-columns:140px minmax(0,1fr) 84px 124px 92px;gap:10px;align-items:center}
 .adm .g-app .g-hd5{flex:none;padding:0 12px 0 16px;border-bottom:1px solid var(--line)}
 .adm .g-app .g-hd5 button{white-space:nowrap;height:32px;font-size:12.5px;font-weight:600;color:var(--soft)}
@@ -170,7 +170,7 @@
 .adm .g-app.g-ph .g-mi{border-bottom:0}
 .adm .g-app.g-ph .g-mi.g-un::before{display:none}
 .adm .g-app.g-ph .g-mi.g-un .g-sb{color:var(--ink);font-weight:700}
-.adm .g-app.g-ph .g-mi.g-un time{color:var(--hot);font-weight:600}
+.adm .g-app.g-ph .g-mi.g-un time{color:var(--ink);font-weight:700}
 .adm .g-app.g-ph .g-st{flex:none}
 .adm .g-app.g-ph .g-ml{padding-bottom:90px}
 .adm .g-app.g-ph .g-fab{width:54px;height:54px;padding:0;justify-content:center}
@@ -332,3 +332,4 @@ html:has(.adm),html:has(.adm) body{overscroll-behavior-y:none}
 .adm header .up{margin-left:auto;height:44px;padding:0 6px;font-size:13px;color:rgba(255,255,255,.7);white-space:nowrap;border-radius:10px}.adm header .up:hover{color:#fff}.adm header .up+.fb{margin-left:0}
 .adm .rf{position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:60;padding:7px 14px;border-radius:99px;background:#1A1A2E;color:#fff;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 4px 14px rgba(26,26,46,.22);pointer-events:none}
 @media(max-width:900px){.adm header .up{display:none}}@media(min-width:901px){.adm .rf:not(.err){display:none}}
+/* 1 Jan 2027: something waiting for an answer is navy and bold, as unread is in Outlook. Orange read as an error; it is kept for what IS one (bounced, marked as spam). */

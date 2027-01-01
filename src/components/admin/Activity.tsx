@@ -8,6 +8,8 @@ export type Fault = { at: string; message: string; screen: string };
 /** How a person's window reads what it shows only when asked: their days, the stops behind one line, their errors. */
 export interface ActivityDoor {
   days: (userId: string) => Promise<RawActivity | null>;
+  /** Everything done on one trip, by anyone. */
+  tripDays?: (tripId: string) => Promise<RawActivity | null>;
   items: (userId: string, open: NonNullable<Line["open"]>) => Promise<Item[] | null>;
   errors: (userId: string) => Promise<Fault[] | null>;
 }
@@ -17,7 +19,7 @@ function Ev({ l, userId, door }: { l: Line; userId: string; door: ActivityDoor }
   const [open, setOpen] = useState(false), [items, setItems] = useState<Item[] | null | "no">(null);
   const tap = () => {
     setOpen(!open);
-    if (!open && items === null && l.open) void door.items(userId, l.open).then((x) => setItems(x ?? "no"), () => setItems("no"));
+    if (!open && items === null && l.open) void door.items(l.open.who ?? userId, l.open).then((x) => setItems(x ?? "no"), () => setItems("no"));
   };
   const words = <><span className="ac-t">{l.time}</span><span className="ac-w">{l.text}{l.ai && <i className="ac-ai">AI</i>}{l.detail && <small>{l.detail}</small>}</span></>;
   if (!l.open) return <div className="ac-ev">{words}</div>;
@@ -48,13 +50,13 @@ function DayBox({ d, userId, door }: { d: Day; userId: string; door: ActivityDoo
  * Recent activity in a person's window (29 Dec 2026): what they did, day by day, read when the window opens.
  * Nothing shows while it loads, when it can't be read, or when there is nothing to show.
  */
-export function Activity({ userId, door }: { userId: string; door: ActivityDoor }) {
+export function Activity({ userId, tripId, door }: { userId: string; /** A trip's own activity, whoever did it, in place of one person's. */ tripId?: string; door: ActivityDoor }) {
   const [days, setDays] = useState<Day[] | null>(null), [more, setMore] = useState(false);
   useEffect(() => {
     let on = true;
-    void door.days(userId).then((raw) => { if (on && raw) setDays(activityDays(raw, new Date())); }).catch(() => {});
+    void (tripId ? door.tripDays?.(tripId) ?? Promise.resolve(null) : door.days(userId)).then((raw) => { if (on && raw) setDays(activityDays(raw, new Date())); }).catch(() => {});
     return () => { on = false; };
-  }, [userId, door]);
+  }, [userId, tripId, door]);
   if (!days?.length) return null;
   return (
     <div role="region" aria-label="Recent activity">
