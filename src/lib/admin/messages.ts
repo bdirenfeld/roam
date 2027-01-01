@@ -189,6 +189,21 @@ export function threadOf(all: Msg[], x: Msg): Msg[] {
   return all.filter((y) => y !== x && y.kind !== "waiting" && same(y)).sort(newest);
 }
 
+/** Which conversation a message belongs to, as classic Outlook groups them: one person's emails under one subject ("Re:" and "Fw:" aside), or their Help chat about one trip. Anything else stands alone. */
+export function convKey(x: Msg): string {
+  const p = x.who?.id ?? x.email ?? "";
+  if (!p || x.kind === "invite" || x.kind === "waiting") return x.id;
+  if (isChat(x)) return `${p}|chat|${x.trip ?? ""}`;
+  if (x.channel !== "email") return x.id;
+  const s = (x.subject ?? "").replace(/^(\s*(re|fw|fwd)\s*:\s*)+/i, "").trim().toLowerCase();
+  return s ? `${p}|mail|${s}` : x.id;
+}
+/** The rest of one conversation, newest first. */
+export function convOf(all: Msg[], x: Msg): Msg[] {
+  const k = convKey(x);
+  return all.filter((y) => y !== x && y.kind !== "waiting" && convKey(y) === k).sort(newest);
+}
+
 /** An email exactly as it arrived: the same builders that send it. Null for anything that was not an email. */
 export function mailHtml(x: Msg): string | null {
   if (x.channel !== "email" || x.kind === "in" || x.fromBox) return null;

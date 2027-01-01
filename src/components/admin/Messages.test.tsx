@@ -55,8 +55,10 @@ describe("the Messages page", () => {
     await waitFor(() => expect(pane().getByText(/^You replied/)).toBeTruthy());
     expect(el(".g-cmp")).toBeNull();
     expect(tab.querySelector(".g-ct")).toBeNull();
-    // His answer is part of the conversation under it.
-    expect(pane().getByText("Try closing and opening Roam again.")).toBeTruthy();
+    // His answer is part of the conversation: its arrow in the list opens it.
+    const row = Array.from(document.querySelectorAll<HTMLElement>(".g-cv")).find((d) => d.textContent?.includes("The map won't load"))!;
+    fireEvent.click(row.querySelector<HTMLElement>(".g-car")!);
+    expect(within(row).getByText("Try closing and opening Roam again.")).toBeTruthy();
   });
   it("a send that fails says so and keeps the words", async () => {
     show();
@@ -152,5 +154,40 @@ describe("an email from someone with no account", () => {
     fireEvent.click(pane().getByRole("button", { name: "Send" }));
     await waitFor(() => expect(sent).toEqual([{ url: "/api/admin/mail-reply", body: { id: "mail-1", body: "Yes, write to me." } }]));
     await waitFor(() => expect(pane().getByText(/^You replied/)).toBeTruthy());
+  });
+});
+
+describe("conversations in the list, as classic Outlook groups them (1 Jan 2027)", () => {
+  const chat = () => Array.from(document.querySelectorAll<HTMLElement>(".g-cv")).find((d) => d.textContent?.includes("Thanks, that fixed it."))!;
+  it("a conversation is one row with an arrow; a lone message has none", () => {
+    show();
+    const arrow = chat().querySelector<HTMLElement>(".g-car")!;
+    expect(arrow.getAttribute("aria-expanded")).toBe("false");
+    expect(chat().querySelectorAll(".g-kid").length).toBe(0);
+    const lone = Array.from(document.querySelectorAll<HTMLElement>(".g-cv")).find((d) => d.textContent?.includes("The map won't load"))!;
+    expect(lone.querySelector(".g-car")).toBeNull();
+  });
+  it("the arrow lists every message under it, his own in the Sent Items style, and a click reads that one", () => {
+    show();
+    fireEvent.click(chat().querySelector<HTMLElement>(".g-car")!);
+    const kids = Array.from(chat().querySelectorAll<HTMLElement>(".g-kid"));
+    expect(kids.length).toBe(2);
+    expect(kids[0].className).not.toContain("g-away");
+    expect(kids[1].className).toContain("g-away");
+    expect(within(kids[1]).getByText("Sent Items")).toBeTruthy();
+    fireEvent.click(kids[1]);
+    expect(pane().getByText("Glad to hear it.")).toBeTruthy();
+    // The list already shows the conversation, so the reading side doesn't list it again.
+    expect(el(".g-th")).toBeNull();
+    fireEvent.click(chat().querySelector<HTMLElement>(".g-car")!);
+    expect(chat().querySelectorAll(".g-kid").length).toBe(0);
+  });
+  it("Drafts and the phone keep their plain list", () => {
+    show();
+    fireEvent.click(folder("Drafts"));
+    expect(document.querySelector(".g-car")).toBeNull();
+    cleanup();
+    show(390);
+    expect(document.querySelector(".g-car")).toBeNull();
   });
 });

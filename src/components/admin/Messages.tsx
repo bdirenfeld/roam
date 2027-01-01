@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Model, Person, Trip } from "@/lib/admin/model";
-import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, bounced, canReply, countOf, fromOf, groupOf, isChat, isMailIn, listWidth, mailHtml, msgRows, noteOf, outcomeOf, preview, reasonOf, secondTab, sourceOf, subjectLine, threadOf, whenFull, whenShort, whoShort, type Filter, type Msg, type SortBy } from "@/lib/admin/messages";
+import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, bounced, canReply, countOf, fromOf, groupOf, isChat, isMailIn, listWidth, mailHtml, msgRows, noteOf, outcomeOf, preview, reasonOf, secondTab, sourceOf, subjectLine, threadOf, convKey, convOf, whenFull, whenShort, whoShort, type Filter, type Msg, type SortBy } from "@/lib/admin/messages";
 import { OWN_WORDS, forApp } from "@/lib/admin/note";
 import { OWN } from "@/lib/admin/wording";
 import { subjectOf } from "@/lib/admin/email";
@@ -66,7 +66,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
   }, []);
   const [list, setList] = useState<string>("Inbox"), [second, setSecond] = useState(false), [filter, setFilter] = useState<Filter>("All messages"), [q, setQ] = useState(""), [sel, setSel] = useState<string | null>(null);
   const [by, setBy] = useState<SortBy>("date"), [oldest, setOldest] = useState(false), [menu, setMenu] = useState(false), [folders, setFolders] = useState(false), [finding, setFinding] = useState(false);
-  const [shut, setShut] = useState<Record<string, boolean>>({}), [open, setOpen] = useState<Record<string, boolean>>({}), [n, setN] = useState(200);
+  const [shut, setShut] = useState<Record<string, boolean>>({}), [conv, setConv] = useState<Record<string, boolean>>({}), [open, setOpen] = useState<Record<string, boolean>>({}), [n, setN] = useState(200);
   const [compose, setCompose] = useState<Compose | null>(null), [draft, setDraft] = useState(""), [subject, setSubject] = useState(""), [find, setFind] = useState(""), [big, setBig] = useState(false), [going, setGoing] = useState(false), [err, setErr] = useState("");
 
   const phone = vw !== null && vw < 900, W = vw === null ? 0 : listWidth(listW, vw, vw >= 1250), cols = !phone && W >= COLS_FROM, lower = q.trim().toLowerCase();
@@ -151,17 +151,26 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
       <button key={k} type="button" aria-pressed={by === k} onClick={() => { if (by === k) setOldest(!oldest); else { setBy(k); setOldest(false); } }}>{l}{by === k ? (oldest ? " ↑" : " ↓") : ""}</button>)}</div>
   );
 
+  // Classic Outlook's conversations (1 Jan 2027): in date order, everything with one person is one row; its arrow opens the rest under it.
+  const grouped = !phone && by === "date" && list !== "Drafts", told = new Set<string>();
   let last = "";
   const items = rows.slice(0, n).map((x) => {
+    if (grouped) { if (told.has(convKey(x))) return null; told.add(convKey(x)); }
+    const rest = grouped ? convOf(all, x) : [], wide = !!conv[convKey(x)];
     const g = !cols || by === "date" ? groupOf(x, m.today) : "", head = g && g !== last ? <button type="button" className={`g-grp${shut[g] ? " g-shut" : ""}`} aria-expanded={!shut[g]} onClick={() => setShut({ ...shut, [g]: !shut[g] })}><Ic n="down" />{g}</button> : null;
     last = g;
     if (shut[g]) return head && <div key={x.id}>{head}</div>;
-    const chat = isChat(x), o = outcomeOf(x, !!m.tracked), cls = `g-mi${msg === x && !phone ? " g-sel" : ""}${x.unread ? " g-un" : ""}`, name = <span className="g-nm">{x.name}</span>, time = <time>{whenShort(x, m.today)}</time>, line = chat ? preview(x) : subjectLine(x);
+    const chat = isChat(x), o = outcomeOf(x, !!m.tracked), cls = `g-mi${msg === x && !phone && !wide ? " g-sel" : ""}${x.unread ? " g-un" : ""}`, name = <span className="g-nm">{x.name}</span>, time = <time>{whenShort(x, m.today)}</time>, line = chat ? preview(x) : subjectLine(x);
+    const sub = (y: Msg) => { const c2 = `g-mi g-kid${y.kind !== "in" ? " g-away" : ""}${msg === y ? " g-sel" : ""}${y.unread ? " g-un" : ""}`, away = y.kind !== "in", nm = <span className="g-nm">{away ? fromOf(y) : y.name}</span>, ln = isChat(y) ? preview(y) : subjectLine(y), tm = <time>{away ? "Sent Items" : whenShort(y, m.today)}</time>;
+      return cols ? <button key={y.id} type="button" className={`${c2} g-row`} onClick={() => pick(y)}>{nm}<span className="g-sb">{ln}{!isChat(y) && <i className="g-pv"> {preview(y)}</i>}</span><Tag x={y} /><em className="g-st">{outcomeOf(y, !!m.tracked)}</em>{tm}</button>
+        : <button key={y.id} type="button" className={c2} onClick={() => pick(y)}><div className="g-in"><div className="g-l">{nm}<Tag x={y} /></div><div className="g-l"><span className="g-sb">{ln}</span>{tm}</div></div></button>; };
     return (
-      <div key={x.id}>{head}
+      <div key={x.id} className="g-cv">{head}
+        <div className="g-cvr">{rest.length > 0 && <button type="button" className="g-car" aria-expanded={wide} aria-label={`${wide ? "Hide" : "Show"} the conversation with ${x.name}`} onClick={() => setConv({ ...conv, [convKey(x)]: !wide })}><Ic n="down" /></button>}
         {phone ? <button type="button" className={cls} onClick={() => pick(x)}><Face name={x.name} /><div className="g-in"><div className="g-l">{name}{time}</div><div className="g-l"><span className="g-sb">{line}</span></div><div className="g-l"><span className="g-pv">{x.kind === "in" ? (x.answered ? "Replied" : "Not replied yet") : chat ? "" : preview(x)}</span>{o && x.kind !== "in" && <em className="g-st">{o}</em>}<Tag x={x} /></div></div></button>
           : cols ? <button type="button" className={`${cls} g-row`} onClick={() => pick(x)}>{name}<span className="g-sb">{line}{!chat && <i className="g-pv"> {preview(x)}</i>}</span><Tag x={x} /><em className="g-st">{o}</em>{time}</button>
           : <button type="button" className={cls} onClick={() => pick(x)}><div className="g-in"><div className="g-l">{name}<Tag x={x} /></div><div className="g-l"><span className="g-sb">{line}</span>{time}</div>{(!chat || o) && <div className="g-l"><span className="g-pv">{chat ? "" : preview(x)}</span>{o && <em className="g-st">{o}</em>}</div>}</div></button>}
+        </div>{wide && [x, ...rest].map(sub)}
       </div>
     );
   });
@@ -201,7 +210,7 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
         {err && !compose && <p className="g-err" role="alert">{err}</p>}
         <div className="g-lk"><Tag x={x} />{x.kind !== "in" && <span>{reasonOf(x)}</span>}{who && <button type="button" onClick={() => openPerson(who)}>Open {who.label}</button>}{about && <button type="button" onClick={() => openTrip(about)}>{about.name}</button>}</div>
         <Body x={x} />
-        {t.length > 0 && <div className="g-th"><h5>Conversation with {who ? whoShort({ ...x, kind: "in" }) : x.name} · {t.length + 1} messages</h5>
+        {t.length > 0 && !grouped && <div className="g-th"><h5>Conversation with {who ? whoShort({ ...x, kind: "in" }) : x.name} · {t.length + 1} messages</h5>
           {t.map((y) => <div key={y.id}><button type="button" className="g-tr" aria-expanded={!!open[y.id]} onClick={() => setOpen({ ...open, [y.id]: !open[y.id] })}><Face name={whoShort(y) === "You" ? "Brennan" : whoShort(y)} /><b>{whoShort(y)}</b><span>{isChat(y) ? preview(y) : `${subjectLine(y)} · ${preview(y)}`}</span><time>{whenShort(y, m.today)}</time></button>{open[y.id] && <div className="g-tb"><Body x={y} /></div>}</div>)}</div>}
       </>
     );

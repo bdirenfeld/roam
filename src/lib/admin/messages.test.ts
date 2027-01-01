@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { madeUp } from "@/components/admin/fixture";
 import { buildModel, type Snapshot } from "./model";
 import { needsAttention } from "./kinds";
-import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, allMessages, canReply, countOf, isChat, isMailIn, groupOf, inMsgList, listWidth, mailHtml, msgRows, noteOf, outcomeOf, passes, secondTab, seenOf, sourceOf, subjectLine, threadOf, waiting, whenShort, type Msg, type Shown } from "./messages";
+import { COLS_FROM, FILTERS, FILTER_BREAKS, MSG_LISTS, UNDER_SENT, convKey, convOf, allMessages, canReply, countOf, isChat, isMailIn, groupOf, inMsgList, listWidth, mailHtml, msgRows, noteOf, outcomeOf, passes, secondTab, seenOf, sourceOf, subjectLine, threadOf, waiting, whenShort, type Msg, type Shown } from "./messages";
 
 const T = "2026-12-24", base = madeUp(120, T), inn = base.people.filter((p) => p.in);
 const [A, B, C] = inn, at = (ago: number, hour = 15) => new Date(Date.parse(`${T}T${String(hour).padStart(2, "0")}:00:00Z`) - ago * 86_400_000).toISOString();
@@ -195,5 +195,27 @@ describe("his replies under an email (1 Jan 2027)", () => {
     const r = all3.find((x) => x.fromBox)!;
     expect(inMsgList(r, "Sent")).toBe(true);
     expect(mailHtml(r)).toBeNull();
+  });
+});
+
+describe("which conversation a message belongs to (1 Jan 2027)", () => {
+  const mail = [
+    { id: "c1", from: A.email!.toLowerCase(), name: "A", subject: "RE: Fw: Your trip is waiting", body: "One", at: at(1, 14), read: true, answered: at(1, 16), replies: [{ at: at(1, 16), body: "Answer" }] },
+    { id: "c2", from: A.email!.toLowerCase(), name: "A", subject: "Something else", body: "Two", at: at(1, 15), read: true },
+    { id: "c3", from: B.email!.toLowerCase(), name: "B", subject: "Your trip is waiting", body: "Three", at: at(1, 15), read: true },
+  ];
+  const s4 = { ...snap, mail }, m4 = buildModel(s4, T, []), all4 = allMessages(m4, s4), one = (id: string) => all4.find((x) => x.id === id)!;
+  it("one person's emails on one subject, whatever Re: or Fw: is in front", () => {
+    expect(convOf(all4, one("c1")).map((x) => x.body)).toEqual(["Answer"]);
+    expect(convKey(one("c1"))).not.toBe(convKey(one("c2")));
+    expect(convKey(one("c1"))).not.toBe(convKey(one("c3")));
+  });
+  it("a Help chat is one conversation per person and trip; a message in Roam, an invite and a draft stand alone", () => {
+    expect(convOf(all4, one("h2")).map((x) => x.id)).toEqual(["h3"]);
+    expect(convKey(one("h4"))).not.toBe(convKey(one("h5")));
+    expect(convOf(all4, one("m-app"))).toEqual([]);
+    expect(convOf(all4, one("i1"))).toEqual([]);
+    const draft = all4.find((x) => x.kind === "waiting")!;
+    expect(convKey(draft)).toBe(draft.id);
   });
 });
