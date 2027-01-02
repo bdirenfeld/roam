@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 /**
  * The gallery, rendered. On 15 Sept 2026 a change meant to cap the DOTS at
@@ -65,19 +65,11 @@ describe("PlacePhotoGallery", () => {
     expect(container.querySelector('a[href="y"]')?.textContent).toBe("Francisco Pardo");
   });
 
-  it("buys only the cover on opening; the next photo only when it is swiped to (1 Jan 2027, the Google bill)", async () => {
+  it("loads the photo in view and the next two (speed, 3 Oct 2026)", async () => {
     const { container } = show("place-ten-c", 10);
     await waitFor(() => expect(container.querySelectorAll(".snap-start").length).toBe(3));
-    const srcs = () => Array.from(container.querySelectorAll(".snap-start img")).map((i) => i.getAttribute("src"));
-    const link = (i: number) => `/api/places/photo?place_id=place-ten-c&index=${i}`;
-    // Each of these links is a paid Google request for a photo we hold no copy of.
-    expect(srcs()).toEqual([link(0)]);
-    // jsdom lays nothing out: say the strip is 300 wide and has been swiped one photo along.
-    const strip = screen.getByRole("region");
-    Object.defineProperty(strip, "clientWidth", { value: 300, configurable: true });
-    Object.defineProperty(strip, "scrollLeft", { value: 300, configurable: true });
-    fireEvent.scroll(strip);
-    await waitFor(() => expect(srcs()).toEqual([link(0), link(1)]));
+    const srcs = Array.from(container.querySelectorAll(".snap-start img")).map((i) => i.getAttribute("src"));
+    expect(srcs).toEqual([0, 1, 2].map((i) => `/api/places/photo?place_id=place-ten-c&index=${i}`));
   });
 
   it("shows a dot per slide", async () => {

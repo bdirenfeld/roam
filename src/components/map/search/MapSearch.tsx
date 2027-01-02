@@ -44,7 +44,6 @@ import { kindOf, type Hit } from "@/lib/search/hits";
 import { called, dayCentre, dayTripText, stayOn, worthTheDrive } from "@/lib/search/where";
 import { linkFor } from "@/lib/search/link";
 import type { Box } from "@/lib/search/request";
-import { LIST_PHOTOS } from "@/lib/places/photoSlides";
 import { RowPhoto } from "./PlacePhoto";
 import PlacePanel from "./PlacePanel";
 import { saveHit } from "./saveHit";
@@ -545,13 +544,13 @@ const MapSearch = forwardRef<MapSearchHandle, Props>(function MapSearch({
   };
   const swipe = shape === "sheet" ? { onTouchStart: pullStart, onTouchMove: pullMove, onTouchEnd: pullEnd, onTouchCancel: () => { pull.current = null; slide("", 180); } } : {};
 
-  const row = (r: Row, i: number) => {
+  const row = (r: Row) => {
     const h = r.hit as Shown, picked = h.placeId === pickId, card = cardOf(h), date = card ? dayOf(card) : null, on = !!card || busy.has(h.placeId), name = h.title ?? h.name, link = picked ? linkFor(h, dates[0] ?? null) : null;
     return (
       <div key={h.placeId} data-testid="search-row" data-gid={h.placeId} className="flex items-center" style={picked ? { background: "#F8F6F0" } : undefined}>
         <div className="flex-1 min-w-0">
         <button type="button" onClick={() => (picked ? openRow(h.placeId) : pick.current(h.placeId))} aria-label={picked ? `${name}, details` : `${name}, show on the map`} className={`w-full min-w-0 flex items-center gap-3 pl-2.5 pt-2.5 text-left ${picked ? "pb-0" : "pb-2.5 hover:bg-gray-50"} active:opacity-70`}>
-          <RowPhoto gid={h.placeId} searchKey={answer?.key ?? null} given={h.photo} food={kindOf(h).type === "food"} buy={i < LIST_PHOTOS} />
+          <RowPhoto gid={h.placeId} searchKey={answer?.key ?? null} given={h.photo} food={kindOf(h).type === "food"} />
           <span className="flex-1 min-w-0">
             <span className="block truncate text-[14px] font-semibold text-[#1A1A2E]">{name}</span>
             {(r.why || r.miss) && <span className="text-[12.5px] leading-snug font-medium text-[#0F766E] line-clamp-2">{r.why}{r.miss && <span className="font-normal text-activity/60">{r.why ? " · " : ""}{r.miss}</span>}</span>}

@@ -7,10 +7,10 @@
 // whose photos are already stored costs nothing here.
 
 import { NextRequest, NextResponse } from "next/server";
-import { requireUser } from "@/lib/api/guard";
+import { requireUser, underQuota, QUOTA } from "@/lib/api/guard";
 import { MAX_PHOTOS } from "@/lib/places/photoStore";
 import { galleryUrls } from "@/lib/places/photoWarm";
-import { keptPhotos } from "../store";
+import { storedPhotos } from "../store";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,10 +35,12 @@ export async function POST(req: NextRequest) {
   const count = Array.isArray(list) ? Math.min(list.length, MAX_PHOTOS) : 0;
   if (!place.google_place_id || count === 0) return NextResponse.json({ urls: galleryUrls(place.photo_cache, count) });
 
-  // 1 Jan 2027 (the Google bill): this no longer buys the second and third photos when a gallery
-  // opens. It answers with the copies we hold; a slide is bought when it is swiped to (/api/places/photo).
   try {
-    const slots = (await keptPhotos(place.google_place_id))?.slots ?? [];
+    const slots = await storedPhotos(
+      place.google_place_id,
+      { want: count, refs: list!.map((p) => p.photo_reference), refsComplete: true },
+      () => underQuota(supabase, "placePhoto", QUOTA.placePhoto),
+    );
     return NextResponse.json({ urls: Array.from({ length: count }, (_, i) => slots[i]?.url ?? null) });
   } catch (e) {
     console.error("[Roam] photo warm failed:", (e as Error).message);

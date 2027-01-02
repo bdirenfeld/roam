@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
   // Google's photos and reviews only when Google actually knows THIS place;
   // a town's photos on a villa row would be a lie.
   const exact = placed === "exact" && found ? found : null;
-  const extras = exact ? await placeExtras(key, exact.place_id, 1) : { texts: [], website: null, photos: [], rating: null, reviews: null };
+  const extras = exact ? await placeExtras(key, exact.place_id) : { texts: [], website: null, photos: [], rating: null, reviews: null };
   const price = parsePastedPrice(body.price, baseNights);
   const letter = await freeLetter(supabase, trip.id, baseIndex, null);
 

@@ -9,7 +9,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
-import { usePlacePhotos } from "@/hooks/usePlacePhotos";
 import { scoreLabel, siteName } from "@/lib/stays/price";
 import { homeSymbol } from "@/lib/budget/currency";
 import { bookingUrl, canPrefill, priceSearchUrl, noPriceReason, type StayDates } from "@/lib/stays/bookingUrl";
@@ -70,20 +69,19 @@ function fmtRange(start: string, end: string): string {
   return sameMonth ? `${s.getDate()}–${e.getDate()} ${mon(e)}` : `${s.getDate()} ${mon(s)} – ${e.getDate()} ${mon(e)}`;
 }
 
-/** The place's website, for a row that came without one. */
-async function loadWebsite(googlePlaceId: string): Promise<string | null> {
+/** The photos Google holds for the place, through the app's own photo route. */
+async function loadPhotos(googlePlaceId: string): Promise<{ photos: string[]; website: string | null }> {
   const res = await fetch(`/api/places/details?place_id=${encodeURIComponent(googlePlaceId)}`);
   const json = await res.json();
-  return (json.result?.website as string | undefined) ?? null;
+  const urls: string[] = (json.result?.photos ?? []).length
+    ? ((await (await fetch(`/api/places/photos?google_place_id=${encodeURIComponent(googlePlaceId)}&count=3`)).json()) as { urls?: string[] }).urls ?? []
+    : [];
+  return { photos: urls, website: (json.result?.website as string | undefined) ?? null };
 }
 
 export default function StayCardSheet({ inPanel = false, backLabel = "Back", candidate: c, brief, startDate, endDate, nights, priceYear = null, othersPriced = false, dates, busy, onChoose, onHeart, onUnchoose, onClose, onCloseAll, place, onPrev, onNext }: Props) {
   // The search already resolved the first few photos; only an older row still fetches.
-  // A listing's own pictures (Vrbo, Booking) are shown as they came. A Google place's are bought here,
-  // on opening: the cover now, the second and third when swiped to (1 Jan 2027, the Google bill).
-  const own = !c.google_place_id;
-  const bought = usePlacePhotos(own ? null : c.google_place_id, { given: c.photos?.length ? c.photos : null });
-  const photos: (string | null)[] | null = own ? (c.photos ?? []) : bought.slides;
+  const [photos, setPhotos] = useState<string[] | null>(c.photos?.length ? c.photos : null);
   const [website, setWebsite] = useState<string | null>(c.url);
   const [idx, setIdx] = useState(0);
   const stripRef = useRef<HTMLDivElement>(null);
@@ -106,12 +104,13 @@ export default function StayCardSheet({ inPanel = false, backLabel = "Back", can
 
   useEffect(() => {
     let cancelled = false;
-    if (c.photos?.length || c.url || !c.google_place_id) return;
-    loadWebsite(c.google_place_id).then((w) => { if (!cancelled && w) setWebsite(w); }).catch(() => undefined);
+    if (c.photos?.length) return;
+    if (!c.google_place_id) { setPhotos([]); return; }
+    loadPhotos(c.google_place_id)
+      .then((r) => { if (!cancelled) { setPhotos(r.photos); if (r.website) setWebsite(r.website); } })
+      .catch(() => { if (!cancelled) setPhotos([]); });
     return () => { cancelled = true; };
-  }, [c.google_place_id, c.photos, c.url]);
-  const { show } = bought;
-  useEffect(() => { show(idx); }, [idx, show]);
+  }, [c.google_place_id, c.photos]);
 
   const chosen = c.status === "chosen";
   // A row already saved is kept the same way a hearted one is.
@@ -161,8 +160,7 @@ export default function StayCardSheet({ inPanel = false, backLabel = "Back", can
             >
               {photos.map((u, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
-                u ? <img key={i} src={u} alt="" className="w-full h-full flex-none object-cover" style={{ scrollSnapAlign: "start" }} loading={i < 2 ? "eager" : "lazy"} />
-                  : <span key={i} data-testid="photo-wait" className="w-full h-full flex-none bg-gray-100" style={{ scrollSnapAlign: "start" }} />
+                <img key={i} src={u} alt="" className="w-full h-full flex-none object-cover" style={{ scrollSnapAlign: "start" }} loading={i < 2 ? "eager" : "lazy"} />
               ))}
             </div>
           )}

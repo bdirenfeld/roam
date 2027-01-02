@@ -1,11 +1,10 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { usePlacePhotos } from "@/hooks/usePlacePhotos";
+import { useEffect, useRef, useState } from "react";
 import type { Row } from "@/lib/search/judge";
 import { weekdayOf } from "@/lib/search/ask";
 import { kindOf } from "@/lib/search/hits";
 import { linkFor } from "@/lib/search/link";
-import { keepRowPhoto, rowPhoto } from "./PlacePhoto";
+import { rowPhoto } from "./PlacePhoto";
 import { subTypeLabel } from "@/lib/subTypeLabel";
 import { closedOnTrip, placeBlurb } from "@/lib/find/detail";
 
@@ -36,31 +35,26 @@ export default function PlacePanel({ row, searchKey, date, dates, label, saved, 
 }) {
   const h = row.hit;
   /** Null until they are in; none at all takes the photo's space away. */
+  const [photos, setPhotos] = useState<string[] | null>(() => { const p = rowPhoto(row.hit.placeId); return p ? [p] : null; });
   const [at, setAt] = useState(0);
   const strip = useRef<HTMLDivElement>(null), body = useRef<HTMLDivElement>(null);
   const [extra, setExtra] = useState<Extra | null>(null);
   const real = !h.placeId.startsWith("tm:");
   const complete = searchKey !== null;
   const poster = (h as { photo?: string | null }).photo ?? null;
-  // The cover is bought now, on opening; the second and third only when swiped to (1 Jan 2027, the Google bill).
-  const held = useMemo(() => { const p = rowPhoto(h.placeId); return p ? [p] : null; }, [h.placeId]);
-  const bought = usePlacePhotos(real ? h.placeId : null, { searchKey, given: held });
-  /** Null until they are in; none at all takes the photo's space away. A null slide is one not bought yet. */
-  const photos: (string | null)[] | null = real ? bought.slides : poster ? [poster] : [];
-  const { show, thumb } = bought;
-  useEffect(() => { show(at); }, [at, show]);
-  useEffect(() => { keepRowPhoto(h.placeId, thumb); }, [h.placeId, thumb]);
   useEffect(() => {
-    if (!real) return;
+    if (!real) { setPhotos(poster ? [poster] : []); return; }
     let live = true;
     const id = encodeURIComponent(h.placeId);
+    void fetch(`/api/places/photos?count=3&google_place_id=${id}${searchKey ? `&search=${encodeURIComponent(searchKey)}` : ""}`).then((r) => r.json())
+      .then((j: { urls?: string[] }) => { if (live) setPhotos(j.urls ?? []); }).catch(() => { if (live) setPhotos([]); });
     // Find's picks come without hours or a website; a search's results have them already.
     if (!complete) void fetch(`/api/places/details?place_id=${id}`).then((r) => r.json())
       .then((j: { result?: { opening_hours?: { weekday_text?: string[] }; website?: string; editorial_summary?: { overview?: string } } }) => {
         if (live) setExtra({ hours: j.result?.opening_hours?.weekday_text ?? null, website: j.result?.website ?? null, blurb: j.result?.editorial_summary?.overview ?? null });
       }).catch(() => undefined);
     return () => { live = false; };
-  }, [h.placeId, real, complete]);
+  }, [h.placeId, real, searchKey, complete, poster]);
 
   const event = !!h.title;
   // An event is not its venue: the venue's opening hours would only mislead.
@@ -97,7 +91,7 @@ export default function PlacePanel({ row, searchKey, date, dates, label, saved, 
         <div className="relative flex-shrink-0 bg-gray-100" style={{ height: short ? 96 : 128 }}>
           <div ref={strip} className="flex h-full overflow-x-auto snap-x snap-mandatory no-scrollbar" onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {(photos ?? []).map((u, i) => u ? <img key={u} src={u} alt="" draggable={false} className="w-full h-full flex-shrink-0 snap-center object-cover" /> : <span key={i} data-testid="photo-wait" className="w-full h-full flex-shrink-0 snap-center bg-gray-100" />)}
+            {(photos ?? []).map((u) => <img key={u} src={u} alt="" draggable={false} className="w-full h-full flex-shrink-0 snap-center object-cover" />)}
           </div>
           {back}
           {at > 0 && arrow(-1)}
