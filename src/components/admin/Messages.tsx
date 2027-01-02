@@ -200,7 +200,8 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
     : x.kind === "waiting" ? <><button type="button" disabled={going} onClick={() => sendDraft(x)}><Ic n="send" />Send</button><button type="button" onClick={() => startEdit(x)}><Ic n="pen" />Edit</button><button type="button" disabled={going} onClick={() => remove(x)}><Ic n="trash" />Delete</button></>
     : x.who ? <button type="button" onClick={() => startNew(x.who)}><Ic n="mail" />New message</button> : null;
   const card = (x: Msg) => {
-    const note = noteOf(x, !!m.tracked), t = threadOf(all, x), who = x.who, about = x.about;
+    // Grouped (a computer, by date): the rest of THIS conversation, each message open in full, as an Outlook email carries the earlier ones under it. Otherwise everything with the person, folded.
+    const note = noteOf(x, !!m.tracked), t = grouped ? convOf(all, x) : threadOf(all, x), who = x.who, about = x.about;
     return (
       <>
         {writing && !(phone && writing === "reply") && writer()}
@@ -210,8 +211,11 @@ export default function MessagesPage({ m, all, busy, openPerson, openTrip, send,
         {err && !compose && <p className="g-err" role="alert">{err}</p>}
         <div className="g-lk"><Tag x={x} />{x.kind !== "in" && <span>{reasonOf(x)}</span>}{who && <button type="button" onClick={() => openPerson(who)}>Open {who.label}</button>}{about && <button type="button" onClick={() => openTrip(about)}>{about.name}</button>}</div>
         <Body x={x} />
-        {t.length > 0 && !grouped && <div className="g-th"><h5>Conversation with {who ? whoShort({ ...x, kind: "in" }) : x.name} · {t.length + 1} messages</h5>
-          {t.map((y) => <div key={y.id}><button type="button" className="g-tr" aria-expanded={!!open[y.id]} onClick={() => setOpen({ ...open, [y.id]: !open[y.id] })}><Face name={whoShort(y) === "You" ? "Brennan" : whoShort(y)} /><b>{whoShort(y)}</b><span>{isChat(y) ? preview(y) : `${subjectLine(y)} · ${preview(y)}`}</span><time>{whenShort(y, m.today)}</time></button>{open[y.id] && <div className="g-tb"><Body x={y} /></div>}</div>)}</div>}
+        {t.length > 0 && (grouped
+          /* As classic Outlook shows an email: the earlier ones sit under it, each behind a rule and its From / Sent / To / Subject lines. */
+          ? <div className="g-quote">{t.map((y) => <div key={y.id} className="g-q"><p className="g-qh"><b>From:</b> {fromOf(y)}<br /><b>Sent:</b> {whenFull(y)}<br /><b>To:</b> {y.kind === "in" ? "Roam" : y.name}<br /><b>Subject:</b> {subjectLine(y)}</p><Body x={y} /></div>)}</div>
+          : <div className="g-th"><h5>Conversation with {who ? whoShort({ ...x, kind: "in" }) : x.name} · {t.length + 1} messages</h5>
+          {t.map((y) => <div key={y.id}><button type="button" className="g-tr" aria-expanded={!!open[y.id]} onClick={() => setOpen({ ...open, [y.id]: !open[y.id] })}><Face name={whoShort(y) === "You" ? "Brennan" : whoShort(y)} /><b>{whoShort(y)}</b><span>{isChat(y) ? preview(y) : `${subjectLine(y)} · ${preview(y)}`}</span><time>{whenShort(y, m.today)}</time></button>{open[y.id] && <div className="g-tb"><Body x={y} /></div>}</div>)}</div>)}
       </>
     );
   };

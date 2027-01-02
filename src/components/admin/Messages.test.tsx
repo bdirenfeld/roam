@@ -177,8 +177,12 @@ describe("conversations in the list, as classic Outlook groups them (1 Jan 2027)
     expect(within(kids[1]).getByText("Sent Items")).toBeTruthy();
     fireEvent.click(kids[1]);
     expect(pane().getByText("Glad to hear it.")).toBeTruthy();
-    // The list already shows the conversation, so the reading side doesn't list it again.
+    // The rest of the conversation sits under the open message as Outlook quotes it: From, Sent, To, Subject, then the words.
     expect(el(".g-th")).toBeNull();
+    const quoted = within(el(".g-rp .g-quote")!);
+    expect(quoted.getByText("From:")).toBeTruthy();
+    expect(quoted.getByText("Subject:")).toBeTruthy();
+    expect(quoted.getByText("Thanks, that fixed it.")).toBeTruthy();
     fireEvent.click(chat().querySelector<HTMLElement>(".g-car")!);
     expect(chat().querySelectorAll(".g-kid").length).toBe(0);
   });
