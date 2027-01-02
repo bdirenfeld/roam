@@ -138,6 +138,25 @@ export function serverIO(allow: () => Promise<boolean> = async () => true): Phot
   };
 }
 
+/** What we already hold for a place. Never asks Google: this is all a LIST may show (1 Jan 2027, the Google bill). */
+export async function keptPhotos(gid: unknown): Promise<Stored | null> {
+  if (!goodGid(gid)) return null;
+  const { data } = await createAdminClient().from("google_place_photos").select("slots, total").eq("google_place_id", gid).maybeSingle();
+  return toStored(data);
+}
+
+/** keptPhotos for a whole list in one read: each place's cover thumbnail, where we hold one. */
+export async function keptThumbs(gids: unknown[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>(), ids = Array.from(new Set(gids.filter(goodGid))).slice(0, 200);
+  if (!ids.length) return out;
+  const { data } = await createAdminClient().from("google_place_photos").select("google_place_id, slots").in("google_place_id", ids);
+  for (const row of (data ?? []) as { google_place_id: string; slots?: unknown }[]) {
+    const first = Array.isArray(row.slots) ? (row.slots as Slot[])[0] : null;
+    if (first?.thumb) out.set(row.google_place_id, first.thumb);
+  }
+  return out;
+}
+
 /** placePhotos with the real I/O; a bad id gets no photos. */
 export function storedPhotos(
   gid: unknown,

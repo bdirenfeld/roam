@@ -8,7 +8,7 @@ import type { StayCandidate } from "@/types/database";
 import { buildStayBrief, countryOfPins, type BriefPin, type StayBrief } from "@/lib/stays/brief";
 import { searchCeiling } from "@/lib/stays/budget";
 import { HOME_CURRENCY, loadHomeCurrency } from "@/lib/budget/currency";
-import { storedPhotos } from "@/app/api/places/photo/store";
+import { keptPhotos, storedPhotos } from "@/app/api/places/photo/store";
 import { MAX_PHOTOS } from "@/lib/places/photoStore";
 
 export interface TripContext {
@@ -324,7 +324,7 @@ export async function lodgingNear(key: string, query: string, lat: number, lng: 
  * instantly — done at tap time it was a details call plus eight redirects
  * (Brennan, from his phone, 9 Sept 2026: "takes way too long").
  */
-export async function placeExtras(key: string, googlePlaceId: string, photoCount = MAX_PHOTOS): Promise<{ texts: string[]; website: string | null; photos: string[]; rating: number | null; reviews: number | null }> {
+export async function placeExtras(key: string, googlePlaceId: string, photoCount = 0): Promise<{ texts: string[]; website: string | null; photos: string[]; rating: number | null; reviews: number | null }> {
   const url = new URL("https://maps.googleapis.com/maps/api/place/details/json");
   url.searchParams.set("place_id", googlePlaceId);
   url.searchParams.set("fields", "reviews,website,photos,rating,user_ratings_total");
@@ -334,7 +334,10 @@ export async function placeExtras(key: string, googlePlaceId: string, photoCount
     const json = await res.json() as { result?: { reviews?: { text?: string }[]; website?: string; photos?: { photo_reference?: string }[]; rating?: number; user_ratings_total?: number } };
     const refs = (json.result?.photos ?? []).map((p) => p.photo_reference);
     // Since 1 Dec 2026 through the shared photo store: fetched from Google once, ever.
-    const slots = refs.length ? await storedPhotos(googlePlaceId, { want: Math.min(photoCount, refs.length), refs, refsComplete: true }).catch(() => []) : [];
+    // photoCount 0 (a search's list, 1 Jan 2027): only the copies we hold. The card buys its cover when opened.
+    const slots = !refs.length ? [] : photoCount > 0
+      ? await storedPhotos(googlePlaceId, { want: Math.min(photoCount, refs.length, MAX_PHOTOS), refs, refsComplete: true }).catch(() => [])
+      : (await keptPhotos(googlePlaceId).catch(() => null))?.slots ?? [];
     const photos = slots.map((s) => s?.url).filter((u): u is string => !!u);
     return { texts: (json.result?.reviews ?? []).map((r) => r.text ?? "").filter(Boolean), website: json.result?.website ?? null, photos, rating: json.result?.rating ?? null, reviews: json.result?.user_ratings_total ?? null };
   } catch {

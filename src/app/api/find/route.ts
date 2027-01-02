@@ -8,7 +8,7 @@ import { NEAR_PLAN, withinWalk } from "@/lib/find/near";
 import { mergeFind, fitsCategory, isBeach, isTour, FAR_KM, EVENT_FAR_KM, type FindResult } from "@/lib/find/merge";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ticketmasterUrl, parseTicketmaster } from "@/lib/find/ticketmaster";
-import { storedPhotos } from "@/app/api/places/photo/store";
+import { keptThumbs } from "@/app/api/places/photo/store";
 
 // ── Find: places for one of a journey's gaps (29 Sep 2026) ────────────────
 //
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
   if (admin && !yearly && !tm) {
     const since = new Date(Date.now() - CACHE_DAYS * 86_400_000).toISOString();
     const { data: hit } = await admin.from("find_cache").select("results").eq("key", key).gte("created_at", since).maybeSingle();
-    if (hit) return answer(hit.results as FindResult[]);
+    if (hit) return answer(await withKept(hit.results as FindResult[]));
   }
   if (mode === "travellers" && !yearly && !(await underQuota(gate.supabase, "find", QUOTA.find))) return quotaExceeded("finds");
   if (mode === "google" && !(await underQuota(gate.supabase, "findGoogle", QUOTA.findGoogle))) return quotaExceeded("finds");
@@ -266,11 +266,19 @@ export async function POST(req: NextRequest) {
   // here and kept with the answer in the shared cache, so a photo is paid for
   // once per place per month, not on every open. A failed one leaves the tile.
   // Since 1 Dec 2026 through the shared photo store: fetched from Google once, ever.
-  await Promise.all(found.filter((r) => r.photoRef).map(async (r) => {
-    const [slot] = await storedPhotos(r.placeId, { want: 1, refs: [r.photoRef] }).catch(() => []);
-    r.photo = slot?.thumb ?? null;
-  }));
+  // 1 Jan 2027 (the Google bill): a list never buys a photo. It shows the copies we hold; a place
+  // gets its photo when someone opens or saves it.
+  await withKept(found);
   // An empty answer is not kept: it is more likely a hiccup than the truth.
   if (admin && found.length > 0 && !tm) await admin.from("find_cache").upsert({ key, results: found, created_at: new Date().toISOString() });
   return answer(found);
+}
+
+/** Each result's thumbnail where we already hold one; never a Google request. */
+async function withKept(found: FindResult[]): Promise<FindResult[]> {
+  const need = found.filter((r) => !r.photo && !r.placeId.startsWith("tm:"));
+  if (!need.length) return found;
+  const held = await keptThumbs(need.map((r) => r.placeId)).catch(() => new Map<string, string>());
+  for (const r of need) r.photo = held.get(r.placeId) ?? null;
+  return found;
 }
